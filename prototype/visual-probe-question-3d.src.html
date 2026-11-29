@@ -1,4 +1,4 @@
-<title>Atlas: вопрос 3D</title>
+<title>Atlas: вопрос и знание</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Onest:wght@400;500;600&display=swap">
 <style>
@@ -21,6 +21,23 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); ou
 .lb { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 13px/1 var(--font-display); color: #fff; text-shadow: 0 0 5px #000, 0 0 5px #000, 0 1px 2px #000; will-change: transform; }
 .lb.sel { color: var(--accent); }
 .lb.area { font: 600 11px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; opacity: .55; }
+.lb.sat { font: 600 11px/1 var(--font-display); }
+.eyebrow { margin: 0; font: 600 11.5px/1.3 var(--font-display); letter-spacing: .13em; text-transform: uppercase; }
+h3 { margin: 6px 0 0; font: 600 11px/1.2 var(--font-display); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.claims { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.claims li { display: grid; gap: 4px; padding-left: 12px; border-left: 1px solid var(--edge); font-size: 15px; }
+.kind { justify-self: start; font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.kind[data-k="hypothesis"], .kind[data-k="interpretation"] { color: #ffd27a; }
+.trow { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; text-align: left; padding: 11px 12px; border: 1px solid var(--edge); border-radius: 3px; background: rgba(95, 224, 200, .05); cursor: pointer; font: 600 15px/1.25 var(--font-display); }
+.trow b { color: var(--accent); }
+.trow.on { border-color: var(--accent); background: rgba(95, 224, 200, .14); }
+.door { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 11px; align-items: baseline; text-align: left; border: 1px solid var(--edge); border-radius: 3px; padding: 9px 12px; cursor: pointer; background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 16%, transparent), transparent 60%); }
+.door:hover { border-color: var(--dc); }
+.door .pt { grid-row: 1 / 3; align-self: center; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--dc); }
+.door.seen .pt { background: #fff; border-color: #fff; box-shadow: 0 0 9px 2px var(--dc); }
+.door .t { font: 600 15.5px/1.25 var(--font-display); }
+.door .t small { margin-left: 7px; font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--dc); white-space: nowrap; }
+.door .s { grid-column: 2; color: var(--muted); font-size: 13.5px; line-height: 1.4; }
 .hint { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); bottom: 10px; font: 400 12px/1.3 var(--font-body); color: var(--muted); opacity: .8; pointer-events: none; }
 .all { position: absolute; right: 12px; top: 12px; height: 40px; padding: 0 12px; background: rgba(6, 20, 22, .8); border: 1px solid var(--edge); border-radius: 3px; font: 700 12px/1 var(--font-display); letter-spacing: .06em; cursor: pointer; }
 .fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
@@ -62,40 +79,66 @@ input { min-width: 0; height: 48px; padding: 0 14px; background: #030b0d; border
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 const READY = /*ROUTES*/null;
+const CARDS = /*CARDS*/{};
 const PROMPT = /*PROMPT*/"";
+const CARD_PROMPT = /*CARDPROMPT*/"";
 const PAL = { physics: "#4f8fe8", chem: "#e8845c", life: "#5fc878", cosmos: "#a070e0", earth: "#d8b84a", math: "#e86a9a", tech: "#dfe6ee", society: "#c8703a", mind: "#58c8d8" };
 const NAMES = { physics: "Физика", chem: "Химия", life: "Жизнь", cosmos: "Космос", earth: "Земля", math: "Математика", tech: "Техника", society: "Общество", mind: "Мышление" };
+const LT = { is_a: "вид чего-то", part_of: "часть чего-то", causes: "вызывает", enables: "делает возможным", precedes: "предшествует", explained_by: "объясняется через", requires: "требует понимания", applied_in: "применяется в" };
+const LTK = Object.keys(LT);
+const KINDS = { fact: "установлено", theory: "теория", hypothesis: "гипотеза", interpretation: "интерпретация" };
 const RING = ["math", "cosmos", "earth", "life", "mind", "society", "tech", "chem"];
 const CEN = { physics: [0, 0, 0] };
 RING.forEach((k, i) => { const a = (i / 8) * 6.2832 - 1.5708; CEN[k] = [Math.cos(a) * 345, ((i * 53) % 5 - 2) * 55, Math.sin(a) * 345]; });
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const key = (t) => String(t).trim().toLowerCase();
+const plural = (n, a, b, c) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
 function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; }
 
-// S.routes: every question asked so far, oldest first. The sky shows nothing else.
-const S = { routes: [], cur: -1, sel: -1, busy: false, err: "", fresh: false, sample: null };
-try { const saved = JSON.parse(localStorage.getItem("atlas-routes") || "[]"); if (Array.isArray(saved)) S.routes = saved.filter(valid); } catch (e) {}
-function save() { try { localStorage.setItem("atlas-routes", JSON.stringify(S.routes)); } catch (e) {} }
+// S.routes: every question asked, oldest first. S.extra: knowledges reached by following a link, with the star they were reached from.
+// S.k: the knowledge the viewer is inside of, or null. The sky shows nothing but these.
+const S = { routes: [], extra: [], cards: {}, cur: -1, k: null, sector: null, busy: false, kbusy: "", err: "", fresh: false, sample: null };
+try {
+  const d = JSON.parse(localStorage.getItem("atlas-q3") || "{}");
+  if (Array.isArray(d.routes)) S.routes = d.routes.filter(valid);
+  if (Array.isArray(d.extra)) S.extra = d.extra.filter((e) => e && typeof e.a === "string" && typeof e.b === "string" && PAL[e.domain]);
+  if (d.cards && typeof d.cards === "object") S.cards = d.cards;
+} catch (e) {}
+function save() { try { localStorage.setItem("atlas-q3", JSON.stringify({ routes: S.routes, extra: S.extra, cards: S.cards })); } catch (e) {} }
 function valid(r) { return r && typeof r.q === "string" && Array.isArray(r.steps) && r.steps.length > 1 && r.steps.every((s) => s && typeof s.title === "string"); }
 function clean(r, q) {
   return { q, answer: String(r.answer || ""), next: (Array.isArray(r.next) ? r.next : []).slice(0, 3).map(String),
     steps: r.steps.slice(0, 7).map((s) => ({ title: String(s.title), domain: PAL[s.domain] ? s.domain : "physics", why: String(s.why || "") })) };
+}
+function cardOf(t) {
+  const c = S.cards[key(t)] || CARDS[key(t)]; if (!c || !Array.isArray(c.links)) return null;
+  const seen = new Set([key(t)]);
+  return { desc: String(c.desc || ""), claims: (Array.isArray(c.claims) ? c.claims : []).slice(0, 5).map((x) => ({ t: String(x.t || ""), kind: KINDS[x.kind] ? x.kind : "fact" })),
+    links: c.links.filter((l) => l && typeof l.title === "string" && l.title.trim() && !seen.has(key(l.title)) && seen.add(key(l.title))).slice(0, 60)
+      .map((l) => ({ title: String(l.title).trim(), domain: PAL[l.domain] ? l.domain : "physics", type: LT[l.type] ? l.type : "is_a", teaser: String(l.teaser || "") })) };
+}
+// every knowledge on the sky: the first place it was met decides its area
+function nodes() {
+  const m = new Map();
+  S.routes.forEach((r) => r.steps.forEach((s) => { if (!m.has(key(s.title))) m.set(key(s.title), { title: s.title, domain: s.domain }); }));
+  S.extra.forEach((e) => { if (!m.has(key(e.b))) m.set(key(e.b), { title: e.b, domain: e.domain }); });
+  return m;
 }
 
 // A star stands near the centre of its area; the same knowledge always gets the same place, so routes that share it meet there.
 // This placement is a stand-in: the real rule for drawing the graph is still to be decided.
 function place() {
   const pos = new Map();
-  S.routes.forEach((r) => r.steps.forEach((s) => {
-    const key = s.title.toLowerCase(); if (pos.has(key)) return;
-    const h = hashStr(key), c = CEN[s.domain]; let a = (h % 628) / 100, d = 40 + ((h >>> 16) % 85), p; const b = ((h >>> 8) % 200) / 100 - 1;
-    for (let k = 0; k < 40; k++) {
+  nodes().forEach((n, k) => {
+    const h = hashStr(k), c = CEN[n.domain]; let a = (h % 628) / 100, d = 40 + ((h >>> 16) % 85), p; const b = ((h >>> 8) % 200) / 100 - 1;
+    for (let i = 0; i < 40; i++) {
       const q = Math.sqrt(1 - b * b * 0.6); p = [c[0] + Math.cos(a) * q * d, c[1] + b * d * 0.8, c[2] + Math.sin(a) * q * d];
       if (![...pos.values()].some((o) => Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) < 82)) break;
-      a += 0.9; d = 34 + ((d + 23) % 90);
+      a += 0.9; d = 40 + ((d + 23) % 110);
     }
-    pos.set(key, p);
-  }));
+    pos.set(k, p);
+  });
   return pos;
 }
 const G = (() => {
@@ -106,7 +149,7 @@ const G = (() => {
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030406);
   const camera = new THREE.PerspectiveCamera(45, 1, 2, 30000);
   const controls = new THREE.OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 80; controls.maxDistance = 3400; controls.autoRotate = true; controls.autoRotateSpeed = 0.4;
+  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 70; controls.maxDistance = 3400; controls.autoRotate = true; controls.autoRotateSpeed = 0.4;
   controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
   let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const col = (h) => new THREE.Color(h);
@@ -138,44 +181,76 @@ float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.1+3.7
 void main(){vec3 p=normalize(vP)*3.4+uSeed;float n=fbm(p+vec3(0.,uT*.12,uT*.07));float cells=fbm(p*2.6-vec3(uT*.2,0.,0.));
 float heat=smoothstep(.34,.72,n*.6+cells*.5);float rim=pow(1.-max(vN.z,0.),2.2);
 vec3 c=mix(uC*.7,vec3(1.,.97,.9),heat);c+=uC*rim*1.7;gl_FragColor=vec4(c*uDim,1.);}`;
-  const ball = new THREE.SphereGeometry(1, 36, 24), beam = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0), up = new THREE.Vector3(0, 1, 0);
+  const ball = new THREE.SphereGeometry(1, 36, 24), moon = new THREE.SphereGeometry(1, 14, 10), beam = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0), up = new THREE.Vector3(0, 1, 0);
+  const circle = new THREE.BufferGeometry().setFromPoints(Array.from({ length: 96 }, (_, i) => new THREE.Vector3(Math.cos(i / 96 * 6.2832), 0, Math.sin(i / 96 * 6.2832))));
   const dyn = new THREE.Group(); scene.add(dyn);
   const traveller = glow(0xffffff, 26, 0.95); traveller.visible = false; scene.add(traveller);
-  let mats = [], anim = [], stars = [], path = [], last = -2;
+  let mats = [], anim = [], stars = [], sats = [], spins = [], path = [], kPos = null, kSize = 0, view = "";
 
   function rebuild(fresh) {
-    while (dyn.children.length) { const m = dyn.children.pop(); if (m.material) m.material.dispose(); }
-    mats = []; anim = []; stars = []; path = [];
-    const pos = place(), t0 = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    while (dyn.children.length) dyn.remove(dyn.children[0]);
+    mats = []; anim = []; stars = []; sats = []; spins = []; path = []; kPos = null;
+    const pos = place(), t0 = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches, kk = S.k ? key(S.k.title) : "";
+    const at = (t) => new THREE.Vector3(...pos.get(key(t)));
+    function line(a, b, r, o, delay) {
+      const d = new THREE.Vector3().subVectors(b, a), len = d.length();
+      const m = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: 0xcffaf0, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }));
+      m.position.copy(a); m.quaternion.setFromUnitVectors(up, d.normalize()); m.scale.set(r, len, r); dyn.add(m);
+      if (delay != null) { m.scale.y = 0.001; anim.push({ t0: t0 + delay, ms: 450, f: (u) => { m.scale.y = Math.max(0.001, len * u); } }); }
+    }
+    function star(n, p, R, bright, flare, delay, ri) {
+      const here = key(n.title) === kk, c = col(PAL[n.domain]);
+      if (here) { R = Math.max(R, 17); bright = true; flare = flare || 0.5; kPos = p; }
+      const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uC: { value: c }, uT: { value: 0 }, uSeed: { value: (hashStr(n.title) % 97) * 1.3 }, uDim: { value: bright ? 1 : 0.6 } } });
+      mats.push(mat);
+      const g = new THREE.Group(); g.position.copy(p);
+      const m = new THREE.Mesh(ball, mat); m.scale.setScalar(R); g.add(m);
+      const base = R * 6.5, halo = glow(c, base, bright ? 1 : 0.45); g.add(halo); g.add(glow(c, R * 3.4, bright ? 0.9 : 0.35)); g.add(glow(0xffffff, R * 2.5, bright ? 0.5 : 0.2));
+      if (flare) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT, color: 0xffffff, transparent: true, opacity: flare, blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(R * (flare > 0.6 ? 11 : 7)); g.add(f); }
+      g.userData = { halo, base, ph: (hashStr(n.title) % 100) / 16 };
+      dyn.add(g);
+      if (delay != null) { g.scale.setScalar(0.001); anim.push({ t0: t0 + delay, ms: 600, f: (u) => g.scale.setScalar(Math.max(0.001, u * (2 - u) * (1 + 0.25 * Math.sin(u * 3.1416)))) }); }
+      if (here) kSize = R;
+      if (!stars.some((s) => s.k === key(n.title))) stars.push({ k: key(n.title), ri, p, title: n.title, domain: n.domain, now: bright, here });
+    }
+    const drawn = new Set();
     S.routes.forEach((route, ri) => {
-      const now = ri === S.cur, grow = now && fresh && !still, P = route.steps.map((s) => new THREE.Vector3(...pos.get(s.title.toLowerCase())));
+      const now = ri === S.cur, grow = now && fresh && !still && !S.k, P = route.steps.map((s) => at(s.title));
       if (now) path = P;
-      for (let i = 0; i < P.length - 1; i++) {
-        const d = new THREE.Vector3().subVectors(P[i + 1], P[i]), len = d.length(), q = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize());
-        [[now ? 1.1 : 0.6, now ? 0.9 : 0.22], [now ? 4.2 : 0, 0.13]].forEach(([r, o]) => {
-          if (!r) return;
-          const m = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: 0xcffaf0, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }));
-          m.position.copy(P[i]); m.quaternion.copy(q); m.scale.set(r, len, r); dyn.add(m);
-          if (grow) { m.scale.y = 0.001; anim.push({ t0: t0 + 300 + i * 450, ms: 450, f: (u) => { m.scale.y = Math.max(0.001, len * u); } }); }
-        });
-      }
-      route.steps.forEach((s, i) => {
-        const lastStar = i === P.length - 1, sel = now && S.sel === i, R = now ? (lastStar ? 21 : 13) : 6.5, c = col(PAL[s.domain]);
-        const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uC: { value: c }, uT: { value: 0 }, uSeed: { value: (hashStr(s.title) % 97) * 1.3 }, uDim: { value: now ? 1 : 0.6 } } });
-        mats.push(mat);
-        const g = new THREE.Group(); g.position.copy(P[i]);
-        const m = new THREE.Mesh(ball, mat); m.scale.setScalar(R); g.add(m);
-        const halo = glow(c, R * (sel ? 10 : 6.5), now ? 1 : 0.45); g.add(halo); g.add(glow(c, R * 3.4, now ? 0.9 : 0.35)); g.add(glow(0xffffff, R * 2.5, now ? 0.5 : 0.2));
-        if (now) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT, color: 0xffffff, transparent: true, opacity: lastStar ? 0.8 : 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(R * (lastStar ? 11 : 7)); g.add(f); }
-        g.userData = { halo, base: R * (sel ? 10 : 6.5), ph: (hashStr(s.title) % 100) / 16 };
-        dyn.add(g);
-        if (grow) { g.scale.setScalar(0.001); anim.push({ t0: t0 + i * 450, ms: 600, f: (u) => g.scale.setScalar(Math.max(0.001, u * (2 - u) * (1 + 0.25 * Math.sin(u * 3.1416)))) }); }
-        stars.push({ ri, i, p: P[i], title: s.title, now });
-      });
+      for (let i = 0; i < P.length - 1; i++) { line(P[i], P[i + 1], now ? 1.1 : 0.6, now ? 0.9 : 0.22, grow ? 300 + i * 450 : null); if (now) line(P[i], P[i + 1], 4.2, 0.13, grow ? 300 + i * 450 : null); }
+      route.steps.forEach((s, i) => { if (drawn.has(key(s.title)) && !now) return; drawn.add(key(s.title)); const lastStar = i === P.length - 1; star(s, P[i], now ? (lastStar ? 21 : 13) : 6.5, now, now ? (lastStar ? 0.8 : 0.4) : 0, grow ? i * 450 : null, ri); });
     });
-    traveller.visible = path.length > 1 && !still;
-    if (S.cur !== last) { last = S.cur; S.cur < 0 ? overview(900) : focus(900); }
-    else if (S.sel >= 0 && path[S.sel]) fly({ t: path[S.sel].clone() }, 500);
+    const all = nodes();
+    S.extra.forEach((e) => {
+      if (!pos.has(key(e.a)) || !pos.has(key(e.b))) return;
+      const touch = kk && (key(e.a) === kk || key(e.b) === kk), born = fresh && !still && key(e.b) === kk;
+      line(at(e.a), at(e.b), touch ? 1 : 0.6, touch ? 0.75 : 0.3, born ? 0 : null);
+      if (!drawn.has(key(e.b))) { drawn.add(key(e.b)); star(all.get(key(e.b)), at(e.b), 9, true, 0, born ? 350 : null, -1); }
+    });
+
+    // inside a knowledge: one orbit per kind of link, one small ball per link, coloured by the area it leads to
+    const card = S.k && kPos ? cardOf(S.k.title) : null;
+    if (card) {
+      const act = LTK.filter((t) => card.links.some((l) => l.type === t));
+      act.forEach((t, oi) => {
+        const ls = card.links.filter((l) => l.type === t), R = kSize * 1.9 + oi * 8.5, on = !S.sector || S.sector === t;
+        const tilt = new THREE.Group(); tilt.position.copy(kPos); tilt.rotation.set(0.35 + oi * 0.62, 0, oi * 1.13);
+        const spin = new THREE.Group(); tilt.add(spin);
+        const ring = new THREE.LineLoop(circle, new THREE.LineBasicMaterial({ color: 0xcffaf0, transparent: true, opacity: on ? (S.sector ? 0.7 : 0.3) : 0.08, depthWrite: false })); ring.scale.setScalar(R); spin.add(ring);
+        ls.forEach((l, i) => {
+          const a = (i / ls.length) * 6.2832, c = col(PAL[l.domain]), g = new THREE.Group(); g.position.set(Math.cos(a) * R, 0, Math.sin(a) * R);
+          const m = new THREE.Mesh(moon, new THREE.MeshBasicMaterial({ color: c.clone().lerp(col(0xffffff), 0.45) })); m.scale.setScalar(on ? 2.6 : 1.4); g.add(m);
+          g.add(glow(c, on ? 15 : 7, on ? 0.9 : 0.3)); spin.add(g);
+          sats.push({ obj: g, link: l, on, w: new THREE.Vector3() });
+        });
+        spins.push({ g: spin, v: (oi % 2 ? -1 : 1) * (0.16 - oi * 0.012), ph: oi * 1.7 });
+        dyn.add(tilt);
+        if (fresh && !still) { tilt.scale.setScalar(0.001); anim.push({ t0: t0 + 250 + oi * 90, ms: 650, f: (u) => tilt.scale.setScalar(Math.max(0.001, u * (2 - u))) }); }
+      });
+    }
+    traveller.visible = path.length > 1 && !still && !S.k;
+    const v2 = S.cur + "|" + kk + "|" + (card ? 1 : 0);
+    if (v2 !== view) { view = v2; if (kPos) fly({ t: kPos.clone(), r: (card ? 150 + LTK.filter((t) => card.links.some((l) => l.type === t)).length * 22 : 170) / narrow(), phi: 1.12 }, 900); else S.cur < 0 ? overview(900) : focus(900); }
   }
 
   // camera
@@ -184,7 +259,7 @@ vec3 c=mix(uC*.7,vec3(1.,.97,.9),heat);c+=uC*rim*1.7;gl_FragColor=vec4(c*uDim,1.
   function setPose(p) { controls.target.copy(p.t); camera.position.setFromSpherical(sph.set(p.r, p.phi, p.theta)).add(p.t); camera.lookAt(p.t); }
   function fly(to, ms) { const a = pose(), b = Object.assign({}, a, to); if (!ms || matchMedia("(prefers-reduced-motion: reduce)").matches) { tween = null; return setPose(b); } tween = { a, b, t0: performance.now(), ms }; }
   function size() { const b = renderer.domElement.getBoundingClientRect(); return { w: Math.max(b.width, 1), h: Math.max(b.height, 1) }; }
-  const narrow = () => { const { w, h } = size(); return Math.min(1, (w / h) * 0.9); };
+  function narrow() { const { w, h } = size(); return Math.min(1, (w / h) * 0.9); }
   function overview(ms) { fly({ t: new THREE.Vector3(0, 0, 0), r: 1180 / narrow(), phi: 1.08 }, ms); }
   function focus(ms) {
     if (!path.length) return overview(ms);
@@ -197,18 +272,19 @@ vec3 c=mix(uC*.7,vec3(1.,.97,.9),heat);c+=uC*rim*1.7;gl_FragColor=vec4(c*uDim,1.
   // names: HTML over the canvas; a name is dropped if it would sit on one already placed
   const els = new Map(); let tick = 0;
   function labels() {
-    const { w, h } = size(), placed = [], ok = new Set(), list = [];
-    stars.forEach((s) => { if (s.now) list.push({ k: "s" + s.i, p: s.p, t: s.title, cls: "lb" + (S.sel === s.i ? " sel" : ""), rank: S.sel === s.i ? 0 : 1, dy: s.i === path.length - 1 ? 30 : 22 }); });
-    Object.keys(CEN).forEach((k) => list.push({ k: "a" + k, p: v.clone().set(CEN[k][0], CEN[k][1] - 120, CEN[k][2]), t: NAMES[k], cls: "lb area", rank: 2, dy: 0, c: PAL[k] }));
+    const { w, h } = size(), placed = [], ok = new Set(), list = [], named = sats.filter((s) => s.on).length <= 14 || !!S.sector;
+    stars.forEach((s) => { if (s.here) list.push({ k: "s" + s.k, p: s.p, t: s.title, cls: "lb sel", rank: 0, dy: kSize + 12 }); else if (s.now) list.push({ k: "s" + s.k, p: s.p, t: s.title, cls: "lb", rank: S.k ? 3 : 1, dy: 24 }); });
+    if (named) sats.forEach((s, i) => { if (s.on) list.push({ k: "m" + i + key(s.link.title), p: s.w, t: s.link.title, cls: "lb sat", rank: 1, dy: 8, c: PAL[s.link.domain] }); });
+    Object.keys(CEN).forEach((k) => list.push({ k: "a" + k, p: new THREE.Vector3(CEN[k][0], CEN[k][1] - 120, CEN[k][2]), t: NAMES[k], cls: "lb area", rank: 4, dy: 0, c: PAL[k] }));
     list.sort((a, b) => a.rank - b.rank).forEach((l) => {
       v.copy(l.p).project(camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
-      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h + l.dy, hw = l.t.length * (l.rank === 2 ? 5.2 : 4.1) + 6;
-      if (placed.some((q) => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < 16)) return;
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h + l.dy, hw = l.t.length * (l.rank === 4 ? 5.2 : l.cls === "lb sat" ? 3.5 : 4.1) + 6;
+      if (placed.some((q) => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < 15)) return;
       placed.push({ x, y, hw }); ok.add(l.k);
       let el = els.get(l.k);
       if (!el) { el = document.createElement("div"); $("labels").appendChild(el); els.set(l.k, el); }
       if (el.textContent !== l.t) el.textContent = l.t;
-      el.className = l.cls; if (l.c) el.style.color = l.c;
+      el.className = l.cls; el.style.color = l.c || "";
       el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
     });
     els.forEach((el, k) => { if (!ok.has(k)) { el.remove(); els.delete(k); } });
@@ -219,79 +295,121 @@ vec3 c=mix(uC*.7,vec3(1.,.97,.9),heat);c+=uC*rim*1.7;gl_FragColor=vec4(c*uDim,1.
     controls.update();
     anim = anim.filter((a) => { const u = Math.min(1, Math.max(0, (now - a.t0) / a.ms)); a.f(u); return u < 1; });
     mats.forEach((m) => { m.uniforms.uT.value = now / 1000; });
+    spins.forEach((s) => { s.g.rotation.y = s.ph + (now / 1000) * s.v; });
     dyn.children.forEach((g) => { if (g.userData.halo) g.userData.halo.scale.setScalar(g.userData.base * (1 + 0.08 * Math.sin(now / 520 + g.userData.ph))); });
     if (traveller.visible) { const n = path.length - 1, tt = ((now / 1100) % (n + 0.6)), i = Math.min(n - 1, Math.floor(tt)); traveller.position.lerpVectors(path[i], path[i + 1], Math.min(1, tt - i)); traveller.material.opacity = tt > n ? 0 : 0.95; }
     renderer.render(scene, camera);
+    sats.forEach((s) => s.obj.getWorldPosition(s.w));
     if (++tick % 2 === 0) labels();
     requestAnimationFrame(frame);
   }
 
-  // tap = pick the nearest star on screen
+  // tap = pick the nearest link ball or star on screen
   let down = null; const cvs = renderer.domElement;
   cvs.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; tween = null; controls.autoRotate = false; });
   cvs.addEventListener("pointerup", (e) => {
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 600) { down = null; return; }
-    down = null; const b = cvs.getBoundingClientRect(); let best = null, bd = 38;
-    stars.forEach((s) => { v.copy(s.p).project(camera); if (v.z > 1) return; const d = Math.hypot((v.x + 1) / 2 * b.width - (e.clientX - b.left), (1 - v.y) / 2 * b.height - (e.clientY - b.top)) - (s.now ? 6 : 0); if (d < bd) { bd = d; best = s; } });
-    if (!best) return;
-    if (best.ri !== S.cur) return show(best.ri, true);
-    S.sel = best.i; sky(); panel(); const el = document.querySelector(".step.sel"); if (el) el.scrollIntoView({ block: "nearest" });
+    down = null; const b = cvs.getBoundingClientRect();
+    const dist = (p) => { v.copy(p).project(camera); return v.z > 1 ? 1e9 : Math.hypot((v.x + 1) / 2 * b.width - (e.clientX - b.left), (1 - v.y) / 2 * b.height - (e.clientY - b.top)); };
+    let sat = null, sd = 26; sats.forEach((s) => { if (!s.on) return; const d = dist(s.w); if (d < sd) { sd = d; sat = s; } });
+    if (sat) return follow(sat.link.title);
+    let best = null, bd = 40; stars.forEach((s) => { const d = dist(s.p) - (s.now ? 6 : 0); if (d < bd) { bd = d; best = s; } });
+    if (!best || best.here) return;
+    if (best.ri >= 0 && best.ri !== S.cur && !S.k) return show(best.ri, true);
+    enter(best.title, best.domain);
   });
   new ResizeObserver(resize).observe(cvs);
   resize(); setPose({ t: new THREE.Vector3(0, 0, 0), r: 1180 / narrow(), phi: 1.08, theta: 0.4 }); requestAnimationFrame(frame);
   return { rebuild, overview, focus };
 })();
 function sky() {
-  if (G) G.rebuild(S.fresh); else $("labels").innerHTML = '<div class="fail">Трёхмерное небо не запустилось: в этом окне недоступна графика видеокарты. Вопросы и маршруты работают.</div>';
+  if (G) G.rebuild(S.fresh); else $("labels").innerHTML = '<div class="fail">Трёхмерное небо не запустилось: в этом окне недоступна графика видеокарты. Вопросы и карточки работают.</div>';
   S.fresh = false;
 }
+
+
+function linkRow(l) { return `<button class="door${nodes().has(key(l.title)) ? " seen" : ""}" type="button" data-link="${esc(l.title)}" style="--dc:${PAL[l.domain]}"><span class="pt"></span><span class="t">${esc(l.title)}<small>${NAMES[l.domain]}</small></span>${l.teaser ? `<span class="s">${esc(l.teaser)}</span>` : ""}</button>`; }
 function panel() {
   let h = "";
-  if (S.cur < 0) {
+  const wait = `<p class="muted">Это 10–20 секунд.</p>`;
+  if (S.k) {
+    const c = cardOf(S.k.title);
+    h += `<button class="link" type="button" id="up">← ${S.cur >= 0 ? "к маршруту" : "к началу"}</button><p class="eyebrow" style="color:${PAL[S.k.domain]}">${NAMES[S.k.domain]}</p><h1>${esc(S.k.title)}</h1>`;
+    if (!c) h += S.kbusy === key(S.k.title) ? `<p class="muted">Claude пишет карточку и ищет связи. Это 15–25 секунд.</p>` : S.err ? `<p class="err">${esc(S.err)}</p><button class="q" type="button" id="retry">Попробовать ещё раз</button>` : `<p class="muted">Карточку этого знания пишет Claude, когда страница открыта в нём.</p>`;
+    else {
+      h += `<p class="answer">${esc(c.desc)}</p><ol class="claims">` + c.claims.map((x) => `<li><span class="kind" data-k="${x.kind}">${KINDS[x.kind]}</span><span>${esc(x.t)}</span></li>`).join("") + `</ol>`;
+      const groups = LTK.map((t) => c.links.filter((l) => l.type === t)), act = LTK.filter((t, i) => groups[i].length), few = c.links.length <= 6;
+      h += `<h2>Связи · ${c.links.length}</h2>`;
+      if (few) h += act.map((t) => `<h3>${LT[t]}</h3>` + groups[LTK.indexOf(t)].map(linkRow).join("")).join("");
+      else h += act.map((t) => { const g = groups[LTK.indexOf(t)], on = S.sector === t; return `<button class="trow${on ? " on" : ""}" type="button" data-type="${t}" aria-expanded="${on}"><span>${LT[t]}</span><b>${g.length}</b></button>` + (on ? g.map(linkRow).join("") : ""); }).join("");
+      h += `<p class="muted">Связи вращаются вокруг звезды: одна орбита — один вид связи. Карточку и связи написал ИИ, вторая проверка в этой пробе не делается.</p>`;
+    }
+  } else if (S.cur < 0) {
     h += `<h1>Что вам интересно?</h1>`;
     if (S.sample) h += `<form id="ask"><input id="qi" type="text" maxlength="160" placeholder="Задайте вопрос" aria-label="Ваш вопрос" autocomplete="off"${S.busy ? " disabled" : ""}><button class="go" type="submit"${S.busy ? " disabled" : ""}>${S.busy ? "…" : "Спросить"}</button></form>`;
-    if (S.busy) h += `<p class="muted">Строю маршрут к ответу. Это 10–20 секунд.</p>`;
+    if (S.busy) h += `<p class="muted">Строю маршрут к ответу.</p>` + wait;
     if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
     const asked = new Set(S.routes.map((r) => r.q)), ready = READY.filter((r) => !asked.has(r.q));
     if (ready.length) h += `<h2>Или начните с готового</h2>` + ready.map((r) => `<button class="q" type="button" data-ready="${esc(r.q)}">${esc(r.q)}</button>`).join("");
-    if (S.routes.length) h += `<h2>Ваши вопросы</h2>` + S.routes.map((r, i) => `<button class="q" type="button" data-open="${i}">${esc(r.q)}<small>${r.steps.length} знаний</small></button>`).reverse().join("");
+    if (S.routes.length) h += `<h2>Ваши вопросы</h2>` + S.routes.map((r, i) => `<button class="q" type="button" data-open="${i}">${esc(r.q)}<small>${plural(r.steps.length, "знание", "знания", "знаний")}</small></button>`).reverse().join("");
     if (!S.sample) h += `<p class="muted">Свой вопрос можно задать, когда страница открыта в Claude: маршрут строит он.</p>`;
   } else {
     const r = S.routes[S.cur];
     h += `<button class="link" type="button" id="new">← новый вопрос</button><h1>${esc(r.q)}</h1><p class="answer">${esc(r.answer)}</p><h2>Маршрут к ответу</h2><ol class="steps">` +
-      r.steps.map((s, i) => `<li><button class="step${S.sel === i ? " sel" : ""}" type="button" data-step="${i}" style="--dc:${PAL[s.domain]}"><b>${esc(s.title)}<small>${NAMES[s.domain]}</small></b><span>${esc(s.why)}</span></button></li>`).join("") + `</ol>`;
+      r.steps.map((s, i) => `<li><button class="step" type="button" data-step="${i}" style="--dc:${PAL[s.domain]}"><b>${esc(s.title)}<small>${NAMES[s.domain]}</small></b><span>${esc(s.why)}</span></button></li>`).join("") + `</ol><p class="muted">Нажмите на знание в списке или на звезду, чтобы войти в него.</p>`;
     if (r.next.length) h += `<h2>Куда дальше</h2>` + r.next.map((q) => `<button class="q" type="button" data-ask="${esc(q)}"${S.busy || !S.sample ? " disabled" : ""}>${esc(q)}</button>`).join("");
-    if (S.busy) h += `<p class="muted">Строю маршрут к ответу. Это 10–20 секунд.</p>`;
+    if (S.busy) h += `<p class="muted">Строю маршрут к ответу.</p>` + wait;
     if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
-    h += `<p class="muted">В пробе у знаний нет карточек: проверяется вход с вопроса и вид маршрута.</p>`;
   }
   $("panel").innerHTML = h;
 }
-function show(i, fresh) { S.cur = i; S.sel = -1; S.fresh = !!fresh; S.err = ""; sky(); panel(); $("panel").scrollTop = 0; }
+function render(top) { sky(); panel(); if (top) $("panel").scrollTop = 0; }
+function show(i, fresh) { S.cur = i; S.k = null; S.sector = null; S.fresh = !!fresh; S.err = ""; render(true); }
 function add(route, q) { const r = clean(route, q); S.routes = S.routes.filter((x) => x.q !== q); S.routes.push(r); save(); show(S.routes.length - 1, true); }
+const why = (e, what) => e && e.code === "not_granted" ? "Без разрешения спрашивать Claude это не получится." : e && e.code === "rate_limited" ? "Слишком много запросов подряд. Попробуйте через минуту." : what + " Попробуйте ещё раз.";
 async function ask(q) {
   q = q.trim(); if (!q || S.busy || !S.sample) return;
   const had = S.routes.findIndex((r) => r.q === q); if (had >= 0) return show(had, true);
   S.busy = true; S.err = ""; panel();
   try {
     const r = await S.sample.json(PROMPT + " Вопрос: " + q, { cache: false });
-    S.busy = false;
-    if (!valid(Object.assign({ q }, r))) throw new Error("bad");
+    S.busy = false; if (!valid(Object.assign({ q }, r))) throw new Error("bad");
     add(r, q);
-  } catch (e) {
-    S.busy = false; S.err = e && e.code === "not_granted" ? "Без разрешения спрашивать Claude маршрут не построить." : e && e.code === "rate_limited" ? "Слишком много вопросов подряд. Попробуйте через минуту." : "Маршрут не получился. Попробуйте ещё раз или спросите иначе."; panel();
-  }
+  } catch (e) { S.busy = false; S.err = why(e, "Маршрут не получился."); panel(); }
+}
+// enter a knowledge: its star gets its links in orbit; the card is written on first entry
+async function enter(title, domain) {
+  S.k = { title, domain }; S.sector = null; S.err = ""; render(true);
+  const k = key(title);
+  if (cardOf(title) || !S.sample || S.kbusy) return;
+  S.kbusy = k; panel();
+  try {
+    const c = await S.sample.json(CARD_PROMPT + " Знание: " + title + ". Область: " + NAMES[domain] + ".", { cache: false });
+    if (!c || !Array.isArray(c.links)) throw new Error("bad");
+    S.cards[k] = c; save(); S.kbusy = "";
+  } catch (e) { S.kbusy = ""; if (S.k && key(S.k.title) === k) S.err = why(e, "Карточка не получилась."); }
+  if (S.k && key(S.k.title) === k) render();
+}
+function follow(title) {
+  const c = S.k && cardOf(S.k.title), l = c && c.links.find((x) => key(x.title) === key(title)); if (!l) return;
+  const known = nodes().get(key(l.title));
+  if (!S.extra.some((e) => key(e.a) === key(S.k.title) && key(e.b) === key(l.title))) { S.extra.push({ a: S.k.title, b: l.title, domain: known ? known.domain : l.domain }); save(); }
+  S.fresh = true; enter(known ? known.title : l.title, known ? known.domain : l.domain);
 }
 $("panel").addEventListener("submit", (e) => { e.preventDefault(); ask($("qi").value); });
 $("panel").addEventListener("click", (e) => {
   const t = e.target.closest("button"); if (!t) return;
   if (t.id === "new") return show(-1);
+  if (t.id === "up") { S.k = null; S.sector = null; S.err = ""; return render(true); }
+  if (t.id === "retry") return enter(S.k.title, S.k.domain);
   if (t.dataset.ready) return add(READY.find((r) => r.q === t.dataset.ready), t.dataset.ready);
   if (t.dataset.open) return show(+t.dataset.open, true);
   if (t.dataset.ask) return ask(t.dataset.ask);
-  if (t.dataset.step) { S.sel = S.sel === +t.dataset.step ? -1 : +t.dataset.step; sky(); panel(); }
+  if (t.dataset.step) { const s = S.routes[S.cur].steps[+t.dataset.step]; return enter(s.title, s.domain); }
+  if (t.dataset.type) { S.sector = S.sector === t.dataset.type ? null : t.dataset.type; return render(); }
+  if (t.dataset.link) return follow(t.dataset.link);
 });
 $("all").addEventListener("click", () => { if (G) G.overview(900); });
-sky(); panel();
-if (window.claude && window.claude.use) window.claude.use("sample").then((s) => { if (s) { S.sample = s; panel(); } });
+render();
+if (window.claude && window.claude.use) window.claude.use("sample").then((s) => { if (s) { S.sample = s; panel(); if (S.k && !cardOf(S.k.title)) enter(S.k.title, S.k.domain); } });
 </script>
