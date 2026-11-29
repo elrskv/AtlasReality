@@ -118,7 +118,7 @@ function doors(i) {
 function card() {
   const n = N[S.cur], d = DOM[n.d], prev = S.trail[S.trail.length - 1];
   const where = n.out ? "найдено ИИ за пределами каркаса" : n.r === 2 ? "центр скопления" : "скопление «" + esc(N[n.h].t) + "»";
-  let h = `<button class="head" type="button" id="head" style="--dc:${dc(n.d)}" aria-expanded="${!S.peek}"><span class="eyebrow"><i>${esc(d.name)}</i> · ${where}</span><h2>${esc(n.t)}</h2>${sigil(n.t)}</button><div class="body" style="--dc:${dc(n.d)}">`;
+  let h = `<button class="head" type="button" id="head" style="--dc:${dc(n.d)}" aria-expanded="${!S.peek}"><span class="eyebrow"><i>${esc(d.name)}</i>${n.d2 ? ` × <i style="color:${dc(n.d2)}">${esc(DOM[n.d2].name)}</i>` : ""} · ${where}</span><h2>${esc(n.t)}</h2>${sigil(n.t)}</button><div class="body" style="--dc:${dc(n.d)}">`;
   if (prev != null) h += `<button class="back" type="button" id="back">← назад к «${esc(N[prev].t)}»</button>`;
   if (n.card) h += `<p class="desc">${esc(n.card.desc)}</p><ol class="claims">` + n.card.claims.map((c) => `<li><span class="kind" data-k="${c.kind}">${KINDS[c.kind] || ""}</span><span>${esc(c.t)}</span></li>`).join("") + `</ol>`;
   else h += (n.teaser ? `<p class="desc">${esc(n.teaser)}</p>` : "") + `<p class="note">Карточку Claude пишет при первом заходе, это 15–20 секунд. В пробе она не написана: здесь проверяется карта, а не текст.</p>`;
@@ -195,8 +195,20 @@ gl_FragColor=vec4(mix(vec3(.016,.02,.027),c,edge),1.);}`,
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx); return g;
   }
   const flat = (c, o, extra) => new THREE.MeshBasicMaterial(Object.assign({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }, extra || {}));
+  const loops = (path) => path.split("Z").filter(Boolean).map((l) => l.slice(1).split("L").map((s) => s.split(" ").map(Number)));
+  // borderlands: where two territories overlap, the ground is lit and edged in both colours
+  (DATA.zones || []).forEach((z) => loops(z.path).forEach((pts) => {
+    const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])))).rotateX(Math.PI / 2), flat(col(dc(z.a)).lerp(col(dc(z.b)), 0.5), 0.2, { blending: THREE.AdditiveBlending }));
+    fill.position.y = -0.5; scene.add(fill);
+    const dash = (c, off) => { const g = [], n = pts.length; for (let i = off; i < n; i += 4) { const a = pts[i], b = pts[(i + 2) % n]; g.push(a[0], 1, a[1], b[0], 1, b[1]); }
+      const bg = new THREE.BufferGeometry(); bg.setAttribute("position", new THREE.Float32BufferAttribute(g, 3)); scene.add(new THREE.LineSegments(bg, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: 0.9, depthWrite: false }))); };
+    dash(col(dc(z.a)), 0); dash(col(dc(z.b)), 2);
+  }));
+  // a star that belongs to two territories wears a ring split between their colours
+  const half = (c, start, x, z, r1, r2, o) => { const m = new THREE.Mesh(new THREE.RingGeometry(r1, r2, 24, 1, start, Math.PI).rotateX(-Math.PI / 2), flat(c, o)); m.position.set(x, 0.8, z); return m; };
+  N.forEach((n, i) => { if (n.d2 && !n.out) { scene.add(half(col(dc(n.d)), 0, n.x, n.y, 7, 10, 0.85)); scene.add(half(col(dc(n.d2)), Math.PI, n.x, n.y, 7, 10, 0.85)); } });
   DATA.domains.forEach((d) => {
-    const pts = d.path.slice(1, -1).split("L").map((s) => s.split(" ").map(Number)), c = col(dc(d.k));
+    const pts = loops(d.path)[0], c = col(dc(d.k));
     const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])))).rotateX(Math.PI / 2), flat(c, 0.1));
     fill.position.y = -1; scene.add(fill);
     scene.add(new THREE.Mesh(ribbon(pts, 22, 0), flat(c, 0.14, { blending: THREE.AdditiveBlending })));
@@ -249,7 +261,8 @@ gl_FragColor=vec4(mix(vec3(.016,.02,.027),c,edge),1.);}`,
     dyn.add(new THREE.Mesh(geo(lit), flat(0xe6fff9, 1)));
     S.open.forEach((i) => {
       const p = P[i]; stems.push(p.x, 0, p.z, p.x, p.y, p.z);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(8.5, 11, 32).rotateX(-Math.PI / 2), flat(col(dc(N[i].d)), 0.95)); ring.position.set(p.x, 0.9, p.z); dyn.add(ring);
+      if (N[i].d2) { dyn.add(half(col(dc(N[i].d)), 0, p.x, p.z, 11.5, 14, 0.95)); dyn.add(half(col(dc(N[i].d2)), Math.PI, p.x, p.z, 11.5, 14, 0.95)); }
+      else { const ring = new THREE.Mesh(new THREE.RingGeometry(8.5, 11, 32).rotateX(-Math.PI / 2), flat(col(dc(N[i].d)), 0.95)); ring.position.set(p.x, 0.9, p.z); dyn.add(ring); }
     });
     dyn.add(new THREE.LineSegments(geo(stems), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false })));
     N.forEach((n, i) => { st[i] = !visible(i) ? -1 : i === S.cur ? 2 : S.open.has(i) ? 1 : 0; });

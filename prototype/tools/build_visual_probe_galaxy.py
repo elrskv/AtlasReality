@@ -72,6 +72,41 @@ for k in ORDER:
                 nodes[i]["y"] -= dy / d * (d - 285) * .5
     domains.append({"k": k, "name": NAMES[k], "x": round(cx), "y": round(cy), "ids": mine})
 
+# 1.5. Borderlands: a knowledge that a bridge ties to a neighbouring territory belongs to both. Such stars move
+#      towards each other until they meet at the border, and remember the second territory (d2).
+CENTER = {d["k"]: (d["x"], d["y"]) for d in domains}
+moved = set()
+for b in sk["bridges"]:
+    a, c = by.get(norm(b["a"])), by.get(norm(b["b"]))
+    if a is None or c is None or a == c or nodes[a]["d"] == nodes[c]["d"]:
+        continue
+    (ax, ay), (bx, by_) = CENTER[nodes[a]["d"]], CENTER[nodes[c]["d"]]
+    if math.hypot(ax - bx, ay - by_) > 720:  # not neighbours: stays a long bridge
+        continue
+    mx, my = (ax + bx) / 2 + rng.uniform(-90, 90), (ay + by_) / 2 + rng.uniform(-90, 90)
+    for i, o in ((a, c), (c, a)):
+        nodes[i].setdefault("d2", nodes[o]["d"])
+        if i in moved or nodes[i]["r"] == 2:
+            continue
+        moved.add(i)
+        cx_, cy_ = CENTER[nodes[i]["d"]]
+        dx, dy = mx - cx_, my - cy_
+        dl = math.hypot(dx, dy)
+        back = 30 + rng.uniform(0, 35)  # stays a little on its own side
+        nodes[i]["x"], nodes[i]["y"] = mx - dx / dl * back, my - dy / dl * back
+for _ in range(60):
+    for i in range(len(nodes)):
+        for j in range(i + 1, len(nodes)):
+            d = dist(i, j)
+            if d < 46:
+                ux, uy = ((nodes[i]["x"] - nodes[j]["x"]) / d, (nodes[i]["y"] - nodes[j]["y"]) / d) if d else (1.0, 0.0)
+                p = (46 - d) / 2
+                wi, wj = (0.3 if i in moved else 1), (0.3 if j in moved else 1)
+                nodes[i]["x"] += ux * p * wi
+                nodes[i]["y"] += uy * p * wi
+                nodes[j]["x"] -= ux * p * wj
+                nodes[j]["y"] -= uy * p * wj
+
 # 2. Lanes: a spanning tree inside each cluster, the closest pair between neighbouring clusters, a few short extras.
 have = set()
 
@@ -109,9 +144,10 @@ for b in sk["bridges"]:
         lane(a, c, "b", b.get("why", ""))
         nb += 1
 
-# 3. Territories: each star claims space around itself; where two territories meet, the stronger claim wins,
-#    so neighbours share one clean border. Contour by marching squares, then smoothed.
-SIG, T, STEP = 56.0, 0.42, 9.0
+# 3. Territories: each star claims space around itself. A territory holds the ground wherever its claim is at least
+#    KEEP of the strongest neighbour's, so two territories overlap where both are strong: that overlap is the
+#    borderland, drawn as a zone of its own. Contour by marching squares, then smoothed.
+SIG, T, STEP, KEEP = 56.0, 0.42, 9.0, 0.22
 TABLE = {1: ["lb"], 2: ["br"], 3: ["lr"], 4: ["tr"], 5: ["tl", "br"], 6: ["tb"], 7: ["tl"], 8: ["tl"], 9: ["tb"], 10: ["tr", "lb"], 11: ["tr"], 12: ["lr"], 13: ["br"], 14: ["lb"]}
 
 
@@ -125,19 +161,22 @@ def field(ids, x, y):
     return f
 
 
-def contour(d):
-    ids = d["ids"]
+def claim(d, x, y):
+    own = field(d["ids"], x, y)
+    if own <= .05:
+        return -1.0
     others = [o["ids"] for o in domains if o is not d and math.hypot(o["x"] - d["x"], o["y"] - d["y"]) < 1000]
+    return min(own - T, own - KEEP * max([field(o, x, y) for o in others] or [0.0]))
+
+
+def contour(ids, fn):
     x0, y0 = min(nodes[i]["x"] for i in ids) - 130, min(nodes[i]["y"] for i in ids) - 130
     nx = int((max(nodes[i]["x"] for i in ids) + 130 - x0) / STEP) + 2
     ny = int((max(nodes[i]["y"] for i in ids) + 130 - y0) / STEP) + 2
     g = [[-1.0] * nx for _ in range(ny)]
     for r in range(ny):
         for c in range(nx):
-            x, y = x0 + c * STEP, y0 + r * STEP
-            own = field(ids, x, y)
-            if own > .05:
-                g[r][c] = min(own - T, own - max([field(o, x, y) for o in others] or [0.0]))
+            g[r][c] = fn(x0 + c * STEP, y0 + r * STEP)
 
     def pt(r1, c1, r2, c2):
         a, b = g[r1][c1], g[r2][c2]
@@ -168,7 +207,7 @@ def contour(d):
             prev, cur = cur, nxt[0]
             used.add(cur)
             loop.append(cur)
-        if len(loop) > 8:
+        if len(loop) > 8 and loop[0] in link[loop[-1]]:
             loops.append(loop)
     path = ""
     for loop in loops:
@@ -184,7 +223,15 @@ def contour(d):
 
 
 for d in domains:
-    d["path"] = contour(d)
+    d["path"] = contour(d["ids"], lambda x, y, d=d: claim(d, x, y))
+zones = []
+for i, da in enumerate(domains):
+    for db in domains[i + 1:]:
+        if math.hypot(da["x"] - db["x"], da["y"] - db["y"]) > 720:
+            continue
+        zp = contour(da["ids"] + db["ids"], lambda x, y: min(claim(da, x, y), claim(db, x, y)))
+        if zp:
+            zones.append({"a": da["k"], "b": db["k"], "path": zp})
 
 
 # 4. Written cards and the doors that lead beyond the skeleton.
@@ -226,10 +273,10 @@ for n in nodes:
     n["x"], n["y"] = round(n["x"], 1), round(n["y"], 1)
 for d in domains:
     del d["ids"]
-data = {"domains": domains, "nodes": nodes, "edges": edges, "extent": 1010, "start": start, "opened": [start] + ([qed] if qed is not None else [])}
+data = {"domains": domains, "zones": zones, "nodes": nodes, "edges": edges, "extent": 1010, "start": start, "opened": [start] + ([qed] if qed is not None else [])}
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<" + chr(92) + "/")
 for name in sys.argv[2:] or ["visual-probe-galaxy"]:  # one layout feeds every page built on it
     html = open(os.path.join(here, name + ".src.html"), encoding="utf-8").read()
     assert "/*DATA*/null" in html
     open(os.path.join(here, name + ".html"), "w", encoding="utf-8").write(html.replace("/*DATA*/null", blob))
-print(len(nodes), "узлов;", len(edges), "линий; мостов", nb, "; контуров:", [d["path"].count("M") for d in domains], ";", len(blob), "байт")
+print(len(nodes), "узлов;", len(edges), "линий; мостов", nb, "; контуров:", [d["path"].count("M") for d in domains], "; пограничных звёзд", sum("d2" in n for n in nodes), "; зон пересечения", len(zones), ";", len(blob), "байт")
