@@ -1,0 +1,172 @@
+<title>Atlas: вход с вопроса</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Layout: an empty sky on top (left on wide screens), one panel below it: the question, then the route. Single dark look by design. */
+:root {
+  color-scheme: dark;
+  --bg: #040507; --panel: #07171a; --edge: rgba(95, 224, 200, .3); --fg: #e8f2ee; --muted: #8fb0a8; --accent: #5fe0c8;
+  --font-display: "Jura", "Segoe UI", system-ui, sans-serif; --font-body: "Onest", "Segoe UI", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.5 var(--font-body); overflow: hidden; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 430px; }
+#sky { width: 100%; height: 100%; min-height: 0; display: block; background: radial-gradient(circle at 50% 50%, #0a1418, #040507 75%); }
+#sky .area { font: 600 19px/1 var(--font-display); letter-spacing: .3em; text-anchor: middle; opacity: .32; }
+#sky .ln { fill: none; stroke: #dffaf3; stroke-width: 2.2; stroke-linecap: round; }
+#sky .old .ln { stroke-width: 1.4; opacity: .28; }
+#sky .old .st { opacity: .45; }
+#sky .st { cursor: pointer; }
+#sky .st text { font: 600 21px/1 var(--font-display); fill: #fff; text-anchor: middle; paint-order: stroke; stroke: #040507; stroke-width: 5px; }
+#sky .st.sel .ring { opacity: 1; }
+#sky .ring { fill: none; stroke: var(--accent); stroke-width: 2.5; opacity: 0; }
+#sky .now .ln { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw .7s ease forwards; }
+#sky .now .st { opacity: 0; animation: pop .5s ease forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes pop { from { opacity: 0; } to { opacity: 1; } }
+.panel { min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--edge); padding: 22px max(18px, env(safe-area-inset-right, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)) 18px; display: grid; gap: 14px; align-content: start; }
+h1 { margin: 0; font: 600 26px/1.15 var(--font-display); text-wrap: balance; }
+h2 { margin: 8px 0 0; font: 600 12px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+input { min-width: 0; height: 48px; padding: 0 14px; background: #030b0d; border: 1px solid var(--edge); border-radius: 3px; font-size: 16px; }
+.go { height: 48px; padding: 0 18px; background: var(--accent); color: #03201b; border: 0; border-radius: 3px; font: 700 14px/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.go:disabled { opacity: .5; cursor: default; }
+.q { text-align: left; padding: 13px 14px; background: rgba(95, 224, 200, .06); border: 1px solid var(--edge); border-radius: 3px; font: 600 16px/1.3 var(--font-display); cursor: pointer; }
+.q:hover { border-color: var(--accent); }
+.q small { display: block; margin-top: 3px; font: 400 13px/1.3 var(--font-body); color: var(--muted); }
+.answer { font-size: 17px; color: #d3e2dc; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; counter-reset: s; }
+.step { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; width: 100%; text-align: left; padding: 10px 12px; background: transparent; border: 1px solid var(--edge); border-left: 3px solid var(--dc); border-radius: 3px; cursor: pointer; counter-increment: s; }
+.step::before { content: counter(s); grid-row: 1 / 3; font: 700 17px/1.3 var(--font-display); color: var(--dc); }
+.step b { font: 600 16px/1.3 var(--font-display); }
+.step b small { margin-left: 8px; font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--dc); }
+.step span { grid-column: 2; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.step.sel { background: rgba(95, 224, 200, .1); border-color: var(--accent); border-left-color: var(--dc); }
+.link { justify-self: start; background: transparent; border: 0; padding: 4px 0; color: var(--accent); font: 600 14px/1.2 var(--font-display); cursor: pointer; }
+.err { color: #ffb38a; font-size: 14px; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42%) minmax(0, 1fr); }
+  .panel { border-left: 0; border-top: 1px solid var(--edge); padding-top: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size: 22px; }
+}
+@media (prefers-reduced-motion: reduce) { #sky .now .ln, #sky .now .st { animation: none; stroke-dashoffset: 0; opacity: 1; } }
+</style>
+
+<div class="app">
+  <svg id="sky" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Небо: ваши вопросы как созвездия"></svg>
+  <div class="panel" id="panel"></div>
+</div>
+
+<script>
+const READY = /*ROUTES*/null;
+const PROMPT = /*PROMPT*/"";
+const PAL = { physics: "#4f8fe8", chem: "#e8845c", life: "#5fc878", cosmos: "#a070e0", earth: "#d8b84a", math: "#e86a9a", tech: "#dfe6ee", society: "#c8703a", mind: "#58c8d8" };
+const NAMES = { physics: "Физика", chem: "Химия", life: "Жизнь", cosmos: "Космос", earth: "Земля", math: "Математика", tech: "Техника", society: "Общество", mind: "Мышление" };
+const RING = ["math", "cosmos", "earth", "life", "mind", "society", "tech", "chem"];
+const CEN = { physics: [500, 500] };
+RING.forEach((k, i) => { const a = (i / 8) * 6.2832 - 1.5708; CEN[k] = [500 + Math.cos(a) * 345, 500 + Math.sin(a) * 345]; });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; }
+
+// S.routes: every question asked so far, oldest first. The sky shows nothing else.
+const S = { routes: [], cur: -1, sel: -1, busy: false, err: "", fresh: false, sample: null };
+try { const saved = JSON.parse(localStorage.getItem("atlas-routes") || "[]"); if (Array.isArray(saved)) S.routes = saved.filter(valid); } catch (e) {}
+function save() { try { localStorage.setItem("atlas-routes", JSON.stringify(S.routes)); } catch (e) {} }
+function valid(r) { return r && typeof r.q === "string" && Array.isArray(r.steps) && r.steps.length > 1 && r.steps.every((s) => s && typeof s.title === "string"); }
+function clean(r, q) {
+  return { q, answer: String(r.answer || ""), next: (Array.isArray(r.next) ? r.next : []).slice(0, 3).map(String),
+    steps: r.steps.slice(0, 7).map((s) => ({ title: String(s.title), domain: PAL[s.domain] ? s.domain : "physics", why: String(s.why || "") })) };
+}
+
+// A star stands near the centre of its area; the same knowledge always gets the same place, so routes that share it meet there.
+function place() {
+  const pos = new Map();
+  S.routes.forEach((r) => r.steps.forEach((s) => {
+    const key = s.title.toLowerCase();
+    if (pos.has(key)) return;
+    const h = hashStr(key), c = CEN[s.domain]; let a = (h % 628) / 100, d = 28 + ((h >>> 10) % 78), x, y;
+    for (let k = 0; k < 40; k++) { x = c[0] + Math.cos(a) * d; y = c[1] + Math.sin(a) * d; if (![...pos.values()].some((p) => Math.hypot(p[0] - x, p[1] - y) < 62)) break; a += 0.9; d = 28 + ((d + 23) % 90); }
+    pos.set(key, [x, y]);
+  }));
+  return pos;
+}
+function sky() {
+  const pos = place(), bg = [];
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 150; i++) bg.push(`<circle cx="${(rnd() * 1000).toFixed(0)}" cy="${(rnd() * 1000).toFixed(0)}" r="${(0.6 + rnd() * 1.2).toFixed(1)}" fill="#9fb4c8" opacity="${(0.15 + rnd() * 0.35).toFixed(2)}"/>`);
+  let h = `<defs><filter id="blur" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="46"/></filter></defs>` + bg.join("");
+  Object.keys(CEN).forEach((k) => { const c = CEN[k]; h += `<circle cx="${c[0]}" cy="${c[1]}" r="120" fill="${PAL[k]}" opacity=".13" filter="url(#blur)"/><text class="area" x="${c[0]}" y="${c[1] + 150}" fill="${PAL[k]}">${NAMES[k].toUpperCase()}</text>`; });
+  S.routes.forEach((route, ri) => {
+    const now = ri === S.cur, anim = now && S.fresh, pts = route.steps.map((s) => pos.get(s.title.toLowerCase()));
+    h += `<g class="${now ? (anim ? "now" : "") : "old"}">`;
+    for (let i = 0; i < pts.length - 1; i++) h += `<path class="ln" pathLength="1" d="M${pts[i][0].toFixed(0)} ${pts[i][1].toFixed(0)}L${pts[i + 1][0].toFixed(0)} ${pts[i + 1][1].toFixed(0)}" style="animation-delay:${(0.3 + i * 0.45).toFixed(2)}s"/>`;
+    route.steps.forEach((s, i) => {
+      const p = pts[i], last = i === pts.length - 1;
+      h += `<g class="st${now && S.sel === i ? " sel" : ""}" data-r="${ri}" data-i="${i}" style="animation-delay:${(i * 0.45).toFixed(2)}s" transform="translate(${p[0].toFixed(0)} ${p[1].toFixed(0)})"><circle r="26" fill="transparent"/><circle r="${last ? 15 : 10}" fill="${PAL[s.domain]}" opacity=".35"/><circle r="${last ? 6.5 : 4.5}" fill="#fff"/><circle class="ring" r="20"/>${now ? `<text y="42">${esc(s.title)}</text>` : ""}</g>`;
+    });
+    h += `</g>`;
+  });
+  $("sky").innerHTML = h; S.fresh = false;
+}
+function panel() {
+  let h = "";
+  if (S.cur < 0) {
+    h += `<h1>Что вам интересно?</h1>`;
+    if (S.sample) h += `<form id="ask"><input id="qi" type="text" maxlength="160" placeholder="Задайте вопрос" aria-label="Ваш вопрос" autocomplete="off"${S.busy ? " disabled" : ""}><button class="go" type="submit"${S.busy ? " disabled" : ""}>${S.busy ? "…" : "Спросить"}</button></form>`;
+    if (S.busy) h += `<p class="muted">Строю маршрут к ответу. Это 10–20 секунд.</p>`;
+    if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
+    const asked = new Set(S.routes.map((r) => r.q)), ready = READY.filter((r) => !asked.has(r.q));
+    if (ready.length) h += `<h2>Или начните с готового</h2>` + ready.map((r) => `<button class="q" type="button" data-ready="${esc(r.q)}">${esc(r.q)}</button>`).join("");
+    if (S.routes.length) h += `<h2>Ваши вопросы</h2>` + S.routes.map((r, i) => `<button class="q" type="button" data-open="${i}">${esc(r.q)}<small>${r.steps.length} знаний</small></button>`).reverse().join("");
+    if (!S.sample) h += `<p class="muted">Свой вопрос можно задать, когда страница открыта в Claude: маршрут строит он.</p>`;
+  } else {
+    const r = S.routes[S.cur];
+    h += `<button class="link" type="button" id="new">← новый вопрос</button><h1>${esc(r.q)}</h1><p class="answer">${esc(r.answer)}</p><h2>Маршрут к ответу</h2><ol class="steps">` +
+      r.steps.map((s, i) => `<li><button class="step${S.sel === i ? " sel" : ""}" type="button" data-step="${i}" style="--dc:${PAL[s.domain]}"><b>${esc(s.title)}<small>${NAMES[s.domain]}</small></b><span>${esc(s.why)}</span></button></li>`).join("") + `</ol>`;
+    if (r.next.length) h += `<h2>Куда дальше</h2>` + r.next.map((q) => `<button class="q" type="button" data-ask="${esc(q)}"${S.busy || !S.sample ? " disabled" : ""}>${esc(q)}</button>`).join("");
+    if (S.busy) h += `<p class="muted">Строю маршрут к ответу. Это 10–20 секунд.</p>`;
+    if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
+    h += `<p class="muted">В пробе у знаний нет карточек: проверяется вход с вопроса и вид маршрута.</p>`;
+  }
+  $("panel").innerHTML = h;
+}
+function show(i, fresh) { S.cur = i; S.sel = -1; S.fresh = !!fresh; S.err = ""; sky(); panel(); $("panel").scrollTop = 0; }
+function add(route, q) { const r = clean(route, q); S.routes = S.routes.filter((x) => x.q !== q); S.routes.push(r); save(); show(S.routes.length - 1, true); }
+async function ask(q) {
+  q = q.trim(); if (!q || S.busy || !S.sample) return;
+  const had = S.routes.findIndex((r) => r.q === q); if (had >= 0) return show(had, true);
+  S.busy = true; S.err = ""; panel();
+  try {
+    const r = await S.sample.json(PROMPT + " Вопрос: " + q, { cache: false });
+    S.busy = false;
+    if (!valid(Object.assign({ q }, r))) throw new Error("bad");
+    add(r, q);
+  } catch (e) {
+    S.busy = false; S.err = e && e.code === "not_granted" ? "Без разрешения спрашивать Claude маршрут не построить." : e && e.code === "rate_limited" ? "Слишком много вопросов подряд. Попробуйте через минуту." : "Маршрут не получился. Попробуйте ещё раз или спросите иначе."; panel();
+  }
+}
+$("panel").addEventListener("submit", (e) => { e.preventDefault(); ask($("qi").value); });
+$("panel").addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "new") return show(-1);
+  if (t.dataset.ready) return add(READY.find((r) => r.q === t.dataset.ready), t.dataset.ready);
+  if (t.dataset.open) return show(+t.dataset.open, true);
+  if (t.dataset.ask) return ask(t.dataset.ask);
+  if (t.dataset.step) { S.sel = S.sel === +t.dataset.step ? -1 : +t.dataset.step; sky(); panel(); }
+});
+$("sky").addEventListener("click", (e) => {
+  const g = e.target.closest(".st"); if (!g) return;
+  if (+g.dataset.r !== S.cur) return show(+g.dataset.r, true);
+  S.sel = +g.dataset.i; sky(); panel();
+  const el = document.querySelector(".step.sel"); if (el) el.scrollIntoView({ block: "nearest" });
+});
+sky(); panel();
+if (window.claude && window.claude.use) window.claude.use("sample").then((s) => { if (s) { S.sample = s; panel(); } });
+</script>
