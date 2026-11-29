@@ -1,0 +1,373 @@
+<title>Atlas: галактика</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Layout: the map is the whole screen; the card floats over it (right panel on wide screens, bottom sheet on a phone).
+   One deliberate look: deep space. A shader paints nebulae under each territory, SVG draws constellations on top. */
+:root {
+  color-scheme: dark;
+  --bg: #050608; --haze: #15171b; --panel: rgba(6, 20, 22, .88); --panel-edge: rgba(95, 224, 200, .34); --fg: #e8f2ee; --muted: #8fb0a8; --accent: #5fe0c8;
+  --dim: #8b93a0; --line: rgba(95, 205, 195, .26); --line-2: rgba(95, 205, 195, .42); --lit: #dcfff7;
+  --font-display: "Jura", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Onest", "Segoe UI", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.55 var(--font-body); overflow: hidden; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { position: relative; height: 100%; background: radial-gradient(90% 70% at 50% 45%, var(--haze) 0%, var(--bg) 75%); }
+#gl, #svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+#svg { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#svg.drag { cursor: grabbing; }
+#cam { transform-origin: 0 0; }
+
+.border { opacity: .5; }
+.dname { font: 700 58px/1 var(--font-display); letter-spacing: .3em; text-transform: uppercase; text-anchor: middle; opacity: .62; pointer-events: none; paint-order: stroke; stroke: rgba(4, 6, 14, .55); stroke-width: 10px; }
+[data-z="2"] .dname { opacity: .12; }
+.ring { fill: none; stroke: var(--line); stroke-width: 1; }
+.ring.lit { stroke: var(--line-2); stroke-width: 1.3; }
+.e { stroke: var(--line); stroke-width: .9; fill: none; }
+.e.h { stroke: var(--line-2); stroke-width: 1.4; }
+.e.b { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 2 8; }
+.e.o { stroke: var(--line-2); stroke-dasharray: 2 4; }
+.e.lit { stroke: var(--lit); stroke-width: 2; stroke-dasharray: none; filter: drop-shadow(0 0 4px #8fd0ff) drop-shadow(0 0 10px #4f9dff); }
+.e.fresh { stroke-dasharray: 1; animation: draw 1s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.n { color: var(--dc); }
+.n .halo, .n .flare, .n .burst { display: none; mix-blend-mode: screen; }
+.n .dot { fill: var(--dim); }
+.n .rim { fill: rgba(4, 6, 14, .7); stroke: #93a2d4; stroke-width: 1.3; }
+.n .ticks { fill: none; stroke: currentColor; stroke-width: 1.2; opacity: .55; }
+.n .gem { opacity: .32; }
+.n.r2 .rim { stroke: currentColor; stroke-width: 1.8; }
+.n.out .dot { fill: rgba(4, 6, 14, .7); stroke: currentColor; stroke-width: 1.4; }
+.n.open .halo, .n.open .flare { display: inline; }
+.n.open .dot { fill: #fff; }
+.n.open .rim { stroke: #fff; }
+.n.open .gem, .n.open .ticks { opacity: 1; }
+.n.open .flare { fill: #fff; opacity: .85; }
+.n .curs { display: none; fill: none; stroke: #fff; stroke-width: 1.3; stroke-dasharray: 3 5; }
+.n.cur .curs { display: inline; animation: spin 14s linear infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.n.arrive .burst { display: inline; fill: none; stroke: currentColor; stroke-width: 2; animation: burst 1.2s ease-out forwards; transform-box: fill-box; transform-origin: center; }
+@keyframes burst { from { transform: scale(.3); opacity: 1; } to { transform: scale(6); opacity: 0; } }
+.n.arrive .flare { animation: flash 1.2s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes flash { from { transform: scale(2.6); opacity: 1; } to { transform: scale(1); opacity: .85; } }
+.hide { display: none; }
+.lbl { font: 400 11px/1 var(--font-display); fill: #a9b8e4; text-anchor: middle; paint-order: stroke; stroke: rgba(4, 6, 14, .85); stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
+.lbl.r2 { font: 700 14px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; fill: #dbe4ff; }
+.lbl.on { fill: #fff; }
+[data-z="0"] .lbl { display: none; }
+[data-z="1"] .lbl.r0:not(.on), [data-z="1"] .lbl.r1:not(.on), [data-z="2"] .lbl.r0:not(.on), [data-z="2"] .lbl.r1:not(.on) { display: none; }
+[data-z="3"] .dname { opacity: .08; }
+
+.hud { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 12px; display: grid; gap: 4px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 10px; pointer-events: none; max-width: calc(100% - 250px); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.hud b { font: 700 14px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; }
+.hud span { font: 400 13px/1.3 var(--font-body); color: var(--muted); }
+.ctl { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 12px; display: flex; gap: 6px; }
+.ctl button { min-width: 42px; height: 42px; padding: 0 12px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 10px; font: 700 15px/1 var(--font-display); cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.sheet { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: 66px; bottom: 16px; width: 410px; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 16px; backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(255, 255, 255, .08); }
+.sheet.peek { bottom: auto; }
+.sheet.peek .body { display: none; }
+.head { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 6px 12px; align-items: center; text-align: left; padding: 18px 18px 16px; border: 0; cursor: pointer; overflow: hidden;
+  background: radial-gradient(120% 160% at 100% 0%, color-mix(in srgb, var(--dc) 38%, transparent) 0%, transparent 62%), linear-gradient(180deg, rgba(255, 255, 255, .05), transparent); }
+.eyebrow { grid-column: 1; font: 600 11.5px/1.3 var(--font-display); letter-spacing: .13em; text-transform: uppercase; color: var(--muted); }
+.eyebrow i { font-style: normal; color: var(--dc); }
+.head h2 { grid-column: 1; margin: 0; font: 600 27px/1.1 var(--font-display); text-wrap: balance; text-shadow: 0 0 26px color-mix(in srgb, var(--dc) 75%, transparent); }
+.sigil { grid-column: 2; grid-row: 1 / 3; width: 76px; height: 76px; color: var(--dc); filter: drop-shadow(0 0 8px var(--dc)); }
+.sigil g { animation: spin 90s linear infinite; transform-origin: center; }
+.sigil path, .sigil circle { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.sigil .core { fill: #fff; stroke: none; }
+.body { overflow-y: auto; padding: 14px 18px 24px; display: grid; gap: 14px; align-content: start; }
+.desc { margin: 0; color: #c3cdee; font-size: 16.5px; }
+.claims { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+.claims li { display: grid; gap: 5px; padding-left: 12px; border-left: 1px solid color-mix(in srgb, var(--dc) 45%, transparent); }
+.kind { justify-self: start; font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.kind[data-k="hypothesis"], .kind[data-k="interpretation"] { color: #ffd27a; }
+.body h3 { margin: 6px 0 0; font: 600 12px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.doors { display: grid; gap: 7px; }
+.door { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; align-items: baseline; text-align: left; border: 1px solid var(--panel-edge); border-radius: 10px; padding: 10px 12px; cursor: pointer;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 14%, transparent), rgba(140, 180, 255, .03) 55%); }
+.door:hover { border-color: var(--dc); }
+.door .pt { grid-row: 1 / 3; align-self: center; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--dc); }
+.door.seen .pt { background: #fff; border-color: #fff; box-shadow: 0 0 10px 3px var(--dc); }
+.door .t { font: 600 16px/1.25 var(--font-display); }
+.door .t small { font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-left: 7px; white-space: nowrap; }
+.door .s { grid-column: 2; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.note { margin: 0; padding: 11px 13px; border: 1px dashed var(--panel-edge); border-radius: 10px; color: var(--muted); font-size: 14px; }
+.back { justify-self: start; background: transparent; border: 0; padding: 2px 0; color: var(--accent); font: 600 13px/1.2 var(--font-display); cursor: pointer; }
+/* galaxy look: flat territories with a bright border, pale stars on teal lanes, squared teal panels */
+.terr-f { opacity: .11; }
+.terr-g { fill: none; stroke-width: 18; opacity: .15; stroke-linejoin: round; }
+.terr-b { fill: none; stroke-width: 4.5; opacity: .92; stroke-linejoin: round; }
+.dname { font-weight: 400; font-size: 50px; letter-spacing: .22em; fill: #fff; opacity: .5; stroke: none; }
+.e { stroke-width: 1; }
+.e.h { stroke-width: 1.2; }
+.e.b { stroke: rgba(95, 205, 195, .16); stroke-dasharray: 1 9; }
+.e.f { stroke: var(--line-2); }
+.e.lit { filter: drop-shadow(0 0 4px #5fe0c8) drop-shadow(0 0 9px #2fa898); }
+.n .dot { fill: var(--sc); opacity: .6; }
+.n.r2 .dot, .n.r1 .dot { opacity: .85; }
+.n.r2 .halo { display: inline; opacity: .4; }
+.n.open .halo { opacity: 1; }
+.n.open .dot { fill: #fff; opacity: 1; }
+.n.out .dot { fill: #050608; stroke: var(--sc); opacity: 1; }
+.n.open .flare { fill: var(--sc); }
+.n .flag { display: none; fill: var(--dc); stroke: #041012; stroke-width: 1; }
+.n.open .flag { display: inline; }
+.n .curs { stroke: var(--accent); }
+.lbl { fill: #a9b8b4; font-size: calc(11px * var(--ls, 1)); }
+.lbl.r2 { font-size: calc(13px * var(--ls, 1)); letter-spacing: .04em; text-transform: none; fill: #e6efec; }
+.hud, .ctl button, .door, .note { border-radius: 3px; }
+.sheet { border-radius: 4px; box-shadow: 0 20px 60px rgba(0, 0, 0, .6), inset 0 0 0 1px rgba(95, 224, 200, .08); }
+.head { background: linear-gradient(180deg, rgba(95, 224, 200, .18), rgba(95, 224, 200, .03)), radial-gradient(120% 160% at 100% 0%, color-mix(in srgb, var(--dc) 30%, transparent) 0%, transparent 62%); border-bottom: 1px solid var(--panel-edge); }
+.head h2 { text-shadow: none; }
+.door { background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 16%, transparent), rgba(95, 224, 200, .03) 60%); }
+@media (max-width: 760px) {
+  .sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 60%; border-radius: 6px 6px 0 0; border-width: 1px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sheet.peek { height: auto; bottom: 0; }
+  .head { grid-template-columns: minmax(0, 1fr) 58px; padding: 14px 16px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .sigil { width: 58px; height: 58px; }
+  .body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .head h2 { font-size: 22px; }
+  .hud { max-width: calc(100% - 215px); padding: 8px 10px; }
+  .hud b { font-size: 11.5px; letter-spacing: .1em; }
+  .hud span { display: none; }
+  .ctl { gap: 4px; }
+  .ctl button { min-width: 40px; padding: 0 9px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .e.fresh, .n.cur .curs, .n.arrive .burst, .n.arrive .flare, .sigil g { animation: none; } }
+</style>
+
+<div class="app">
+  <canvas id="gl"></canvas>
+  <svg id="svg" role="img" aria-label="Карта знаний: девять территорий, звёзды-знания на линиях переходов">
+    <defs id="defs"></defs>
+    <g id="cam"><g id="L-blobs"></g><g id="L-rings"></g><g id="L-edges"></g><g id="L-nodes"></g><g id="L-labels"></g></g>
+  </svg>
+  <div class="hud"><b>Atlas · галактика</b><span id="count"></span></div>
+  <div class="ctl"><button type="button" id="zin" aria-label="Приблизить">+</button><button type="button" id="zout" aria-label="Отдалить">−</button><button type="button" id="zall">Вся карта</button></div>
+  <aside class="sheet" id="sheet"></aside>
+</div>
+
+<script>
+const DATA = /*DATA*/null;
+const PAL = { physics: "#4f8fe8", chem: "#e8845c", life: "#5fc878", cosmos: "#a070e0", earth: "#d8b84a", math: "#e86a9a", tech: "#dfe6ee", society: "#c8703a", mind: "#58c8d8" };
+const STARC = ["#fff1c2", "#ffffff", "#ffc6a0", "#cfe2ff"];
+const TYPES = { deeper: "к основаниям", sideways: "в сторону", history: "к истории", application: "к применению", surprise: "неожиданная связь" };
+const KINDS = { fact: "установлено", theory: "теория", hypothesis: "гипотеза", interpretation: "интерпретация" };
+const N = DATA.nodes, DOM = Object.fromEntries(DATA.domains.map((d) => [d.k, d]));
+const S = { cur: DATA.start, open: new Set(DATA.opened), trail: [], peek: false, cam: { tx: 0, ty: 0, k: 1 }, tween: null };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dc = (d) => PAL[d] || PAL.physics;
+const adj = N.map(() => []);
+DATA.edges.forEach((e, i) => { adj[e[0]].push({ to: e[1], kind: e[2], i }); adj[e[1]].push({ to: e[0], kind: e[2], i }); });
+const RAD = [2.6, 3.6, 5.2];
+
+function star(r1, r2, n, rot) { let p = ""; for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * 6.283 - 1.5708 + (rot || 0), r = i % 2 ? r2 : r1; p += (i ? "L" : "M") + (Math.cos(a) * r).toFixed(1) + " " + (Math.sin(a) * r).toFixed(1); } return p + "Z"; }
+function rnd(seed) { let s = seed % 2147483647 || 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0) || 1; }
+
+// Every knowledge gets its own emblem, drawn from its title.
+function sigil(t) {
+  const r = rnd(hashStr(t)), n = 5 + Math.floor(r() * 5), a = 12 + r() * 12, b = 6 + r() * 8;
+  let dots = ""; for (let i = 0; i < n; i++) { const q = (i / n) * 6.283; dots += `<circle cx="${(50 + Math.cos(q) * 36).toFixed(1)}" cy="${(50 + Math.sin(q) * 36).toFixed(1)}" r="1.6"/>`; }
+  return `<svg class="sigil" viewBox="0 0 100 100" aria-hidden="true"><g><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="36" stroke-dasharray="1 4"/><g transform="translate(50 50)"><path d="${star(32, a, n)}"/><path d="${star(22, b, n, 3.1416 / n)}"/></g>${dots}</g><circle class="core" cx="50" cy="50" r="2.6"/></svg>`;
+}
+
+function build() {
+  const d = STARC.map((c, i) => `<radialGradient id="g-${i}"><stop offset="0" stop-color="${c}" stop-opacity=".95"/><stop offset=".25" stop-color="${c}" stop-opacity=".3"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient>`).join("");
+  let h = "";
+  DATA.domains.forEach((m) => { const c = dc(m.k); h += `<path class="terr-f" fill="${c}" fill-rule="evenodd" d="${m.path}"/><path class="terr-g" stroke="${c}" d="${m.path}"/><path class="terr-b" stroke="${c}" d="${m.path}"/>`; });
+  DATA.domains.forEach((m) => { h += `<text class="dname" x="${m.x}" y="${m.y + 18}">${esc(m.name)}</text>`; });
+  $("defs").innerHTML = d; $("L-blobs").innerHTML = h;
+  $("L-edges").innerHTML = DATA.edges.map((e, i) => `<path class="e ${e[2]}" id="e${i}" pathLength="1" d="M${N[e[0]].x} ${N[e[0]].y}L${N[e[1]].x} ${N[e[1]].y}"/>`).join("");
+  let nn = "", ll = "";
+  N.forEach((n, i) => {
+    const R = n.out ? 3.6 : RAD[n.r], si = hashStr(n.t) % 4;
+    const dot = n.out ? `<path class="dot" d="${star(R * 1.3, R * 1.3, 2)}"/>` : `<circle class="dot" r="${R}"/>`;
+    nn += `<g class="n r${n.r}${n.out ? " out" : ""}" id="n${i}" style="--dc:${dc(n.d)};--sc:${STARC[si]}" transform="translate(${n.x} ${n.y})"><circle class="halo" r="${R * 5.5}" fill="url(#g-${si})"/><path class="flare" d="${star(R * (n.r === 2 ? 5 : 3.6), R * 0.2, 4)}"/>${dot}<path class="flag" d="M0 ${R + 5}l3.4 3.4l-3.4 3.4l-3.4-3.4Z"/><circle class="curs" r="${R + 9}"/><circle class="burst" r="${R + 4}"/></g>`;
+    ll += `<text class="lbl r${n.r}" id="l${i}" x="${n.x}" y="${n.y + R + (n.r === 2 ? 27 : 23)}">${esc(n.t)}</text>`;
+  });
+  $("L-nodes").innerHTML = nn; $("L-labels").innerHTML = ll;
+}
+
+function visible(i) { return !N[i].out || S.open.has(N[i].p) || S.open.has(i); }
+function paint(fresh) {
+  const near = new Set(doors(S.cur).map((d) => d.to)); near.add(S.cur);
+  N.forEach((n, i) => {
+    const g = $("n" + i), l = $("l" + i), show = visible(i);
+    g.classList.toggle("hide", !show); l.classList.toggle("hide", !show);
+    g.classList.toggle("open", S.open.has(i)); g.classList.toggle("cur", i === S.cur);
+    g.classList.toggle("arrive", !!fresh && i === S.cur);
+    l.classList.toggle("on", S.open.has(i) || near.has(i));
+  });
+  DATA.edges.forEach((e, i) => {
+    const el = $("e" + i); if (!el) return;
+    const lit = S.open.has(e[0]) && S.open.has(e[1]);
+    el.classList.toggle("lit", lit); el.classList.toggle("hide", !(visible(e[0]) && visible(e[1])) || (e[2] === "f" && !lit));
+    el.classList.toggle("fresh", !!fresh && lit && ((e[0] === fresh[0] && e[1] === fresh[1]) || (e[1] === fresh[0] && e[0] === fresh[1])));
+  });
+  $("count").textContent = `Открыто ${S.open.size} из ${N.filter((n) => !n.out).length} в каркасе. Тусклые точки — ещё не открытые знания.`;
+}
+
+// Doors of a node: the card's own forks first, then its neighbours on the skeleton.
+function doors(i) {
+  const n = N[i], out = [], seen = new Set([i]);
+  (n.card ? n.card.forks : []).forEach((f) => { if (!seen.has(f.to)) { seen.add(f.to); out.push({ to: f.to, tag: TYPES[f.type] || "", s: f.teaser }); } });
+  adj[i].slice().sort((a, b) => "hbsro".indexOf(a.kind) - "hbsro".indexOf(b.kind)).forEach((a) => {
+    if (seen.has(a.to) || a.kind === "o" || a.kind === "f") return; seen.add(a.to);
+    const m = N[a.to];
+    out.push({ to: a.to, tag: a.kind === "b" ? "мост в другую область" : m.r === 2 ? "центр скопления" : "соседняя звезда", s: a.kind === "b" ? DATA.edges[a.i][3] || "" : "" });
+  });
+  return out.slice(0, n.card ? 9 : 8);
+}
+
+function card() {
+  const n = N[S.cur], d = DOM[n.d], prev = S.trail[S.trail.length - 1];
+  const where = n.out ? "найдено ИИ за пределами каркаса" : n.r === 2 ? "центр скопления" : "скопление «" + esc(N[n.h].t) + "»";
+  let h = `<button class="head" type="button" id="head" style="--dc:${dc(n.d)}" aria-expanded="${!S.peek}"><span class="eyebrow"><i>${esc(d.name)}</i> · ${where}</span><h2>${esc(n.t)}</h2>${sigil(n.t)}</button><div class="body" style="--dc:${dc(n.d)}">`;
+  if (prev != null) h += `<button class="back" type="button" id="back">← назад к «${esc(N[prev].t)}»</button>`;
+  if (n.card) h += `<p class="desc">${esc(n.card.desc)}</p><ol class="claims">` + n.card.claims.map((c) => `<li><span class="kind" data-k="${c.kind}">${KINDS[c.kind] || ""}</span><span>${esc(c.t)}</span></li>`).join("") + `</ol>`;
+  else h += (n.teaser ? `<p class="desc">${esc(n.teaser)}</p>` : "") + `<p class="note">Карточку Claude пишет при первом заходе, это 15–20 секунд. В пробе она не написана: здесь проверяется карта, а не текст.</p>`;
+  h += `<h3>Куда дальше</h3><div class="doors">` + doors(S.cur).map((x) => { const m = N[x.to]; return `<button class="door${S.open.has(x.to) ? " seen" : ""}" type="button" data-to="${x.to}" style="--dc:${dc(m.d)}"><span class="pt"></span><span class="t">${esc(m.t)}<small>${x.tag}</small></span>${x.s ? `<span class="s">${esc(x.s)}</span>` : ""}</button>`; }).join("") + `</div></div>`;
+  const sh = $("sheet"); sh.innerHTML = h; sh.classList.toggle("peek", S.peek);
+}
+
+// ---------- camera (one source of truth for the SVG and the shader) ----------
+function size() { const b = $("svg").getBoundingClientRect(); return { w: Math.max(b.width, 1), h: Math.max(b.height, 1) }; }
+function free() { // the part of the screen the card does not cover
+  const { w, h } = size(), sb = $("sheet").getBoundingClientRect(), wide = w > 760, top = 62;
+  return wide ? { x: (w - (S.peek ? 0 : sb.width + 16)) / 2, y: top + (h - top) / 2, w: w - (S.peek ? 0 : sb.width + 16), h: h - top } : { x: w / 2, y: top + (h - sb.height - top) / 2, w, h: h - sb.height - top };
+}
+function apply() {
+  const c = S.cam;
+  $("cam").style.transform = `translate(${c.tx}px, ${c.ty}px) scale(${c.k})`;
+  $("svg").style.setProperty("--ls", Math.min(2.2, Math.max(0.8, 1 / c.k)).toFixed(3));
+  $("svg").dataset.z = c.k < 0.48 ? 0 : c.k < 1.05 ? 1 : c.k < 2.3 ? 2 : 3;
+}
+function tweenTo(t, ms) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !ms) { S.tween = null; S.cam = t; return apply(); }
+  S.tween = { a: { ...S.cam }, b: t, t0: performance.now(), ms };
+}
+function stepTween(now) {
+  const w = S.tween; if (!w) return;
+  let u = Math.min(1, (now - w.t0) / w.ms); u = 1 - Math.pow(1 - u, 3);
+  const lk = Math.exp(Math.log(w.a.k) + (Math.log(w.b.k) - Math.log(w.a.k)) * u);
+  S.cam = { k: lk, tx: w.a.tx + (w.b.tx - w.a.tx) * u, ty: w.a.ty + (w.b.ty - w.a.ty) * u };
+  apply(); if (u >= 1) S.tween = null;
+}
+function flyTo(x, y, k, ms) { const f = free(); tweenTo({ k, tx: f.x - x * k, ty: f.y - y * k }, ms == null ? 950 : ms); }
+function fitAll(ms) { const f = free(); flyTo(0, 0, Math.max(0.12, Math.min(f.w, f.h) / (DATA.extent * 2.05)), ms); }
+function zoomAt(sx, sy, mul, ms) {
+  const c = S.tween ? S.tween.b : S.cam, k = Math.min(3.2, Math.max(0.1, c.k * mul)), wx = (sx - c.tx) / c.k, wy = (sy - c.ty) / c.k;
+  tweenTo({ k, tx: sx - wx * k, ty: sy - wy * k }, ms || 0);
+}
+function go(i, back) {
+  if (i === S.cur) return;
+  const from = S.cur;
+  if (back) S.trail.pop(); else S.trail.push(from);
+  S.open.add(i); S.cur = i; S.peek = false;
+  card(); paint([from, i]);
+  flyTo(N[i].x, N[i].y, Math.max(S.cam.k, 1.45));
+}
+
+// ---------- shader: nebulae tinted by territory, parallax stars ----------
+const GL = (() => {
+  const cv = $("gl"), gl = cv.getContext("webgl", { antialias: false, alpha: false });
+  if (!gl) return null;
+  const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const fs = `precision highp float;
+uniform vec2 u_res; uniform vec3 u_cam; uniform float u_time, u_dpr; uniform vec2 u_c[9]; uniform vec3 u_col[9];
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}
+float stars(vec2 w,float cell,float px){vec2 id=floor(w/cell);float h=hash(id);vec2 pos=(id+vec2(hash(id+3.1),hash(id+7.7))*.8+.1)*cell;float d=length(w-pos)/px;
+ float b=pow(h,8.)*1.4+step(.94,h)*.15;float tw=.72+.28*sin(u_time*(1.+h*3.)+h*40.);return b*tw*exp(-d*d/(1.+h*1.8));}
+void main(){
+ vec2 s=vec2(gl_FragCoord.x,u_res.y-gl_FragCoord.y)/u_dpr;vec2 w=(s-u_cam.xy)/u_cam.z;
+ vec3 tint=vec3(0.);float cov=0.;
+ for(int i=0;i<9;i++){vec2 d=w-u_c[i];float g=exp(-dot(d,d)/125000.);tint+=u_col[i]*g;cov+=g;}
+ float n=fbm(w*.0026+vec2(u_time*.006,0.));
+ float n2=fbm(w*.0078+n*1.6-vec2(0.,u_time*.004));
+ float cloud=smoothstep(.3,.78,n)*(.5+.95*n2);
+ vec3 col=vec3(.012,.013,.016);
+ float vd=smoothstep(.28,.62,fbm(w*.0009+11.));
+ col+=vec3(.50,.40,.29)*cloud*cloud*.62*vd;
+ col+=vec3(.22,.27,.33)*n2*n2*.40*vd;
+ col+=tint*(.02+.07*cloud)*min(cov,1.);
+ float z2=pow(u_cam.z,.6),z3=pow(u_cam.z,.3);
+ float st=stars(w,64.,1./u_cam.z)+.7*stars((s-u_cam.xy*.6)/z2+300.,52.,1./z2)+.5*stars((s-u_cam.xy*.3)/z3+900.,38.,1./z3);
+ col+=vec3(.86,.91,1.)*st;
+ vec2 uv=s/(u_res/u_dpr)-.5;col*=1.-.9*dot(uv,uv);
+ gl_FragColor=vec4(pow(max(col,0.),vec3(.88)),1.);}`;
+  const mk = (t, src) => { const sh = gl.createShader(t); gl.shaderSource(sh, src); gl.compileShader(sh); return gl.getShaderParameter(sh, gl.COMPILE_STATUS) ? sh : null; };
+  const a = mk(gl.VERTEX_SHADER, vs), b = mk(gl.FRAGMENT_SHADER, fs); if (!a || !b) return null;
+  const pr = gl.createProgram(); gl.attachShader(pr, a); gl.attachShader(pr, b); gl.linkProgram(pr);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  gl.useProgram(pr);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const U = (n) => gl.getUniformLocation(pr, n);
+  const cs = [], cols = [];
+  DATA.domains.forEach((d) => { cs.push(d.x, d.y); const c = dc(d.k); cols.push(parseInt(c.slice(1, 3), 16) / 255, parseInt(c.slice(3, 5), 16) / 255, parseInt(c.slice(5, 7), 16) / 255); });
+  gl.uniform2fv(U("u_c"), new Float32Array(cs)); gl.uniform3fv(U("u_col"), new Float32Array(cols));
+  let dpr = 1;
+  return {
+    draw(t) {
+      const { w, h } = size(); dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      const W = Math.round(w * dpr), H = Math.round(h * dpr);
+      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
+      gl.uniform2f(U("u_res"), W, H); gl.uniform1f(U("u_dpr"), dpr); gl.uniform1f(U("u_time"), t / 1000);
+      gl.uniform3f(U("u_cam"), S.cam.tx, S.cam.ty, S.cam.k);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    },
+  };
+})();
+let last = 0;
+function frame(now) {
+  stepTween(now);
+  if (GL && now - last > 30 && !document.hidden) { last = now; GL.draw(now); }
+  requestAnimationFrame(frame);
+}
+
+// ---------- input ----------
+const svg = $("svg"), pts = new Map(); let moved = 0, pinch = 0;
+svg.addEventListener("pointerdown", (e) => { pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); moved = pts.size > 1 ? 99 : 0; pinch = 0; S.tween = null; try { svg.setPointerCapture(e.pointerId); } catch (_) {} svg.classList.add("drag"); });
+svg.addEventListener("pointermove", (e) => {
+  const p = pts.get(e.pointerId); if (!p) return;
+  const b = svg.getBoundingClientRect();
+  if (pts.size === 1) { const dx = e.clientX - p.x, dy = e.clientY - p.y; moved += Math.abs(dx) + Math.abs(dy); S.cam.tx += dx; S.cam.ty += dy; p.x = e.clientX; p.y = e.clientY; apply(); return; }
+  p.x = e.clientX; p.y = e.clientY;
+  const [a, c] = [...pts.values()], dist = Math.hypot(a.x - c.x, a.y - c.y);
+  if (pinch) zoomAt((a.x + c.x) / 2 - b.left, (a.y + c.y) / 2 - b.top, dist / pinch);
+  pinch = dist;
+});
+function up(e) {
+  const had = pts.has(e.pointerId); pts.delete(e.pointerId); pinch = 0;
+  if (!pts.size) svg.classList.remove("drag");
+  if (!had || moved > 8 || e.type !== "pointerup") return;
+  const b = svg.getBoundingClientRect(), c = S.cam, wx = (e.clientX - b.left - c.tx) / c.k, wy = (e.clientY - b.top - c.ty) / c.k;
+  let best = -1, bd = 1e9;
+  N.forEach((n, i) => { if (!visible(i)) return; if (c.k < 0.48 && n.r !== 2) return; const d = Math.hypot(n.x - wx, n.y - wy); if (d < bd) { bd = d; best = i; } });
+  if (best < 0) return;
+  if (c.k < 0.48) return flyTo(N[best].x, N[best].y, 1.15);   // far out: a tap zooms into the nearest constellation
+  if (bd * c.k < 30) go(best);
+}
+svg.addEventListener("pointerup", up); svg.addEventListener("pointercancel", up);
+svg.addEventListener("wheel", (e) => { e.preventDefault(); const b = svg.getBoundingClientRect(); zoomAt(e.clientX - b.left, e.clientY - b.top, e.deltaY < 0 ? 1.18 : 1 / 1.18); }, { passive: false });
+$("zin").addEventListener("click", () => { const f = free(); zoomAt(f.x, f.y, 1.5, 350); });
+$("zout").addEventListener("click", () => { const f = free(); zoomAt(f.x, f.y, 1 / 1.5, 350); });
+$("zall").addEventListener("click", () => { S.peek = true; card(); fitAll(); });
+$("sheet").addEventListener("click", (e) => {
+  if (e.target.closest("#back")) return go(S.trail[S.trail.length - 1], true);
+  const d = e.target.closest(".door"); if (d) return go(+d.dataset.to);
+  if (e.target.closest("#head")) { S.peek = !S.peek; card(); }
+});
+
+build(); S.peek = true; card(); paint();
+requestAnimationFrame(() => { fitAll(0); requestAnimationFrame(frame); });
+</script>
