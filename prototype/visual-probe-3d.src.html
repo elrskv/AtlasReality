@@ -1,0 +1,375 @@
+<title>Atlas: галактика 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Layout: a 3D scene fills the screen (galaxy on a plane, tilted orbiting camera); the card floats over it. */
+:root {
+  color-scheme: dark;
+  --bg: #040507; --panel: rgba(6, 20, 22, .88); --panel-edge: rgba(95, 224, 200, .34); --fg: #e8f2ee; --muted: #8fb0a8; --accent: #5fe0c8;
+  --font-display: "Jura", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Onest", "Segoe UI", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.55 var(--font-body); overflow: hidden; }
+* { box-sizing: border-box; }
+button { font: inherit; color: inherit; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { position: relative; height: 100%; background: var(--bg); overflow: hidden; }
+#gl { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lb { position: absolute; left: 0; top: 0; white-space: nowrap; font: 400 11.5px/1 var(--font-display); color: #a9b8b4; text-shadow: 0 0 4px #000, 0 0 4px #000, 0 1px 2px #000; will-change: transform; }
+.lb.r2 { font: 700 13.5px/1 var(--font-display); letter-spacing: .04em; color: #e6efec; }
+.lb.on { color: #fff; }
+.lb.cur { color: var(--accent); font-weight: 700; }
+.fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+
+.hud { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 12px; display: grid; gap: 4px; padding: 10px 14px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 3px; pointer-events: none; max-width: calc(100% - 330px); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.hud b { font: 700 14px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; }
+.hud span { font: 400 13px/1.3 var(--font-body); color: var(--muted); }
+.ctl { position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 12px; display: flex; gap: 6px; }
+.ctl button { min-width: 42px; height: 42px; padding: 0 12px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 3px; font: 700 15px/1 var(--font-display); cursor: pointer; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.sheet { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: 66px; bottom: 16px; width: 410px; display: grid; grid-template-rows: auto minmax(0, 1fr); background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 4px; backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .6); }
+.sheet.peek { bottom: auto; }
+.sheet.peek .body { display: none; }
+.head { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 6px 12px; align-items: center; text-align: left; padding: 18px 18px 16px; border: 0; border-bottom: 1px solid var(--panel-edge); cursor: pointer;
+  background: linear-gradient(180deg, rgba(95, 224, 200, .18), rgba(95, 224, 200, .03)), radial-gradient(120% 160% at 100% 0%, color-mix(in srgb, var(--dc) 30%, transparent) 0%, transparent 62%); }
+.eyebrow { grid-column: 1; font: 600 11.5px/1.3 var(--font-display); letter-spacing: .13em; text-transform: uppercase; color: var(--muted); }
+.eyebrow i { font-style: normal; color: var(--dc); }
+.head h2 { grid-column: 1; margin: 0; font: 600 27px/1.1 var(--font-display); text-wrap: balance; }
+.sigil { grid-column: 2; grid-row: 1 / 3; width: 76px; height: 76px; color: var(--dc); filter: drop-shadow(0 0 8px var(--dc)); }
+.sigil g { animation: spin 90s linear infinite; transform-origin: center; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sigil path, .sigil circle { fill: none; stroke: currentColor; stroke-width: 1.1; }
+.sigil .core { fill: #fff; stroke: none; }
+.body { overflow-y: auto; padding: 14px 18px 24px; display: grid; gap: 14px; align-content: start; }
+.desc { margin: 0; color: #c6d6d0; font-size: 16.5px; }
+.claims { list-style: none; margin: 0; padding: 0; display: grid; gap: 13px; }
+.claims li { display: grid; gap: 5px; padding-left: 12px; border-left: 1px solid color-mix(in srgb, var(--dc) 45%, transparent); }
+.kind { justify-self: start; font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.kind[data-k="hypothesis"], .kind[data-k="interpretation"] { color: #ffd27a; }
+.body h3 { margin: 6px 0 0; font: 600 12px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.doors { display: grid; gap: 7px; }
+.door { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; align-items: baseline; text-align: left; border: 1px solid var(--panel-edge); border-radius: 3px; padding: 10px 12px; cursor: pointer;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 16%, transparent), rgba(95, 224, 200, .03) 60%); }
+.door:hover { border-color: var(--dc); }
+.door .pt { grid-row: 1 / 3; align-self: center; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--dc); }
+.door.seen .pt { background: #fff; border-color: #fff; box-shadow: 0 0 10px 3px var(--dc); }
+.door .t { font: 600 16px/1.25 var(--font-display); }
+.door .t small { font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-left: 7px; white-space: nowrap; }
+.door .s { grid-column: 2; color: var(--muted); font-size: 14px; line-height: 1.4; }
+.note { margin: 0; padding: 11px 13px; border: 1px dashed var(--panel-edge); border-radius: 3px; color: var(--muted); font-size: 14px; }
+.back { justify-self: start; background: transparent; border: 0; padding: 2px 0; color: var(--accent); font: 600 13px/1.2 var(--font-display); cursor: pointer; }
+@media (max-width: 760px) {
+  .sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 56%; border-radius: 6px 6px 0 0; border-width: 1px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .sheet.peek { height: auto; bottom: 0; }
+  .head { grid-template-columns: minmax(0, 1fr) 58px; padding: 14px 16px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .sigil { width: 58px; height: 58px; }
+  .body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .head h2 { font-size: 22px; }
+  .hud { display: none; }
+  .ctl { left: max(12px, env(safe-area-inset-left, 0px)); justify-content: flex-end; gap: 5px; }
+  .ctl button { min-width: 40px; padding: 0 10px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) { .sigil g { animation: none; } }
+</style>
+
+<div class="app">
+  <canvas id="gl"></canvas>
+  <div id="labels"></div>
+  <div class="hud"><b>Atlas · галактика 3D</b><span id="count"></span></div>
+  <div class="ctl"><button type="button" id="rl" aria-label="Повернуть влево">⟲</button><button type="button" id="rr" aria-label="Повернуть вправо">⟳</button><button type="button" id="zin" aria-label="Приблизить">+</button><button type="button" id="zout" aria-label="Отдалить">−</button><button type="button" id="zall">Вся карта</button></div>
+  <aside class="sheet" id="sheet"></aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const DATA = /*DATA*/null;
+const PAL = { physics: "#4f8fe8", chem: "#e8845c", life: "#5fc878", cosmos: "#a070e0", earth: "#d8b84a", math: "#e86a9a", tech: "#dfe6ee", society: "#c8703a", mind: "#58c8d8" };
+const STARC = ["#fff1c2", "#ffffff", "#ffc6a0", "#cfe2ff"];
+const TYPES = { deeper: "к основаниям", sideways: "в сторону", history: "к истории", application: "к применению", surprise: "неожиданная связь" };
+const KINDS = { fact: "установлено", theory: "теория", hypothesis: "гипотеза", interpretation: "интерпретация" };
+const N = DATA.nodes, DOM = Object.fromEntries(DATA.domains.map((d) => [d.k, d]));
+const S = { cur: DATA.start, open: new Set(DATA.opened), trail: [], peek: true, tween: null, touched: false };
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const dc = (d) => PAL[d] || PAL.physics;
+const adj = N.map(() => []);
+DATA.edges.forEach((e, i) => { adj[e[0]].push({ to: e[1], kind: e[2], i }); adj[e[1]].push({ to: e[0], kind: e[2], i }); });
+function star(r1, r2, n, rot) { let p = ""; for (let i = 0; i < n * 2; i++) { const a = (i / (n * 2)) * 6.283 - 1.5708 + (rot || 0), r = i % 2 ? r2 : r1; p += (i ? "L" : "M") + (Math.cos(a) * r).toFixed(1) + " " + (Math.sin(a) * r).toFixed(1); } return p + "Z"; }
+function rnd(seed) { let s = seed % 2147483647 || 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return (h >>> 0) || 1; }
+function sigil(t) {
+  const r = rnd(hashStr(t)), n = 5 + Math.floor(r() * 5), a = 12 + r() * 12, b = 6 + r() * 8;
+  let dots = ""; for (let i = 0; i < n; i++) { const q = (i / n) * 6.283; dots += `<circle cx="${(50 + Math.cos(q) * 36).toFixed(1)}" cy="${(50 + Math.sin(q) * 36).toFixed(1)}" r="1.6"/>`; }
+  return `<svg class="sigil" viewBox="0 0 100 100" aria-hidden="true"><g><circle cx="50" cy="50" r="44"/><circle cx="50" cy="50" r="36" stroke-dasharray="1 4"/><g transform="translate(50 50)"><path d="${star(32, a, n)}"/><path d="${star(22, b, n, 3.1416 / n)}"/></g>${dots}</g><circle class="core" cx="50" cy="50" r="2.6"/></svg>`;
+}
+function visible(i) { return !N[i].out || S.open.has(N[i].p) || S.open.has(i); }
+function doors(i) {
+  const n = N[i], out = [], seen = new Set([i]);
+  (n.card ? n.card.forks : []).forEach((f) => { if (!seen.has(f.to)) { seen.add(f.to); out.push({ to: f.to, tag: TYPES[f.type] || "", s: f.teaser }); } });
+  adj[i].slice().sort((a, b) => "hbs".indexOf(a.kind) - "hbs".indexOf(b.kind)).forEach((a) => {
+    if (seen.has(a.to) || a.kind === "o" || a.kind === "f") return; seen.add(a.to);
+    const m = N[a.to];
+    out.push({ to: a.to, tag: a.kind === "b" ? "мост в другую область" : m.r === 2 ? "центр скопления" : "соседняя звезда", s: a.kind === "b" ? DATA.edges[a.i][3] || "" : "" });
+  });
+  return out.slice(0, n.card ? 9 : 8);
+}
+function card() {
+  const n = N[S.cur], d = DOM[n.d], prev = S.trail[S.trail.length - 1];
+  const where = n.out ? "найдено ИИ за пределами каркаса" : n.r === 2 ? "центр скопления" : "скопление «" + esc(N[n.h].t) + "»";
+  let h = `<button class="head" type="button" id="head" style="--dc:${dc(n.d)}" aria-expanded="${!S.peek}"><span class="eyebrow"><i>${esc(d.name)}</i> · ${where}</span><h2>${esc(n.t)}</h2>${sigil(n.t)}</button><div class="body" style="--dc:${dc(n.d)}">`;
+  if (prev != null) h += `<button class="back" type="button" id="back">← назад к «${esc(N[prev].t)}»</button>`;
+  if (n.card) h += `<p class="desc">${esc(n.card.desc)}</p><ol class="claims">` + n.card.claims.map((c) => `<li><span class="kind" data-k="${c.kind}">${KINDS[c.kind] || ""}</span><span>${esc(c.t)}</span></li>`).join("") + `</ol>`;
+  else h += (n.teaser ? `<p class="desc">${esc(n.teaser)}</p>` : "") + `<p class="note">Карточку Claude пишет при первом заходе, это 15–20 секунд. В пробе она не написана: здесь проверяется карта, а не текст.</p>`;
+  h += `<h3>Куда дальше</h3><div class="doors">` + doors(S.cur).map((x) => { const m = N[x.to]; return `<button class="door${S.open.has(x.to) ? " seen" : ""}" type="button" data-to="${x.to}" style="--dc:${dc(m.d)}"><span class="pt"></span><span class="t">${esc(m.t)}<small>${x.tag}</small></span>${x.s ? `<span class="s">${esc(x.s)}</span>` : ""}</button>`; }).join("") + `</div></div>`;
+  const sh = $("sheet"); sh.innerHTML = h; sh.classList.toggle("peek", S.peek);
+  if (G) G.viewOffset();
+}
+
+// ---------- 3D scene ----------
+const G = (() => {
+  if (!window.THREE) return null;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x040507);
+  const camera = new THREE.PerspectiveCamera(42, 1, 5, 40000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  Object.assign(controls, { enableDamping: true, dampingFactor: 0.09, screenSpacePanning: false, minDistance: 150, maxDistance: 5600, minPolarAngle: 0.1, maxPolarAngle: 1.32, rotateSpeed: 0.6, panSpeed: 1, autoRotate: true, autoRotateSpeed: 0.45 });
+  controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+  controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+  const col = (h) => new THREE.Color(h);
+  // every star sits a little above or below the galactic plane
+  const P = N.map((n) => new THREE.Vector3(n.x, n.r === 2 ? 0 : ((hashStr(n.t) % 1000) / 1000 - 0.5) * 44, n.y));
+
+  // dust on the galactic plane, tinted faintly by territory
+  const cs = [], cc = [];
+  DATA.domains.forEach((d) => { cs.push(new THREE.Vector2(d.x, d.y)); cc.push(col(dc(d.k))); });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+    uniforms: { u_time: { value: 0 }, u_c: { value: cs }, u_col: { value: cc } }, depthWrite: false,
+    vertexShader: "varying vec2 w;void main(){vec4 p=modelMatrix*vec4(position,1.);w=p.xz;gl_Position=projectionMatrix*viewMatrix*p;}",
+    fragmentShader: `precision highp float;varying vec2 w;uniform float u_time;uniform vec2 u_c[9];uniform vec3 u_col[9];
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<5;i++){v+=a*noise(p);p=p*2.03+vec2(17.1,9.2);a*=.5;}return v;}
+void main(){vec3 tint=vec3(0.);float cov=0.;for(int i=0;i<9;i++){vec2 d=w-u_c[i];float g=exp(-dot(d,d)/125000.);tint+=u_col[i]*g;cov+=g;}
+float n=fbm(w*.0026+vec2(u_time*.006,0.));float n2=fbm(w*.0078+n*1.6-vec2(0.,u_time*.004));float cloud=smoothstep(.3,.78,n)*(.5+.95*n2);
+float vd=smoothstep(.28,.62,fbm(w*.0009+11.));float edge=1.-smoothstep(1500.,3800.,length(w));
+vec3 c=vec3(.012,.013,.016)+vec3(.50,.40,.29)*cloud*cloud*.6*vd+vec3(.22,.27,.33)*n2*n2*.4*vd+tint*(.03+.09*cloud)*min(cov,1.);
+gl_FragColor=vec4(mix(vec3(.016,.02,.027),c,edge),1.);}`,
+  }));
+  ground.position.y = -46; scene.add(ground);
+
+  // soft clouds hanging at different heights: they slide against each other when the camera turns
+  const blobC = document.createElement("canvas"); blobC.width = blobC.height = 128;
+  const bx = blobC.getContext("2d"), gr = bx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.4, "rgba(255,255,255,.35)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  bx.fillStyle = gr; bx.fillRect(0, 0, 128, 128);
+  const blobT = new THREE.CanvasTexture(blobC), rr = rnd(91);
+  for (let i = 0; i < 70; i++) {
+    const a = rr() * 6.283, q = Math.sqrt(rr()) * 1700, warm = rr() < 0.6;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: blobT, color: warm ? 0x8a6a48 : 0x4a5c72, transparent: true, opacity: 0.05 + rr() * 0.08, blending: THREE.AdditiveBlending, depthWrite: false }));
+    sp.position.set(Math.cos(a) * q, 30 + rr() * 260 - (rr() < 0.3 ? 200 : 0), Math.sin(a) * q); sp.scale.setScalar(350 + rr() * 650); scene.add(sp);
+  }
+  // distant sky
+  const sky = new Float32Array(2600 * 3);
+  for (let i = 0; i < 2600; i++) { const u = rr() * 2 - 1, t = rr() * 6.283, q = Math.sqrt(1 - u * u), R = 14000; sky[i * 3] = Math.cos(t) * q * R; sky[i * 3 + 1] = u * R; sky[i * 3 + 2] = Math.sin(t) * q * R; }
+  const skyG = new THREE.BufferGeometry(); skyG.setAttribute("position", new THREE.BufferAttribute(sky, 3));
+  scene.add(new THREE.Points(skyG, new THREE.PointsMaterial({ color: 0xcfd8ee, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.7, depthWrite: false })));
+
+  // territories: fill, border ribbon, faint glowing wall
+  function ribbon(pts, width, y) {
+    const pos = [], idx = [], n = pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = pts[(i - 1 + n) % n], b = pts[(i + 1) % n], p = pts[i];
+      let nx = -(b[1] - a[1]), ny = b[0] - a[0]; const l = Math.hypot(nx, ny) || 1; nx = nx / l * width / 2; ny = ny / l * width / 2;
+      pos.push(p[0] + nx, y, p[1] + ny, p[0] - nx, y, p[1] - ny);
+      const j = (i + 1) % n; idx.push(i * 2, i * 2 + 1, j * 2, i * 2 + 1, j * 2 + 1, j * 2);
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  }
+  function wall(pts, h, c) {
+    const pos = [], colr = [], idx = [], n = pts.length;
+    for (let i = 0; i < n; i++) { const p = pts[i]; pos.push(p[0], 0, p[1], p[0], h, p[1]); colr.push(c.r * 0.5, c.g * 0.5, c.b * 0.5, 0, 0, 0); const j = (i + 1) % n; idx.push(i * 2, i * 2 + 1, j * 2, i * 2 + 1, j * 2 + 1, j * 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(colr, 3)); g.setIndex(idx); return g;
+  }
+  const flat = (c, o, extra) => new THREE.MeshBasicMaterial(Object.assign({ color: c, transparent: true, opacity: o, side: THREE.DoubleSide, depthWrite: false }, extra || {}));
+  DATA.domains.forEach((d) => {
+    const pts = d.path.slice(1, -1).split("L").map((s) => s.split(" ").map(Number)), c = col(dc(d.k));
+    const fill = new THREE.Mesh(new THREE.ShapeGeometry(new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])))).rotateX(Math.PI / 2), flat(c, 0.1));
+    fill.position.y = -1; scene.add(fill);
+    scene.add(new THREE.Mesh(ribbon(pts, 22, 0), flat(c, 0.14, { blending: THREE.AdditiveBlending })));
+    scene.add(new THREE.Mesh(ribbon(pts, 5, 0.6), flat(c, 0.95)));
+    scene.add(new THREE.Mesh(wall(pts, 60, c), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })));
+    // the territory's name lies on the plane, like a name on a map
+    const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 192; const x = cv.getContext("2d");
+    x.font = "400 104px Jura, 'Segoe UI', sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff";
+    const t = d.name.toUpperCase().split("").join(" "); x.fillText(t, 512, 100, 1000);
+    const name = new THREE.Mesh(new THREE.PlaneGeometry(520, 97).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.42, depthWrite: false }));
+    name.position.set(d.x, 1.5, d.y); scene.add(name);
+  });
+
+  // stars
+  const starG = new THREE.BufferGeometry(), sp = new Float32Array(N.length * 3), sc = new Float32Array(N.length * 3), ss = new Float32Array(N.length), st = new Float32Array(N.length);
+  N.forEach((n, i) => { P[i].toArray(sp, i * 3); col(STARC[hashStr(n.t) % 4]).toArray(sc, i * 3); ss[i] = n.out ? 15 : [14, 21, 34][n.r]; });
+  starG.setAttribute("position", new THREE.BufferAttribute(sp, 3)); starG.setAttribute("aColor", new THREE.BufferAttribute(sc, 3)); starG.setAttribute("aSize", new THREE.BufferAttribute(ss, 1)); starG.setAttribute("aState", new THREE.BufferAttribute(st, 1));
+  const starM = new THREE.ShaderMaterial({
+    uniforms: { uPx: { value: 1000 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    vertexShader: "attribute float aSize,aState;attribute vec3 aColor;uniform float uPx;varying vec3 vC;varying float vS;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mv;vC=aColor;vS=aState;float s=aState<-.5?0.:aSize*(aState>.5?(aState>1.5?3.4:2.7):1.);gl_PointSize=s==0.?0.:clamp(s*uPx/-mv.z,3.,230.);}",
+    fragmentShader: "precision highp float;varying vec3 vC;varying float vS;void main(){vec2 p=gl_PointCoord-.5;float d=length(p)*2.;float on=step(.5,vS);float core=smoothstep(.16,.02,d);float glow=exp(-d*d*7.);float fl=on*(exp(-abs(p.x)*60.)*exp(-abs(p.y)*5.)+exp(-abs(p.y)*60.)*exp(-abs(p.x)*5.));float b=mix(.5,1.,on);vec3 c=vC*glow*b*.9+vec3(1.)*core*b+vC*fl;gl_FragColor=vec4(c*smoothstep(1.,.85,d),1.);}",
+  });
+  const stars = new THREE.Points(starG, starM); stars.frustumCulled = false; stars.renderOrder = 5; scene.add(stars);
+
+  // lanes and markers are rebuilt whenever something opens
+  const dyn = new THREE.Group(); scene.add(dyn);
+  const curRing = new THREE.Mesh(new THREE.RingGeometry(17, 19.5, 48).rotateX(-Math.PI / 2), flat(0x5fe0c8, 0.95, { blending: THREE.AdditiveBlending })); scene.add(curRing);
+  function seg(a, b, w) { // a flat strip between two stars, wide enough to stay visible on a phone
+    const d = new THREE.Vector3().subVectors(b, a), s = new THREE.Vector3(-d.z, 0, d.x).normalize().multiplyScalar(w / 2);
+    return [a.x + s.x, a.y, a.z + s.z, a.x - s.x, a.y, a.z - s.z, b.x + s.x, b.y, b.z + s.z, a.x - s.x, a.y, a.z - s.z, b.x - s.x, b.y, b.z - s.z, b.x + s.x, b.y, b.z + s.z];
+  }
+  function rebuild() {
+    while (dyn.children.length) { const m = dyn.children.pop(); m.geometry.dispose(); }
+    const base = [], bridge = [], lit = [], glow = [], stems = [];
+    DATA.edges.forEach((e) => {
+      const on = S.open.has(e[0]) && S.open.has(e[1]);
+      if (!(visible(e[0]) && visible(e[1])) || (e[2] === "f" && !on)) return;
+      const a = P[e[0]], b = P[e[1]];
+      if (on) { lit.push(...seg(a, b, 3.2)); glow.push(...seg(a, b, 13)); return; }
+      if (e[2] === "b") { // bridges between territories arc over the plane
+        const mid = new THREE.Vector3().addVectors(a, b).multiplyScalar(0.5); mid.y = a.distanceTo(b) * 0.2;
+        const pts = new THREE.QuadraticBezierCurve3(a, mid, b).getPoints(22);
+        for (let i = 0; i < pts.length - 1; i++) bridge.push(pts[i].x, pts[i].y, pts[i].z, pts[i + 1].x, pts[i + 1].y, pts[i + 1].z);
+      } else base.push(a.x, a.y, a.z, b.x, b.y, b.z);
+    });
+    const geo = (arr) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); return g; };
+    dyn.add(new THREE.LineSegments(geo(base), new THREE.LineBasicMaterial({ color: 0x5fcdc3, transparent: true, opacity: 0.34, depthWrite: false })));
+    dyn.add(new THREE.LineSegments(geo(bridge), new THREE.LineBasicMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.13, depthWrite: false })));
+    dyn.add(new THREE.Mesh(geo(glow), flat(0x3fbfae, 0.3, { blending: THREE.AdditiveBlending })));
+    dyn.add(new THREE.Mesh(geo(lit), flat(0xe6fff9, 1)));
+    S.open.forEach((i) => {
+      const p = P[i]; stems.push(p.x, 0, p.z, p.x, p.y, p.z);
+      const ring = new THREE.Mesh(new THREE.RingGeometry(8.5, 11, 32).rotateX(-Math.PI / 2), flat(col(dc(N[i].d)), 0.95)); ring.position.set(p.x, 0.9, p.z); dyn.add(ring);
+    });
+    dyn.add(new THREE.LineSegments(geo(stems), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, depthWrite: false })));
+    N.forEach((n, i) => { st[i] = !visible(i) ? -1 : i === S.cur ? 2 : S.open.has(i) ? 1 : 0; });
+    starG.attributes.aState.needsUpdate = true;
+    curRing.position.set(P[S.cur].x, 1.2, P[S.cur].z);
+  }
+
+  // camera helpers
+  const sph = new THREE.Spherical(), v = new THREE.Vector3();
+  function pose() { v.subVectors(camera.position, controls.target); sph.setFromVector3(v); return { t: controls.target.clone(), r: sph.radius, phi: sph.phi, theta: sph.theta }; }
+  function setPose(p) { controls.target.copy(p.t); camera.position.setFromSpherical(sph.set(p.r, p.phi, p.theta)).add(p.t); camera.lookAt(p.t); }
+  function fly(to, ms) {
+    const a = pose(), b = Object.assign({}, a, to);
+    if (!ms || matchMedia("(prefers-reduced-motion: reduce)").matches) { S.tween = null; return setPose(b); }
+    S.tween = { a, b, t0: performance.now(), ms };
+  }
+  function size() { const b = renderer.domElement.getBoundingClientRect(); return { w: Math.max(b.width, 1), h: Math.max(b.height, 1) }; }
+  function viewOffset() { // keep the point the camera looks at in the part of the screen the card does not cover
+    const { w, h } = size(), sb = $("sheet").getBoundingClientRect();
+    if (w > 760) camera.setViewOffset(w, h, S.peek ? 0 : (sb.width + 16) / 2, -20, w, h); else camera.setViewOffset(w, h, 0, (sb.height - 50) / 2, w, h);
+    camera.updateProjectionMatrix();
+  }
+  function resize() {
+    const { w, h } = size(); renderer.setSize(w, h, false); camera.aspect = w / h; viewOffset();
+    starM.uniforms.uPx.value = (h * renderer.getPixelRatio()) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+  }
+  function fitDist() { const { w, h } = size(), f = Math.tan((camera.fov * Math.PI) / 360); return (DATA.extent * 1.12) / f / Math.min(1, (w / h) * 0.95); }
+
+  // labels: HTML over the canvas, placed by projecting each star
+  const els = new Map(); let keep = new Set(), tick = 0;
+  function labelSet() {
+    const s = new Set(S.open); doors(S.cur).forEach((d) => s.add(d.to)); s.add(S.cur); keep = s;
+  }
+  function labels() {
+    const { w, h } = size(), dist = camera.position.distanceTo(controls.target), show = new Set();
+    if (dist < 3000) keep.forEach((i) => show.add(i));
+    if (dist < 1700) N.forEach((n, i) => { if (n.r === 2) show.add(i); });
+    if (dist < 620) N.forEach((n, i) => { if (visible(i) && P[i].distanceTo(controls.target) < 260) show.add(i); });
+    // place the important names first and drop any name that would sit on top of one already placed
+    const rank = (i) => (i === S.cur ? 0 : S.open.has(i) ? 1 : keep.has(i) ? 2 : N[i].r === 2 ? 3 : 4), placed = [], ok = new Set();
+    [...show].sort((x, y) => rank(x) - rank(y)).forEach((i) => {
+      v.copy(P[i]).project(camera);
+      if (v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) return;
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h + 12, hw = N[i].t.length * (N[i].r === 2 ? 4.6 : 3.7) + 6;
+      if (placed.some((q) => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < 15)) return;
+      placed.push({ x, y, hw }); ok.add(i);
+      let el = els.get(i);
+      if (!el) { el = document.createElement("div"); el.textContent = N[i].t; $("labels").appendChild(el); els.set(i, el); }
+      el.className = "lb r" + N[i].r + (keep.has(i) ? " on" : "") + (i === S.cur ? " cur" : "");
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+    });
+    els.forEach((el, i) => { if (!ok.has(i)) { el.remove(); els.delete(i); } });
+  }
+
+  function frame(now) {
+    const tw = S.tween;
+    if (tw) {
+      let u = Math.min(1, (now - tw.t0) / tw.ms); u = 1 - Math.pow(1 - u, 3);
+      setPose({ t: tw.a.t.clone().lerp(tw.b.t, u), r: Math.exp(Math.log(tw.a.r) + (Math.log(tw.b.r) - Math.log(tw.a.r)) * u), phi: tw.a.phi + (tw.b.phi - tw.a.phi) * u, theta: tw.a.theta + (tw.b.theta - tw.a.theta) * u });
+      if (u >= 1) S.tween = null;
+    }
+    controls.update();
+    ground.material.uniforms.u_time.value = now / 1000;
+    const k = 1 + 0.18 * Math.sin(now / 420); curRing.scale.set(k, 1, k);
+    renderer.render(scene, camera);
+    if (++tick % 2 === 0) labels();
+    requestAnimationFrame(frame);
+  }
+
+  // tap = pick the nearest star on screen
+  let down = null;
+  const cvs = renderer.domElement;
+  cvs.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; S.tween = null; controls.autoRotate = false; S.touched = true; });
+  cvs.addEventListener("pointerup", (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 600) { down = null; return; }
+    down = null;
+    const b = cvs.getBoundingClientRect(), far = camera.position.distanceTo(controls.target) > 1700;
+    let best = -1, bd = 1e9;
+    N.forEach((n, i) => {
+      if (!visible(i) || (far && n.r !== 2)) return;
+      v.copy(P[i]).project(camera); if (v.z > 1) return;
+      const d = Math.hypot((v.x + 1) / 2 * b.width - (e.clientX - b.left), (1 - v.y) / 2 * b.height - (e.clientY - b.top));
+      if (d < bd) { bd = d; best = i; }
+    });
+    if (best < 0) return;
+    if (far) return fly({ t: new THREE.Vector3(P[best].x, 0, P[best].z), r: 620 }, 950);
+    if (bd < 34) go(best);
+  });
+  cvs.addEventListener("contextmenu", (e) => e.preventDefault());
+  new ResizeObserver(resize).observe(cvs);
+
+  return { P, rebuild, labelSet, fly, pose, viewOffset, resize, fitDist, start() { resize(); setPose({ t: new THREE.Vector3(0, 0, 0), r: fitDist(), phi: 0.92, theta: 0.5 }); requestAnimationFrame(frame); } };
+})();
+
+function paint() {
+  $("count").textContent = `Открыто ${S.open.size} из ${N.filter((n) => !n.out).length} в каркасе. Один палец двигает, два — вращают и приближают.`;
+  if (G) { G.rebuild(); G.labelSet(); }
+}
+function go(i, back) {
+  if (i === S.cur) return;
+  const from = S.cur;
+  if (back) S.trail.pop(); else S.trail.push(from);
+  S.open.add(i); S.cur = i; S.peek = false;
+  card(); paint();
+  if (G) G.fly({ t: new THREE.Vector3(G.P[i].x, 0, G.P[i].z), r: Math.min(G.pose().r, 540), phi: Math.min(G.pose().phi, 1.02) }, 950);
+}
+$("sheet").addEventListener("click", (e) => {
+  if (e.target.closest("#back")) return go(S.trail[S.trail.length - 1], true);
+  const d = e.target.closest(".door"); if (d) return go(+d.dataset.to);
+  if (e.target.closest("#head")) { S.peek = !S.peek; card(); }
+});
+if (G) {
+  $("zin").addEventListener("click", () => G.fly({ r: Math.max(150, G.pose().r / 1.6) }, 350));
+  $("zout").addEventListener("click", () => G.fly({ r: Math.min(5600, G.pose().r * 1.6) }, 350));
+  $("rl").addEventListener("click", () => G.fly({ theta: G.pose().theta - 0.6 }, 500));
+  $("rr").addEventListener("click", () => G.fly({ theta: G.pose().theta + 0.6 }, 500));
+  $("zall").addEventListener("click", () => { S.peek = true; card(); G.fly({ t: new THREE.Vector3(0, 0, 0), r: G.fitDist(), phi: 0.92 }, 950); });
+  card(); paint(); G.start();
+} else {
+  card(); paint();
+  $("labels").innerHTML = '<div class="fail">Трёхмерная карта не запустилась: в этом окне недоступна графика видеокарты. Карточки и переходы по дверям работают.</div>';
+}
+</script>

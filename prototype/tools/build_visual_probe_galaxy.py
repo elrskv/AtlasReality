@@ -1,7 +1,7 @@
 """Собирает prototype/visual-probe-galaxy.html: каркас -> раскладка «галактика» (звёзды вразброс,
 территории с общими границами, линии переходов) -> шаблон visual-probe-galaxy.src.html.
 
-Запуск: python prototype/tools/build_visual_probe_galaxy.py <папка с gen-default.txt и card-0..4.txt>
+Запуск: python prototype/tools/build_visual_probe_galaxy.py <папка с gen-default.txt и card-0..4.txt> [имена страниц без .src.html]
 """
 import json, math, os, random, re, sys
 
@@ -228,7 +228,8 @@ for d in domains:
     del d["ids"]
 data = {"domains": domains, "nodes": nodes, "edges": edges, "extent": 1010, "start": start, "opened": [start] + ([qed] if qed is not None else [])}
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<" + chr(92) + "/")
-html = open(os.path.join(here, "visual-probe-galaxy.src.html"), encoding="utf-8").read()
-assert "/*DATA*/null" in html
-open(os.path.join(here, "visual-probe-galaxy.html"), "w", encoding="utf-8").write(html.replace("/*DATA*/null", blob))
+for name in sys.argv[2:] or ["visual-probe-galaxy"]:  # one layout feeds every page built on it
+    html = open(os.path.join(here, name + ".src.html"), encoding="utf-8").read()
+    assert "/*DATA*/null" in html
+    open(os.path.join(here, name + ".html"), "w", encoding="utf-8").write(html.replace("/*DATA*/null", blob))
 print(len(nodes), "узлов;", len(edges), "линий; мостов", nb, "; контуров:", [d["path"].count("M") for d in domains], ";", len(blob), "байт")
