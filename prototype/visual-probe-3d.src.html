@@ -59,7 +59,42 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .door .s { grid-column: 2; color: var(--muted); font-size: 14px; line-height: 1.4; }
 .note { margin: 0; padding: 11px 13px; border: 1px dashed var(--panel-edge); border-radius: 3px; color: var(--muted); font-size: 14px; }
 .back { justify-self: start; background: transparent; border: 0; padding: 2px 0; color: var(--accent); font: 600 13px/1.2 var(--font-display); cursor: pointer; }
+[hidden] { display: none !important; }
+.sheet { grid-template-rows: auto auto minmax(0, 1fr); }
+.dive { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 18px; border: 0; border-bottom: 1px solid var(--panel-edge); background: rgba(95, 224, 200, .1); color: var(--accent); font: 700 14px/1.2 var(--font-display); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; text-align: left; }
+.dive:hover { background: rgba(95, 224, 200, .2); }
+/* Inside a star: every link of one knowledge, laid out in sectors by kind. Works the same for 2 links and for 100. */
+.inside { position: absolute; inset: 0; z-index: 5; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 12px max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(circle at 40% 45%, rgba(8, 30, 34, .66), rgba(3, 4, 6, .94) 72%); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.in-top { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.in-top button { flex: none; height: 42px; padding: 0 14px; background: var(--panel); border: 1px solid var(--panel-edge); border-radius: 3px; font: 700 13px/1 var(--font-display); letter-spacing: .06em; cursor: pointer; }
+.in-top h2 { margin: 0; min-width: 0; font: 600 22px/1.15 var(--font-display); text-wrap: balance; }
+.in-top span { color: var(--muted); font: 600 12px/1.2 var(--font-display); letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.in-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, .75fr); gap: 18px; min-height: 0; }
+#sys { width: 100%; height: 100%; min-height: 0; display: block; }
+#sys .pop { animation: dive .6s cubic-bezier(.2, .7, .2, 1); }
+@keyframes dive { from { opacity: 0; transform: scale(.3) rotate(-25deg); } }
+#sys text { font: 600 13px/1 var(--font-display); fill: #9db8b1; letter-spacing: .04em; pointer-events: none; }
+#sys text .n { fill: #fff; font-weight: 700; font-size: 15px; }
+#sys .sec { cursor: pointer; }
+#sys .sec .w { fill: rgba(95, 224, 200, .035); stroke: rgba(95, 224, 200, .2); stroke-width: 1; }
+#sys .sec.sel .w { fill: rgba(95, 224, 200, .14); stroke: var(--accent); }
+#sys .sec.sel text { fill: var(--accent); }
+#sys .sec.dim .pl { opacity: .28; }
+#sys .pl { pointer-events: none; }
+#sys.few .pl { pointer-events: auto; cursor: pointer; }
+#sys .orb { fill: none; stroke: rgba(255, 255, 255, .07); stroke-dasharray: 2 5; }
+.in-list { overflow-y: auto; display: grid; gap: 7px; align-content: start; padding-bottom: 12px; }
+.in-list h3 { margin: 8px 0 0; font: 600 12px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.trow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: baseline; text-align: left; padding: 10px 12px; border: 1px solid var(--panel-edge); border-radius: 3px; background: rgba(6, 20, 22, .7); cursor: pointer; font: 600 15px/1.25 var(--font-display); }
+.trow b { color: var(--accent); }
+.trow i { grid-column: 1 / 3; height: 3px; border-radius: 2px; background: var(--accent); opacity: .7; }
+.in-list .door { background: linear-gradient(90deg, color-mix(in srgb, var(--dc) 16%, transparent), rgba(6, 20, 22, .7) 60%); }
 @media (max-width: 760px) {
+  .in-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 47%) minmax(0, 1fr); gap: 8px; }
+  .in-top h2 { font-size: 18px; }
+  .in-top span { display: none; }
+  .dive { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   .sheet { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 56%; border-radius: 6px 6px 0 0; border-width: 1px 0 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
   .sheet.peek { height: auto; bottom: 0; }
   .head { grid-template-columns: minmax(0, 1fr) 58px; padding: 14px 16px 12px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -70,7 +105,7 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .ctl { left: max(12px, env(safe-area-inset-left, 0px)); justify-content: flex-end; gap: 5px; }
   .ctl button { min-width: 40px; padding: 0 10px; font-size: 13px; }
 }
-@media (prefers-reduced-motion: reduce) { .sigil g { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sigil g, #sys .pop { animation: none; } }
 </style>
 
 <div class="app">
@@ -79,6 +114,10 @@ button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   <div class="hud"><b>Atlas · галактика 3D</b><span id="count"></span></div>
   <div class="ctl"><button type="button" id="rl" aria-label="Повернуть влево">⟲</button><button type="button" id="rr" aria-label="Повернуть вправо">⟳</button><button type="button" id="zin" aria-label="Приблизить">+</button><button type="button" id="zout" aria-label="Отдалить">−</button><button type="button" id="zall">Вся карта</button></div>
   <aside class="sheet" id="sheet"></aside>
+  <section class="inside" id="inside" hidden>
+    <div class="in-top"><button type="button" id="out">← К карте</button><h2 id="in-h"></h2><span id="in-c"></span></div>
+    <div class="in-grid"><svg id="sys" viewBox="-276 -216 552 432" role="img" aria-label="Связи знания по видам"></svg><div class="in-list" id="inlist"></div></div>
+  </section>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -90,7 +129,9 @@ const STARC = ["#fff1c2", "#ffffff", "#ffc6a0", "#cfe2ff"];
 const TYPES = { deeper: "к основаниям", sideways: "в сторону", history: "к истории", application: "к применению", surprise: "неожиданная связь" };
 const KINDS = { fact: "установлено", theory: "теория", hypothesis: "гипотеза", interpretation: "интерпретация" };
 const N = DATA.nodes, DOM = Object.fromEntries(DATA.domains.map((d) => [d.k, d]));
-const S = { cur: DATA.start, open: new Set(DATA.opened), trail: [], peek: true, tween: null, touched: false };
+const LT = ["вид чего-то", "часть чего-то", "вызывает", "делает возможным", "предшествует", "объясняется через", "требует понимания", "применяется в"];
+const S = { cur: DATA.start, open: new Set(DATA.opened), trail: [], peek: true, tween: null, touched: false, inside: false, sector: null };
+const plural = (n, a, b, c) => n + " " + (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const dc = (d) => PAL[d] || PAL.physics;
@@ -115,10 +156,46 @@ function doors(i) {
   });
   return out.slice(0, n.card ? 9 : 8);
 }
+function linksOf(i) { return DATA.links[i].filter((l) => visible(l[0])); }
+function inside() {
+  $("inside").hidden = !S.inside; $("sheet").hidden = S.inside; $("labels").style.visibility = S.inside ? "hidden" : "";
+  if (!S.inside) return;
+  const n = N[S.cur], L = linksOf(S.cur), total = L.length, groups = LT.map((_, t) => L.filter((l) => l[1] === t)), act = groups.map((g, t) => t).filter((t) => groups[t].length), few = total <= 12;
+  $("in-h").textContent = n.t; $("in-c").textContent = plural(total, "связь", "связи", "связей");
+  const pt = (r, a) => (Math.cos(a) * r).toFixed(1) + " " + (Math.sin(a) * r).toFixed(1), gap = 0.07, free = 6.2832 - gap * act.length;
+  const w = act.map((t) => Math.max(groups[t].length, total * 0.07)), sw = w.reduce((x, y) => x + y, 0);
+  let a = -1.5708, g = `<circle class="orb" r="66"/><circle class="orb" r="94"/><circle class="orb" r="122"/><circle r="26" fill="${dc(n.d)}" opacity=".25"/><circle r="15" fill="${dc(n.d)}" opacity=".55"/><circle r="8" fill="#fff"/>`;
+  act.forEach((t, k) => {
+    const span = free * w[k] / sw, a0 = a + gap / 2, a1 = a0 + span, big = span > 3.1416 ? 1 : 0; a = a1 + gap / 2;
+    let dots = "", left = groups[t].length, r = few ? 100 : 66, j0 = 0;
+    while (left > 0) {
+      const m = Math.min(left, Math.max(1, Math.floor((span - 0.1) * r / (few ? 22 : 12.5))));
+      for (let j = 0; j < m; j++) { const to = groups[t][j0 + j][0], q = a0 + span * (j + 0.5) / m; dots += `<circle class="pl" data-to="${to}" cx="${(Math.cos(q) * r).toFixed(1)}" cy="${(Math.sin(q) * r).toFixed(1)}" r="${few ? 8 : 4.3}" fill="${dc(N[to].d)}"${S.open.has(to) ? ' stroke="#fff" stroke-width="2"' : ""}><title>${esc(N[to].t)}</title></circle>`; }
+      left -= m; j0 += m; r += few ? 24 : 14;
+    }
+    const am = (a0 + a1) / 2, cx = Math.cos(am), cy = Math.sin(am), words = LT[t].split(" "), lines = words.length > 1 ? [words[0], words.slice(1).join(" ")] : words;
+    const y0 = cy * 176 + (cy < -0.35 ? -lines.length * 15 : cy > 0.35 ? 12 : -lines.length * 7.5 + 4);
+    const tx = (cx * 176).toFixed(1), label = lines.map((s, i) => `<tspan x="${tx}" y="${(y0 + i * 15).toFixed(1)}">${s}</tspan>`).join("") + `<tspan class="n" x="${tx}" y="${(y0 + lines.length * 15 + 2).toFixed(1)}">${groups[t].length}</tspan>`;
+    g += `<g class="sec${S.sector === t ? " sel" : S.sector != null ? " dim" : ""}" data-t="${t}"><path class="w" d="M${pt(44, a0)}A44 44 0 ${big} 1 ${pt(44, a1)}L${pt(164, a1)}A164 164 0 ${big} 0 ${pt(164, a0)}Z"/>${dots}<text text-anchor="${cx > 0.35 ? "start" : cx < -0.35 ? "end" : "middle"}">${label}</text></g>`;
+  });
+  const sys = $("sys"); sys.setAttribute("class", few ? "few" : ""); sys.innerHTML = S.fresh ? `<g class="pop">${g}</g>` : g; S.fresh = false;
+  const row = (l) => { const m = N[l[0]]; return `<button class="door${S.open.has(l[0]) ? " seen" : ""}" type="button" data-to="${l[0]}" style="--dc:${dc(m.d)}"><span class="pt"></span><span class="t">${esc(m.t)}<small>${esc(DOM[m.d].name)}</small></span></button>`; };
+  let h = "";
+  if (!total) h = `<p class="note">У этого знания пока нет связей.</p>`;
+  else if (S.sector != null) h = `<button class="back" type="button" id="in-all">← все виды связей</button><h3>${LT[S.sector]} · ${groups[S.sector].length}</h3>` + groups[S.sector].map(row).join("");
+  else if (few) h = act.map((t) => `<h3>${LT[t]}</h3>` + groups[t].map(row).join("")).join("");
+  else h = `<p class="note">Связей много, поэтому они разложены по видам. Выберите вид — в списке или на схеме.</p>` + act.slice().sort((x, y) => groups[y].length - groups[x].length).map((t) => `<button class="trow" type="button" data-t="${t}"><span>${LT[t]}</span><b>${groups[t].length}</b><i style="width:${Math.max(4, groups[t].length / Math.max(...act.map((q) => groups[q].length)) * 100).toFixed(0)}%"></i></button>`).join("");
+  h += `<p class="note">Цвет точки — область знания. В пробе виды связей расставлены случайно, а лишние связи у крупных звёзд придуманы: проверяется вид, а не содержание.</p>`;
+  $("inlist").innerHTML = h; $("inlist").scrollTop = 0;
+}
+function dive(on) {
+  S.inside = on; S.sector = null; S.fresh = true; inside();
+  if (G) G.fly({ t: new THREE.Vector3(G.P[S.cur].x, 0, G.P[S.cur].z), r: on ? 240 : 540, phi: on ? 0.8 : 0.92 }, 900);
+}
 function card() {
   const n = N[S.cur], d = DOM[n.d], prev = S.trail[S.trail.length - 1];
   const where = n.out ? "найдено ИИ за пределами каркаса" : n.r === 2 ? "центр скопления" : "скопление «" + esc(N[n.h].t) + "»";
-  let h = `<button class="head" type="button" id="head" style="--dc:${dc(n.d)}" aria-expanded="${!S.peek}"><span class="eyebrow"><i>${esc(d.name)}</i>${n.d2 ? ` × <i style="color:${dc(n.d2)}">${esc(DOM[n.d2].name)}</i>` : ""} · ${where}</span><h2>${esc(n.t)}</h2>${sigil(n.t)}</button><div class="body" style="--dc:${dc(n.d)}">`;
+  let h = `<button class="head" type="button" id="head" style="--dc:${dc(n.d)}" aria-expanded="${!S.peek}"><span class="eyebrow"><i>${esc(d.name)}</i>${n.d2 ? ` × <i style="color:${dc(n.d2)}">${esc(DOM[n.d2].name)}</i>` : ""} · ${where}</span><h2>${esc(n.t)}</h2>${sigil(n.t)}</button><button class="dive" type="button" id="dive"><span>Внутрь · ${plural(linksOf(S.cur).length, "связь", "связи", "связей")}</span><span>→</span></button><div class="body" style="--dc:${dc(n.d)}">`;
   if (prev != null) h += `<button class="back" type="button" id="back">← назад к «${esc(N[prev].t)}»</button>`;
   if (n.card) h += `<p class="desc">${esc(n.card.desc)}</p><ol class="claims">` + n.card.claims.map((c) => `<li><span class="kind" data-k="${c.kind}">${KINDS[c.kind] || ""}</span><span>${esc(c.t)}</span></li>`).join("") + `</ol>`;
   else h += (n.teaser ? `<p class="desc">${esc(n.teaser)}</p>` : "") + `<p class="note">Карточку Claude пишет при первом заходе, это 15–20 секунд. В пробе она не написана: здесь проверяется карта, а не текст.</p>`;
@@ -224,7 +301,7 @@ gl_FragColor=vec4(mix(vec3(.016,.02,.027),c,edge),1.);}`,
 
   // stars
   const starG = new THREE.BufferGeometry(), sp = new Float32Array(N.length * 3), sc = new Float32Array(N.length * 3), ss = new Float32Array(N.length), st = new Float32Array(N.length);
-  N.forEach((n, i) => { P[i].toArray(sp, i * 3); col(STARC[hashStr(n.t) % 4]).toArray(sc, i * 3); ss[i] = n.out ? 15 : [14, 21, 34][n.r]; });
+  N.forEach((n, i) => { P[i].toArray(sp, i * 3); col(STARC[hashStr(n.t) % 4]).toArray(sc, i * 3); ss[i] = n.out ? 15 : Math.min(60, Math.max(13, 9 + 5 * Math.sqrt(DATA.links[i].length))); });
   starG.setAttribute("position", new THREE.BufferAttribute(sp, 3)); starG.setAttribute("aColor", new THREE.BufferAttribute(sc, 3)); starG.setAttribute("aSize", new THREE.BufferAttribute(ss, 1)); starG.setAttribute("aState", new THREE.BufferAttribute(st, 1));
   const starM = new THREE.ShaderMaterial({
     uniforms: { uPx: { value: 1000 } }, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
@@ -367,12 +444,20 @@ function go(i, back) {
   if (back) S.trail.pop(); else S.trail.push(from);
   S.open.add(i); S.cur = i; S.peek = false;
   card(); paint();
-  if (G) G.fly({ t: new THREE.Vector3(G.P[i].x, 0, G.P[i].z), r: Math.min(G.pose().r, 540), phi: Math.min(G.pose().phi, 1.02) }, 950);
+  if (S.inside) { S.sector = null; S.fresh = true; inside(); }
+  if (G) G.fly({ t: new THREE.Vector3(G.P[i].x, 0, G.P[i].z), r: S.inside ? 240 : Math.min(G.pose().r, 540), phi: Math.min(G.pose().phi, 1.02) }, 950);
 }
 $("sheet").addEventListener("click", (e) => {
   if (e.target.closest("#back")) return go(S.trail[S.trail.length - 1], true);
+  if (e.target.closest("#dive")) return dive(true);
   const d = e.target.closest(".door"); if (d) return go(+d.dataset.to);
   if (e.target.closest("#head")) { S.peek = !S.peek; card(); }
+});
+$("inside").addEventListener("click", (e) => {
+  if (e.target.closest("#out")) return dive(false);
+  if (e.target.closest("#in-all")) { S.sector = null; return inside(); }
+  const to = e.target.closest("[data-to]"); if (to) return go(+to.dataset.to);
+  const t = e.target.closest("[data-t]"); if (t) { S.sector = S.sector === +t.dataset.t ? null : +t.dataset.t; inside(); }
 });
 if (G) {
   $("zin").addEventListener("click", () => G.fly({ r: Math.max(150, G.pose().r / 1.6) }, 350));

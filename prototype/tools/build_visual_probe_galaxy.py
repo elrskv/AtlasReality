@@ -269,11 +269,45 @@ for i, f in enumerate(root["forks"]):
     if t is not None:
         card(t, load("card-%d.txt" % i))
 qed = by.get(norm("Квантовая электродинамика"))
+
+# 5. Every link of every knowledge, with its kind: what the "inside" view shows. The skeleton has no link kinds and
+#    no knowledge with dozens of links, so for this probe kinds are assigned at random and extra links are invented:
+#    the question is how 2, 20 or 100 links look, not whether these particular links are true.
+LT = 8  # вид, часть, вызывает, делает возможным, предшествует, объясняется через, требует понимания, применяется в
+DOOR = {"deeper": 5, "sideways": 0, "history": 4, "application": 7, "surprise": 3}
+links = [dict() for _ in nodes]
+lr = random.Random(7)
+
+
+def link(a, b, t):
+    if a != b and b not in links[a]:
+        links[a][b] = t
+        links[b].setdefault(a, t)
+
+
+for n_i, n in enumerate(nodes):
+    for f in (n.get("card") or {}).get("forks", []):
+        link(n_i, f["to"], DOOR.get(f["type"], 0))
+for e in edges:
+    if e[2] != "o":
+        link(e[0], e[1], lr.randrange(LT))
+inner = [i for i, n in enumerate(nodes) if not n.get("out")]
+want = {start: 100}
+for i in inner:
+    if nodes[i]["r"] == 2 and i != start:
+        want[i] = lr.choice([0, 0, 0, 14, 24, 42])
+for i, total in want.items():
+    weights = [lr.random() ** 2 + .05 for _ in range(LT)]
+    own = [j for j in inner if nodes[j]["d"] == nodes[i]["d"]]
+    guard = 0
+    while len(links[i]) < total and guard < 5000:
+        guard += 1
+        link(i, lr.choice(own if lr.random() < .55 else inner), lr.choices(range(LT), weights)[0])
 for n in nodes:
     n["x"], n["y"] = round(n["x"], 1), round(n["y"], 1)
 for d in domains:
     del d["ids"]
-data = {"domains": domains, "zones": zones, "nodes": nodes, "edges": edges, "extent": 1010, "start": start, "opened": [start] + ([qed] if qed is not None else [])}
+data = {"links": [[[b, t] for b, t in l.items()] for l in links], "domains": domains, "zones": zones, "nodes": nodes, "edges": edges, "extent": 1010, "start": start, "opened": [start] + ([qed] if qed is not None else [])}
 blob = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<" + chr(92) + "/")
 for name in sys.argv[2:] or ["visual-probe-galaxy"]:  # one layout feeds every page built on it
     html = open(os.path.join(here, name + ".src.html"), encoding="utf-8").read()
