@@ -1,0 +1,297 @@
+<title>Atlas: вопрос 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jura:wght@400;600;700&family=Onest:wght@400;500;600&display=swap">
+<style>
+/* Layout: a 3D sky on top (left on wide screens), one panel below it: the question, then the route. Single dark look by design. */
+:root {
+  color-scheme: dark;
+  --bg: #040507; --panel: #07171a; --edge: rgba(95, 224, 200, .3); --fg: #e8f2ee; --muted: #8fb0a8; --accent: #5fe0c8;
+  --font-display: "Jura", "Segoe UI", system-ui, sans-serif; --font-body: "Onest", "Segoe UI", system-ui, sans-serif;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font: 400 16px/1.5 var(--font-body); overflow: hidden; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+button, input { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 430px; }
+.sky { position: relative; min-width: 0; min-height: 0; overflow: hidden; background: #030406; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lb { position: absolute; left: 0; top: 0; white-space: nowrap; font: 600 13px/1 var(--font-display); color: #fff; text-shadow: 0 0 5px #000, 0 0 5px #000, 0 1px 2px #000; will-change: transform; }
+.lb.sel { color: var(--accent); }
+.lb.area { font: 600 11px/1 var(--font-display); letter-spacing: .28em; text-transform: uppercase; opacity: .55; }
+.hint { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); bottom: 10px; font: 400 12px/1.3 var(--font-body); color: var(--muted); opacity: .8; pointer-events: none; }
+.all { position: absolute; right: 12px; top: 12px; height: 40px; padding: 0 12px; background: rgba(6, 20, 22, .8); border: 1px solid var(--edge); border-radius: 3px; font: 700 12px/1 var(--font-display); letter-spacing: .06em; cursor: pointer; }
+.fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+.panel { min-height: 0; overflow-y: auto; background: var(--panel); border-left: 1px solid var(--edge); padding: 22px max(18px, env(safe-area-inset-right, 0px)) calc(22px + env(safe-area-inset-bottom, 0px)) 18px; display: grid; gap: 14px; align-content: start; }
+h1 { margin: 0; font: 600 26px/1.15 var(--font-display); text-wrap: balance; }
+h2 { margin: 8px 0 0; font: 600 12px/1.2 var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+p { margin: 0; }
+.muted { color: var(--muted); font-size: 14px; }
+form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; }
+input { min-width: 0; height: 48px; padding: 0 14px; background: #030b0d; border: 1px solid var(--edge); border-radius: 3px; font-size: 16px; }
+.go { height: 48px; padding: 0 18px; background: var(--accent); color: #03201b; border: 0; border-radius: 3px; font: 700 14px/1 var(--font-display); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; }
+.go:disabled { opacity: .5; cursor: default; }
+.q { text-align: left; padding: 13px 14px; background: rgba(95, 224, 200, .06); border: 1px solid var(--edge); border-radius: 3px; font: 600 16px/1.3 var(--font-display); cursor: pointer; }
+.q:hover { border-color: var(--accent); }
+.q small { display: block; margin-top: 3px; font: 400 13px/1.3 var(--font-body); color: var(--muted); }
+.answer { font-size: 17px; color: #d3e2dc; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 7px; counter-reset: s; }
+.step { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 2px 10px; width: 100%; text-align: left; padding: 10px 12px; background: transparent; border: 1px solid var(--edge); border-left: 3px solid var(--dc); border-radius: 3px; cursor: pointer; counter-increment: s; }
+.step::before { content: counter(s); grid-row: 1 / 3; font: 700 17px/1.3 var(--font-display); color: var(--dc); }
+.step b { font: 600 16px/1.3 var(--font-display); }
+.step b small { margin-left: 8px; font: 600 10.5px/1 var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--dc); }
+.step span { grid-column: 2; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.step.sel { background: rgba(95, 224, 200, .1); border-color: var(--accent); border-left-color: var(--dc); }
+.link { justify-self: start; background: transparent; border: 0; padding: 4px 0; color: var(--accent); font: 600 14px/1.2 var(--font-display); cursor: pointer; }
+.err { color: #ffb38a; font-size: 14px; }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 42%) minmax(0, 1fr); }
+  .panel { border-left: 0; border-top: 1px solid var(--edge); padding-top: 16px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  h1 { font-size: 22px; }
+}
+</style>
+
+<div class="app">
+  <div class="sky"><canvas id="gl" aria-label="Небо: ваши вопросы как созвездия"></canvas><div id="labels"></div><button class="all" type="button" id="all">Всё небо</button><span class="hint">Один палец вращает, два — приближают</span></div>
+  <div class="panel" id="panel"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+const READY = [{"answer": "Солнечный свет состоит из разных цветов, и молекулы воздуха рассеивают короткие волны (синие и фиолетовые) намного сильнее длинных, поэтому рассеянный свет приходит к нам со всего неба. Небо выглядит голубым, а не фиолетовым, потому что фиолетового в солнечном свете меньше, а наши глаза менее чувствительны к нему.", "steps": [{"title": "Спектр света", "domain": "physics", "why": "Белый солнечный свет — это смесь волн разной длины, которые мы воспринимаем как разные цвета, и синие волны короче красных."}, {"title": "Атмосфера Земли", "domain": "earth", "why": "Свет по пути к нам проходит через толщу газов, главным образом азота и кислорода, молекулы которых гораздо меньше длины световой волны."}, {"title": "Рассеяние света", "domain": "physics", "why": "Частицы отклоняют часть света в стороны, поэтому свет доходит до глаз не только прямо от Солнца, но и из любой точки неба."}, {"title": "Рэлеевское рассеяние", "domain": "physics", "why": "На очень мелких частицах сила рассеяния обратно пропорциональна четвёртой степени длины волны, так что синий свет рассеивается в несколько раз сильнее красного."}, {"title": "Цветовое зрение", "domain": "life", "why": "Три типа колбочек и обработка их сигналов мозгом превращают смесь рассеянных волн с преобладанием коротких в ощущение голубого, а не фиолетового."}, {"title": "Цвет неба", "domain": "earth", "why": "Состав солнечного света, рассеяние в воздухе и особенности зрения вместе дают голубое небо днём, а на закате длинный путь света через атмосферу оставляет в прямых лучах больше красного и оранжевого."}], "next": ["Какого цвета небо на Марсе и почему?", "Как пчёлы ориентируются по свету неба?", "Почему древние языки часто не имели отдельного слова для синего?"], "q": "Почему небо голубое?"}, {"answer": "Деньги не придумал кто-то один: они постепенно выросли из долгов, даров, дани, штрафов и торговли, а в Месопотамии уже в III тысячелетии до н. э. цены и долги считали в серебре и ячмене. Первые известные монеты появились в Лидии, в Малой Азии, примерно в VII веке до н. э. Что было главным толчком (обмен или долги и государство), учёные до сих пор спорят, а популярная история о том, что сначала везде был бартер, этнографией не подтверждается.", "steps": [{"title": "Экономика дара", "domain": "society", "why": "Показывает, что в небольших общинах вещами обменивались через взаимные обязательства и без денег, а не только прямым бартером."}, {"title": "Долг", "domain": "society", "why": "Обязательства, штрафы и выкупы требовали измерять, кто кому и сколько должен."}, {"title": "Счётная единица", "domain": "math", "why": "Общая мера вроде веса серебра или объёма ячменя позволила сравнивать разные вещи и записывать долги ещё до монет."}, {"title": "Товарные деньги", "domain": "society", "why": "Серебро, зерно, раковины каури и другие ценимые предметы стали служить средством платежа."}, {"title": "Налоги", "domain": "society", "why": "Когда власть требует платить в определённой форме и сама ею расплачивается, спрос на эту форму закрепляется."}, {"title": "Монета", "domain": "tech", "why": "Клеймо на куске металла удостоверяло его происхождение и ценность, так что платить стало можно счётом, не взвешивая каждый раз."}], "next": ["Как письменность выросла из учёта долгов и зерна?", "Почему золото и серебро так редки на Земле?", "Почему люди доверяют бумажке, которая сама почти ничего не стоит?"], "q": "Откуда взялись деньги?"}, {"answer": "Точного ответа наука пока не знает. Сны чаще всего и ярче всего возникают в фазе быстрого сна, когда мозг активен почти как при бодрствовании, но отрезан от внешних сигналов; по основным гипотезам, это связано с переработкой памяти и эмоций, а возможно, сон-переживание отчасти побочный продукт такой активности.", "steps": [{"title": "Сон", "domain": "life", "why": "Это особое состояние, в котором мозг не выключается, а переходит в другой режим работы и почти не реагирует на внешний мир."}, {"title": "Быстрый сон", "domain": "life", "why": "В этой фазе мозг очень активен, а мышцы почти обездвижены, и именно тогда сны бывают самыми яркими и сюжетными, хотя случаются и в других фазах."}, {"title": "Лимбическая система", "domain": "mind", "why": "Эмоциональные области мозга, например миндалина, в быстром сне активны, а часть префронтальной коры, отвечающей за контроль и критику, приглушена, что помогает объяснить эмоциональность и странность снов."}, {"title": "Консолидация памяти", "domain": "mind", "why": "Во сне мозг повторно активирует и закрепляет следы пережитого, и одна из гипотез связывает сновидения с этим процессом."}, {"title": "Гипотеза активации-синтеза", "domain": "mind", "why": "Она предполагает, что мозг складывает в сюжет сигналы, спонтанно возникающие в нём самом, прежде всего идущие из ствола мозга."}, {"title": "Сновидение", "domain": "mind", "why": "Здесь гипотезы сходятся в открытый вопрос: служат ли сами переживания во сне памяти, эмоциям или тренировке реакций на угрозы, или это побочный эффект работы спящего мозга."}], "next": ["Можно ли управлять своим сном, осознавая, что спишь?", "Как спят дельфины, не переставая всплывать за воздухом?", "Могут ли искусственные нейросети извлечь пользу из чего-то похожего на сны?"], "q": "Почему мы видим сны?"}];
+const PROMPT = "Ты строишь маршрут по знаниям для любопытного взрослого. Человек задаёт вопрос. Разложи ответ на 4–6 знаний, через которые к ответу приходят, в порядке от того, с чего начать, до самого ответа. Знание — это то, что можно назвать: явление, понятие, закон, теория, открытие, вещь. Название короткое, 1–4 слова, как заголовок энциклопедии. Ответь только JSON, без пояснений и без ограждения кодом: {\"answer\": \"ответ на вопрос в 2–3 предложениях, простым языком\", \"steps\": [{\"title\": \"название знания\", \"domain\": \"одно из: physics, chem, life, cosmos, earth, math, tech, society, mind\", \"why\": \"одно предложение: что это знание даёт для ответа\"}], \"next\": [\"три коротких вопроса, которые естественно возникают дальше и уводят в другие области\"]} Пиши по-русски. Не выдумывай фактов; если наука не знает ответа, скажи это в answer.";
+const PAL = { physics: "#4f8fe8", chem: "#e8845c", life: "#5fc878", cosmos: "#a070e0", earth: "#d8b84a", math: "#e86a9a", tech: "#dfe6ee", society: "#c8703a", mind: "#58c8d8" };
+const NAMES = { physics: "Физика", chem: "Химия", life: "Жизнь", cosmos: "Космос", earth: "Земля", math: "Математика", tech: "Техника", society: "Общество", mind: "Мышление" };
+const RING = ["math", "cosmos", "earth", "life", "mind", "society", "tech", "chem"];
+const CEN = { physics: [0, 0, 0] };
+RING.forEach((k, i) => { const a = (i / 8) * 6.2832 - 1.5708; CEN[k] = [Math.cos(a) * 345, ((i * 53) % 5 - 2) * 55, Math.sin(a) * 345]; });
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function hashStr(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; }
+
+// S.routes: every question asked so far, oldest first. The sky shows nothing else.
+const S = { routes: [], cur: -1, sel: -1, busy: false, err: "", fresh: false, sample: null };
+try { const saved = JSON.parse(localStorage.getItem("atlas-routes") || "[]"); if (Array.isArray(saved)) S.routes = saved.filter(valid); } catch (e) {}
+function save() { try { localStorage.setItem("atlas-routes", JSON.stringify(S.routes)); } catch (e) {} }
+function valid(r) { return r && typeof r.q === "string" && Array.isArray(r.steps) && r.steps.length > 1 && r.steps.every((s) => s && typeof s.title === "string"); }
+function clean(r, q) {
+  return { q, answer: String(r.answer || ""), next: (Array.isArray(r.next) ? r.next : []).slice(0, 3).map(String),
+    steps: r.steps.slice(0, 7).map((s) => ({ title: String(s.title), domain: PAL[s.domain] ? s.domain : "physics", why: String(s.why || "") })) };
+}
+
+// A star stands near the centre of its area; the same knowledge always gets the same place, so routes that share it meet there.
+// This placement is a stand-in: the real rule for drawing the graph is still to be decided.
+function place() {
+  const pos = new Map();
+  S.routes.forEach((r) => r.steps.forEach((s) => {
+    const key = s.title.toLowerCase(); if (pos.has(key)) return;
+    const h = hashStr(key), c = CEN[s.domain]; let a = (h % 628) / 100, d = 40 + ((h >>> 16) % 85), p; const b = ((h >>> 8) % 200) / 100 - 1;
+    for (let k = 0; k < 40; k++) {
+      const q = Math.sqrt(1 - b * b * 0.6); p = [c[0] + Math.cos(a) * q * d, c[1] + b * d * 0.8, c[2] + Math.sin(a) * q * d];
+      if (![...pos.values()].some((o) => Math.hypot(o[0] - p[0], o[1] - p[1], o[2] - p[2]) < 82)) break;
+      a += 0.9; d = 34 + ((d + 23) % 90);
+    }
+    pos.set(key, p);
+  }));
+  return pos;
+}
+const G = (() => {
+  if (!window.THREE || !THREE.OrbitControls) return null;
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0x030406);
+  const camera = new THREE.PerspectiveCamera(45, 1, 2, 30000);
+  const controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 80; controls.maxDistance = 3400; controls.autoRotate = true; controls.autoRotateSpeed = 0.4;
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const col = (h) => new THREE.Color(h);
+
+  // soft round glow used for halos, nebulae and the traveller
+  const gc = document.createElement("canvas"); gc.width = gc.height = 128;
+  const gx = gc.getContext("2d"), gr = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.18, "rgba(255,255,255,.55)"); gr.addColorStop(0.5, "rgba(255,255,255,.12)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+  gx.fillStyle = gr; gx.fillRect(0, 0, 128, 128);
+  const glowT = new THREE.CanvasTexture(gc);
+  // thin four-point flare for the brightest stars
+  const fc = document.createElement("canvas"); fc.width = fc.height = 256; const fx = fc.getContext("2d");
+  [[1, 0], [0, 1]].forEach(([dx, dy]) => { const g = fx.createLinearGradient(128 - dx * 128, 128 - dy * 128, 128 + dx * 128, 128 + dy * 128); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); fx.fillStyle = g; fx.fillRect(dx ? 0 : 126.5, dy ? 0 : 126.5, dx ? 256 : 3, dy ? 256 : 3); });
+  const flareT = new THREE.CanvasTexture(fc);
+  const glow = (c, scale, o) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: c, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(scale); return s; };
+
+  // backdrop: far sky, dust in the volume, a faint nebula for every area
+  const pts = (n, f, size, o, c) => { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) f(a, i * 3); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); scene.add(new THREE.Points(g, new THREE.PointsMaterial({ color: c, size, sizeAttenuation: false, transparent: true, opacity: o, depthWrite: false }))); };
+  pts(2400, (a, i) => { const u = rnd() * 2 - 1, t = rnd() * 6.283, q = Math.sqrt(1 - u * u); a[i] = Math.cos(t) * q * 9000; a[i + 1] = u * 9000; a[i + 2] = Math.sin(t) * q * 9000; }, 1.5, 0.75, 0xcfd8ee);
+  pts(1400, (a, i) => { a[i] = (rnd() - 0.5) * 1900; a[i + 1] = (rnd() - 0.5) * 900; a[i + 2] = (rnd() - 0.5) * 1900; }, 1.2, 0.32, 0x9fb4c8);
+  Object.keys(CEN).forEach((k) => { const c = CEN[k]; for (let i = 0; i < 6; i++) { const s = glow(col(PAL[k]), 190 + rnd() * 230, 0.035 + rnd() * 0.05); s.position.set(c[0] + (rnd() - 0.5) * 210, c[1] + (rnd() - 0.5) * 130, c[2] + (rnd() - 0.5) * 210); scene.add(s); } });
+
+  // a star is a glowing ball: a boiling surface, a bright rim, a halo around it
+  const VS = "varying vec3 vN;varying vec3 vP;void main(){vN=normalize(normalMatrix*normal);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+  const FS = `precision highp float;varying vec3 vN;varying vec3 vP;uniform vec3 uC;uniform float uT;uniform float uSeed;uniform float uDim;
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.1+3.7;a*=.5;}return v;}
+void main(){vec3 p=normalize(vP)*3.4+uSeed;float n=fbm(p+vec3(0.,uT*.12,uT*.07));float cells=fbm(p*2.6-vec3(uT*.2,0.,0.));
+float heat=smoothstep(.34,.72,n*.6+cells*.5);float rim=pow(1.-max(vN.z,0.),2.2);
+vec3 c=mix(uC*.7,vec3(1.,.97,.9),heat);c+=uC*rim*1.7;gl_FragColor=vec4(c*uDim,1.);}`;
+  const ball = new THREE.SphereGeometry(1, 36, 24), beam = new THREE.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0), up = new THREE.Vector3(0, 1, 0);
+  const dyn = new THREE.Group(); scene.add(dyn);
+  const traveller = glow(0xffffff, 26, 0.95); traveller.visible = false; scene.add(traveller);
+  let mats = [], anim = [], stars = [], path = [], last = -2;
+
+  function rebuild(fresh) {
+    while (dyn.children.length) { const m = dyn.children.pop(); if (m.material) m.material.dispose(); }
+    mats = []; anim = []; stars = []; path = [];
+    const pos = place(), t0 = performance.now(), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    S.routes.forEach((route, ri) => {
+      const now = ri === S.cur, grow = now && fresh && !still, P = route.steps.map((s) => new THREE.Vector3(...pos.get(s.title.toLowerCase())));
+      if (now) path = P;
+      for (let i = 0; i < P.length - 1; i++) {
+        const d = new THREE.Vector3().subVectors(P[i + 1], P[i]), len = d.length(), q = new THREE.Quaternion().setFromUnitVectors(up, d.clone().normalize());
+        [[now ? 1.1 : 0.6, now ? 0.9 : 0.22], [now ? 4.2 : 0, 0.13]].forEach(([r, o]) => {
+          if (!r) return;
+          const m = new THREE.Mesh(beam, new THREE.MeshBasicMaterial({ color: 0xcffaf0, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false }));
+          m.position.copy(P[i]); m.quaternion.copy(q); m.scale.set(r, len, r); dyn.add(m);
+          if (grow) { m.scale.y = 0.001; anim.push({ t0: t0 + 300 + i * 450, ms: 450, f: (u) => { m.scale.y = Math.max(0.001, len * u); } }); }
+        });
+      }
+      route.steps.forEach((s, i) => {
+        const lastStar = i === P.length - 1, sel = now && S.sel === i, R = now ? (lastStar ? 21 : 13) : 6.5, c = col(PAL[s.domain]);
+        const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uC: { value: c }, uT: { value: 0 }, uSeed: { value: (hashStr(s.title) % 97) * 1.3 }, uDim: { value: now ? 1 : 0.6 } } });
+        mats.push(mat);
+        const g = new THREE.Group(); g.position.copy(P[i]);
+        const m = new THREE.Mesh(ball, mat); m.scale.setScalar(R); g.add(m);
+        const halo = glow(c, R * (sel ? 10 : 6.5), now ? 1 : 0.45); g.add(halo); g.add(glow(c, R * 3.4, now ? 0.9 : 0.35)); g.add(glow(0xffffff, R * 2.5, now ? 0.5 : 0.2));
+        if (now) { const f = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareT, color: 0xffffff, transparent: true, opacity: lastStar ? 0.8 : 0.4, blending: THREE.AdditiveBlending, depthWrite: false })); f.scale.setScalar(R * (lastStar ? 11 : 7)); g.add(f); }
+        g.userData = { halo, base: R * (sel ? 10 : 6.5), ph: (hashStr(s.title) % 100) / 16 };
+        dyn.add(g);
+        if (grow) { g.scale.setScalar(0.001); anim.push({ t0: t0 + i * 450, ms: 600, f: (u) => g.scale.setScalar(Math.max(0.001, u * (2 - u) * (1 + 0.25 * Math.sin(u * 3.1416)))) }); }
+        stars.push({ ri, i, p: P[i], title: s.title, now });
+      });
+    });
+    traveller.visible = path.length > 1 && !still;
+    if (S.cur !== last) { last = S.cur; S.cur < 0 ? overview(900) : focus(900); }
+    else if (S.sel >= 0 && path[S.sel]) fly({ t: path[S.sel].clone() }, 500);
+  }
+
+  // camera
+  const sph = new THREE.Spherical(), v = new THREE.Vector3(); let tween = null;
+  function pose() { v.subVectors(camera.position, controls.target); sph.setFromVector3(v); return { t: controls.target.clone(), r: sph.radius, phi: sph.phi, theta: sph.theta }; }
+  function setPose(p) { controls.target.copy(p.t); camera.position.setFromSpherical(sph.set(p.r, p.phi, p.theta)).add(p.t); camera.lookAt(p.t); }
+  function fly(to, ms) { const a = pose(), b = Object.assign({}, a, to); if (!ms || matchMedia("(prefers-reduced-motion: reduce)").matches) { tween = null; return setPose(b); } tween = { a, b, t0: performance.now(), ms }; }
+  function size() { const b = renderer.domElement.getBoundingClientRect(); return { w: Math.max(b.width, 1), h: Math.max(b.height, 1) }; }
+  const narrow = () => { const { w, h } = size(); return Math.min(1, (w / h) * 0.9); };
+  function overview(ms) { fly({ t: new THREE.Vector3(0, 0, 0), r: 1180 / narrow(), phi: 1.08 }, ms); }
+  function focus(ms) {
+    if (!path.length) return overview(ms);
+    const c = new THREE.Vector3(); path.forEach((p) => c.add(p)); c.multiplyScalar(1 / path.length);
+    const rad = Math.max(...path.map((p) => p.distanceTo(c)));
+    fly({ t: c, r: Math.max(260, rad * 2.5) / narrow(), phi: 1.15 }, ms);
+  }
+  function resize() { const { w, h } = size(); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+
+  // names: HTML over the canvas; a name is dropped if it would sit on one already placed
+  const els = new Map(); let tick = 0;
+  function labels() {
+    const { w, h } = size(), placed = [], ok = new Set(), list = [];
+    stars.forEach((s) => { if (s.now) list.push({ k: "s" + s.i, p: s.p, t: s.title, cls: "lb" + (S.sel === s.i ? " sel" : ""), rank: S.sel === s.i ? 0 : 1, dy: s.i === path.length - 1 ? 30 : 22 }); });
+    Object.keys(CEN).forEach((k) => list.push({ k: "a" + k, p: v.clone().set(CEN[k][0], CEN[k][1] - 120, CEN[k][2]), t: NAMES[k], cls: "lb area", rank: 2, dy: 0, c: PAL[k] }));
+    list.sort((a, b) => a.rank - b.rank).forEach((l) => {
+      v.copy(l.p).project(camera); if (v.z > 1 || Math.abs(v.x) > 1.05 || Math.abs(v.y) > 1.05) return;
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h + l.dy, hw = l.t.length * (l.rank === 2 ? 5.2 : 4.1) + 6;
+      if (placed.some((q) => Math.abs(q.x - x) < q.hw + hw && Math.abs(q.y - y) < 16)) return;
+      placed.push({ x, y, hw }); ok.add(l.k);
+      let el = els.get(l.k);
+      if (!el) { el = document.createElement("div"); $("labels").appendChild(el); els.set(l.k, el); }
+      if (el.textContent !== l.t) el.textContent = l.t;
+      el.className = l.cls; if (l.c) el.style.color = l.c;
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, 0)`;
+    });
+    els.forEach((el, k) => { if (!ok.has(k)) { el.remove(); els.delete(k); } });
+  }
+
+  function frame(now) {
+    if (tween) { let u = Math.min(1, (now - tween.t0) / tween.ms); u = 1 - Math.pow(1 - u, 3); const a = tween.a, b = tween.b; setPose({ t: a.t.clone().lerp(b.t, u), r: Math.exp(Math.log(a.r) + (Math.log(b.r) - Math.log(a.r)) * u), phi: a.phi + (b.phi - a.phi) * u, theta: a.theta + (b.theta - a.theta) * u }); if (u >= 1) tween = null; }
+    controls.update();
+    anim = anim.filter((a) => { const u = Math.min(1, Math.max(0, (now - a.t0) / a.ms)); a.f(u); return u < 1; });
+    mats.forEach((m) => { m.uniforms.uT.value = now / 1000; });
+    dyn.children.forEach((g) => { if (g.userData.halo) g.userData.halo.scale.setScalar(g.userData.base * (1 + 0.08 * Math.sin(now / 520 + g.userData.ph))); });
+    if (traveller.visible) { const n = path.length - 1, tt = ((now / 1100) % (n + 0.6)), i = Math.min(n - 1, Math.floor(tt)); traveller.position.lerpVectors(path[i], path[i + 1], Math.min(1, tt - i)); traveller.material.opacity = tt > n ? 0 : 0.95; }
+    renderer.render(scene, camera);
+    if (++tick % 2 === 0) labels();
+    requestAnimationFrame(frame);
+  }
+
+  // tap = pick the nearest star on screen
+  let down = null; const cvs = renderer.domElement;
+  cvs.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now() }; tween = null; controls.autoRotate = false; });
+  cvs.addEventListener("pointerup", (e) => {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 600) { down = null; return; }
+    down = null; const b = cvs.getBoundingClientRect(); let best = null, bd = 38;
+    stars.forEach((s) => { v.copy(s.p).project(camera); if (v.z > 1) return; const d = Math.hypot((v.x + 1) / 2 * b.width - (e.clientX - b.left), (1 - v.y) / 2 * b.height - (e.clientY - b.top)) - (s.now ? 6 : 0); if (d < bd) { bd = d; best = s; } });
+    if (!best) return;
+    if (best.ri !== S.cur) return show(best.ri, true);
+    S.sel = best.i; sky(); panel(); const el = document.querySelector(".step.sel"); if (el) el.scrollIntoView({ block: "nearest" });
+  });
+  new ResizeObserver(resize).observe(cvs);
+  resize(); setPose({ t: new THREE.Vector3(0, 0, 0), r: 1180 / narrow(), phi: 1.08, theta: 0.4 }); requestAnimationFrame(frame);
+  return { rebuild, overview, focus };
+})();
+function sky() {
+  if (G) G.rebuild(S.fresh); else $("labels").innerHTML = '<div class="fail">Трёхмерное небо не запустилось: в этом окне недоступна графика видеокарты. Вопросы и маршруты работают.</div>';
+  S.fresh = false;
+}
+function panel() {
+  let h = "";
+  if (S.cur < 0) {
+    h += `<h1>Что вам интересно?</h1>`;
+    if (S.sample) h += `<form id="ask"><input id="qi" type="text" maxlength="160" placeholder="Задайте вопрос" aria-label="Ваш вопрос" autocomplete="off"${S.busy ? " disabled" : ""}><button class="go" type="submit"${S.busy ? " disabled" : ""}>${S.busy ? "…" : "Спросить"}</button></form>`;
+    if (S.busy) h += `<p class="muted">Строю маршрут к ответу. Это 10–20 секунд.</p>`;
+    if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
+    const asked = new Set(S.routes.map((r) => r.q)), ready = READY.filter((r) => !asked.has(r.q));
+    if (ready.length) h += `<h2>Или начните с готового</h2>` + ready.map((r) => `<button class="q" type="button" data-ready="${esc(r.q)}">${esc(r.q)}</button>`).join("");
+    if (S.routes.length) h += `<h2>Ваши вопросы</h2>` + S.routes.map((r, i) => `<button class="q" type="button" data-open="${i}">${esc(r.q)}<small>${r.steps.length} знаний</small></button>`).reverse().join("");
+    if (!S.sample) h += `<p class="muted">Свой вопрос можно задать, когда страница открыта в Claude: маршрут строит он.</p>`;
+  } else {
+    const r = S.routes[S.cur];
+    h += `<button class="link" type="button" id="new">← новый вопрос</button><h1>${esc(r.q)}</h1><p class="answer">${esc(r.answer)}</p><h2>Маршрут к ответу</h2><ol class="steps">` +
+      r.steps.map((s, i) => `<li><button class="step${S.sel === i ? " sel" : ""}" type="button" data-step="${i}" style="--dc:${PAL[s.domain]}"><b>${esc(s.title)}<small>${NAMES[s.domain]}</small></b><span>${esc(s.why)}</span></button></li>`).join("") + `</ol>`;
+    if (r.next.length) h += `<h2>Куда дальше</h2>` + r.next.map((q) => `<button class="q" type="button" data-ask="${esc(q)}"${S.busy || !S.sample ? " disabled" : ""}>${esc(q)}</button>`).join("");
+    if (S.busy) h += `<p class="muted">Строю маршрут к ответу. Это 10–20 секунд.</p>`;
+    if (S.err) h += `<p class="err">${esc(S.err)}</p>`;
+    h += `<p class="muted">В пробе у знаний нет карточек: проверяется вход с вопроса и вид маршрута.</p>`;
+  }
+  $("panel").innerHTML = h;
+}
+function show(i, fresh) { S.cur = i; S.sel = -1; S.fresh = !!fresh; S.err = ""; sky(); panel(); $("panel").scrollTop = 0; }
+function add(route, q) { const r = clean(route, q); S.routes = S.routes.filter((x) => x.q !== q); S.routes.push(r); save(); show(S.routes.length - 1, true); }
+async function ask(q) {
+  q = q.trim(); if (!q || S.busy || !S.sample) return;
+  const had = S.routes.findIndex((r) => r.q === q); if (had >= 0) return show(had, true);
+  S.busy = true; S.err = ""; panel();
+  try {
+    const r = await S.sample.json(PROMPT + " Вопрос: " + q, { cache: false });
+    S.busy = false;
+    if (!valid(Object.assign({ q }, r))) throw new Error("bad");
+    add(r, q);
+  } catch (e) {
+    S.busy = false; S.err = e && e.code === "not_granted" ? "Без разрешения спрашивать Claude маршрут не построить." : e && e.code === "rate_limited" ? "Слишком много вопросов подряд. Попробуйте через минуту." : "Маршрут не получился. Попробуйте ещё раз или спросите иначе."; panel();
+  }
+}
+$("panel").addEventListener("submit", (e) => { e.preventDefault(); ask($("qi").value); });
+$("panel").addEventListener("click", (e) => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.id === "new") return show(-1);
+  if (t.dataset.ready) return add(READY.find((r) => r.q === t.dataset.ready), t.dataset.ready);
+  if (t.dataset.open) return show(+t.dataset.open, true);
+  if (t.dataset.ask) return ask(t.dataset.ask);
+  if (t.dataset.step) { S.sel = S.sel === +t.dataset.step ? -1 : +t.dataset.step; sky(); panel(); }
+});
+$("all").addEventListener("click", () => { if (G) G.overview(900); });
+sky(); panel();
+if (window.claude && window.claude.use) window.claude.use("sample").then((s) => { if (s) { S.sample = s; panel(); } });
+</script>
