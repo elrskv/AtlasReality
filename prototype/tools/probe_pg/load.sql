@@ -1,9 +1,12 @@
 -- Проба 008, шаг 2: загрузка черновика в PostgreSQL и замеры.
--- НЕ ЗАПУСКАЛСЯ: на втором ПК PostgreSQL не установлен. Это не схема продукта, а одноразовый код пробы.
+-- Это не схема продукта, а одноразовый код пробы. Выполнен 7 декабря 2026 на PostgreSQL 18.7, вывод — в load_out.txt.
 --
--- Запуск (пути — к файлам от prepare.py, через прямую косую черту):
---   psql -d atlas_probe -v ON_ERROR_STOP=1 -v dir=D:/Projects/AtlasReality/data/probe_pg -f prototype/tools/probe_pg/load.sql
--- COPY читает файлы на стороне сервера: сервер локальный и запущен тем же пользователем.
+-- PostgreSQL работает в контейнере Docker; папка с файлами от prepare.py подключена как /load, эта папка — как /sql:
+--   docker run -d --name atlas-pg-probe --shm-size=1g -e POSTGRES_PASSWORD=<случайный> -e POSTGRES_DB=atlas_probe
+--     -v atlas_pg_probe:/var/lib/postgresql -v <data\probe_pg>:/load:ro -v <prototype\tools\probe_pg>:/sql:ro
+--     postgres:18 -c shared_buffers=2GB -c maintenance_work_mem=1GB -c work_mem=64MB -c max_wal_size=8GB
+--   docker exec atlas-pg-probe psql -U postgres -d atlas_probe -v ON_ERROR_STOP=1 -v dir=/load -f /sql/load.sql
+-- COPY читает файлы на стороне сервера.
 
 \encoding UTF8
 \timing on
