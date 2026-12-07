@@ -1,0 +1,64 @@
+Timing is on.
+psql:load.sql:7: NOTICE:  schema "probe_names" already exists, skipping
+CREATE SCHEMA
+Time: 0.105 ms
+psql:load.sql:9: NOTICE:  table "anchor_raw" does not exist, skipping
+psql:load.sql:9: NOTICE:  table "bold_raw" does not exist, skipping
+psql:load.sql:9: NOTICE:  table "section_redirect" does not exist, skipping
+psql:load.sql:9: NOTICE:  table "owner" does not exist, skipping
+psql:load.sql:9: NOTICE:  table "anchor" does not exist, skipping
+psql:load.sql:9: NOTICE:  table "bold" does not exist, skipping
+DROP TABLE
+Time: 0.098 ms
+CREATE TABLE
+Time: 1.768 ms
+COPY 32634376
+Time: 23112.901 ms (00:23.113)
+CREATE TABLE
+Time: 1.323 ms
+COPY 2400907
+Time: 1061.585 ms (00:01.062)
+CREATE TABLE
+Time: 1.798 ms
+COPY 57965
+Time: 54.449 ms
+SELECT 4831765
+Time: 10528.089 ms (00:10.528)
+CREATE INDEX
+Time: 1987.779 ms (00:01.988)
+ANALYZE
+Time: 76.510 ms
+SET
+Time: 0.077 ms
+SELECT 6848575
+Time: 156448.443 ms (02:36.448)
+ALTER TABLE
+Time: 1.052 ms
+UPDATE 6848575
+Time: 5695.384 ms (00:05.695)
+CREATE INDEX
+Time: 9857.274 ms (00:09.857)
+CREATE INDEX
+Time: 1211.364 ms (00:01.211)
+psql:load.sql:44: ERROR:  subquery uses ungrouped column "b.term" from outer query
+LINE 3: ...ledge_id = a.knowledge_id and m.norm = atlas.norm(b.term)) a...
+                                                             ^
+Time: 0.291 ms
+psql:load_tail.sql:8: ERROR:  syntax error at or near "iming"
+LINE 1: iming on
+        ^
+SELECT 2110141
+CREATE INDEX
+ANALYZE
+ANALYZE
+=== what was loaded
+ anchor_lines | links_with_own_text | knowledge_text_pairs | bold_terms | section_redirects 
+--------------+---------------------+----------------------+------------+-------------------
+     32634376 |            45683079 |              6848575 |    2110141 |             57965
+(1 row)
+
+ schema_size 
+-------------
+ 5691 MB
+(1 row)
+

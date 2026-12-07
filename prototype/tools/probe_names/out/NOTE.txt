@@ -1,0 +1,12 @@
+Probe 012 — outputs of the calculations (docs/probes/012-names-dropped-by-parsing).
+
+  causes.txt     the 3000 test names of probe 011 by kind of name, both models (causes.sql)
+  measure.txt    how many names the parsing dropped; the tests by group; the 23 real cases; section redirects (measure.sql)
+  by_kind.txt    the dropped names by kind of name with both models; samples read by eye (by_kind.sql)
+  precision.txt  how exact a dropped name is; section redirects inside the test set (precision.sql)
+  load.txt       the load. It keeps two failed attempts at the bold-terms statement (a GROUP BY error and a broken
+                 \timing line in a scratch copy); the statement in load.sql is the one that ran in the end.
+
+measure.sql compares with the small model only; the large model is in causes.sql and by_kind.sql.
+The classification of 763 Cyrillic names into same / part / related was done by three Sonnet helpers and lives
+outside git (data\probe_names\); causes.sql loads it from /tmp/class_all.tsv.

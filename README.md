@@ -18,7 +18,7 @@ Russian version: [`README.ru.md`](README.ru.md).
 
 ## What has been measured
 
-Every line is a probe with code in `prototype/` and a written result. Probes 006–011 work on the Russian Wikipedia dump of 1 December 2026.
+Every line is a probe with code in `prototype/` and a written result. Probes 006–012 work on the Russian Wikipedia dump of 1 December 2026.
 
 | Probe | Question | Result |
 |---|---|---|
@@ -31,6 +31,7 @@ Every line is a probe with code in `prototype/` and a written result. Probes 006
 | [009](docs/probes/009-route-for-a-question.en.md) | How to build a route for a question? | The AI writes the route itself, then the named knowledge is reconciled with the database; graph search is not needed for this |
 | [010](docs/probes/010-schema-in-database.en.md) | Does the table schema work? | The data of probes 007 and 009 went in without loss; a reload of the draft keeps knowledge ids and does not touch the author's layer |
 | [011](docs/probes/011-finding-knowledge-under-another-name.en.md) | The AI named a knowledge that is in the base under another name: is an embedding model needed to find it? | Not for version 1: plain word search finds it in 80% of cases, a model in 74–79%, both together in 90%. A default pgvector index silently lost a third of the answers — the first numbers of the probe were wrong and had to be redone with exact search |
+| [012](docs/probes/012-names-dropped-by-parsing.en.md) | Are the weak spots of probe 011 a matter of the search or of how the data was processed? | Mostly of the test set: 365 of the 594 misses are names not in Cyrillic; on names of the same knowledge word search finds 93%. The parsing did drop link texts and bold names: they add only 2–3 points to the search, but a link text names the right knowledge first in 94.5% of cases and in 14 of 17 real names from the AI |
 
 Proposals built on these measurements:
 

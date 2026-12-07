@@ -1,0 +1,31 @@
+=== when the hidden name occurs as a link text at all: is its most frequent target the right knowledge
+ tests | name_is_a_link_text | top_target_right | right_pct | used_3_times | right_pct_3 
+-------+---------------------+------------------+-----------+--------------+-------------
+  3000 |                 740 |              699 |      94.5 |          380 |        92.4
+
+=== the same for bold terms: the term is bold in exactly one article
+ name_is_a_bold_term | bold_in_one_article | and_it_is_right | right_among_all 
+---------------------+---------------------+-----------------+-----------------
+                 625 |                 611 |             596 |             607
+
+=== section redirects inside the test set, by kind of name
+               kind                | names | section_redirects 
+-----------------------------------+-------+-------------------
+ 1 spelling differs                |  1730 |                16
+ 2 not in Cyrillic                 |   507 |                14
+ 3 same knowledge, other words     |   643 |                 3
+ 4 a part of the article's subject |    67 |                21
+ 5 a different, related thing      |    49 |                10
+ 6 unclear                         |     4 |                 0
+                                   |  3000 |                64
+
+=== knowledge and names: what the registry would gain
+ articles | with_a_link_text | gaining_from_link_text_5 | with_a_bold_term | gaining_from_bold 
+----------+------------------+--------------------------+------------------+-------------------
+  1849217 |          1430059 |                   486828 |          1810004 |            743125
+
+=== bold terms not in the registry: is the term the title without its bracket
+ bold_not_in_registry | title_without_bracket | article_titled_surname_comma_name 
+----------------------+-----------------------+-----------------------------------
+               861658 |                335786 |                            190239
+

@@ -4,7 +4,7 @@
 - **Status:** a summary of facts from probes and analyses. The way of filling the base is not chosen by the author.
 - **Russian:** [`data.ru.md`](data.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
-One document about data: why the application needs it, what already exists, what can be taken and what it costs. Details are in probes 002, 004, 005, 006, 007, 008, 009, 010, 011 and in `reports/atlas-knowledge-base-sources.ru.md`.
+One document about data: why the application needs it, what already exists, what can be taken and what it costs. Details are in probes 002, 004, 005, 006, 007, 008, 009, 010, 011, 012 and in `reports/atlas-knowledge-base-sources.ru.md`.
 
 ## The task is not "pull in all of Wikipedia"
 
@@ -62,7 +62,7 @@ The repository is `D:\Projects\AtlasReality`. The data lies inside it in `data\`
 
 There are no Wikidata identifiers in the texts: they need the `page_props` table (59 MB), which is not on the second PC.
 
-`data\probe_pg\` — the files for loading the draft into PostgreSQL, probe 008, 2.2 GB. Produced from `data\ruwiki_parsed\` in 2 minutes.
+`data\probe_pg\` — the files for loading the draft into PostgreSQL, probe 008, 2.2 GB. Produced from `data\ruwiki_parsed\` in 2 minutes. The link texts, bold names and redirects to a section of probe 012 are there too, 2.4 GB: produced by a pass over the dump in 11.5 minutes.
 
 | File | What is in it | Rows | Size |
 |---|---|---|---|
@@ -171,9 +171,27 @@ By probe 011 ([`probes/011-finding-knowledge-under-another-name.en.md`](probes/0
 
 What is left after the probe:
 
-- In the database there is the schema `probe_vec`, 19 GB of 25: the vectors of both models with indexes, a copy of titles and first paragraphs, results.
+- In the database there is the schema `probe_vec`, 19 GB of 31: the vectors of both models with indexes, a copy of titles and first paragraphs, results.
 - The containers of the model service `atlas-embed` and `atlas-embed-big` are stopped, not deleted; the models are in the volume `atlas_embed`. The service image takes 8.2 GB on drive C.
 - The extensions `pg_trgm` and `vector` are installed in the database; `vector` was installed as a package inside the container, so after the container is recreated it has to be installed again.
+
+## What is known about the names the parsing dropped
+
+By probe 012 ([`probes/012-names-dropped-by-parsing.en.md`](probes/012-names-dropped-by-parsing.en.md)). The parsing of probe 006 kept only the target of a link, removed bold marking and recorded a redirect to a section as a synonym of the whole article.
+
+| What | How many | Not in the registry of names |
+|---|---|---|
+| Pairs "knowledge item — link text" (from 45.7 million links with their own text) | 6,848,575 | 6,184,316; used 5 times or more — 944,118 |
+| Bold names at the beginning of articles | 2,110,141 | 861,658 |
+| Redirects to a section | 57,965 | recorded in the registry as synonyms of the article |
+
+- Collecting all this is one pass over the dump, 11.5 minutes; the files are 2.4 GB in `data\probe_pg\`.
+- **The cause of the weak numbers of probe 011 is the composition of the test set:** of the 594 misses of word search, 365 are names not in Cyrillic, 57 are a part of the article's subject or a neighbouring thing, 149 are Russian synonyms in other words. On names of the same knowledge item words find 92.9%, with the small model 96.2%, with the large one 96.0%.
+- **The dropped names add little to the search:** 2.5 points to words on the whole set, 1.9 on names of the same knowledge item. Of the 149 synonyms not found they cover 38, the small model 62, the large one 59, nobody 58.
+- **But they are exact:** if a name occurs as a link text, its most frequent target is the needed knowledge item in 94.5% of cases. Of 17 real names from the AI, link text named the needed one first in 14; the best method of probe 011 in 13.
+- Link text knows the usual meaning of an ambiguous name («Терция»: the interval 28, the tuning 15, the unit of time 5) and is silent when there is no such knowledge item.
+- **Link texts cannot be taken as synonyms:** among those absent from the registry are grammatical cases, word order in names of people, words of a sentence. Bold names are cleaner: 39% are the title without brackets, about a quarter are real other names.
+- In the database there is the schema `probe_names`, 5.7 GB.
 
 ## What can be downloaded
 
@@ -236,6 +254,8 @@ The ways do not exclude each other: the first works at once, the second can be a
 - A name "outside the registry": it is decided to create a new knowledge item (discussion 2, §28). In probes 007 and 009, 7 names out of 106 did not match the database; for five of the six without an article in the database the same or a close knowledge item was found (probe 011). How the AI decides "the same, close or new" is not checked.
 - What to define areas by: Wikipedia categories or closeness in meaning. There are fewer categories from the text than in the tables.
 - The refined rule for concepts.
+- Synonyms from Wikidata as a source of former names, abbreviations and translations: 58 Russian synonyms out of 149 are found neither by word search, nor by the models, nor by the names of probe 012. Permission to download is needed.
+- Which link texts to count as a name of a knowledge item: the frequency threshold and the share of the most frequent target are not chosen.
 
 ## What the author decided about data
 
