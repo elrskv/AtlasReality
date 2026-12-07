@@ -4,7 +4,7 @@ A personal tool for exploring the world and human knowledge. You ask a question 
 
 Russian version: [`README.ru.md`](README.ru.md).
 
-**Status (8 December 2026): design and measurements, stage 2 of 6. There is no product code yet.** The repository holds decisions, proposals and probes — small experiments with one-off code and recorded results. The plan is in [`docs/roadmap.ru.md`](docs/roadmap.ru.md) (Russian).
+**Status (8 December 2026): design and measurements, stage 2 of 6. There is no product code yet.** The repository holds decisions, proposals and probes — small experiments with one-off code and recorded results. The plan is in [`docs/roadmap.en.md`](docs/roadmap.en.md).
 
 ## The idea
 
@@ -58,9 +58,9 @@ Proposals built on these measurements:
 
 | Path | What is there |
 |---|---|
-| `docs/roadmap.ru.md` | Where the project is and what comes next |
-| `docs/backlog.ru.md` | All features and ideas: decided, hypothesis, idea, postponed |
-| `docs/data.ru.md` | Everything about data: what is on disk, what can be downloaded, what it costs |
+| [`docs/roadmap.en.md`](docs/roadmap.en.md) | Where the project is and what comes next |
+| `docs/backlog.ru.md` | All features and ideas: decided, hypothesis, idea, postponed (Russian) |
+| [`docs/data.en.md`](docs/data.en.md) | Everything about data: what is on disk, what can be downloaded, what it costs |
 | `docs/concept/` | Concept, data model proposals, analyses, the log of the author's decisions |
 | `docs/probes/` | Probes with results |
 | `reports/`, `research_notes/` | Two deep analyses (feasibility; sources of the base) with source notes |

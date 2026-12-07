@@ -1,6 +1,8 @@
 <#
 Checks a backup of the author's layer by restoring it into a temporary database and comparing
-row counts of every table in schema atlas with the live database. The temporary database
+row counts of every table in schema atlas with the live database. Only schema atlas is restored,
+also from a full backup: restoring the draft and the vectors would take an hour and 25 GB,
+and both can be recreated. The temporary database
 atlas_backup_check is dropped at the end; the live database is only read.
 
 Two errors are expected during the restore: the view atlas.name_lookup and its comment need the
@@ -21,7 +23,8 @@ if (-not (Test-Path $docker)) { $docker = (Get-Command docker).Source }
 $script = @'
 export PGPASSWORD=$(cat /pw/postgres-password.txt) PGHOST=atlas-pg-probe PGUSER=postgres;
 psql -d postgres -q -c 'drop database if exists atlas_backup_check' -c 'create database atlas_backup_check';
-pg_restore -d atlas_backup_check --no-owner /backup/NAME 2> /tmp/restore_errors.txt;
+psql -d atlas_backup_check -q -c 'create schema atlas';
+pg_restore -d atlas_backup_check --no-owner -n atlas /backup/NAME 2> /tmp/restore_errors.txt;
 echo restore errors: $(grep -c ERROR /tmp/restore_errors.txt);
 grep ERROR /tmp/restore_errors.txt | cut -c1-160;
 bad=0;

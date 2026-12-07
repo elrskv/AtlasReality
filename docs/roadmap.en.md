@@ -1,0 +1,124 @@
+# Atlas of Knowledge — where we are and where we are going
+
+- **Updated:** 8 December 2026
+- **Status:** the order of stages is proposed by the assistant, awaiting the author's approval
+- **Russian:** [`roadmap.ru.md`](roadmap.ru.md). The author reads and approves the Russian version; this one mirrors it.
+
+This document answers three questions: which stage we are at, what we are doing now, what comes next. The list of all features and ideas is in [`backlog.ru.md`](backlog.ru.md). What this product is: [`concept/concept-v0.3.ru.md`](concept/concept-v0.3.ru.md).
+
+## Where we are now
+
+**Stage 2 of 6 — the data foundation.** There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
+
+## Stages
+
+| № | Stage | What we get | State |
+|---|---|---|---|
+| 1 | Concept and PoC | It is clear what we are building; a probe page that is convenient to use | **done** 30 November |
+| 2 | Data foundation | Decided: what counts as a knowledge item, which planes there are, where the base comes from | **in progress** |
+| 3 | Data model | The database schema: knowledge items, synonyms, kind and areas, three layers of links, statuses | the basis was decided on 7 December; in the table schema the author approved the knowledge id and the question as a separate record (§31, §38), the rest is hypothesis: [`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md) |
+| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | not started |
+| 5 | Verification and accuracy | A second AI pass, statuses, reconciliation with Wikidata | not started |
+| 6 | The sky in the product | The three-dimensional sky from the PoC moved into the application, works from a phone | not started |
+
+After stage 6 comes version 1: the author uses the application every day instead of the chat.
+
+## Stage 2 — what is left
+
+On 7 December two analyses were made at the author's request. The author has not read them yet; everything in them is a hypothesis.
+
+- [`reports/world-shape-and-atlas-algorithms.ru.md`](../reports/world-shape-and-atlas-algorithms.ru.md) — whether the idea is feasible, what a "plane" is, whether the sphere is right, cycles, the route.
+- [`reports/atlas-knowledge-base-sources.ru.md`](../reports/atlas-knowledge-base-sources.ru.md) — where to get the base and how to process it.
+
+Notes with sources are in `research_notes/`.
+
+What was decided on 7 December (details: `concept/discussion-02-claude.ru.md`, §22):
+
+- We do not use the word "plane". A knowledge item has one **kind** and any number of **areas**. The author left the choice to the assistant and may reverse it.
+- Connectedness is inside the sphere, what is common is at the centre. The surface is a smooth transition to neighbouring topics.
+
+Probe 005 is done ([`probes/005-knowledge-kind-from-wikidata.en.md`](probes/005-knowledge-kind-from-wikidata.en.md)): the kind can be taken from Wikidata; people and places are two thirds of the base, concepts about 5%; concepts are separated worst of all; queries to the service for a full load are too slow.
+
+Probe 006 is done ([`probes/006-parsing-wikipedia-texts.en.md`](probes/006-parsing-wikipedia-texts.en.md)): the texts of the Russian Wikipedia are parsed in 11.5 minutes; there are three times fewer links from the text than raw links, and 95.5% of reader transitions go through them; hub articles such as "России" (Russia) remain.
+
+The author's decision of the evening of 7 December (`concept/discussion-02-claude.ru.md`, §25): ideal accuracy is not a goal; the product keeps a note that the content was created by the AI and checked by it. The consequence, the assistant's hypothesis: stage 2 does not wait for accuracy measurements on large samples.
+
+The author's idea (§26): at every generation of a description, the database is reconciled with the generated text.
+
+Probe 007 is done ([`probes/007-links-and-reconciliation.en.md`](probes/007-links-and-reconciliation.en.md)), ten knowledge items: the mixed method is good enough to be the main one; reconciliation with the database works without the AI; from memory the AI almost never invents knowledge items (67 names out of 70 are in the registry) and adds meaningful links that Wikipedia does not have; it does not choose hub articles.
+
+Decisions of the author that are needed to move on:
+
+1. **How to fill the base.** Two ways, the comparison is in [`data.en.md`](data.en.md): as we go (download nothing, take the kind and the neighbours by query when entering a knowledge item) or everything onto the disk at once (about 50 GB). The author leans towards the second ("может разом выгрузить к себе на диск" (could dump it all to the disk at once)), no decision yet.
+2. **Permission to download.** The texts of the Russian Wikipedia and the reader transitions were downloaded on 7 December to the second PC, into `data\ruwiki\`. The beginning of the Wikidata dump was checked: Russian titles and descriptions are in it. What remains to decide: the whole Wikidata (43.8 GB) and the `page_props` table for the second PC (59 MB) — without it the articles have no Wikidata identifiers. The other six tables are not needed on the second PC (probe 006).
+
+The question "who builds the links" was closed on 7 December (§27): the **mixed method** — links in the article text give candidates, the AI chooses and may add its own; **after every generation the text is reconciled with the database**. The details (how many own links, the outcomes of reconciliation) are hypotheses.
+
+The data model, the author's decisions of 7 December (§28): **two layers** — the draft from the dumps is reloaded, the author's layer only grows; **link candidates are in the database in full**; a knowledge item **"outside the registry" is created** with the note "no Wikipedia article". The composition of records and the fields in the proposal are hypotheses.
+
+Probe 008 is done ([`probes/008-loading-draft-into-postgresql.en.md`](probes/008-loading-draft-into-postgresql.en.md)): the draft loads into PostgreSQL in 67 seconds and takes 5.8 GB; the neighbours of a knowledge item are found in 1–2 ms, a title in fractions of a millisecond. There are 45.4 M candidates from knowledge to knowledge (the proposal assumed 54 M). PostgreSQL 18.7 runs in Docker, which the author installed on the second PC (§29).
+
+Probe 009 is done ([`probes/009-route-for-a-question.en.md`](probes/009-route-for-a-question.en.md)), six questions: a route from the AI's memory and a route from the neighbourhood found by the database are equally connected (two thirds of adjacent steps are joined by a link). From memory, 4 steps out of 36 were not found in the database; from the neighbourhood, all are in place, but the database narrows the answer. The assistant's proposal: a route from memory, then reconciliation. The author read three questions out of six blind and approved this method (§36, §37).
+
+The table schema is written ([`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md)) and created in the database; probe 010 ([`probes/010-schema-in-database.en.md`](probes/010-schema-in-database.en.md)): the data of probes 007 and 009 went into it without loss, a reload of the draft (about two minutes) does not change the knowledge ids and does not touch the author's layer. The author looks at the schema in pgAdmin: `http://127.0.0.1:5050`.
+
+The author's decisions of 8 December (§31): **a knowledge id is issued once**, a reload recognises a knowledge item by the number of its Wikipedia article; **everything in English**, except the author's communication with the assistant — the database, comments, code; **documents have two versions**, English and Russian. A question is a separate record, not a knowledge item (§38).
+
+The author's decision of 8 December (§32): in the author's version **the content of the atlas is in Russian only**. At the author's request an analysis "language and database for the future" was made ([`concept/analysis-02-language-and-database.en.md`](concept/analysis-02-language-and-database.en.md)): the assistant's proposal — .NET and PostgreSQL stay, a second database is not needed; PostgreSQL finds a path between two knowledge items in 10–120 ms. The author has not read the analysis.
+
+Probe 011 is done ([`probes/011-finding-knowledge-under-another-name.en.md`](probes/011-finding-knowledge-under-another-name.en.md)), 3000 hidden synonyms and 23 names from the AI: word search finds a knowledge item under another name in 80% of cases, a model in 74–79%, together 90%; the large model is no better than the small one; the ready-made index for vectors with default settings loses a third of the answers. The assistant's proposal: version 1 reconciles names without a model, the database finds candidates, the AI decides.
+
+The author's decision of 8 December (§39): **the author must not be asked constantly.** The assistant's reading: name reconciliation goes on without the author, and there are no mandatory "awaiting review" queues in the product.
+
+Next, in order:
+
+- **the name reconciliation rule** from probe 011 — awaits the author's decision;
+- translation into English of the documents valuable to investors and employers (§38): done — the face of the repository, the plan, the data, the model proposals, the analyses, probes 001 and 004–011;
+- the way to build a route is **decided** (§37): the AI writes it itself, then reconciliation with the database. The author read the routes blind (§36): both ways give good, connected routes;
+- spec 001 — the data model; product code starts with it;
+- refine the rule for concepts and check it through the author's eyes;
+- close probe 004 with the chosen way of filling;
+- concept 0.4.
+
+Everything about data is collected in [`data.en.md`](data.en.md).
+
+Not yet checked: a reload with a real second dump; how the schema will fit into .NET code; the share of the subscription limit per card; a route for a question at the junction of distant areas; choosing among variants when a name is ambiguous; parsing of Wikidata; areas; the AI as a judge "the same knowledge, a close one or a new one"; tuning the index for vectors.
+
+## How we work
+
+- The author reads documents and approves ideas. Proposals and implementation are the assistant's.
+- For now we work without specs: design and probes. The process with specs is switched on when product code starts (stage 4).
+- Every proposal is a short document. The author's decisions are recorded in `concept/discussion-02-claude.ru.md` and here.
+
+## What the author has postponed
+
+- The rule for placing stars in the sky.
+- Game mechanics, rarity, collections, signatures.
+- A plan for spending the subscription limit.
+- OMC — possibly during development.
+- Filtering, tracking of relevance, scientific evidence.
+
+## History
+
+| Date | What happened |
+|---|---|
+| 29.11.2026 | First prototype, the concept accepted. The frame of version 1 and the stack decided. Probes 001 and 002 |
+| 30.11.2026 | Probe 003: PoC proven. Concept 0.3. Three layers of links and the identity of knowledge items accepted |
+| 01.12.2026 | Probe 004: Wikipedia dumps give 1.8 M knowledge items, but the composition and links need selection |
+| 07.12.2026 | Work moved to a new session. Roles distributed. The decision on planes. This document and the backlog created. Two analyses: feasibility and sources of the base |
+| 07.12.2026, evening | Work moved to the second PC. The texts of the Russian Wikipedia and the reader transitions downloaded; the beginning of the Wikidata dump checked |
+| 07.12.2026, evening | Probe 006: parsing of the Wikipedia texts in 11.5 minutes; links from the text reconciled with reader transitions |
+| 07.12.2026, evening | The author's decision on the accuracy bar: ideal accuracy is not a goal, the note "created and checked by the AI" stays |
+| 07.12.2026, evening | The author's idea: generation reconciles the database. Probe 007: links by the mixed method and reconciliation with the database on ten knowledge items |
+| 07.12.2026, evening | The author approved the mixed method of links and reconciliation after generation. The data model proposal written |
+| 07.12.2026, evening | The author answered "yes" to three questions on the data model: two layers, candidates in the database in full, a knowledge item "outside the registry" is created |
+| 07.12.2026, evening | The author installed Docker. Probe 008: the draft in PostgreSQL — 67 seconds, 5.8 GB, neighbours in milliseconds |
+| 07.12.2026, evening | Probe 009: a route for a question in two ways on six questions |
+| 08.12.2026 | Proposal 02: the table schema. Probe 010: the schema in the database, a reload does not break the author's layer. pgAdmin deployed |
+| 08.12.2026 | The author approved the knowledge id rule and English for everything except communication; documents have two versions |
+| 08.12.2026 | The content of the atlas in the author's version is in Russian only. Analysis 02: language and database for the future, with a measurement of graph traversals |
+| 08.12.2026 | Documents renamed by the author's decision: one English name, the locale appended (`name.ru.md`, `name.en.md`) |
+| 08.12.2026 | The author read the routes of probe 009 and decided: the AI writes the route itself, then reconciliation with the database |
+| 08.12.2026 | The author's decision: data in the database must not be lost. A backup of the author's layer on another disk, checked by restoring; the schema script does not wipe the database without confirmation |
+| 08.12.2026 | The author's decisions: a question is a separate record; translate the documents valuable to an outside reader. README rewritten, English versions of the proposals, analyses and probes made |
+| 08.12.2026 | Probe 011: a knowledge item under another name is found by words no worse than by a model. The author's decision: the author must not be asked constantly |
