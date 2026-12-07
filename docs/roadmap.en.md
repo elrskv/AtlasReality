@@ -72,6 +72,8 @@ The author's decision of 8 December (§39): **the author must not be asked const
 
 The author's questions of 8 December (§40): was the data processed well, and what is the cause of the weak numbers of probe 011. Probe 012 is done ([`probes/012-names-dropped-by-parsing.en.md`](probes/012-names-dropped-by-parsing.en.md)): the cause is mostly the composition of the test set (365 of the 594 misses of word search are names not in Cyrillic, 57 more are not synonyms); on names of the same knowledge item words find 93%. The parsing dropped link texts, bold names and the mark "redirect to a section"; this moves the search numbers by 2–3 points, but link text is exact (the needed knowledge item comes first in 94.5% of cases, 14 of 17 real names from the AI) and knows the usual meaning of an ambiguous name. The conclusions are hypotheses.
 
+The author's request of 8 December (§42): to click through the graph. Probe 014 is open ([`probes/014-walking-the-graph.ru.md`](probes/014-walking-the-graph.ru.md), Russian): a page over the real database — search for a knowledge item, its text, its links as a list and as a map. It awaits the author's impressions.
+
 Next, in order:
 
 - **the name reconciliation rule** from probe 011 with the addition from probe 012 (candidates by link text) — adopted: the author entrusted the choice to the assistant (§41) and can cancel it;
@@ -126,5 +128,6 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author's decision: data in the database must not be lost. A backup of the author's layer on another disk, checked by restoring; the schema script does not wipe the database without confirmation |
 | 08.12.2026 | The author's decisions: a question is a separate record; translate the documents valuable to an outside reader. README rewritten, English versions of the proposals, analyses and probes made |
 | 08.12.2026 | Probe 011: a knowledge item under another name is found by words no worse than by a model. The author's decision: the author must not be asked constantly |
+| 08.12.2026 | Probe 014 on the author's request: a page to walk the graph from the real database |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |
