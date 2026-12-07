@@ -22,9 +22,9 @@ Every line is a probe with code in `prototype/` and a written result. Probes 006
 
 | Probe | Question | Result |
 |---|---|---|
-| 001 | Can cards be generated through the Claude Code command line on an existing subscription? | Yes; a card with a verification pass takes about 22 s on Sonnet |
+| [001](docs/probes/001-generation-via-cli.en.md) | Can cards be generated through the Claude Code command line on an existing subscription? | Yes; a card with a verification pass takes about 22 s on Sonnet |
 | 003 | Is the walk pleasant to use? | Proof of concept accepted by the author: a question, an answer as a constellation of several knowledge items in a 3D sky, a card with links on orbits; works on a phone. [`prototype/visual-probe-question-3d.html`](prototype/visual-probe-question-3d.html) |
-| 005 | Can the kind of a knowledge be taken from Wikidata? | Yes, but concepts are about 5% of the base and are separated worst |
+| [005](docs/probes/005-knowledge-kind-from-wikidata.en.md) | Can the kind of a knowledge be taken from Wikidata? | Yes, but concepts are about 5% of the base and are separated worst |
 | [006](docs/probes/006-parsing-wikipedia-texts.en.md) | How long does parsing the Wikipedia texts take, and are links from the text cleaner than raw ones? | 11.5 minutes for 2.1 M articles; three times fewer links, and they carry 95.5% of reader transitions |
 | [007](docs/probes/007-links-and-reconciliation.en.md) | Who builds the links? | A mixed method: candidates from the article text, the AI selects and adds its own; reconciliation with the database works without the AI |
 | [008](docs/probes/008-loading-draft-into-postgresql.en.md) | Does it fit into PostgreSQL on a home PC? | 2.13 M records, 5.02 M names and 45.4 M link candidates load in 67 s and take 5.8 GB; the neighbours of a knowledge are found in 1–2 ms |
