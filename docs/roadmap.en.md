@@ -74,7 +74,9 @@ The author's questions of 8 December (§40): was the data processed well, and wh
 
 The author's request of 8 December (§42): to click through the graph. Probe 014 is closed ([`probes/014-walking-the-graph.ru.md`](probes/014-walking-the-graph.ru.md), Russian): a page over the real database — search for a knowledge item, its text, its links as a list and as a map. The author's verdict (§43): the page is fine and the links are found well; the firewall settings for the phone stay unchanged.
 
-The author's request of 8 December (§43): design concepts — the assistant analyses how a person finds their way in the atlas and draws concepts. "I need a beautiful, convenient game." This work runs in parallel with stage 2.
+The author's request of 8 December (§43): design concepts — the assistant analyses how a person finds their way in the atlas and draws concepts. "I need a beautiful, convenient game"; "I am building a 3D game, I need game design" (§44). This work runs in parallel with stage 2.
+
+Done: a game design proposal ([`concept/design-01-game-design.en.md`](concept/design-01-game-design.en.md)) and probe 015 — a playable concept on real data ([`probes/015-game-concept.en.md`](probes/015-game-concept.en.md), https://claude.ai/artifact/1XqbS2E1BbyPH9n9nzva1Z, private): a sky of six expeditions, entering a star, a compass of the six families of links, fog, three styles. **Awaits the author:** the style, the layout of the compass, what "game" means for version 1.
 
 Next, in order:
 
@@ -131,5 +133,6 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author's decisions: a question is a separate record; translate the documents valuable to an outside reader. README rewritten, English versions of the proposals, analyses and probes made |
 | 08.12.2026 | Probe 011: a knowledge item under another name is found by words no worse than by a model. The author's decision: the author must not be asked constantly |
 | 08.12.2026 | Probe 014 on the author's request: a page to walk the graph from the real database |
+| 08.12.2026 | Probe 014 closed: the page suits the author. The author's words: the atlas is a 3D game and needs game design. A game design proposal and probe 015 — a playable concept |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

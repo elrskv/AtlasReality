@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ru" data-style="cosmos">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Игровой концепт Атласа</title>
+<meta name="claude:search" content="Игровой концепт Атласа знаний: трёхмерное небо, где каждый вопрос - созвездие из знаний. Игрок летит от звезды к звезде, читает карточку знания и выбирает дальнейший путь по связям шести видов, разложенным вокруг звезды как компас. Три художественных стиля на выбор: космос, звёздный атлас, пульт навигатора. Design probe, 3D knowledge graph exploration game, three.js.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600&family=Golos+Text:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Spectral:wght@400;500&family=Tektur:wght@500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: the 3D sky fills the screen; one console over it - a sheet at the bottom on a phone, a column on the right on a wide screen.
+   Single dark world by design; three art directions swap the tokens below. */
+:root {
+  color-scheme: dark;
+  --bg: #04050b; --ink: #eef1fb; --dim: #8e97b8; --accent: #8fd0ff; --hot: #ffd9a0;
+  --panel: rgba(9, 12, 25, .84); --edge: rgba(143, 208, 255, .24); --fill: rgba(143, 208, 255, .09);
+  --f-display: "Exo 2", "Segoe UI", system-ui, sans-serif; --f-body: "Golos Text", "Segoe UI", system-ui, sans-serif; --f-label: "Exo 2", "Segoe UI", system-ui, sans-serif;
+  --radius: 16px; --chip: 999px;
+}
+:root[data-style="atlas"] {
+  --bg: #0a0f24; --ink: #f1e7cf; --dim: #a99c7e; --accent: #d9b25f; --hot: #f3d48a;
+  --panel: rgba(12, 17, 39, .92); --edge: rgba(217, 178, 95, .42); --fill: rgba(217, 178, 95, .1);
+  --f-display: "Cormorant Garamond", Georgia, serif; --f-body: "Spectral", Georgia, serif; --f-label: "Cormorant Garamond", Georgia, serif;
+  --radius: 3px; --chip: 2px;
+}
+:root[data-style="console"] {
+  --bg: #02080b; --ink: #d9f4f1; --dim: #6f9a98; --accent: #4fe3d0; --hot: #ffb347;
+  --panel: rgba(3, 15, 19, .9); --edge: rgba(79, 227, 208, .38); --fill: rgba(79, 227, 208, .09);
+  --f-display: "Tektur", "Segoe UI", system-ui, sans-serif; --f-body: "Golos Text", "Segoe UI", system-ui, sans-serif; --f-label: "JetBrains Mono", Consolas, monospace;
+  --radius: 0px; --chip: 0px;
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 400 16px/1.5 var(--f-body); overflow: hidden; position: relative; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; text-align: left; }
+button:focus-visible { outline: 2px solid var(--hot); outline-offset: 2px; }
+#gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 42%, transparent 45%, rgba(0, 0, 0, .55) 100%); }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lb { position: absolute; left: 0; top: 0; font: 500 12px/1.2 var(--f-label); color: var(--ink); text-shadow: 0 0 5px var(--bg), 0 0 2px var(--bg), 0 0 9px var(--bg); pointer-events: auto; cursor: pointer; overflow-wrap: break-word; }
+.lb.q { font: 600 13px/1.25 var(--f-display); color: var(--hot); text-align: center; }
+.lb.q small { display: block; font: 400 11px/1.3 var(--f-label); color: var(--dim); }
+.lb.off { color: var(--dim); }
+.lb.fam { font: 500 10px/1 var(--f-label); letter-spacing: .12em; text-transform: uppercase; pointer-events: none; white-space: nowrap; }
+.lb.fam.none { opacity: .38; }
+.lb.note { font-size: 11px; color: var(--dim); pointer-events: none; }
+.lb.fog { font-size: 11px; color: var(--dim); white-space: nowrap; text-decoration: underline dashed; text-underline-offset: 3px; }
+:root[data-style="atlas"] .lb { font-style: italic; font-size: 14px; }
+:root[data-style="atlas"] .lb.fam { font-style: normal; font-size: 11px; }
+:root[data-style="console"] .lb { font-size: 11px; }
+
+#top { position: absolute; left: 0; right: 0; top: 0; display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left)); pointer-events: none; }
+#top > * { pointer-events: auto; }
+.pill { min-height: 36px; padding: 6px 12px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--chip); font: 500 13px/1.2 var(--f-label); backdrop-filter: blur(8px); }
+#back[hidden] { display: block; visibility: hidden; }
+#styles { margin: 0 auto; display: flex; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--chip); overflow: hidden; backdrop-filter: blur(8px); }
+#styles button { min-height: 36px; padding: 6px 11px; font: 500 12px/1.2 var(--f-label); color: var(--dim); }
+#styles button[aria-pressed="true"] { background: var(--fill); color: var(--hot); }
+
+#panel { position: absolute; left: 0; right: 0; bottom: 0; height: 46%; max-height: calc(100% - 104px); display: flex; flex-direction: column; background: var(--panel); border-top: 1px solid var(--edge); border-radius: var(--radius) var(--radius) 0 0; backdrop-filter: blur(12px); transition: height .28s ease; }
+#panel[data-open="peek"] { height: auto; }
+#panel[data-open="peek"] #body { display: none; }
+#panel[data-open="full"] { height: calc(100% - 104px); }
+#grip { width: 100%; height: 22px; flex: none; display: grid; place-items: center; }
+#grip::before { content: ""; width: 44px; height: 4px; border-radius: 2px; background: var(--edge); }
+#head { flex: none; padding: 0 16px 8px; }
+.eyebrow { font: 500 11px/1.3 var(--f-label); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+h1 { font: 600 21px/1.2 var(--f-display); text-wrap: balance; margin-top: 2px; }
+:root[data-style="atlas"] h1 { font-size: 25px; }
+#body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 14px; display: flex; flex-direction: column; gap: 12px; }
+#body p { max-width: 62ch; }
+.why { color: var(--hot); font-size: 15px; }
+.status { display: inline-flex; align-items: center; gap: 6px; font: 400 11px/1.3 var(--f-label); color: var(--dim); }
+.status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--hot); }
+.status.ai::before { background: var(--hot); }
+.nums { font: 400 12px/1.4 var(--f-label); color: var(--dim); font-variant-numeric: tabular-nums; }
+.sec { display: flex; flex-direction: column; gap: 6px; }
+.sec h2 { font: 500 11px/1.3 var(--f-label); letter-spacing: .1em; text-transform: uppercase; display: flex; align-items: center; gap: 7px; }
+.sec h2 i { width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.sec h2 span { color: var(--dim); letter-spacing: 0; text-transform: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { padding: 7px 11px; min-height: 36px; border: 1px solid var(--edge); border-radius: var(--chip); background: var(--fill); font-size: 14px; line-height: 1.25; }
+.chip small { display: block; font: 400 11px/1.3 var(--f-label); color: var(--dim); }
+.chip.seen { border-style: dashed; }
+.chip.fogc { background: none; border-style: dashed; color: var(--dim); }
+.steps { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; counter-reset: s; }
+.steps button { width: 100%; display: grid; grid-template-columns: 26px 1fr; gap: 2px 8px; padding: 8px 10px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--fill); }
+.steps button::before { counter-increment: s; content: counter(s); grid-row: span 2; align-self: start; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--dim); font: 500 12px/1 var(--f-label); color: var(--dim); }
+.steps button.lit::before { background: var(--hot); border-color: var(--hot); color: var(--bg); }
+.steps b { font: 600 15px/1.25 var(--f-display); }
+.steps span { font-size: 13px; line-height: 1.35; color: var(--dim); }
+.quests { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.quests button { width: 100%; padding: 9px 12px; border: 1px solid var(--edge); border-radius: var(--radius); background: var(--fill); display: flex; align-items: center; gap: 10px; }
+.quests b { flex: 1; font: 600 15px/1.25 var(--f-display); }
+.pips { display: flex; gap: 3px; flex: none; }
+.pips i { width: 7px; height: 7px; border-radius: 50%; border: 1px solid var(--dim); }
+.pips i.lit { background: var(--hot); border-color: var(--hot); }
+.ask { padding: 10px 12px; border: 1px dashed var(--edge); border-radius: var(--radius); color: var(--dim); font-size: 14px; }
+.fine { font-size: 12px; line-height: 1.45; color: var(--dim); }
+#act { flex: none; display: flex; gap: 8px; padding: 8px 16px calc(10px + env(safe-area-inset-bottom)); }
+#act:empty { display: none; }
+#act button { min-height: 46px; padding: 8px 14px; border-radius: var(--radius); border: 1px solid var(--edge); font: 600 15px/1.2 var(--f-display); }
+#act .go { flex: 1; background: var(--hot); color: var(--bg); border-color: var(--hot); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#act .go small { display: block; font: 500 11px/1.2 var(--f-label); opacity: .75; }
+#toast { position: absolute; left: 50%; top: 22%; transform: translate(-50%, 0); padding: 10px 18px; background: var(--panel); border: 1px solid var(--hot); border-radius: var(--chip); font: 600 16px/1.2 var(--f-display); color: var(--hot); pointer-events: none; opacity: 0; transition: opacity .4s; white-space: nowrap; }
+#toast.on { opacity: 1; }
+#about { position: absolute; inset: 0; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, .6); }
+#about[hidden] { display: none; }
+#about > div { max-width: 460px; max-height: 100%; overflow-y: auto; padding: 18px; background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius); display: flex; flex-direction: column; gap: 12px; backdrop-filter: blur(12px); }
+#about h2 { font: 600 19px/1.2 var(--f-display); }
+#about li { margin-left: 18px; font-size: 14px; }
+.legend { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 14px; }
+.legend i { width: 10px; height: 10px; border-radius: 50%; align-self: center; }
+.legend span small { color: var(--dim); }
+.fail { position: absolute; left: 16px; right: 16px; top: 30%; text-align: center; color: var(--dim); }
+@media (min-width: 880px) {
+  #panel, #panel[data-open] { left: auto; top: 0; width: 400px; height: auto; max-height: none; border-top: 0; border-left: 1px solid var(--edge); border-radius: 0; }
+  #grip { visibility: hidden; height: 14px; }
+  #top { right: 400px; }
+  #toast { left: calc(50% - 200px); }
+}
+@media (prefers-reduced-motion: reduce) { #panel, #toast { transition: none; } }
+</style>
+</head>
+<body>
+<canvas id="gl" aria-label="Трёхмерное небо знаний"></canvas>
+<div id="vig"></div>
+<div id="labels"></div>
+<div id="top">
+  <button id="back" class="pill" hidden>Небо</button>
+  <div id="styles" role="group" aria-label="Художественный стиль">
+    <button data-s="cosmos">Космос</button><button data-s="atlas">Атлас</button><button data-s="console">Пульт</button>
+  </div>
+  <button id="help" class="pill" aria-label="О концепте">?</button>
+</div>
+<section id="panel" data-open="half" aria-live="polite">
+  <button id="grip" aria-label="Свернуть или развернуть панель"></button>
+  <div id="head"></div>
+  <div id="body"></div>
+  <div id="act"></div>
+</section>
+<div id="toast" role="status"></div>
+<div id="about" hidden>
+  <div>
+    <h2>Игровой концепт Атласа</h2>
+    <p>Каждый вопрос к атласу — экспедиция. Ответ ложится на небо созвездием. Вы летите от звезды к звезде, читаете и сворачиваете туда, куда тянет.</p>
+    <ul>
+      <li>Палец или мышь вращают небо, щипок или колесо приближают.</li>
+      <li>Нажмите созвездие, затем звезду. У звезды вокруг — её связи.</li>
+      <li>Кнопка внизу ведёт дальше по маршруту: экспедицию можно пройти одним пальцем.</li>
+    </ul>
+    <p><b>Компас связей.</b> Вид связи всегда лежит в одной стороне от звезды и одного цвета:</p>
+    <div class="legend" id="legend"></div>
+    <p><b>Глубина.</b> Чем общее знание, тем ближе оно к центру сферы и тем крупнее звезда. Частное — у поверхности.</p>
+    <p class="fine">Данные настоящие: вопросы и маршруты пробы 009, карточки пробы 007, связи-кандидаты из базы (1,85 млн знаний). Карточки и связи 34 знаний маршрутов написал ИИ для этого концепта, их никто не перепроверял. Для примера одна экспедиция уже пройдена.</p>
+    <div class="chips"><button class="chip" id="reset">Начать заново</button><button class="chip" id="close">Закрыть</button></div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Probe 015: a playable slice of the game concept. One-off code, not the product.
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function hash(t) { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; }
+const plural = (n, a, b, c) => (n % 10 === 1 && n % 100 !== 11 ? a : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? b : c);
+
+// The compass: a family of links always lies in the same direction from a star and has the same colour.
+// Left - where it comes from, right - where it leads, up - why, down - what it is made of. Angles in degrees, 0 = screen right.
+const FAM = [
+  { code: "explanation", label: "объяснение", hint: "почему так", c: "#b497ff", a: 90 },
+  { code: "application", label: "применение", hint: "к чему ведёт", c: "#5fd79b", a: 30 },
+  { code: "kinship_dispute", label: "родство и спор", hint: "что рядом и что против", c: "#ff78b4", a: -30 },
+  { code: "structure", label: "устройство", hint: "из чего состоит", c: "#5cb8ff", a: -90 },
+  { code: "history", label: "история", hint: "кто и когда", c: "#edc76a", a: -150 },
+  { code: "cause", label: "причина", hint: "от чего зависит", c: "#ff8361", a: 150 },
+];
+const FI = Object.fromEntries(FAM.map((f, i) => [f.code, i]));
+$("legend").innerHTML = FAM.map((f) => `<i style="background:${f.c}"></i><span>${f.label} <small>— ${f.hint}</small></span>`).join("");
+
+let SEED = null;
+function node(id) { return SEED.nodes[id] || { t: SEED.far[id] || "?", lead: "", o: 0, i: 0, card: null, ai: [], c: [], far: true }; }
+const gen = (id) => Math.min(1, Math.log10(1 + (node(id).i || 0)) / 3.9);           // how general: by the number of articles that link here
+const routeOf = (id) => SEED.questions.findIndex((q) => q.steps.some((s) => s.id === id));
+const inRoute = (qi, id) => qi >= 0 && SEED.questions[qi].steps.some((s) => s.id === id);
+function plain(body) {                                                               // [[Target|text]] of the stored cards -> text
+  let out = "", i = 0;
+  for (;;) {
+    const a = body.indexOf("[[", i); if (a < 0) break;
+    const b = body.indexOf("]]", a); if (b < 0) break;
+    const inner = body.slice(a + 2, b), bar = inner.lastIndexOf("|");
+    out += body.slice(i, a) + (bar < 0 ? inner : inner.slice(bar + 1)); i = b + 2;
+  }
+  return out + body.slice(i);
+}
+
+// S.k - where the traveller is. S.extra - stars reached through a link: from a, to b, family f (-1 = out of the fog).
+const KEY = "atlas-game-concept-1";
+const S = { level: "sky", q: -1, k: null, visited: new Set(), extra: [], trail: [], style: "cosmos", open: "half", fog: false };
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ visited: [...S.visited], extra: S.extra, style: S.style })); } catch (e) {} }
+function load() {
+  let d = null; try { d = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (e) {}
+  if (d && Array.isArray(d.visited)) {
+    S.visited = new Set(d.visited.filter((x) => Number.isInteger(x)));
+    S.extra = (Array.isArray(d.extra) ? d.extra : []).filter((x) => x && Number.isInteger(x.a) && Number.isInteger(x.b));
+    if (["cosmos", "atlas", "console"].includes(d.style)) S.style = d.style;
+  } else SEED.questions[1].steps.forEach((s) => S.visited.add(s.id));                // the example: one expedition already walked
+}
+
+// ---------- where the stars stand ----------
+const R0 = 430, RAD = Math.PI / 180;
+function basis(p) { const V = THREE.Vector3, r = p.clone().normalize(), e = new V(0, 1, 0).cross(r); if (e.lengthSq() < 1e-6) e.set(1, 0, 0); e.normalize(); return { r, e, n: r.clone().cross(e) }; }
+const radius = (id) => R0 * (1 - 0.5 * gen(id));                                    // general knowledge sits deeper, near the core
+function layout() {
+  const V = THREE.Vector3, pos = new Map();
+  SEED.questions.forEach((q, qi) => {
+    const lon = (qi * 60 + 15) * RAD, lat = (qi % 2 ? -1 : 1) * 0.42, n = q.steps.length;
+    const B = basis(new V(Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(lat) * Math.cos(lon)));
+    q.steps.forEach((s, j) => {
+      if (pos.has(s.id)) return;
+      const d = B.r.clone().addScaledVector(B.e, Math.tan((j - (n - 1) / 2) * 0.23)).addScaledVector(B.n, (j % 2 ? 1 : -1) * 0.09).normalize();
+      pos.set(s.id, { p: d.multiplyScalar(radius(s.id)), q: qi });
+    });
+  });
+  S.extra.forEach((x) => {
+    if (pos.has(x.b) || !pos.has(x.a)) return;
+    const P = pos.get(x.a).p, B = basis(P), h = hash(String(x.b));
+    let a = x.f >= 0 ? (FAM[x.f].a + (h % 41) - 20) * RAD : (h % 628) / 100, dist = 92, p;
+    for (let i = 0; i < 24; i++) {                                                   // the new star lies where its kind of link points
+      p = P.clone().addScaledVector(B.e, Math.cos(a) * dist).addScaledVector(B.n, Math.sin(a) * dist);
+      p.setLength(Math.max(P.length() - 60, Math.min(P.length() + 60, radius(x.b))));
+      let free = true; pos.forEach((o) => { if (o.p.distanceTo(p) < 50) free = false; });
+      if (free) break; a += 0.45; dist += 10;
+    }
+    pos.set(x.b, { p, q: -1, from: x.a, f: x.f });
+  });
+  return pos;
+}
+
+// ---------- the sky ----------
+const G = (() => {
+  if (!window.THREE) return null;
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $("gl"), antialias: true }); } catch (e) { return null; }
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const V = THREE.Vector3, scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(45, 1, 2, 40000);
+  const back = new THREE.Group(), dyn = new THREE.Group(); scene.add(back, dyn);
+  const col = (h) => new THREE.Color(h), v = new V(), up = new V(0, 1, 0), zAxis = new V(0, 0, 1), spinQ = new THREE.Quaternion();
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const LOOK = { cosmos: { bg: 0x04050b, line: 0xcfe6ff, add: true }, atlas: { bg: 0x0a0f24, line: 0xd9b25f, add: false }, console: { bg: 0x02080b, line: 0x4fe3d0, add: true } };
+
+  function tex(size, draw) { const c = document.createElement("canvas"); c.width = c.height = size; draw(c.getContext("2d"), size); return new THREE.CanvasTexture(c); }
+  const glowT = tex(128, (x, s) => { const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.18, "rgba(255,255,255,.55)"); g.addColorStop(0.5, "rgba(255,255,255,.12)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, s, s); });
+  const flareT = tex(256, (x) => { [[1, 0], [0, 1]].forEach(([dx, dy]) => { const g = x.createLinearGradient(128 - dx * 128, 128 - dy * 128, 128 + dx * 128, 128 + dy * 128); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.5, "rgba(255,255,255,.9)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(dx ? 0 : 126.5, dy ? 0 : 126.5, dx ? 256 : 3, dy ? 256 : 3); }); });
+  // engraved star of an old celestial atlas: eight rays, a ring, a solid heart
+  const glyphT = tex(128, (x) => { x.translate(64, 64); x.fillStyle = "#fff"; x.strokeStyle = "#fff"; for (let i = 0; i < 8; i++) { const L = i % 2 ? 30 : 60, w = i % 2 ? 4 : 6; x.save(); x.rotate(i * Math.PI / 4); x.beginPath(); x.moveTo(-w, 0); x.lineTo(0, -L); x.lineTo(w, 0); x.closePath(); x.fill(); x.restore(); } x.lineWidth = 2; x.beginPath(); x.arc(0, 0, 19, 0, 7); x.stroke(); x.beginPath(); x.arc(0, 0, 9, 0, 7); x.fill(); });
+  // target mark of a navigator's console: a ring, four ticks, a core
+  const ringT = tex(128, (x) => { x.strokeStyle = "#fff"; x.fillStyle = "#fff"; x.lineWidth = 5; x.beginPath(); x.arc(64, 64, 38, 0, 7); x.stroke(); x.lineWidth = 4; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + Math.PI / 4; x.beginPath(); x.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); x.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); x.stroke(); } x.beginPath(); x.arc(64, 64, 10, 0, 7); x.fill(); });
+  const hollowT = tex(64, (x) => { x.strokeStyle = "#fff"; x.lineWidth = 4; x.beginPath(); x.arc(32, 32, 24, 0, 7); x.stroke(); });
+  const diamondT = tex(64, (x) => { x.fillStyle = "#fff"; x.beginPath(); x.moveTo(32, 4); x.lineTo(54, 32); x.lineTo(32, 60); x.lineTo(10, 32); x.closePath(); x.fill(); });
+  const sprite = (map, c, scale, o, add) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: c, transparent: true, opacity: o, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); s.scale.setScalar(scale); return s; };
+  const glow = (c, scale, o) => sprite(glowT, c, scale, o, true);
+  const clear = (g) => { while (g.children.length) g.remove(g.children[0]); };
+
+  // a star of the "cosmos" style is a glowing ball: a boiling surface, a bright rim
+  const VS = "varying vec3 vN;varying vec3 vP;void main(){vN=normalize(normalMatrix*normal);vP=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}";
+  const FS = `precision highp float;varying vec3 vN;varying vec3 vP;uniform vec3 uC;uniform float uT;uniform float uSeed;
+float hash(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*noise(p);p=p*2.1+3.7;a*=.5;}return v;}
+void main(){vec3 p=normalize(vP)*3.4+uSeed;float n=fbm(p+vec3(0.,uT*.12,uT*.07));float cells=fbm(p*2.6-vec3(uT*.2,0.,0.));
+float heat=smoothstep(.34,.72,n*.6+cells*.5);float rim=pow(1.-max(vN.z,0.),2.2);
+vec3 c=mix(uC*.7,vec3(1.,.97,.9),heat);c+=uC*rim*1.7;gl_FragColor=vec4(c,1.);}`;
+  const ballG = new THREE.SphereGeometry(1, 32, 22), beamG = new THREE.CylinderGeometry(1, 1, 1, 6, 1, true).translate(0, 0.5, 0);
+  // colour of a star by how general the knowledge is, as real stars go from cool orange to hot blue
+  const TEMP = [[0, "#ff9f6b"], [0.35, "#ffd9a0"], [0.6, "#fff6e6"], [1, "#a8c6ff"]];
+  function temp(g) { for (let i = 1; i < TEMP.length; i++) if (g <= TEMP[i][0]) return col(TEMP[i - 1][1]).lerp(col(TEMP[i][1]), (g - TEMP[i - 1][0]) / (TEMP[i][0] - TEMP[i - 1][0])); return col(TEMP[3][1]); }
+
+  function points(n, f, size, o, c) { const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) f(a, i * 3); const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3)); const p = new THREE.Points(g, new THREE.PointsMaterial({ size, sizeAttenuation: false, color: c, transparent: true, opacity: o, depthWrite: false })); back.add(p); return p; }
+  const shell = (R) => (a, i) => { const u = rnd() * 2 - 1, t = rnd() * 6.283, q = Math.sqrt(1 - u * u); a[i] = Math.cos(t) * q * R; a[i + 1] = u * R; a[i + 2] = Math.sin(t) * q * R; };
+  function segs(list, c, o) { const g = new THREE.BufferGeometry().setFromPoints(list); back.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false }))); }
+  function grid(R, mer, par, c, o) {
+    const pts = [], at = (lat, lon) => new V(Math.cos(lat) * Math.sin(lon) * R, Math.sin(lat) * R, Math.cos(lat) * Math.cos(lon) * R);
+    for (let m = 0; m < mer; m++) for (let i = 0; i < 64; i++) pts.push(at(-Math.PI / 2 + i / 64 * Math.PI, m / mer * 6.2832), at(-Math.PI / 2 + (i + 1) / 64 * Math.PI, m / mer * 6.2832));
+    for (let k = 1; k <= par; k++) for (let i = 0; i < 96; i++) pts.push(at(-Math.PI / 2 + k * Math.PI / (par + 1), i / 96 * 6.2832), at(-Math.PI / 2 + k * Math.PI / (par + 1), (i + 1) / 96 * 6.2832));
+    segs(pts, c, o);
+  }
+  function backdrop() {
+    clear(back); seed = 11; const L = LOOK[S.style]; scene.background = col(L.bg);
+    if (S.style === "cosmos") {
+      points(2600, shell(9000), 1.6, 0.8, 0xcfd8ee); points(900, (a, i) => { a[i] = (rnd() - 0.5) * 1700; a[i + 1] = (rnd() - 0.5) * 1100; a[i + 2] = (rnd() - 0.5) * 1700; }, 1.1, 0.3, 0x9fb4c8);
+      const NEB = [0x4f8fe8, 0xa070e0, 0xd8b84a, 0xc8703a, 0x5fc878, 0xe86a9a];
+      SEED.questions.forEach((q, qi) => { const lon = (qi * 60 + 15) * RAD, lat = (qi % 2 ? -1 : 1) * 0.42; for (let i = 0; i < 5; i++) { const s = glow(NEB[qi], 220 + rnd() * 260, 0.04 + rnd() * 0.045); s.position.set(Math.cos(lat) * Math.sin(lon) * 330 + (rnd() - 0.5) * 220, Math.sin(lat) * 330 + (rnd() - 0.5) * 150, Math.cos(lat) * Math.cos(lon) * 330 + (rnd() - 0.5) * 220); back.add(s); } });
+      const core = glow(0xbcd0ff, 520, 0.1); back.add(core);
+    } else if (S.style === "atlas") {
+      points(900, shell(9000), 1.4, 0.55, 0xe8d9a8);
+      grid(R0 + 34, 12, 5, 0xd9b25f, 0.13); grid(R0 * 0.5, 6, 1, 0xd9b25f, 0.07);
+      const ecl = []; for (let i = 0; i < 128; i++) { const a = i / 128 * 6.2832, b = (i + 1) / 128 * 6.2832; [R0 + 34, R0 + 44].forEach((R) => ecl.push(new V(Math.cos(a) * R, Math.sin(a) * R * 0.38, Math.sin(a) * R * 0.92 ), new V(Math.cos(b) * R, Math.sin(b) * R * 0.38, Math.sin(b) * R * 0.92))); }
+      segs(ecl, 0xd9b25f, 0.32);
+      back.add(glow(0xf3d48a, 420, 0.07));
+    } else {
+      points(500, shell(9000), 1.3, 0.5, 0x7fd8cf);
+      const pts = []; [0.5, 0.75, 1].forEach((k) => { for (let i = 0; i < 128; i++) { const a = i / 128 * 6.2832, b = (i + 1) / 128 * 6.2832; pts.push(new V(Math.cos(a) * R0 * k, 0, Math.sin(a) * R0 * k), new V(Math.cos(b) * R0 * k, 0, Math.sin(b) * R0 * k)); } });
+      for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832; pts.push(new V(Math.cos(a) * R0 * 0.18, 0, Math.sin(a) * R0 * 0.18), new V(Math.cos(a) * R0 * 1.06, 0, Math.sin(a) * R0 * 1.06)); }
+      segs(pts, 0x4fe3d0, 0.22); grid(R0, 8, 3, 0x4fe3d0, 0.06);
+      back.add(glow(0x4fe3d0, 300, 0.09));
+    }
+  }
+
+  let POS = new Map(), mats = [], anim = [], stars = [], doors = [], fams = [], fogAt = null, fogG = null, fogN = 0, T0 = 0, flight = null;
+  const traveller = new THREE.Group(); traveller.add(glow(0xffffff, 15, 1)); traveller.add(sprite(flareT, 0xffffff, 44, 0.85, true)); traveller.visible = false; scene.add(traveller);
+
+  function beam(a, b, r, c, o, grow) {
+    const d = new V().subVectors(b, a), len = d.length();
+    const m = new THREE.Mesh(beamG, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: LOOK[S.style].add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+    m.position.copy(a); m.quaternion.setFromUnitVectors(up, d.normalize()); m.scale.set(r, len, r); dyn.add(m);
+    if (grow != null && !still) { m.scale.y = 0.001; anim.push({ t0: T0 + grow, ms: 520, f: (u) => { m.scale.y = Math.max(0.001, len * u); } }); }
+  }
+  function dashed(a, b, r, c, o) { const n = Math.max(2, Math.round(a.distanceTo(b) / 11)); for (let i = 0; i < n; i++) beam(a.clone().lerp(b, i / n), a.clone().lerp(b, (i + 0.5) / n), r, c, o); }
+
+  function star(id, at, born) {
+    const g = gen(id), R = 5 + 7 * g, lit = S.visited.has(id), here = id === S.k, L = LOOK[S.style], grp = new THREE.Group(); grp.position.copy(at.p);
+    if (S.style === "cosmos") {
+      const c = temp(g);
+      if (lit) {
+        const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { uC: { value: c }, uT: { value: 0 }, uSeed: { value: (id % 97) * 1.3 } } }); mats.push(mat);
+        const m = new THREE.Mesh(ballG, mat); m.scale.setScalar(R); grp.add(m);
+        grp.add(glow(c, R * 6.5, 0.95), glow(c, R * 3.3, 0.8), glow(0xffffff, R * 2.4, 0.45));
+        if (g > 0.6 || here) grp.add(sprite(flareT, 0xffffff, R * 8, here ? 0.7 : 0.4, true));
+      } else grp.add(sprite(hollowT, c, R * 1.7, 0.6, true), glow(c, R * 3, 0.16));
+    } else if (S.style === "atlas") {
+      if (lit) { grp.add(glow(0xf3d48a, R * 5.5, 0.3)); grp.add(sprite(glyphT, here ? 0xfff2c8 : 0xe7c56f, R * 4.6, 1, false)); }
+      else grp.add(sprite(hollowT, 0xb7a06a, R * 1.9, 0.7, false));
+    } else {
+      if (lit) { grp.add(glow(0xffb347, R * 5, 0.55)); grp.add(sprite(ringT, here ? 0xffe0a8 : 0xffb347, R * 3.8, 1, true)); }
+      else grp.add(sprite(ringT, 0x4fe3d0, R * 2.4, 0.45, true));
+    }
+    dyn.add(grp);
+    if (born != null && !still) { grp.userData.k = 0.001; anim.push({ t0: T0 + born, ms: 650, f: (u) => { grp.userData.k = Math.max(0.001, u * (2 - u) * (1 + 0.3 * Math.sin(u * 3.1416))); } }); }
+    stars.push({ id, p: at.p, q: at.q, R, lit, here, grp, ph: (id % 100) / 16 });
+  }
+
+  // around the star the traveller is at: its links as doors on the compass, and the fog of everything not chosen yet
+  function doorsOf(id, P, fresh) {
+    const n = node(id), B = basis(P), L = LOOK[S.style];
+    const at = (deg, rad, depth) => P.clone().addScaledVector(B.e, Math.cos(deg * RAD) * rad).addScaledVector(B.n, Math.sin(deg * RAD) * rad).addScaledVector(B.r, depth || 0);
+    const ring = []; for (let i = 0; i < 96; i++) ring.push(at(i * 3.75, 47), at((i + 1) * 3.75, 47));
+    dyn.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(ring), new THREE.LineBasicMaterial({ color: L.line, transparent: true, opacity: 0.28, depthWrite: false })));
+    for (let i = 0; i < 6; i++) beam(at(i * 60, 43), at(i * 60, 51), 0.3, L.line, 0.55);
+    const by = FAM.map(() => []); n.ai.forEach((l) => { if (FI[l[1]] != null) by[FI[l[1]]].push(l); });
+    by.forEach((ls, f) => {
+      fams.push({ f, p: at(FAM[f].a, 55), n: ls.length });
+      ls.forEach((l, i) => {
+        const k = ls.length, deg = FAM[f].a + (i - (k - 1) / 2) * Math.min(20, 50 / k), p = at(deg, 25 + (i % 2) * 13, 0), c = col(FAM[f].c), seen = S.visited.has(l[0]);
+        beam(P, p, 0.28, c, 0.5, fresh ? 250 + i * 60 : null);
+        const grp = new THREE.Group(); grp.position.copy(p);
+        if (S.style === "cosmos") grp.add(glow(c, 15, 0.95), glow(0xffffff, 5, seen ? 0.9 : 0.5));
+        else if (S.style === "atlas") grp.add(sprite(diamondT, c, 6.5, 1, false));
+        else grp.add(sprite(ringT, c, 9, 1, true));
+        dyn.add(grp);
+        if (fresh && !still) { grp.scale.setScalar(0.001); anim.push({ t0: T0 + 400 + i * 60, ms: 420, f: (u) => grp.scale.setScalar(Math.max(0.001, u * (2 - u))) }); }
+        doors.push({ id: l[0], f, kind: l[2], p, deg, seen });
+      });
+    });
+    fogN = Math.max(0, n.o - n.ai.length);
+    const cnt = Math.min(150, fogN);
+    if (cnt) {
+      seed = 1 + (id % 1000); const a = new Float32Array(cnt * 3);
+      for (let i = 0; i < cnt; i++) { const t = rnd() * 6.2832, r = 58 + rnd() * 34; a[i * 3] = Math.cos(t) * r; a[i * 3 + 1] = Math.sin(t) * r; a[i * 3 + 2] = (rnd() - 0.5) * 36; }
+      const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(a, 3));
+      fogG = new THREE.Points(g, new THREE.PointsMaterial({ size: 7, map: glowT, sizeAttenuation: false, color: S.style === "atlas" ? 0xd9c48a : S.style === "console" ? 0x4fe3d0 : 0xa9bce6, transparent: true, opacity: 0.55, depthWrite: false, blending: L.add ? THREE.AdditiveBlending : THREE.NormalBlending }));
+      fogG.position.copy(P); fogG.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(B.e, B.n, B.r)); fogG.userData.q = fogG.quaternion.clone(); dyn.add(fogG);
+      for (let i = 0; i < 9; i++) { const s = glow(fogG.material.color, 46, S.style === "atlas" ? 0.035 : 0.06); s.position.copy(at(i * 40 + 13, 74)); dyn.add(s); }
+      fogAt = at(180, 66);
+    }
+  }
+
+  function rebuild(fresh, from) {
+    clear(dyn); mats = []; anim = []; stars = []; doors = []; fams = []; fogAt = null; fogG = null; fogN = 0; T0 = performance.now();
+    const pos = POS = layout(), L = LOOK[S.style];
+    SEED.questions.forEach((q, qi) => {
+      const act = qi === S.q || S.level === "sky", P = q.steps.map((s) => pos.get(s.id).p), thin = S.level === "star" ? 0.45 : 1;
+      for (let i = 0; i < P.length - 1; i++) {
+        const done = S.visited.has(q.steps[i].id) && S.visited.has(q.steps[i + 1].id);
+        if (done) beam(P[i], P[i + 1], (act ? 1.1 : 0.8) * thin, L.line, act ? 0.85 : 0.4); else dashed(P[i], P[i + 1], 0.7 * thin, L.line, act ? 0.5 : 0.22);
+      }
+    });
+    S.extra.forEach((x) => { const a = pos.get(x.a), b = pos.get(x.b); if (a && b) beam(a.p, b.p, 0.8, x.f >= 0 ? col(FAM[x.f].c) : L.line, 0.65, fresh && x.b === S.k && from === x.a ? 0 : null); });
+    pos.forEach((at, id) => star(id, at, fresh && id === S.k && at.q < 0 && from != null ? 380 : null));
+    if (S.level === "star" && pos.has(S.k)) doorsOf(S.k, pos.get(S.k).p, fresh);
+    traveller.visible = pos.has(S.k);
+    if (traveller.visible) { const b = pos.get(S.k).p; flight = fresh && from != null && pos.has(from) && !still ? { a: pos.get(from).p.clone(), b: b.clone(), t0: T0, ms: 800 } : null; if (!flight) traveller.position.copy(b); }
+    aim(fresh ? 1000 : 600);
+  }
+
+  // ---------- camera: one focus, a distance and two angles; every move is a flight ----------
+  const cam = { t: new V(), d: 2600, th: 0.5, ph: 1.15 }, off = { x: 0, y: 0, gx: 0, gy: 0 }; let tween = null, auto = true, W = 1, H = 1, vth = 0, vph = 0;
+  function apply() { const s = Math.sin(cam.ph); camera.position.set(cam.t.x + cam.d * s * Math.sin(cam.th), cam.t.y + cam.d * Math.cos(cam.ph), cam.t.z + cam.d * s * Math.cos(cam.th)); camera.lookAt(cam.t); }
+  function fly(to, ms) {
+    const a = { t: cam.t.clone(), d: cam.d, th: cam.th, ph: cam.ph }, b = Object.assign({}, a, to);
+    let dth = (b.th - a.th) % 6.2832; if (dth > 3.1416) dth -= 6.2832; if (dth < -3.1416) dth += 6.2832; b.th = a.th + dth;
+    if (!ms || still) { tween = null; cam.t.copy(b.t); cam.d = b.d; cam.th = b.th; cam.ph = b.ph; return; }
+    tween = { a, b, t0: performance.now(), ms };
+  }
+  const angles = (p) => ({ th: Math.atan2(p.x, p.z), ph: Math.min(2.5, Math.max(0.6, Math.acos(p.y / p.length()))) });
+  // the part of the screen the console does not cover
+  function free() { const wide = W >= 880, ph = wide ? 0 : S.open === "peek" ? 150 : S.open === "full" ? H - 104 : Math.min(H * 0.46, H - 104), w = wide ? W - 400 : W, top = 58, h = Math.max(120, H - ph - top); return { w, h, cx: w / 2, cy: top + h / 2 }; }
+  const fit = (need) => need / (0.414 * Math.min(free().w, free().h) / H);
+  function goal() {
+    if (S.level === "star" && POS.has(S.k)) { const p = POS.get(S.k).p; return Object.assign({ t: p.clone(), d: fit(66) }, angles(p)); }
+    if (S.level !== "sky" && S.q >= 0) { const P = SEED.questions[S.q].steps.map((s) => POS.get(s.id).p), c = new V(); P.forEach((p) => c.add(p)); c.multiplyScalar(1 / P.length); return Object.assign({ t: c, d: fit(Math.max(...P.map((p) => p.distanceTo(c))) + 55) }, angles(c)); }
+    return { t: new V(), d: fit(R0 * 0.9), ph: 1.15 };
+  }
+  function aim(ms) { const f = free(); off.gx = W / 2 - f.cx; off.gy = H / 2 - f.cy; auto = S.level === "sky"; fly(goal(), ms); }
+  function resize() { const b = renderer.domElement.getBoundingClientRect(); W = Math.max(b.width, 1); H = Math.max(b.height, 1); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); }
+
+  // ---------- names over the sky: HTML, dropped when they would sit on one another ----------
+  const els = new Map(); let tick = 0;
+  function labels() {
+    const list = [], placed = [], ok = new Set(), f = free(), camDist = camera.position.length();
+    if (S.level === "sky") {
+      SEED.questions.forEach((q, qi) => { const c = new V(); q.steps.forEach((s) => c.add(POS.get(s.id).p)); c.multiplyScalar(1 / q.steps.length); if (camera.position.distanceTo(c) > camDist * 1.02) return; const n = q.steps.filter((s) => S.visited.has(s.id)).length; list.push({ k: "q" + qi, p: c, html: esc(q.body) + "<small>" + (n === q.steps.length ? "пройдено" : n + " из " + q.steps.length) + "</small>", w: 150, cls: "lb q", rank: 1, dy: 16, act: () => openQ(qi) }); });
+      list.push({ k: "core", p: new V(0, 0, 0), html: "ядро: самое общее", w: 120, cls: "lb note", rank: 3, dy: 10 });
+    } else {
+      const far = S.level === "star";
+      stars.forEach((s) => {
+        if (s.here && far) return;
+        const mine = s.q === S.q && S.q >= 0, step = mine ? SEED.questions[S.q].steps.findIndex((x) => x.id === s.id) + 1 : 0;
+        if (!mine && !s.lit) return;
+        if (far && !mine && s.q >= 0) return;
+        list.push({ k: "s" + s.id, p: s.p, html: (step ? step + ". " : "") + esc(node(s.id).t), w: 130, cls: "lb" + (s.lit ? "" : " off"), rank: far ? 4 : mine ? 1 : 3, dy: 14, act: () => tapStar(s) });
+      });
+      doors.forEach((d, i) => { const c = Math.cos(d.deg * RAD), sn = Math.sin(d.deg * RAD); list.push({ k: "d" + i + "-" + d.id, p: d.p, html: esc(node(d.id).t), w: 118, cls: "lb" + (d.seen ? " off" : ""), rank: 1, side: c > 0.4 ? "r" : c < -0.4 ? "l" : sn > 0 ? "t" : "b", color: FAM[d.f].c, act: () => follow(d.id, d.f) }); });
+      fams.forEach((x) => list.push({ k: "f" + x.f, p: x.p, html: FAM[x.f].label, w: 120, cls: "lb fam" + (x.n ? "" : " none"), rank: x.n ? 2 : 5, color: FAM[x.f].c, side: "c" }));
+      if (fogAt && far) list.push({ k: "fog", p: fogAt, html: "туман: ещё " + fogN, w: 120, cls: "lb fog", rank: 1, side: "c", act: () => { S.fog = true; S.open = S.open === "peek" ? "half" : S.open; render(); } });
+    }
+    list.sort((a, b) => a.rank - b.rank).forEach((l) => {
+      v.copy(l.p).project(camera); if (v.z > 1) return;
+      const x = (v.x + 1) / 2 * W, y = (1 - v.y) / 2 * H; if (x < -20 || x > f.w + 20 || y < 40 || y > f.cy + f.h / 2 + 6) return;
+      const one = l.cls.includes("fam") || l.cls.includes("fog"), text = l.html.replace(/<[^>]+>/g, " "), cw = l.cls.includes("fam") ? 9 : 7.3;
+      let w = one ? text.length * cw : Math.min(l.w, text.length * cw + 6), bx, by;
+      const side = l.side || "b";
+      if (side === "r") { w = Math.min(w, Math.max(60, f.w - x - 12)); bx = x + 9; } else if (side === "l") { w = Math.min(w, Math.max(60, x - 12)); bx = x - 9 - w; } else bx = Math.max(4, Math.min(f.w - w - 4, x - w / 2));
+      const h = (one ? 1 : Math.ceil(text.length * cw / w)) * 15 + (l.cls.includes(" q") ? 16 : 0);
+      by = side === "t" ? y - 9 - h : side === "r" || side === "l" || side === "c" ? y - h / 2 : y + (l.dy || 9);
+      if (by + h > f.cy + f.h / 2 - 2 || placed.some((q) => bx < q.x + q.w + 4 && q.x < bx + w + 4 && by < q.y + q.h + 2 && q.y < by + h + 2)) return;
+      placed.push({ x: bx, y: by, w, h }); ok.add(l.k);
+      let el = els.get(l.k); if (!el) { el = document.createElement("div"); $("labels").appendChild(el); els.set(l.k, el); }
+      if (el._h !== l.html) { el.innerHTML = l.html; el._h = l.html; }
+      el.className = l.cls; el.style.color = l.color || ""; el.style.width = w.toFixed(0) + "px"; el.style.textAlign = side === "l" ? "right" : side === "r" ? "left" : "center";
+      el.style.transform = "translate(" + bx.toFixed(1) + "px," + by.toFixed(1) + "px)"; el.onclick = l.act || null;
+    });
+    els.forEach((el, k) => { if (!ok.has(k)) { el.remove(); els.delete(k); } });
+  }
+
+  function frame(now) {
+    if (tween) { let u = Math.min(1, (now - tween.t0) / tween.ms); const e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, a = tween.a, b = tween.b; cam.t.copy(a.t).lerp(b.t, e); cam.d = Math.exp(Math.log(a.d) + (Math.log(b.d) - Math.log(a.d)) * e); cam.th = a.th + (b.th - a.th) * e; cam.ph = a.ph + (b.ph - a.ph) * e; if (u >= 1) tween = null; }
+    else { if (auto && !still) cam.th += 0.0009; cam.th += vth; cam.ph = Math.min(2.7, Math.max(0.4, cam.ph + vph)); vth *= 0.9; vph *= 0.9; }
+    off.x += (off.gx - off.x) * 0.14; off.y += (off.gy - off.y) * 0.14;
+    camera.setViewOffset(W, H, off.x, off.y, W, H); apply();
+    anim = anim.filter((a) => { const u = Math.min(1, Math.max(0, (now - a.t0) / a.ms)); a.f(u); return u < 1; });
+    mats.forEach((m) => { m.uniforms.uT.value = now / 1000; });
+    if (fogG && !still) fogG.quaternion.copy(fogG.userData.q).multiply(spinQ.setFromAxisAngle(zAxis, now / 26000));
+    const boost = Math.max(1, Math.min(3.2, cam.d / 850));
+    stars.forEach((s) => s.grp.scale.setScalar((s.here && S.level === "star" ? 1 : boost) * (s.grp.userData.k || 1) * (s.lit ? 1 + 0.05 * Math.sin(now / 560 + s.ph) : 1)));
+    if (traveller.visible) {
+      if (flight) { const u = Math.min(1, (now - flight.t0) / flight.ms), e = u * u * (3 - 2 * u); traveller.position.lerpVectors(flight.a, flight.b, e); if (u >= 1) flight = null; }
+      else if (POS.has(S.k)) { const p = POS.get(S.k).p, B = basis(p), r = (5 + 7 * gen(S.k)) * (S.level === "star" ? 1 : boost) + 6, a = now / 900; traveller.position.copy(p).addScaledVector(B.e, Math.cos(a) * r).addScaledVector(B.n, Math.sin(a) * r * 0.5).addScaledVector(B.r, Math.sin(a) * r * 0.8); }
+      traveller.scale.setScalar(S.level === "star" ? 0.75 : boost);
+    }
+    renderer.render(scene, camera);
+    if (++tick % 2 === 0) labels();
+    requestAnimationFrame(frame);
+  }
+
+  // pulling back far enough leaves the star for its constellation, and the constellation for the whole sky
+  function leave() { if (S.level !== "sky" && cam.d > goal().d * 2.3) { ptr.clear(); zoomOut(); } }
+  // ---------- touch: drag turns, pinch and wheel zoom, a tap picks the nearest door or star ----------
+  const cvs = renderer.domElement, ptr = new Map(); let down = null, pinch = 0;
+  cvs.addEventListener("pointerdown", (e) => { cvs.setPointerCapture(e.pointerId); ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); down = ptr.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; tween = null; auto = false; vth = vph = 0; pinch = 0; });
+  cvs.addEventListener("pointermove", (e) => {
+    const p = ptr.get(e.pointerId); if (!p) return;
+    if (ptr.size === 1) { vth = -(e.clientX - p.x) * 0.0055; vph = -(e.clientY - p.y) * 0.0055; cam.th += vth; cam.ph = Math.min(2.7, Math.max(0.4, cam.ph + vph)); }
+    p.x = e.clientX; p.y = e.clientY;
+    if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) { cam.d = Math.min(7000, Math.max(50, cam.d * pinch / d)); leave(); } pinch = d; }
+  });
+  const lift = (e) => {
+    ptr.delete(e.pointerId); pinch = 0;
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 600) { down = null; return; }
+    down = null; vth = vph = 0; const b = cvs.getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
+    const dist = (p) => { v.copy(p).project(camera); return v.z > 1 ? 1e9 : Math.hypot((v.x + 1) / 2 * W - mx, (1 - v.y) / 2 * H - my); };
+    let door = null, dd = 30; doors.forEach((d) => { const x = dist(d.p); if (x < dd) { dd = x; door = d; } });
+    if (door) return follow(door.id, door.f);
+    let best = null, bd = 40; stars.forEach((s) => { const x = dist(s.p); if (x < bd) { bd = x; best = s; } });
+    if (best) tapStar(best);
+  };
+  cvs.addEventListener("pointerup", lift); cvs.addEventListener("pointercancel", (e) => { ptr.delete(e.pointerId); down = null; });
+  cvs.addEventListener("wheel", (e) => { e.preventDefault(); tween = null; auto = false; cam.d = Math.min(7000, Math.max(50, cam.d * Math.exp(e.deltaY * 0.0012))); leave(); }, { passive: false });
+  new ResizeObserver(() => { resize(); }).observe(cvs);
+  resize(); apply();
+  return { rebuild, backdrop, aim, start: () => requestAnimationFrame(frame), pulse: (qi) => { stars.forEach((s) => { if (s.q === qi) anim.push({ t0: performance.now(), ms: 1100, f: (u) => { s.grp.userData.k = 1 + 0.6 * Math.sin(u * 3.1416); } }); }); } };
+})();
+
+// ---------- the game ----------
+function tapStar(s) {
+  if (S.level === "sky") return s.q >= 0 ? openQ(s.q) : go(s.id, S.k);
+  if (s.id === S.k && S.level === "star") return;
+  if (S.level === "q" && s.q >= 0 && s.q !== S.q) return openQ(s.q);
+  go(s.id, S.k);
+}
+function openSky() { S.level = "sky"; S.q = -1; S.fog = false; S.open = "half"; render(); G && G.rebuild(false); }
+function openQ(qi) { if (qi < 0) return; S.level = "q"; S.q = qi; S.fog = false; S.open = "half"; render(); G && G.rebuild(false); }
+function zoomOut() { if (S.level === "star" && S.q >= 0) openQ(S.q); else openSky(); }
+function follow(id, f) {
+  const from = S.k; if (from == null || id === from) return;
+  if (!layout().has(id)) S.extra.push({ a: from, b: id, f });
+  go(id, from);
+}
+function go(id, from) {
+  const wasDone = S.q >= 0 && done(S.q);
+  if (S.trail[S.trail.length - 1] !== id) S.trail.push(id);
+  S.visited.add(id); S.k = id; S.level = "star"; S.fog = false; if (S.open === "peek") S.open = "half";
+  const r = routeOf(id); if (r >= 0 && !inRoute(S.q, id)) S.q = r;
+  save(); render(); G && G.rebuild(true, from);
+  try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
+  if (S.q >= 0 && !wasDone && done(S.q) && inRoute(S.q, id)) { toast("Экспедиция пройдена"); G && G.pulse(S.q); }
+}
+function backStep() { if (S.trail.length < 2) return; const from = S.trail.pop(), id = S.trail.pop(); go(id, from); }
+const done = (qi) => SEED.questions[qi].steps.every((s) => S.visited.has(s.id));
+const nextStep = (qi) => qi < 0 ? null : SEED.questions[qi].steps.find((s) => !S.visited.has(s.id)) || null;
+let toastT = 0;
+function toast(t) { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove("on"), 2600); }
+
+function render() {
+  document.documentElement.dataset.style = S.style;
+  document.querySelectorAll("#styles button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.s === S.style)));
+  $("panel").dataset.open = S.open;
+  const back = $("back"); back.hidden = S.level === "sky"; back.textContent = S.level === "star" && S.q >= 0 ? "◂ Созвездие" : "◂ Небо";
+  const head = $("head"), body = $("body"), act = $("act");
+  const lit = S.visited.size, fin = SEED.questions.filter((q, i) => done(i)).length;
+  if (S.level === "sky") {
+    head.innerHTML = `<div class="eyebrow">Небо · зажжено ${lit} · пройдено ${fin} из ${SEED.questions.length}</div><h1>Куда летим?</h1>`;
+    body.innerHTML = `<div class="ask">Новый вопрос к атласу задаётся здесь. В концепте — шесть вопросов из пробы 009.</div><ul class="quests">` +
+      SEED.questions.map((q, i) => `<li><button data-q="${i}"><b>${esc(q.body)}</b><span class="pips">${q.steps.map((s) => `<i class="${S.visited.has(s.id) ? "lit" : ""}"></i>`).join("")}</span></button></li>`).join("") +
+      `</ul><p class="fine">На небе только то, о чём вы спросили и где побывали. Звёзды горят там, где вы читали; пунктир — путь, который ещё впереди.</p>`;
+    act.innerHTML = "";
+  } else if (S.level === "q") {
+    const q = SEED.questions[S.q], n = q.steps.filter((s) => S.visited.has(s.id)).length, nx = nextStep(S.q);
+    head.innerHTML = `<div class="eyebrow">Экспедиция · ${n} из ${q.steps.length} звёзд</div><h1>${esc(q.body)}</h1>`;
+    body.innerHTML = `<p>${esc(q.answer)}</p><span class="status ai">ответ и маршрут: создано ИИ, названия сверены с базой</span><ol class="steps">` +
+      q.steps.map((s) => `<li><button data-k="${s.id}" class="${S.visited.has(s.id) ? "lit" : ""}"><b>${esc(node(s.id).t)}</b><span>${esc(s.why || "")}</span></button></li>`).join("") + `</ol>`;
+    act.innerHTML = nx ? `<button class="go" data-k="${nx.id}"><span><small>${n ? "дальше по маршруту" : "начать путь"}</small>${esc(node(nx.id).t)}</span><span>›</span></button>` : `<button class="go" data-sky="1"><span><small>экспедиция пройдена</small>Вернуться в небо</span><span>›</span></button>`;
+  } else {
+    const n = node(S.k), qi = inRoute(S.q, S.k) ? S.q : -1, q = qi >= 0 ? SEED.questions[qi] : null, si = q ? q.steps.findIndex((s) => s.id === S.k) : -1;
+    const src = S.extra.find((x) => x.b === S.k);
+    head.innerHTML = `<div class="eyebrow">${q ? "Шаг " + (si + 1) + " из " + q.steps.length + " · " + esc(q.body) : "В стороне от маршрута" + (src ? " · из «" + esc(node(src.a).t) + "»" : "")}</div><h1>${esc(n.t)}</h1>`;
+    let h = "";
+    if (q && q.steps[si].why) h += `<p class="why">${esc(q.steps[si].why)}</p>`;
+    if (n.card) h += `<p>${esc(plain(n.card))}</p><span class="status ai">${n.made ? "создано ИИ для концепта · не перепроверено" : "создано ИИ · карточка пробы 007"}</span>`;
+    else if (n.lead) h += `<p>${esc(n.lead)}</p><span class="status">первый абзац статьи Википедии · карточку ИИ напишет при первом входе</span>`;
+    else h += `<p class="fine">Это знание за краем концепта: в приложении ИИ напишет его карточку и связи при первом входе, примерно за 20 секунд.</p>`;
+    if (!n.far) h += `<div class="nums">в базе: ${n.o} ${plural(n.o, "связь", "связи", "связей")} отсюда · ${n.i} сюда</div>`;
+    const by = FAM.map(() => []); n.ai.forEach((l) => { if (FI[l[1]] != null) by[FI[l[1]]].push(l); });
+    by.forEach((ls, f) => { if (ls.length) h += `<div class="sec"><h2 style="color:${FAM[f].c}"><i></i>${FAM[f].label} <span>${FAM[f].hint}</span></h2><div class="chips">` + ls.map((l) => `<button class="chip${S.visited.has(l[0]) ? " seen" : ""}" data-d="${l[0]}" data-f="${f}">${esc(node(l[0]).t)}<small>${esc(l[2])}</small></button>`).join("") + `</div></div>`; });
+    const chosen = new Set(n.ai.map((l) => l[0])), fog = n.c.filter((c) => !chosen.has(c)), rest = Math.max(0, n.o - n.ai.length);
+    if (fog.length) h += `<div class="sec"><h2><i style="opacity:.4"></i>туман <span>ещё ${rest} ${plural(rest, "связь", "связи", "связей")} в базе</span></h2>` + (S.fog ? `<div class="chips">` + fog.map((c) => `<button class="chip fogc" data-d="${c}" data-f="-1">${esc(node(c).t)}</button>`).join("") + `</div><p class="fine">Показаны ${fog.length} самых весомых. ИИ ещё не выбирал среди них и не подписывал.</p>` : `<div class="chips"><button class="chip fogc" data-fog="1">Заглянуть в туман</button></div>`) + `</div>`;
+    body.innerHTML = h;
+    const nx = nextStep(S.q), a = [];
+    if (S.trail.length > 1) a.push(`<button data-back="1" aria-label="Назад по нити">◂</button>`);
+    if (nx) a.push(`<button class="go" data-k="${nx.id}"><span><small>${qi >= 0 ? "дальше по маршруту" : "вернуться на маршрут"}</small>${esc(node(nx.id).t)}</span><span>›</span></button>`);
+    else if (S.q >= 0) a.push(`<button class="go" data-q="${S.q}"><span><small>экспедиция пройдена</small>К созвездию</span><span>›</span></button>`);
+    else a.push(`<button class="go" data-sky="1"><span><small>свободный полёт</small>В небо</span><span>›</span></button>`);
+    act.innerHTML = a.join("");
+  }
+  body.scrollTop = 0;
+}
+$("panel").addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "grip") { S.open = S.open === "peek" ? "half" : S.open === "half" ? "full" : "peek"; $("panel").dataset.open = S.open; G && G.aim(500); return; }
+  if (b.dataset.fog) { S.fog = true; return render(); }
+  if (b.dataset.back) return backStep();
+  if (b.dataset.sky) return openSky();
+  if (b.dataset.d) return follow(+b.dataset.d, +b.dataset.f);
+  if (b.dataset.k) return go(+b.dataset.k, S.k);
+  if (b.dataset.q) return openQ(+b.dataset.q);
+});
+$("back").addEventListener("click", zoomOut);
+$("styles").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.style = b.dataset.s; save(); render(); if (G) { G.backdrop(); G.rebuild(false); } });
+$("help").addEventListener("click", () => { $("about").hidden = false; });
+$("close").addEventListener("click", () => { $("about").hidden = true; });
+$("about").addEventListener("click", (e) => { if (e.target === $("about")) $("about").hidden = true; });
+$("reset").addEventListener("click", () => { try { localStorage.removeItem(KEY); } catch (e) {} S.visited = new Set(); S.extra = []; S.trail = []; S.k = null; SEED.questions[1].steps.forEach((s) => S.visited.add(s.id)); $("about").hidden = true; openSky(); });
+
+fetch("seed.json").then((r) => r.json()).then((d) => {
+  SEED = d; load(); render();
+  if (G) { G.backdrop(); G.rebuild(false); G.start(); }
+  else $("labels").innerHTML = '<div class="fail">Трёхмерное небо не запустилось: в этом окне недоступна графика видеокарты. Вопросы и карточки работают в панели.</div>';
+}).catch(() => { $("head").innerHTML = '<h1>Данные концепта не загрузились</h1>'; $("body").innerHTML = '<p class="fine">Рядом со страницей должен лежать файл seed.json.</p>'; });
+</script>
+</body>
+</html>

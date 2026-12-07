@@ -6,6 +6,10 @@ Russian version: [`README.ru.md`](README.ru.md).
 
 **Status (8 December 2026): design and measurements, stage 2 of 6. There is no product code yet.** The repository holds decisions, proposals and probes — small experiments with one-off code and recorded results. The plan is in [`docs/roadmap.en.md`](docs/roadmap.en.md).
 
+![A playable concept of the game on a phone screen: three art directions over the same structure](docs/probes/img/015-three-styles.png)
+
+*A playable concept on real data from the database (probe 015): a question becomes a constellation, the links of a knowledge lie around its star like a compass.*
+
 ## The idea
 
 - **The pain.** Curiosity in a chat means writing request after request, and the result is monotonous text. The atlas prepares the next topics in advance and shows where one is in the space of knowledge.
@@ -32,6 +36,8 @@ Every line is a probe with code in `prototype/` and a written result. Probes 006
 | [010](docs/probes/010-schema-in-database.en.md) | Does the table schema work? | The data of probes 007 and 009 went in without loss; a reload of the draft keeps knowledge ids and does not touch the author's layer |
 | [011](docs/probes/011-finding-knowledge-under-another-name.en.md) | The AI named a knowledge that is in the base under another name: is an embedding model needed to find it? | Not for version 1: plain word search finds it in 80% of cases, a model in 74–79%, both together in 90%. A default pgvector index silently lost a third of the answers — the first numbers of the probe were wrong and had to be redone with exact search |
 | [012](docs/probes/012-names-dropped-by-parsing.en.md) | Are the weak spots of probe 011 a matter of the search or of how the data was processed? | Mostly of the test set: 365 of the 594 misses are names not in Cyrillic; on names of the same knowledge word search finds 93%. The parsing did drop link texts and bold names: they add only 2–3 points to the search, but a link text names the right knowledge first in 94.5% of cases and in 14 of 17 real names from the AI |
+| [014](docs/probes/014-walking-the-graph.ru.md) | Is it convenient to walk the graph of the real database: 1.85 M knowledge items, 45 M candidate links? | Yes: a page over the database opens a knowledge in 0.1 s; half of all knowledge has at most 15 candidate links, 3% more than a hundred (Russian only) |
+| [015](docs/probes/015-game-concept.en.md) | How does a person find their way in the atlas if it is a game and not a page? | Open: a playable 3D concept — a sky of expeditions, a compass of six families of links around a star, fog for the links not chosen yet, three art directions |
 
 Proposals built on these measurements:
 
