@@ -68,7 +68,7 @@ All of them are the assistant's hypotheses.
 - **Link kinds grow on their own.** Every new wording from the AI is a new row. Folding is done with a "same as …" mark, without rewriting links.
 - **Record kind stays in the draft.** Knowledge, disambiguation page, list, date, stub — this is a selection rule and may change with every reload.
 - **One name-comparison rule** — a function in the database. Both loading and reconciliation use it.
-- **Table and column names, code values and database comments are in English [D].** The content of the atlas stays Russian: knowledge titles, descriptions, link labels.
+- **Table and column names, code values and database comments are in English [D].** The content of the atlas stays Russian: knowledge titles, descriptions, link labels — Russian only in the author's version **[D]** (discussion 2, §32).
 
 ## Glossary: word in the documents — table in the database
 

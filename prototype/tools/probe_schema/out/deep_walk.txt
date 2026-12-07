@@ -1,0 +1,81 @@
+Timing is on.
+Time: 2.540 ms
+Time: 0.582 ms
+Time: 0.691 ms
+=== reach from one knowledge, outgoing candidates only
+ hop1 
+------
+   72
+(1 row)
+
+Time: 0.233 ms
+ hop2 
+------
+ 2243
+(1 row)
+
+Time: 21.233 ms
+ hop3  
+-------
+ 64627
+(1 row)
+
+Time: 581.154 ms
+  hop4  
+--------
+ 587116
+(1 row)
+
+Time: 2764.550 ms (00:02.765)
+CREATE FUNCTION
+Time: 4.254 ms
+=== shortest path length, bidirectional BFS
+BEGIN
+Time: 0.043 ms
+ entropy_to_rhymed_prose 
+-------------------------
+                       4
+(1 row)
+
+Time: 22.379 ms
+ seen_forward | seen_backward 
+--------------+---------------
+         2254 |          3439
+(1 row)
+
+Time: 0.213 ms
+COMMIT
+Time: 1.558 ms
+BEGIN
+Time: 0.059 ms
+ rhymed_prose_to_baikal 
+------------------------
+                      3
+(1 row)
+
+Time: 9.570 ms
+ seen_forward | seen_backward 
+--------------+---------------
+          730 |          1424
+(1 row)
+
+Time: 0.136 ms
+COMMIT
+Time: 1.209 ms
+BEGIN
+Time: 0.057 ms
+ baikal_to_entropy 
+-------------------
+                 3
+(1 row)
+
+Time: 117.651 ms
+ seen_forward | seen_backward 
+--------------+---------------
+          353 |         23980
+(1 row)
+
+Time: 0.619 ms
+COMMIT
+Time: 1.680 ms
+exit=0
