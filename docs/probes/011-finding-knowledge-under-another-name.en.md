@@ -1,7 +1,7 @@
 # Probe 011 — finding knowledge under another name: without a model and with one
 
 - **Date:** 8 December 2026
-- **Status:** done; the rule at the end awaits the author's decision
+- **Status:** done; the rule at the end is adopted by the assistant on the author's instruction (§41), the author can cancel it
 - **Question:** the AI named a knowledge item, but there is no exact title in the database. Does the database find the same knowledge under another name by searching words, or is a model needed that compares texts by meaning?
 - **Russian:** [`011-finding-knowledge-under-another-name.ru.md`](011-finding-knowledge-under-another-name.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
@@ -158,7 +158,7 @@ The assistant's hypotheses.
 - **Search by spelling is slow for a frequent query:** 91 ms, sometimes more than a second. It is needed only for names not found exactly — in probes 007 and 009 these are 7 names out of 106: 3 of 70 links and 4 of 36 route steps.
 - **Comparison by meaning remains part of knowledge identity** (the author's decision, 30 November), but in version 1 it is done by the AI from a list of candidates, not by vectors.
 
-### The reconciliation rule — for the author's decision
+### The reconciliation rule
 
 By the author's decision, reconciliation must not wait for the author's participation (§39). The proposal:
 
@@ -170,4 +170,4 @@ By the author's decision, reconciliation must not wait for the author's particip
 
 What is not tested in the rule: step 3. Its cost is one short request for 5–10% of names.
 
-**Question to the author:** accept this reconciliation rule?
+**Decision (discussion 2, §41):** the author entrusted the choice to the assistant — «сам реши» (decide yourself). The assistant adopts the rule with the addition from probe 012: in step 2 the knowledge items that article links call by this name come first, ordered by frequency. The author can cancel it.

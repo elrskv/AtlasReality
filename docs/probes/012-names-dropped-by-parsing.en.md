@@ -172,5 +172,5 @@ The assistant's hypotheses.
 - **A bold name is a name of the knowledge with a mark of its source.** A title without parentheses already leads to a disambiguation page; the rest are candidates for synonyms.
 - **Link text is not synonyms but a separate table "how the knowledge is called" with a frequency.** It answers two questions of reconciliation: which knowledge is usually called this, and which meaning of an ambiguous name is the usual one.
 - **A redirect to a section is stored with the mark "name of a part".** In reconciliation it gives the outcome "close knowledge", not "the same".
-- **The reconciliation rule of probe 011 does not change in form.** In step 2, candidates by link text, ordered by frequency, are added; in step 3 the AI receives them together with the others. The author's decision on the rule is still needed.
-- **The remaining 58 synonyms** are an argument for asking the author for permission to download Wikidata, not an argument for a model: the small model finds only 62 of the 149.
+- **The reconciliation rule of probe 011 does not change in form.** In step 2, candidates by link text, ordered by frequency, are added; in step 3 the AI receives them together with the others. The author entrusted the choice of the rule to the assistant (§41); the rule is adopted with this addition, the author can cancel it.
+- **The remaining 58 synonyms** are an argument for asking the author for permission to download Wikidata, not an argument for a model: the small model finds only 62 of the 149. The permission was given on 8 December (§41).

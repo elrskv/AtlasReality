@@ -74,7 +74,8 @@ The author's questions of 8 December (§40): was the data processed well, and wh
 
 Next, in order:
 
-- **the name reconciliation rule** from probe 011, with the addition from probe 012 (candidates by link text) — awaits the author's decision;
+- **the name reconciliation rule** from probe 011 with the addition from probe 012 (candidates by link text) — adopted: the author entrusted the choice to the assistant (§41) and can cancel it;
+- **downloading Wikidata and `page_props` is allowed** (§41): the `page_props` table is downloaded and verified; the Wikidata dump (43.8 GB) is downloading. Next comes a parsing probe: the kind of knowledge, identifiers and synonyms for the whole base;
 - the parsing for the draft collects link texts, bold names and the mark "name of a part" — a hypothesis of probe 012, to be done at the next reload;
 - translation into English of the documents valuable to investors and employers (§38): done — the face of the repository, the plan, the data, the model proposals, the analyses, probes 001 and 004–012;
 - the way to build a route is **decided** (§37): the AI writes it itself, then reconciliation with the database. The author read the routes blind (§36): both ways give good, connected routes;
@@ -125,4 +126,5 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author's decision: data in the database must not be lost. A backup of the author's layer on another disk, checked by restoring; the schema script does not wipe the database without confirmation |
 | 08.12.2026 | The author's decisions: a question is a separate record; translate the documents valuable to an outside reader. README rewritten, English versions of the proposals, analyses and probes made |
 | 08.12.2026 | Probe 011: a knowledge item under another name is found by words no worse than by a model. The author's decision: the author must not be asked constantly |
+| 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

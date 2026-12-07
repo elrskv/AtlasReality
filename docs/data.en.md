@@ -44,6 +44,7 @@ The repository is `D:\Projects\AtlasReality`. The data lies inside it in `data\`
 |---|---|---|
 | `ruwiki-20261201-pages-articles.xml.bz2` — article texts, the dump of 1 December 2026 | 6,080,226,024 bytes | SHA1 matched the official list from dumps.wikimedia.org |
 | `clickstream-ruwiki-2026-11.tsv.gz` — reader transitions for November 2026 | 78,299,209 bytes | The archive reads to the end; not checked against a checksum |
+| `ruwiki-20261201-page_props.sql.gz` — the link "article — Wikidata identifier", downloaded on 8 December (§41) | 62,196,533 bytes | SHA1 matched the official list |
 | `ruwiki-20261201-sha1sums.official.txt`, `.mirror.txt` | 35 KB each | Checksum lists from the main site and from the mirror, identical |
 
 - The transitions file has 4,214,471 lines and 423.4 M transitions: 2,779,655 lines are transitions by a link from article to article, 1,330,439 are arrivals from outside, 104,377 are other.
@@ -60,7 +61,7 @@ The repository is `D:\Projects\AtlasReality`. The data lies inside it in `data\`
 | `links.tsv` | links from the text with a place mark, 62 M | 2.1 GB |
 | `cats.tsv` | categories written in the text | 0.38 GB |
 
-There are no Wikidata identifiers in the texts: they need the `page_props` table (59 MB), which is not on the second PC.
+There are no Wikidata identifiers in the texts: they come from the `page_props` table. It was downloaded on 8 December and is not loaded into the database yet.
 
 `data\probe_pg\` — the files for loading the draft into PostgreSQL, probe 008, 2.2 GB. Produced from `data\ruwiki_parsed\` in 2 minutes. The link texts, bold names and redirects to a section of probe 012 are there too, 2.4 GB: produced by a pass over the dump in 11.5 minutes.
 
@@ -195,12 +196,12 @@ By probe 012 ([`probes/012-names-dropped-by-parsing.en.md`](probes/012-names-dro
 
 ## What can be downloaded
 
-The texts of the Russian Wikipedia and the reader transitions were downloaded on 7 December to the second PC (see above). The rest is not downloaded. Each needs the author's permission.
+The texts of the Russian Wikipedia and the reader transitions were downloaded on 7 December to the second PC (see above). On 8 December the author allowed the `page_props` table and the short Wikidata dump (discussion 2, §41). The rest is not downloaded. Each needs the author's permission.
 
 | What | Size | What it gives |
 |---|---|---|
-| The `page_props` table of the Russian Wikipedia of 1 December — for the second PC | 59 MB | The link "article — Wikidata identifier". The other six tables are not needed on the second PC: titles, synonyms, links and categories come from the texts (probe 006). The author's permission was for downloading to the first PC |
-| The Wikidata dump, short | 43.8 GB (bz2); 67 GB (gz) | Kind, titles, descriptions, dates and people — for all at once |
+| The `page_props` table of the Russian Wikipedia of 1 December | 59 MB | **Downloaded on 8 December.** The link "article — Wikidata identifier". The other six tables are not needed on the second PC: titles, synonyms, links and categories come from the texts (probe 006) |
+| The Wikidata dump, short, of 2 December 2026 | 43.8 GB (bz2); 67 GB (gz) | **Allowed on 8 December, the bz2 is downloading** into `data\wikidata\`. Kind, titles, descriptions, synonyms, dates and people — for all at once |
 | The Wikidata dump, full | 104 GB | The same with sources. Not recommended |
 | The search dump of the Russian Wikipedia | 11.5 GB | The lead paragraph, templates, popularity. The composition is not checked |
 
@@ -265,4 +266,5 @@ The ways do not exclude each other: the first works at once, the second can be a
 - Only what has permission can be downloaded: seven tables of the Russian Wikipedia. Queries to Wikidata for a probe on 10 thousand knowledge items are allowed (7 December).
 - The texts of the Russian Wikipedia and the reader transitions may be downloaded, into a folder inside the project's working folder (7 December, evening). The whole Wikidata dump — no permission.
 - The database has two layers: the draft from the dumps is reloaded, the author's layer only grows. Link candidates are in the database in full. A knowledge item "outside the registry" is created (7 December, evening, §28).
+- Downloading the short Wikidata dump and the `page_props` table is allowed (8 December, §41).
 - The author installed Docker on the second PC; PostgreSQL for the probe runs in it from the official image (7 December, evening, §29).
