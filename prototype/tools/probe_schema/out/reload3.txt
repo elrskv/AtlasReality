@@ -1,0 +1,90 @@
+Timing is on.
+=== 1. файлы во временные таблицы
+psql:probe_schema/reload.sql:14: NOTICE:  schema "stage" does not exist, skipping
+DROP SCHEMA
+Time: 0.525 ms
+CREATE SCHEMA
+Time: 1.225 ms
+CREATE TABLE
+Time: 3.245 ms
+CREATE TABLE
+Time: 1.002 ms
+CREATE TABLE
+Time: 0.699 ms
+COPY 2132569
+Time: 7000.140 ms (00:07.000)
+COPY 5022964
+Time: 4005.620 ms (00:04.006)
+COPY 45416821
+Time: 11965.708 ms (00:11.966)
+CREATE INDEX
+Time: 427.820 ms
+ANALYZE
+Time: 283.862 ms
+BEGIN
+Time: 0.050 ms
+=== 2. реестр знаний: новые, переименованные, исчезнувшие, вернувшиеся
+Time: 835.933 ms
+Time: 1683.391 ms (00:01.683)
+Time: 844.756 ms
+Time: 74.590 ms
+=== 3. соответствие «номер в файле — номер знания»
+SELECT 2132569
+Time: 1062.953 ms (00:01.063)
+ALTER TABLE
+Time: 266.173 ms
+ANALYZE
+Time: 42.611 ms
+=== 4. черновик заново
+ALTER TABLE
+Time: 0.876 ms
+ALTER TABLE
+Time: 0.210 ms
+DROP INDEX
+Time: 0.151 ms
+TRUNCATE TABLE
+Time: 0.471 ms
+INSERT 0 2132569
+Time: 3909.394 ms (00:03.909)
+INSERT 0 5022964
+Time: 11016.975 ms (00:11.017)
+INSERT 0 45416821
+Time: 34999.022 ms (00:34.999)
+=== 5. индексы
+ALTER TABLE
+Time: 296.774 ms
+CREATE INDEX
+Time: 8277.755 ms (00:08.278)
+CREATE INDEX
+Time: 818.163 ms
+ALTER TABLE
+Time: 7163.750 ms (00:07.164)
+CREATE INDEX
+Time: 11122.905 ms (00:11.123)
+INSERT 0 1
+Time: 1450.758 ms (00:01.451)
+COMMIT
+Time: 64.193 ms
+=== 6. уборка и статистика
+psql:probe_schema/reload.sql:95: NOTICE:  drop cascades to 4 other objects
+DETAIL:  drop cascades to table stage.article
+drop cascades to table stage.name
+drop cascades to table stage.candidate
+drop cascades to table stage.map
+DROP SCHEMA
+Time: 1100.949 ms (00:01.101)
+ANALYZE
+Time: 175.844 ms
+ANALYZE
+Time: 1205.462 ms (00:01.205)
+ANALYZE
+Time: 1841.982 ms (00:01.842)
+ANALYZE
+Time: 1362.904 ms (00:01.363)
+ id |    dump_name    |           loaded_at           | articles |  names  | candidates | knowledge_new | knowledge_gone | knowledge_back | renamed 
+----+-----------------+-------------------------------+----------+---------+------------+---------------+----------------+----------------+---------
+  3 | ruwiki-20261201 | 2026-12-07 18:19:15.030098+00 |  2132569 | 5022964 |   45416821 |             0 |              0 |           1068 |    1068
+(1 row)
+
+Time: 0.202 ms
+exit=0
