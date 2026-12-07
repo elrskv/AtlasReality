@@ -3,10 +3,18 @@
 -- This is a proposal, not the product schema: in the product the application code creates the tables
 -- after the spec is approved.
 --
--- Run: psql -U postgres -d atlas_probe -v ON_ERROR_STOP=1 -f schema.sql
--- WARNING: drops the atlas, draft and probe schemas in this database.
+-- WARNING: drops the atlas, draft and probe schemas in this database, the author's layer included.
+-- The author's decision (discussion 2, section 35): the data must not be lost. So the script refuses
+-- to run unless it is told explicitly, and that is done only after a verified backup
+-- (prototype/tools/db_backup) and with the author's consent.
+-- Run: psql -U postgres -d atlas_probe -v ON_ERROR_STOP=1 -v confirm_wipe=yes -f schema.sql
 
 \encoding UTF8
+\if :{?confirm_wipe}
+\else
+\echo 'Refused: schema.sql erases the author''s layer. Take a backup, get the author''s consent, then pass -v confirm_wipe=yes.'
+\quit
+\endif
 drop schema if exists probe cascade;
 drop schema if exists draft cascade;
 drop schema if exists atlas cascade;
