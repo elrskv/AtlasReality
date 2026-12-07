@@ -1,12 +1,12 @@
--- Проба 010: одноразовый код, который кладёт результаты проб 007 и 009 в слой автора.
--- Это не часть предложения: в продукте то же делает код приложения. Лежит в отдельной схеме probe.
+-- Probe 010: one-off code that puts the results of probes 007 and 009 into the author's layer.
+-- Not part of the proposal: in the product the application code does this. Lives in its own schema, probe.
 
 \encoding UTF8
 drop schema if exists probe cascade;
 create schema probe;
-comment on schema probe is 'Одноразовый код пробы 010. Не часть схемы продукта';
+comment on schema probe is 'One-off code of probe 010. Not part of the product schema';
 
--- Сверка одного названия: ищет знание, при необходимости заводит новое, пишет запись сверки.
+-- Reconciles one name: finds the knowledge, creates a new one if needed, writes the reconciliation row.
 create function probe.reconcile(p_generation integer, p_context text, p_said text) returns integer
 language plpgsql as $$
 declare
@@ -18,7 +18,7 @@ declare
     outc    text;
     rid     integer;
 begin
-    -- страницы значений (record_kind = 1) знанием не считаются; всё остальное — считается
+    -- disambiguation pages (record_kind = 1) do not count as knowledge; everything else does
     select array_agg(distinct l.knowledge_id) filter (where coalesce(a.record_kind, 0) <> 1),
            array_agg(distinct l.knowledge_id) filter (where coalesce(a.record_kind, 0) <> 1 and atlas.norm(k.title) = n),
            count(*) > 0
@@ -44,7 +44,7 @@ begin
     return rid;
 end $$;
 
--- Вход в знание: описание, упоминания, связи с видом и утверждением.
+-- Entering a knowledge: description, mentions, links with kind and claim.
 create function probe.load_card(j jsonb) returns integer
 language plpgsql as $$
 declare
@@ -88,7 +88,7 @@ begin
     return gid;
 end $$;
 
--- Вопрос: ответ и маршрут. walk = true — автор «прошёл» маршрут, пишется след.
+-- Question: answer and route. walk = true - the author 'walked' the route, the trail is written.
 create function probe.load_route(j jsonb) returns integer
 language plpgsql as $$
 declare

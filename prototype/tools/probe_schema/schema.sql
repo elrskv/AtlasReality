@@ -1,9 +1,10 @@
--- Предложение 02 по модели данных: схема таблиц. Проба 010 создаёт её в базе atlas_probe.
--- Два слоя — две схемы: atlas (слой автора, только растёт) и draft (черновик, перезаливается целиком).
--- Это предложение, а не схема продукта: в продукте таблицы создаст код приложения после утверждения спеки.
+-- Data model proposal 02: table schema. Probe 010 creates it in the atlas_probe database.
+-- Two layers, two schemas: atlas (author's layer, only grows) and draft (reloaded as a whole).
+-- This is a proposal, not the product schema: in the product the application code creates the tables
+-- after the spec is approved.
 --
--- Запуск: psql -U postgres -d atlas_probe -v ON_ERROR_STOP=1 -f schema.sql
--- ВНИМАНИЕ: стирает схемы atlas, draft и probe в этой базе.
+-- Run: psql -U postgres -d atlas_probe -v ON_ERROR_STOP=1 -f schema.sql
+-- WARNING: drops the atlas, draft and probe schemas in this database.
 
 \encoding UTF8
 drop schema if exists probe cascade;
@@ -12,15 +13,15 @@ drop schema if exists atlas cascade;
 drop schema if exists stage cascade;
 create schema atlas;
 create schema draft;
-comment on schema atlas is 'Слой автора: знания, описания, связи, вопросы, след. Только растёт, перезаливка черновика его не трогает';
-comment on schema draft is 'Черновик из выгрузок Википедии. Перезаливается целиком; здесь нет ничего, чего жалко';
+comment on schema atlas is 'Author''s layer: knowledge, descriptions, links, questions, trail. Only grows; a draft reload never touches it';
+comment on schema draft is 'Draft built from Wikipedia dumps. Reloaded as a whole; nothing here is worth keeping';
 
--- Одно правило сравнения названий для загрузки и для сверки: строчные буквы, «ё» как «е», лишние пробелы убраны.
+-- One name-comparison rule for both loading and reconciliation: lower case, "ё" as "е", single spaces.
 create function atlas.norm(text) returns text language sql immutable parallel safe
 return replace(lower(regexp_replace(btrim($1), '\s+', ' ', 'g')), 'ё', 'е');
-comment on function atlas.norm(text) is 'Название в виде для сравнения: строчные буквы, «ё» как «е», одиночные пробелы';
+comment on function atlas.norm(text) is 'Name in comparable form: lower case, "ё" folded to "е", single spaces';
 
--- ===================================================================== слой автора
+-- ===================================================================== author's layer
 
 create table atlas.knowledge (
     id             integer generated always as identity primary key,
@@ -36,15 +37,15 @@ create table atlas.knowledge (
     check ((kind is null) = (kind_source is null))
 );
 create unique index knowledge_wiki_page on atlas.knowledge (wiki_page_id) where wiki_page_id is not null;
-comment on table atlas.knowledge is 'Знание: одна запись на то, что можно назвать. Номер выдаётся один раз и не меняется при перезаливке черновика';
-comment on column atlas.knowledge.title is 'Основное название. Для знаний из Википедии обновляется при перезаливке';
-comment on column atlas.knowledge.origin is 'Откуда знание: wikipedia — статья есть; ai — назвал ИИ, статьи нет («вне реестра»); author — завёл автор';
-comment on column atlas.knowledge.kind is 'Вид знания. Пусто — не определён (нужны данные Wikidata)';
-comment on column atlas.knowledge.kind_source is 'Как получен вид: по классу Wikidata, по правилу, от ИИ';
-comment on column atlas.knowledge.wiki_page_id is 'Номер статьи русской Википедии. По нему перезаливка узнаёт знание; у знаний «вне реестра» пусто';
-comment on column atlas.knowledge.wikidata_id is 'Номер в Wikidata без буквы Q. Пусто, пока не загружена таблица page_props';
-comment on column atlas.knowledge.merged_into_id is 'Знание признано тем же, что другое: все обращения идут туда';
-comment on column atlas.knowledge.gone_at is 'Статья исчезла из выгрузки с этой даты. Знание и всё созданное о нём остаётся';
+comment on table atlas.knowledge is 'Knowledge: one row per thing that can be named. The id is issued once and never changes on a draft reload';
+comment on column atlas.knowledge.title is 'Main name. For Wikipedia knowledge it is refreshed on reload';
+comment on column atlas.knowledge.origin is 'Where it came from: wikipedia - an article exists; ai - named by the AI, no article ("outside the registry"); author - created by the author';
+comment on column atlas.knowledge.kind is 'Kind of knowledge. Null - not determined (needs Wikidata)';
+comment on column atlas.knowledge.kind_source is 'How the kind was obtained: Wikidata class, rule, or AI';
+comment on column atlas.knowledge.wiki_page_id is 'Russian Wikipedia page id. The reload matches knowledge by it; null for knowledge outside the registry';
+comment on column atlas.knowledge.wikidata_id is 'Wikidata id without the Q prefix. Null until page_props is loaded';
+comment on column atlas.knowledge.merged_into_id is 'This knowledge was found to be the same as another one: everything is redirected there';
+comment on column atlas.knowledge.gone_at is 'The article disappeared from the dump on this date. The knowledge and everything created about it stay';
 
 create table atlas.name (
     id           integer generated always as identity primary key,
@@ -56,7 +57,8 @@ create table atlas.name (
     unique (knowledge_id, norm)
 );
 create index name_norm on atlas.name (norm);
-comment on table atlas.name is 'Названия, которых нет в Википедии: имена знаний «вне реестра», варианты от ИИ и автора. Названия из Википедии — в draft.name';
+comment on table atlas.name is 'Names that Wikipedia does not have: names of knowledge outside the registry, variants from the AI and the author. Wikipedia names live in draft.name';
+comment on column atlas.name.norm is 'atlas.norm(name)';
 
 create table atlas.generation (
     id             integer generated always as identity primary key,
@@ -68,9 +70,9 @@ create table atlas.generation (
     duration_ms    integer,
     raw_output     jsonb
 );
-comment on table atlas.generation is 'Одно обращение к ИИ. На него ссылается всё, что из него получено: описание, связи, утверждения, сверка, ответ на вопрос';
-comment on column atlas.generation.purpose is 'card — описание и связи знания; verify — второй проход проверки; route — ответ и маршрут по вопросу';
-comment on column atlas.generation.raw_output is 'Ответ ИИ как пришёл — чтобы разбирать ошибки';
+comment on table atlas.generation is 'One AI call. Everything produced by it points here: description, links, claims, reconciliation, answer to a question';
+comment on column atlas.generation.purpose is 'card - description and links of a knowledge; verify - second verification pass; route - answer and route for a question';
+comment on column atlas.generation.raw_output is 'The AI response as received, kept for debugging';
 
 create table atlas.description (
     id            integer generated always as identity primary key,
@@ -82,8 +84,8 @@ create table atlas.description (
     created_at    timestamptz not null default now()
 );
 create unique index description_current on atlas.description (knowledge_id) where is_current;
-comment on table atlas.description is 'Описание знания, написанное ИИ. Старые версии не стираются: действующая одна, прежние остаются';
-comment on column atlas.description.verification is 'Ступень проверки: создано ИИ, перепроверено ИИ, есть источник, проверено человеком';
+comment on table atlas.description is 'Description of a knowledge written by the AI. Old versions are kept: one is current, the rest stay';
+comment on column atlas.description.verification is 'Verification step: created by AI, re-checked by AI, has a source, verified by a human';
 
 create table atlas.link_family (
     id       smallint primary key,
@@ -91,7 +93,8 @@ create table atlas.link_family (
     label    text not null unique,
     position smallint not null
 );
-comment on table atlas.link_family is 'Семейство связи — первый слой. Строки — данные, а не устройство: список можно менять без переделки схемы';
+comment on table atlas.link_family is 'Link family - the first layer of a link. The rows are data, not structure: the list can change without touching the schema';
+comment on column atlas.link_family.label is 'Label shown to the reader, in the language of the atlas content';
 insert into atlas.link_family values
     (1, 'structure', 'устройство', 1), (2, 'cause', 'причина', 2), (3, 'explanation', 'объяснение', 3),
     (4, 'history', 'история', 4), (5, 'application', 'применение', 5), (6, 'kinship_dispute', 'родство и спор', 6);
@@ -105,9 +108,9 @@ create table atlas.link_kind (
     created_at    timestamptz not null default now(),
     unique (family_id, label)
 );
-comment on table atlas.link_kind is 'Вид связи — второй слой. Справочник растёт: каждую новую формулировку ИИ добавляет сюда';
-comment on column atlas.link_kind.reverse_label is 'Подпись при взгляде с другого конца связи';
-comment on column atlas.link_kind.same_as_id is 'Формулировка сведена к другой: связи не переписываются, показывается подпись той';
+comment on table atlas.link_kind is 'Link kind - the second layer. A growing dictionary: every new wording from the AI is added here';
+comment on column atlas.link_kind.reverse_label is 'Label when the link is seen from its other end';
+comment on column atlas.link_kind.same_as_id is 'This wording was folded into another one: links are not rewritten, the other label is shown';
 
 create table atlas.link (
     id            integer generated always as identity primary key,
@@ -122,9 +125,9 @@ create table atlas.link (
 );
 create unique index link_active on atlas.link (from_id, to_id, kind_id) where retired_at is null;
 create index link_to on atlas.link (to_id);
-comment on table atlas.link is 'Связь между знаниями, которую выбрал или добавил ИИ. Ссылки из статей, которые никто не выбирал, — в draft.candidate';
-comment on column atlas.link.origin is 'article — ИИ выбрал из ссылок статьи; ai — добавил сам, в статье ссылки нет; both — назвал сам, и в статье она есть';
-comment on column atlas.link.retired_at is 'Связь снята при новой генерации. Не стирается: на неё может ссылаться след';
+comment on table atlas.link is 'Link between two knowledge rows that the AI chose or added. Article links nobody chose live in draft.candidate';
+comment on column atlas.link.origin is 'article - the AI picked it from the article links; ai - the AI added it, the article has no such link; both - the AI named it on its own and the article has it too';
+comment on column atlas.link.retired_at is 'The link was withdrawn by a later generation. Never deleted: the trail may point to it';
 
 create table atlas.claim (
     id               integer generated always as identity primary key,
@@ -139,8 +142,8 @@ create table atlas.claim (
 );
 create index claim_link on atlas.claim (link_id) where link_id is not null;
 create index claim_knowledge on atlas.claim (knowledge_id) where knowledge_id is not null;
-comment on table atlas.claim is 'Утверждение — третий слой связи: одно предложение о связи или о самом знании';
-comment on column atlas.claim.epistemic_status is 'Установлено, теория, гипотеза, интерпретация. Пусто — ИИ не указал';
+comment on table atlas.claim is 'Claim - the third layer of a link: one sentence about a link or about a knowledge itself';
+comment on column atlas.claim.epistemic_status is 'Established, theory, hypothesis, interpretation. Null - the AI did not say';
 
 create table atlas.reconciliation (
     id            integer generated always as identity primary key,
@@ -154,9 +157,10 @@ create table atlas.reconciliation (
 );
 create index reconciliation_generation on atlas.reconciliation (generation_id);
 create index reconciliation_open on atlas.reconciliation (id) where knowledge_id is null;
-comment on table atlas.reconciliation is 'Сверка: каждое знание, названное ИИ в тексте, — как он его назвал и во что это превратилось';
-comment on column atlas.reconciliation.outcome is 'found — есть под этим названием; synonym — есть под другим; ambiguous — подходит несколько, ждёт выбора; created — нет, заведено новое';
-comment on column atlas.reconciliation.resolved_by is 'Кто выбрал знание для неоднозначного названия';
+comment on table atlas.reconciliation is 'Reconciliation: every knowledge the AI named in generated text - how it was named and what it resolved to';
+comment on column atlas.reconciliation.said is 'The name exactly as the AI wrote it';
+comment on column atlas.reconciliation.outcome is 'found - exists under this name; synonym - exists under another name; ambiguous - several match, waiting for a choice; created - not found, a new knowledge was created';
+comment on column atlas.reconciliation.resolved_by is 'Who picked the knowledge for an ambiguous name';
 
 create table atlas.question (
     id            integer generated always as identity primary key,
@@ -167,9 +171,9 @@ create table atlas.question (
     created_at    timestamptz not null default now(),
     asked_at      timestamptz
 );
-comment on table atlas.question is 'Вопрос автора и короткий ответ. Следующие вопросы, предложенные после ответа, лежат здесь же';
-comment on column atlas.question.parent_id is 'Вопрос, после ответа на который этот был предложен';
-comment on column atlas.question.asked_at is 'Когда автор задал вопрос. Пусто — вопрос предложен, но не задан';
+comment on table atlas.question is 'The author''s question and its short answer. Follow-up questions suggested after an answer live here too';
+comment on column atlas.question.parent_id is 'The question whose answer suggested this one';
+comment on column atlas.question.asked_at is 'When the author asked it. Null - suggested but not asked';
 
 create table atlas.route_step (
     question_id       integer not null references atlas.question,
@@ -180,7 +184,8 @@ create table atlas.route_step (
     primary key (question_id, position)
 );
 create index route_step_knowledge on atlas.route_step (knowledge_id);
-comment on table atlas.route_step is 'Шаг маршрута по вопросу. Знания нет, пока неоднозначное название не разобрано';
+comment on table atlas.route_step is 'A step of the route that answers a question. No knowledge until an ambiguous name is resolved';
+comment on column atlas.route_step.why is 'One sentence: why this step is in the route';
 
 create table atlas.visit (
     id                bigint generated always as identity primary key,
@@ -192,7 +197,7 @@ create table atlas.visit (
 );
 create index visit_knowledge on atlas.visit (knowledge_id);
 create index visit_time on atlas.visit (visited_at);
-comment on table atlas.visit is 'След автора: куда зашёл, когда и откуда. На небе — только это';
+comment on table atlas.visit is 'The author''s trail: where they went, when and from where. The sky shows only this';
 
 create table atlas.draft_load (
     id             integer generated always as identity primary key,
@@ -206,9 +211,9 @@ create table atlas.draft_load (
     knowledge_back integer not null,
     renamed        integer not null
 );
-comment on table atlas.draft_load is 'Журнал перезаливок черновика: что пришло и что изменилось в реестре знаний';
+comment on table atlas.draft_load is 'Log of draft reloads: what arrived and what changed in the knowledge registry';
 
--- ===================================================================== черновик
+-- ===================================================================== draft
 
 create table draft.article (
     knowledge_id integer not null,
@@ -218,9 +223,9 @@ create table draft.article (
     text_bytes   integer not null,
     lead         text
 );
-comment on table draft.article is 'Статья Википедии: то, что о знании пришло из выгрузки';
-comment on column draft.article.record_kind is '0 знание, 1 страница значений, 2 список, 3 год или дата, 4 короткая заготовка';
-comment on column draft.article.lead is 'Первый абзац статьи — готовое описание с пометкой «из Википедии»';
+comment on table draft.article is 'Wikipedia article: what the dump says about a knowledge';
+comment on column draft.article.record_kind is '0 knowledge, 1 disambiguation page, 2 list, 3 year or date, 4 short stub';
+comment on column draft.article.lead is 'First paragraph of the article - a ready description marked "from Wikipedia"';
 
 create table draft.name (
     knowledge_id integer not null,
@@ -229,8 +234,8 @@ create table draft.name (
     is_main      boolean not null,
     source       smallint not null
 );
-comment on table draft.name is 'Названия из Википедии: название статьи и перенаправления';
-comment on column draft.name.source is '1 название статьи, 2 перенаправление';
+comment on table draft.name is 'Names from Wikipedia: article titles and redirects';
+comment on column draft.name.source is '1 article title, 2 redirect';
 
 create table draft.candidate (
     from_id integer not null,
@@ -238,13 +243,13 @@ create table draft.candidate (
     place   smallint not null,
     clicks  integer
 );
-comment on table draft.candidate is 'Кандидат в связи: ссылка из текста одной статьи на другую. Сырьё для ИИ, без вида и утверждения';
-comment on column draft.candidate.place is '1 вводная часть, 2 карточка или шаблон, 3 основной текст';
-comment on column draft.candidate.clicks is 'Переходов читателей за месяц. Пусто — меньше десяти';
+comment on table draft.candidate is 'Link candidate: a link from the text of one article to another. Raw material for the AI; no kind, no claim';
+comment on column draft.candidate.place is '1 lead section, 2 infobox or template, 3 body text';
+comment on column draft.candidate.clicks is 'Reader transitions per month. Null - fewer than ten';
 
--- Поиск знания по названию сразу в обоих слоях.
+-- Name lookup across both layers.
 create view atlas.name_lookup as
     select norm, knowledge_id, name, 'draft'::text as layer from draft.name
     union all
     select norm, knowledge_id, name, 'atlas'::text from atlas.name;
-comment on view atlas.name_lookup is 'Все названия обоих слоёв — по нему идёт сверка';
+comment on view atlas.name_lookup is 'All names of both layers - reconciliation searches here';
