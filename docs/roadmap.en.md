@@ -4,7 +4,7 @@
 - **Status:** the order of stages is proposed by the assistant, awaiting the author's approval
 - **Russian:** [`roadmap.ru.md`](roadmap.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
-This document answers three questions: which stage we are at, what we are doing now, what comes next. The list of all features and ideas is in [`backlog.ru.md`](backlog.ru.md). What this product is: [`concept/concept-v0.3.ru.md`](concept/concept-v0.3.ru.md).
+This document answers three questions: which stage we are at, what we are doing now, what comes next. The list of all features and ideas is in [`backlog.ru.md`](backlog.ru.md). What this product is: [`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md) (a draft in Russian, awaits the author's approval).
 
 ## Where we are now
 
@@ -81,7 +81,7 @@ Next, in order:
 - spec 001 — the data model; product code starts with it;
 - refine the rule for concepts and check it through the author's eyes;
 - close probe 004 with the chosen way of filling;
-- concept 0.4.
+- concept 0.4: the draft is written ([`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md), Russian), awaits the author's approval; the English version follows the approval.
 
 Everything about data is collected in [`data.en.md`](data.en.md).
 
