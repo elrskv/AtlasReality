@@ -1,12 +1,12 @@
 # The Atlas game: finding your way in it, and how it looks
 
 - **Date:** 8 December 2026
-- **Status:** the assistant's proposal, awaits the author. Everything here is a hypothesis **[H]**, except what is marked **[D]** (the author's decision)
+- **Status:** the assistant's proposal. The author answered the three questions at the end on 8 December (§45); the document is corrected. Everything here is a hypothesis **[H]**, except what is marked **[D]** (the author's decision)
 - **Basis:** the author's request (discussion 2, §43–44): analyse how a person finds their way in such a system; "I need a beautiful, convenient game"; "I am building a 3D game, I need game design"
 - **Try it:** a playable concept — https://claude.ai/artifact/1XqbS2E1BbyPH9n9nzva1Z (private), the record — [probe 015](../probes/015-game-concept.en.md)
 - **Russian version:** [design-01-game-design.ru.md](design-01-game-design.ru.md) (the author reads and approves the Russian one)
 
-![Three styles of the concept on a phone screen](../probes/img/015-three-styles.png)
+![Version 2 of the concept on a phone screen: the sky, a star with three ways on, the card in a window](../probes/img/015-version-2.png)
 
 ## 1. What kind of game
 
@@ -20,18 +20,19 @@ It builds on the accepted proof of concept **[D]** (probe 003, version 9): entry
 
 ## 2. Pillars
 
-Four rules that settle any design dispute.
+Five rules that settle any design dispute.
 
 1. **A question lights the sky.** The game starts with a question, not with a menu or a world map **[D]**.
-2. **Flight instead of pages.** There is one space. Nothing "opens" — the camera flies closer.
-3. **Direction means something.** Where a link lies and what colour it has already tells what kind of link it is.
-4. **The dark is honest.** The unknown is shown as fog with a number, not hidden. The player knows how much more there is.
+2. **Flight instead of pages.** There is one space: the camera flies closer. Only the card opens — as a window, when the player asks for it **[D]** (§45).
+3. **Choice does not press.** Little is seen at a star: three ways on and the step of the route. The rest comes on request **[D]** (§45: "too much choice").
+4. **Colour means something.** The colour of a link already tells what kind of link it is.
+5. **The dark is honest.** The unknown is not hidden: the player can find out how much more there is.
 
 ## 3. Game loop
 
 | Loop | Lasts | What happens |
 |---|---|---|
-| Short | a minute | star → card → choice of a door → flight → new star |
+| Short | a minute | star → one of three ways → flight → new star; the card when one wants to read |
 | Middle | 5–15 minutes | an expedition: a question, a route of 5–7 stars, a count "3 of 6", an end |
 | Long | weeks | the sky grows; constellations join through shared stars |
 
@@ -44,11 +45,11 @@ Six questions a person asks on any map, and what the game answers with.
 | The player's question | The answer in the game |
 |---|---|
 | Where am I? | The traveller spark at the current star; a line above the title: the step and the question |
-| Where did I come from? | The thread behind; the "back along the thread" button |
-| Where can I go? | Doors around the star, laid out by the compass; separately, the next step of the route |
-| How much more is there? | Fog with a number: "116 more links" |
-| How do I get back? | Pull the camera away: star → constellation → sky. The button at the top left does the same |
-| What have I already seen? | Lit means visited. An outline means not yet. A solid line is walked, a dashed one is ahead |
+| Where did I come from? | The thread behind |
+| Where can I go? | Three ways around the star; separately, the next step of the route. The "Other ways" button shows the next three |
+| How much more is there? | The counter on the "Other ways" button; in the card, "all ways and fog: 69 more" |
+| How do I get back? | The "Back" button at the top left **[D]** (§45). Pull the camera away: star → constellation → sky |
+| What have I already seen? | Lit means visited. A dim point means not yet. A solid line is walked, a dashed one is ahead |
 
 ## 5. Three camera distances
 
@@ -58,11 +59,15 @@ There are three levels, and they are the same scene at different distances.
 - **Constellation.** One question: the answer, the steps in order.
 - **Star.** One knowledge: the card, the doors, the fog.
 
-The controls are the same on every level: a finger turns, a pinch zooms, a tap flies. On a phone the text lives in a bottom console that can be folded to leave the sky alone.
+The controls are the same on every level: a finger turns, a pinch zooms, a tap flies.
+
+No text hangs on the screen **[D]** (§45). The card is a modal window: a double tap, a long press, the right mouse button or the "Read" button. A long press on another star shows its card without flying there.
 
 ## 6. The compass of links
 
-The six families of links **[D]** always lie in the same directions from a star and have the same colours.
+The author called the question about the layout of the compass not relevant (§45). The compass stays only in the "atlas" mode; the "explorer" mode keeps the colour of the family.
+
+In the "atlas" mode the six families of links **[D]** lie in the same directions from a star and have the same colours.
 
 | Direction | Family | Meaning |
 |---|---|---|
@@ -88,13 +93,18 @@ The author: "it is a sphere, one must be able to dive into the depth", "the gene
 
 ## 8. When there are too many links
 
-Half of all knowledge has up to 15 candidate links, 3% has more than a hundred (probe 014). The game shows them in three layers.
+Half of all knowledge has up to 15 candidate links, 3% has more than a hundred (probe 014). Six to eight doors at once are already too many: the author called it choice paralysis (§45). Links are shown gradually **[D]**; the modes "explorer" and "atlas" are the author's idea.
 
-1. **The route** — one link: the next step. The main button.
-2. **The AI's choice** — six to eight doors on the compass, each with the name of its kind.
-3. **The fog** — everything else: motes around and a number. The list opens on request.
+| Layer | Mode | What is seen |
+|---|---|---|
+| The route | both | one link: the next step. The main button |
+| Three ways | explorer | three links, each with the name of its kind. "Other ways" pages by three |
+| The AI's whole choice | atlas | all six to eight links on the compass |
+| The fog | atlas and the card | everything else: a number and a list on request |
 
-"Roman Empire" has 366 links; the screen shows eight doors and "fog: 358 more".
+Which three come first is the author's open question. In the concept: one from each family in turn, in the order the AI gave; the visited ones go last.
+
+"Roman Empire" has 366 links; the screen shows three ways and the route button.
 
 ## 9. Feedback
 
@@ -105,7 +115,7 @@ Half of all knowledge has up to 15 candidate links, 3% has more than a hundred (
 
 ## 10. Three art directions
 
-The structure is the same; the look is switched on the concept page.
+The three directions were in version 1 of the concept.
 
 | | Cosmos | Atlas | Console |
 |---|---|---|---|
@@ -114,7 +124,7 @@ The structure is the same; the look is switched on the concept page.
 | Strength | beautiful at once | a face of its own, matches the product's name | the most readable, feels like a strategy game |
 | Weakness | looks like many things | the stars are flat | cold |
 
-**The assistant's advice:** take "Atlas" as the base and keep the living light of "Cosmos" for the current star and the moment of discovery. It is best chosen by eye, on a phone.
+**The author chose "Cosmos" [D]** (§45). "Atlas" and "Console" are rejected and removed from the concept. The author called the graphics of version 1 not good enough; version 2 is made anew — [probe 015](../probes/015-game-concept.en.md).
 
 ## 11. What the concept does not have
 
@@ -123,8 +133,14 @@ The structure is the same; the look is switched on the concept page.
 - No sound or music.
 - A knowledge with a hundred AI-chosen doors is not shown: each has six to eight.
 
-## 12. Questions to the author
+## 12. Questions to the author, and the answers
 
-1. Which style is the base — Cosmos, Atlas, Console, or a mix?
-2. Is the layout of the compass right?
-3. Is "game" the feel of play from exploration itself, as in the concept: the count of expeditions, lit stars, fog? Or should version 1 get back what was postponed on 29 November — rarity, collections, signatures?
+The author answered on 8 December (§45).
+
+| Question | The author's answer |
+|---|---|
+| Which style is the base? | "Cosmos" |
+| Is the layout of the compass right? | "Not relevant" |
+| Should version 1 get back rarity, collections, signatures? | "Not for now. I only want to work out the visual part. Beauty, convenience" |
+
+Open: which links to show first when they are shown three at a time.

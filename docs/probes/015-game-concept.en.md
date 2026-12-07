@@ -1,13 +1,13 @@
-# Probe 015 — a playable concept: the sky, expeditions, the compass of links
+# Probe 015 — a playable concept: the sky, expeditions, the ways on from a star
 
 - **Date:** 8 December 2026
-- **Status:** open; awaits the author's impressions
-- **Question:** how does a person find their way in the atlas, and how does it look if it is made as a game and not as a page? Which of three styles is the base?
+- **Status:** open; version 2 awaits the author's impressions
+- **Question:** how does a person find their way in the atlas, and how does it look if it is made as a game and not as a page?
 - **Russian version:** [015-game-concept.ru.md](015-game-concept.ru.md)
 
 The author's request (discussion 2, §43–44): draw design concepts; "I need a beautiful, convenient game"; "I am building a 3D game, I need game design". The analysis and the proposal: [`concept/design-01-game-design.en.md`](../concept/design-01-game-design.en.md).
 
-![Three styles of the concept on a phone screen](img/015-three-styles.png)
+![Version 2 on a phone screen: the sky, a star with three ways on, the card in a window](img/015-version-2.png)
 
 ## What was done
 
@@ -21,21 +21,65 @@ python -m http.server 8765 --directory prototype
 
 then open `http://localhost:8765/design/index.html`.
 
-What it has:
-
-- **Sky:** six expeditions — the six questions of probe 009. One is already walked, as an example.
-- **Constellation:** the question, the answer, the steps of the route in order. The button at the bottom leads along the route.
-- **Star:** the card of a knowledge; around it, doors laid out by a compass of the six families of links; further out, fog with the number of the remaining links.
-- **Flight:** a tap on a door lights a new star in the direction its kind of link pointed to. The thread has the colour of the family.
-- **Depth:** the more articles link to a knowledge, the closer it is to the centre of the sphere and the bigger it is.
-- **Three styles** over the same structure: "Cosmos", "Atlas", "Console". The switch is at the top.
-- Progress is remembered in the browser; "?" → "Start over" resets it.
-
 The code is one-off:
 
-- `prototype/design/index.html` — the page, 600 lines, three.js r128.
+- `prototype/design/index.html` — the page, 715 lines, three.js r128.
 - `prototype/design/seed.json` — the data, 557 KB. Built by `prototype/tools/probe_design/export_seed.py` from the database `atlas_probe` (read only).
 - `prototype/design/links.json` — cards and links written by the AI for the concept.
+
+## Version 1 and the author's verdict
+
+Version 1: a sky of six expeditions, entering a star, doors laid out by a compass of the six families of links, fog, three styles to choose from, the card in a bottom console.
+
+![Version 1: three styles](img/015-three-styles.png)
+
+The author (discussion 2, §45):
+
+| Remark | What it means |
+|---|---|
+| "the card always at the bottom is inconvenient" | The card is a modal window on a double or a long press. The star responds to actions |
+| "a way to go back" | Going back is needed |
+| the graphics are ugly | The look of version 1 is not good enough |
+| "my eyes wander, the choice paralyses me" | Show links gradually. The author's idea: two modes, "explorer" and "atlas" |
+| the style | "Cosmos". "Atlas" and "Console" are rejected |
+| game mechanics | Not coming back for now: only beauty and convenience at this point |
+
+## Version 2
+
+What changed.
+
+**The screen.** No permanent console. What stays over the sky: a thin line at the top, the name under the current star, one main button at the bottom.
+
+**The card.** A modal window. It opens:
+
+- on a double tap on a star;
+- on a long press (about half a second; a ring closes around the star);
+- on the right mouse button or the Enter key;
+- with the "Read" button under the name.
+
+A long press on another star shows its card without flying there; the window has a "Fly here" button.
+
+**Back.** The button at the top left and the Esc key return to where the player has just been: the previous star, the constellation, the sky.
+
+**Less choice.** Two modes, the switch is at the top right.
+
+| Mode | What is seen at a star |
+|---|---|
+| Explorer (the default) | three ways on and the next step of the route. The "Other ways" button pages through them by three |
+| Atlas | all AI-chosen links at once, on a compass of the six families, and the fog with the number of the rest |
+
+Which three ways come first is the assistant's choice for the concept: one from each family in turn, in the order the AI gave; the visited ones go last. It is not a product rule.
+
+**Graphics.** One style — cosmos.
+
+- Glow is made by post-processing the frame, not by painted spots.
+- The far sky: the band of a galaxy, clouds of gas, dark lanes of dust. Painted by the program once at start.
+- A star is a ball of boiling plasma in a corona with rays. Its colour follows how general the knowledge is: from orange to blue.
+- The thread to the next step of the route carries a running light.
+- Dust between the stars gives a sense of depth in flight.
+- Feedback: a ring from a tap, a highlight of the star under the mouse, a flare on arrival.
+
+No outside pictures, models or textures: everything is drawn by code.
 
 ## What is real and what was written for the concept
 
@@ -46,13 +90,13 @@ The code is one-off:
 | Number of links of a knowledge, lead paragraphs, candidate links | the draft in the database: 559 knowledge items with data, 2,482 more titles beyond the edge |
 | Cards and links of the 34 knowledge items of the routes | the AI (Sonnet) for the concept: it chose among 40 candidates of the article, as in probe 007. Not written to the database, checked by nobody |
 | The measure of generality (number of incoming links) | the database, no AI |
-| The layout of the compass, the rule for placing stars, the look | the assistant's choice — hypotheses |
+| The rule of three ways, the rule for placing stars, the look | the assistant's choice — hypotheses |
 
-## What is known before the author's impressions
+## What was checked
 
-- The page works on a phone-size screen and on a wide screen; checked in Chrome on this PC, not on a real phone.
-- All 44 knowledge items with links have six to eight doors. On a phone screen not every door caption fits: the extra ones are hidden, the full list is in the console.
-- The fog shows the scale honestly: "Roman Empire" has eight doors and "358 more".
+- A phone-size screen (390×780) and a wide screen, in Chrome on this PC.
+- Double tap, long press, right button, "Back", "Other ways", both modes, a flight off the route and the return.
+- **Not checked on a real phone:** neither finger gestures nor speed. The glow and the sky load a phone's graphics chip more than version 1 did.
 
 ## What the probe does not show
 
@@ -64,4 +108,4 @@ The code is one-off:
 
 ## What comes next
 
-It depends on the author. Three questions are at the end of the [proposal](../concept/design-01-game-design.en.md): the style, the layout of the compass, what "game" means for version 1.
+It depends on the author's impressions of version 2: whether the picture is good enough, whether the card window and the three ways are convenient.
