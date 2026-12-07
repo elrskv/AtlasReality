@@ -72,7 +72,9 @@ The author's decision of 8 December (§39): **the author must not be asked const
 
 The author's questions of 8 December (§40): was the data processed well, and what is the cause of the weak numbers of probe 011. Probe 012 is done ([`probes/012-names-dropped-by-parsing.en.md`](probes/012-names-dropped-by-parsing.en.md)): the cause is mostly the composition of the test set (365 of the 594 misses of word search are names not in Cyrillic, 57 more are not synonyms); on names of the same knowledge item words find 93%. The parsing dropped link texts, bold names and the mark "redirect to a section"; this moves the search numbers by 2–3 points, but link text is exact (the needed knowledge item comes first in 94.5% of cases, 14 of 17 real names from the AI) and knows the usual meaning of an ambiguous name. The conclusions are hypotheses.
 
-The author's request of 8 December (§42): to click through the graph. Probe 014 is open ([`probes/014-walking-the-graph.ru.md`](probes/014-walking-the-graph.ru.md), Russian): a page over the real database — search for a knowledge item, its text, its links as a list and as a map. It awaits the author's impressions.
+The author's request of 8 December (§42): to click through the graph. Probe 014 is closed ([`probes/014-walking-the-graph.ru.md`](probes/014-walking-the-graph.ru.md), Russian): a page over the real database — search for a knowledge item, its text, its links as a list and as a map. The author's verdict (§43): the page is fine and the links are found well; the firewall settings for the phone stay unchanged.
+
+The author's request of 8 December (§43): design concepts — the assistant analyses how a person finds their way in the atlas and draws concepts. "I need a beautiful, convenient game." This work runs in parallel with stage 2.
 
 Next, in order:
 
