@@ -1,7 +1,7 @@
 # Data model — proposal 02: table schema
 
 - **Date:** 8 December 2026
-- **Status:** the author settled two of the three questions on 8 December 2026 (discussion 2, §31); whether a question is a separate record is still open
+- **Status:** the author settled all three questions on 8 December 2026 (discussion 2, §31 and §38)
 - **Stage:** 3 — data model
 - **Russian:** [`model-02-table-schema.ru.md`](model-02-table-schema.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
@@ -62,7 +62,7 @@ All of them are the assistant's hypotheses.
 
 - **An AI call is a record of its own.** Model, time and raw response are stored once; description, links, claims and reconciliation point to it. This shows what came from what.
 - **Reconciliation is about the name, not about the link.** Outcomes: found, found by synonym, ambiguous, created. Whether the article had the link is a separate field on the link: from the article, from the AI, from both. Proposal 01 mixed the two into four outcomes.
-- **A question is not a knowledge.** Concept 0.3 carried the hypothesis "a question is stored as a knowledge, a route as its links". Here questions and route steps have their own tables: a question has no title, synonyms or article, and a step has a position.
+- **A question is not a knowledge [D].** Concept 0.3 carried the hypothesis "a question is stored as a knowledge, a route as its links". Here questions and route steps have their own tables: a question has no title, synonyms or article, and a step has a position.
 - **Follow-up questions sit next to asked ones.** A suggested question is a row with no "asked" date.
 - **Nothing is deleted.** A previous description is marked not current, a withdrawn link gets a date. The trail may point to either.
 - **Link kinds grow on their own.** Every new wording from the AI is a new row. Folding is done with a "same as …" mark, without rewriting links.
@@ -125,7 +125,7 @@ What the probe did not check:
 The author's answers, 8 December 2026 (discussion 2, §31).
 
 1. **A knowledge id is issued once, and a reload recognises a knowledge by its Wikipedia page id — agreed?** Everything else rests on this. **[D] Yes.**
-2. **A question is a separate record, not a knowledge — agreed?** This changes a hypothesis of concept 0.3. **Not decided:** the author asked for the assistant's opinion.
+2. **A question is a separate record, not a knowledge — agreed?** This changes a hypothesis of concept 0.3. **[D] Yes** (discussion 2, §38).
 3. **English table and column names, Russian comments in the database — agreed?** **[D] Everything in English, comments included.** More broadly: everything is in English except the conversation between the author and the assistant; documents have two versions, English and Russian.
 
 ## What comes next if the proposal is accepted
