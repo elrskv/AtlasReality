@@ -1,0 +1,33 @@
+Timing is on.
+ set_config | set_config 
+------------+------------
+ e5s        | 0
+(1 row)
+
+Time: 0.256 ms
+SET
+Time: 0.043 ms
+SET
+Time: 0.040 ms
+=== build the index
+CREATE INDEX
+Time: 1062884.701 ms (17:42.885)
+ table_size | indexes_and_toast | hnsw_index 
+------------+-------------------+------------
+ 2890 MB    | 3652 MB           | 3612 MB
+(1 row)
+
+Time: 15.382 ms
+DO
+Time: 20876.489 ms (00:20.876)
+=== time per query, ms
+ method  | median |  p95  | max  
+---------+--------+-------+------
+ big_sub |   94.1 | 162.2 |  240
+ e5s     |    6.2 |  10.7 |  182
+ fts     |    6.0 | 199.9 | 1221
+ trgm    |   91.4 | 663.8 | 1692
+(4 rows)
+
+Time: 6.189 ms
+exit=0

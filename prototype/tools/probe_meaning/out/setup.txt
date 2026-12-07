@@ -1,0 +1,53 @@
+Timing is on.
+CREATE EXTENSION
+Time: 13.790 ms
+CREATE EXTENSION
+Time: 17.148 ms
+CREATE SCHEMA
+Time: 0.640 ms
+COMMENT
+Time: 0.545 ms
+ extname | extversion 
+---------+------------
+ pg_trgm | 1.6
+ vector  | 0.8.7
+(2 rows)
+
+Time: 0.325 ms
+=== record kinds
+ record_kind |  count  | avg_lead_chars | median_lead | p95_lead | no_lead 
+-------------+---------+----------------+-------------+----------+---------
+           0 | 1849217 |            221 |         174 |      526 |    4547
+           1 |  224703 |            130 |          50 |      441 |   10860
+           2 |   17392 |            261 |         193 |      683 |    3809
+           3 |    3915 |            204 |         145 |      633 |    3553
+           4 |   37342 |            176 |         141 |      441 |     199
+(5 rows)
+
+Time: 4322.138 ms (00:04.322)
+=== name sources
+ source | is_main |  count  
+--------+---------+---------
+      1 | t       | 2132569
+      2 | f       | 2890395
+(2 rows)
+
+Time: 306.264 ms
+=== table comments
+ relname |                                   comment                                    |   attname    
+---------+------------------------------------------------------------------------------+--------------
+ article |                                                                              | knowledge_id
+ article |                                                                              | wiki_page_id
+ article |                                                                              | title
+ article | 0 knowledge, 1 disambiguation page, 2 list, 3 year or date, 4 short stub     | record_kind
+ article |                                                                              | text_bytes
+ article | First paragraph of the article - a ready description marked "from Wikipedia" | lead
+ name    |                                                                              | knowledge_id
+ name    |                                                                              | name
+ name    |                                                                              | norm
+ name    |                                                                              | is_main
+ name    | 1 article title, 2 redirect                                                  | source
+(11 rows)
+
+Time: 1.018 ms
+exit=0

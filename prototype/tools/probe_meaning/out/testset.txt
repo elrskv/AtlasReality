@@ -1,0 +1,108 @@
+Timing is on.
+SET
+Time: 0.043 ms
+psql:/tmp/probe_meaning/testset.sql:10: NOTICE:  table "test" does not exist, skipping
+psql:/tmp/probe_meaning/testset.sql:10: NOTICE:  table "nm" does not exist, skipping
+psql:/tmp/probe_meaning/testset.sql:10: NOTICE:  table "doc" does not exist, skipping
+DROP TABLE
+Time: 0.214 ms
+SELECT 1849217
+Time: 17661.659 ms (00:17.662)
+ALTER TABLE
+Time: 2918.130 ms (00:02.918)
+CREATE INDEX
+Time: 14852.556 ms (00:14.853)
+SELECT 4591382
+Time: 3865.182 ms (00:03.865)
+CREATE INDEX
+Time: 11027.692 ms (00:11.028)
+CREATE INDEX
+Time: 7769.620 ms (00:07.770)
+ setseed 
+---------
+ 
+(1 row)
+
+Time: 1.544 ms
+SELECT 3000
+Time: 17146.790 ms (00:17.147)
+ALTER TABLE
+Time: 1.594 ms
+UPDATE 3000
+Time: 7.867 ms
+ANALYZE
+Time: 11.585 ms
+ANALYZE
+Time: 104.963 ms
+ANALYZE
+Time: 403.917 ms
+=== buckets
+   bucket    | count 
+-------------+-------
+ other_words |   673
+ partial     |   597
+ spelling    |  1730
+(3 rows)
+
+Time: 0.665 ms
+=== examples
+   bucket    |                 query                  |                title                
+-------------+----------------------------------------+-------------------------------------
+ other_words | УрФУ им. Б. Н. Ельцина                 | Уральский федеральный университет
+ other_words | Уткин Игорь Андреевич                  | Bruce (киберспортмен)
+ other_words | Викала                                 | Караван-сарай
+ other_words | Rodrigo de Souza Prado                 | Родриган (футболист, 1995)
+ other_words | William Crozier “Bill” Walsh           | Уолш, Билл (продюсер)
+ other_words | Минская кольцевая автомобильная дорога | Магистраль М9
+ other_words | France Observateur                     | L’Obs
+ other_words | Paolo Farinati                         | Фаринати, Паоло
+ other_words | СНГ-2                                  | Содружество непризнанных государств
+ other_words | Юдинская сельхозферма                  | Залесный (Казань)
+ other_words | Οξυάθρης                               | Оксафр (брат Дария III)
+ other_words | Дублёры (телесериал)                   | На замену
+ other_words | Szűcs Mihály                           | Сюч, Михай
+ other_words | Pierre Coran                           | Пьер Коран
+ other_words | Nelson Beasley Vails                   | Вейлс, Нельсон
+ partial     | Гофман, Эрнест                         | Гофман, Эрнст Карлович
+ partial     | Шленники (Мурашинский район)           | Шленники
+ partial     | Шелохвостов                            | Шелохвостов, Иван Юрьевич
+ partial     | Тёрнер-младший, Джозеф Вернон          | Тёрнер, Биг Джо
+ partial     | Ситуационистский Интернационал         | Ситуационизм
+ partial     | Экономическая общность                 | Общественно-экономическая формация
+ partial     | Wanderer Werke                         | Wanderer (компания)
+ partial     | Антс Вольдемарович Эскола              | Эскола, Антс
+ partial     | Международные телефонные коды          | Телефонные коды стран
+ partial     | Нечернозёмная зона                     | Нечерноземье
+ partial     | Ford Motors Company                    | Ford
+ partial     | Аденовирусные болезни                  | Аденовирусная инфекция
+ partial     | Лейбман, Саул                          | Любимов, Саул Михайлович
+ partial     | Бразер А.                              | Бразер, Абрам Маркович
+ partial     | Гроздовник ветвистый                   | Гроздовник ромашколистный
+ spelling    | Советско-Хакасский сельсовет (Хакасия) | Советско-Хакасский сельсовет
+ spelling    | Жак Бувресс                            | Бувресс, Жак
+ spelling    | Дэвид Артур Фэншоу                     | Фэншоу, Дэвид Артур
+ spelling    | Владислав Радимов                      | Радимов, Владислав Николаевич
+ spelling    | Висенте Арсе Камачо                    | Арсе, Висенте
+ spelling    | Константин Витальевич Крюков           | Крюков, Константин Витальевич
+ spelling    | Даниэль Балавуан                       | Балавуан, Даниэль
+ spelling    | Джеймс Валентайн (музыкант)            | Валентайн, Джеймс (музыкант)
+ spelling    | Сорая Хаддад                           | Хаддад, Сорая
+ spelling    | Баром Реатеа II                        | Баром Реатеа V
+ spelling    | Баум Лаймен Фрэнк                      | Баум, Лаймен Фрэнк
+ spelling    | Освалдо Алкантара                      | Освалду Алкантара
+ spelling    | Кливленд Индианс                       | Кливленд Гардианс
+ spelling    | Леонид Владимирович Киселёв            | Киселёв, Леонид Владимирович
+ spelling    | Арсений Васильевич Комаров             | Комаров, Арсений Васильевич
+(45 rows)
+
+Time: 1.553 ms
+=== sizes
+ relname | pg_size_pretty 
+---------+----------------
+ doc     | 2062 MB
+ nm      | 793 MB
+ test    | 1200 kB
+(3 rows)
+
+Time: 0.944 ms
+exit=0

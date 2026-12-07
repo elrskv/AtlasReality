@@ -1,0 +1,39 @@
+Timing is on.
+ALTER TABLE
+Time: 1.165 ms
+UPDATE 3000
+Time: 11.487 ms
+psql:/tmp/probe_meaning/search_words.sql:15: NOTICE:  table "res" does not exist, skipping
+psql:/tmp/probe_meaning/search_words.sql:15: NOTICE:  table "timing" does not exist, skipping
+DROP TABLE
+Time: 0.120 ms
+CREATE TABLE
+Time: 3.773 ms
+CREATE TABLE
+Time: 1.188 ms
+SET
+Time: 0.099 ms
+psql:/tmp/probe_meaning/search_words.sql:54: NOTICE:  text-search query contains only stop words or doesn't contain lexemes, ignored
+DO
+Time: 651892.607 ms (10:51.893)
+=== slices
+   bucket    | ru_thing | count 
+-------------+----------+-------
+ other_words | f        |   485
+ other_words | t        |   188
+ partial     | f        |   284
+ partial     | t        |   313
+ spelling    | f        |  1376
+ spelling    | t        |   354
+(6 rows)
+
+Time: 2.447 ms
+=== time per query, ms
+ method | median |  p95  | max  
+--------+--------+-------+------
+ fts    |    6.0 | 199.9 | 1221
+ trgm   |   91.4 | 663.8 | 1692
+(2 rows)
+
+Time: 2.823 ms
+exit=0

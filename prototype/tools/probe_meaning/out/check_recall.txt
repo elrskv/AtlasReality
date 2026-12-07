@@ -1,0 +1,14 @@
+Timing is on.
+CREATE FUNCTION
+Time: 1.693 ms
+=== share of the exact first 10 that the index returns, and time per query
+  model  |  ef  | recall |  ms   
+---------+------+--------+-------
+ e5s     |  100 |   70.8 |   2.9
+ e5s     |  400 |   88.7 |   8.7
+ bigfull |  100 |   64.5 | 237.7
+ bigfull |  400 |   83.7 | 266.7
+ bigfull | 1000 |   90.7 | 123.0
+
+Time: 38339.441 ms (00:38.339)
+exit=0

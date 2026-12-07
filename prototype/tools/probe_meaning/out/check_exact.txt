@@ -1,0 +1,5 @@
+ compared | same_place | differ | tests | tests_with_difference 
+----------+------------+--------+-------+-----------------------
+     3922 |       3920 |      2 |  2627 |                     1
+(1 row)
+

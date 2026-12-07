@@ -1,0 +1,46 @@
+psql:/tmp/probe_meaning/real_007.sql:1: NOTICE:  table "real_007" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 11
+INSERT 0 12
+DELETE 0
+ id |    src     |  outcome  |                   said                   |                 target                  | ctx 
+----+------------+-----------+------------------------------------------+-----------------------------------------+-----
+  1 | 007 card   | synonym   | Устойчивость по Ляпунову                 | Устойчивость (динамические системы)     |   1
+  2 | 009 route  | synonym   | Рассеяние Рэлея                          | Рэлеевское рассеяние                    |   4
+  3 | 009 route  | created   | Вращение Луны                            |                                         |   5
+  4 | 009 route  | synonym   | Приливная сила                           | Приливные силы                          |   5
+  5 | 009 route  | created   | Приливное замедление                     |                                         |   5
+  6 | 009 route  | synonym   | Приливный захват                         | Синхронное вращение                     |   5
+  7 | 009 route  | synonym   | Кризис третьего века                     | Кризис Римской империи III века         |   6
+  8 | 009 route  | synonym   | Византийская империя                     | Византия                                |   6
+  9 | 009 route  | synonym   | Музыкальный интервал                     | Интервал (музыка)                       |   4
+ 10 | 009 route  | ambiguous | Терция                                   |                                         |   5
+ 11 | 009 route  | created   | Восприятие музыки                        |                                         |   4
+ 12 | 007 memory | synonym   | Клаузиус, Рудольф                        | Клаузиус, Рудольф Юлиус Эмануэль        |   1
+ 13 | 007 memory | synonym   | Цикл Кальвина                            | Восстановительный пентозофосфатный цикл |   1
+ 14 | 007 memory | synonym   | Хлоропласт                               | Хлоропласты                             |   1
+ 15 | 007 memory | synonym   | Углекислый газ                           | Диоксид углерода                        |   1
+ 16 | 007 memory | synonym   | Дефляция                                 | Дефляция (экономика)                    |   1
+ 17 | 007 memory | synonym   | Количественная теория денег              | Теория денег                            |   1
+ 18 | 007 memory | synonym   | Раёшный стих                             | Раёк                                    |   1
+ 19 | 007 memory | synonym   | Верлибр                                  | Свободный стих                          |   1
+ 20 | 007 memory | created   | Силлабо-тоническая система стихосложения |                                         |   1
+ 21 | 007 memory | created   | Рассудочная деятельность животных        |                                         |   1
+ 22 | 007 memory | synonym   | Царскосельский лицей                     | Императорский Царскосельский лицей      |   1
+ 23 | 007 memory | synonym   | Озеро Танганьика                         | Танганьика                              |   1
+
+psql:/tmp/probe_meaning/real_cases.sql:45: NOTICE:  table "sub" does not exist, skipping
+DROP TABLE
+ setseed 
+---------
+ 
+
+SELECT 99837
+ALTER TABLE
+ANALYZE
+ sample_rows 
+-------------
+       99837
+
+exit=0

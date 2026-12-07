@@ -1,0 +1,19 @@
+Timing is on.
+ set_config | set_config 
+------------+------------
+ big        | 1
+(1 row)
+
+Time: 0.232 ms
+DO
+Time: 315119.204 ms (05:15.119)
+=== time per query, ms
+ method  | median |  p95  | max  
+---------+--------+-------+------
+ big_sub |   94.1 | 162.2 |  240
+ fts     |    6.0 | 199.9 | 1221
+ trgm    |   91.4 | 663.8 | 1692
+(3 rows)
+
+Time: 3.640 ms
+exit=0

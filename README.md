@@ -30,7 +30,7 @@ Every line is a probe with code in `prototype/` and a written result. Probes 006
 | [008](docs/probes/008-loading-draft-into-postgresql.en.md) | Does it fit into PostgreSQL on a home PC? | 2.13 M records, 5.02 M names and 45.4 M link candidates load in 67 s and take 5.8 GB; the neighbours of a knowledge are found in 1–2 ms |
 | [009](docs/probes/009-route-for-a-question.en.md) | How to build a route for a question? | The AI writes the route itself, then the named knowledge is reconciled with the database; graph search is not needed for this |
 | [010](docs/probes/010-schema-in-database.en.md) | Does the table schema work? | The data of probes 007 and 009 went in without loss; a reload of the draft keeps knowledge ids and does not touch the author's layer |
-| 011 | Does a name the AI gave match an existing knowledge under another name — with and without an embedding model? | In progress |
+| [011](docs/probes/011-finding-knowledge-under-another-name.en.md) | The AI named a knowledge that is in the base under another name: is an embedding model needed to find it? | Not for version 1: plain word search finds it in 80% of cases, a model in 74–79%, both together in 90%. A default pgvector index silently lost a third of the answers — the first numbers of the probe were wrong and had to be redone with exact search |
 
 Proposals built on these measurements:
 

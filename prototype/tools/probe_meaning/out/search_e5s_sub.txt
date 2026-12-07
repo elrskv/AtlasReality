@@ -1,0 +1,21 @@
+Timing is on.
+ set_config | set_config 
+------------+------------
+ e5s        | 1
+(1 row)
+
+Time: 0.861 ms
+DO
+Time: 35482.060 ms (00:35.482)
+=== time per query, ms
+ method  | median |  p95  | max  
+---------+--------+-------+------
+ big_sub |   94.1 | 162.2 |  240
+ e5s     |    6.2 |  10.7 |  182
+ e5s_sub |   11.9 |  18.4 |   70
+ fts     |    6.0 | 199.9 | 1221
+ trgm    |   91.4 | 663.8 | 1692
+(5 rows)
+
+Time: 4.437 ms
+exit=0

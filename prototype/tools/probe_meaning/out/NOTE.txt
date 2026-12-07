@@ -1,0 +1,15 @@
+Probe 011 — which outputs to trust.
+
+Valid (used in docs/probes/011-finding-knowledge-under-another-name):
+  report_exact.txt     final comparison; read the methods trgm, fts, e5s_x, bigfull_x, big_sub
+  real_exact.txt       the 23 real cases, exact search for both models
+  check_recall.txt     how much of the exact top 10 the default HNSW index returns
+  check_exact.txt      whole-base exact search against sample exact search
+  search_words.txt, report_words.txt, testset.txt, setup.txt, real_cases.txt
+
+Superseded — the model went through the default HNSW index, which lost about a third of the answers:
+  report_e5s.txt, report_before_big.txt, report_all.txt, real_all.txt
+  methods "e5s", "bigfull" and "e5s_sub" in any report
+  real_e5s.txt is exact for e5s (it ran before the index existed) but is replaced by real_exact.txt
+
+Kept as the record of how the error was found: check_bigfull.txt, search_*.txt.

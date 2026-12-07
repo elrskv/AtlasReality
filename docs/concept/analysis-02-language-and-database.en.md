@@ -14,7 +14,7 @@ The author's question (discussion 2, §32), translated:
 
 - **.NET and PostgreSQL stay, and not only "for now".** None of the future tasks visible today requires replacing them.
 - **The project will have three languages, and that is fine.** C# for the application. TypeScript for the sky in the browser. Python for parsing dumps and for computations on the graphics card. Each sits where nothing replaces it without a loss.
-- **A second database is not needed.** The first thing missing today is comparison by meaning. It comes as an extension to the same PostgreSQL.
+- **A second database is not needed.** The first thing missing today is comparison by meaning. It comes as an extension to the same PostgreSQL. **Checked after this analysis, [probe 011](../probes/011-finding-knowledge-under-another-name.en.md):** the extension works, but its fast index with default settings lost a third of the answers, and version 1 turned out not to need vector comparison — word search finds no worse.
 - **A graph database is not needed.** The measurement below: everything named in the concept takes PostgreSQL milliseconds. The condition under which this changes is named at the end.
 - **Changing the language later is cheap; changing the database is expensive.** The data rules already live in the database (schema, reload, reconciliation), and the server on top of it is thin.
 
@@ -44,7 +44,7 @@ Conclusion: the server language affects convenience, not speed. The product cann
 | Knowledge registry, names, descriptions, questions, trail | Related records; nothing is lost; reload by merging | The native task of a relational database. Checked by probe 010 |
 | Links and candidates, 45.4 M | Neighbours, two hops, a path between two knowledge rows | Milliseconds, see the measurement below |
 | Raw AI responses | Keep as is, look inside occasionally | A `jsonb` field, already so |
-| Meaning of text (vectors) | Find the nearest by meaning | The pgvector extension. **Not checked** |
+| Meaning of text (vectors) | Find the nearest by meaning | The pgvector extension. Checked by probe 011: exact search over 1.85 M vectors takes 0.7–4.2 s; the fast index has to be tuned and compared with exact search |
 | Text search, typos | Find a knowledge by an inexact name | Built-in search and `pg_trgm`. **Not checked** |
 | Queue for preparing neighbours in advance | Take the next job | A plain table, no separate service |
 
@@ -82,7 +82,7 @@ What the measurement did not show:
 
 | What | When | How | What is new |
 |---|---|---|---|
-| Comparison by meaning — part of knowledge identity **[D]** | Stages 3–5 | Python on the graphics card computes vectors, pgvector stores and searches them | An extension in the same database. 1.85 M vectors take 3 to 8 GB and should fit in memory |
+| Comparison by meaning — part of knowledge identity **[D]** | Stages 3–5 | Python on the graphics card computes vectors, pgvector stores and searches them | An extension in the same database. 1.85 M vectors take 3 to 8 GB and should fit in memory. Measured in probe 011: 2.9–4.8 GB, and the index takes as much again |
 | Star placement, areas, fundamentality | Stage 6 | A batch computation in Python, results into columns | A graph library |
 | Transition animated along a chain of links | Stage 6 | A function in the database | Nothing |
 | Preparing neighbours in advance | Stage 4 | A queue in a table, a background job in the application | Nothing |
@@ -100,11 +100,11 @@ What the measurement did not show:
 ## What was checked outside
 
 - **Graph queries in PostgreSQL itself (SQL/PGQ)** were expected in version 19 but were removed in September 2026 before the release; not earlier than version 20, autumn 2027. They cannot be counted on. Sources: [Neon's overview](https://neon.com/postgresql/postgresql-19/sql-pgq-graph-queries), [the revert message on the PostgreSQL mailing list](https://www.postgresql.org/message-id/E1x3f62-00000003sxF-0zQO@gemulon.postgresql.org).
-- **pgvector**, according to overviews, works well while the index fits in memory — that is single millions of vectors; the fast index accepts vectors of up to 2,000 dimensions. Sources: [ClickHouse](https://clickhouse.com/resources/engineering/scale-vector-search-postgres), [AWS](https://aws.amazon.com/blogs/database/running-pgvector-in-production-on-amazon-aurora-postgresql/). Both are vendors with an interest of their own; not checked on our data.
+- **pgvector**, according to overviews, works well while the index fits in memory — that is single millions of vectors; the fast index accepts vectors of up to 2,000 dimensions. Sources: [ClickHouse](https://clickhouse.com/resources/engineering/scale-vector-search-postgres), [AWS](https://aws.amazon.com/blogs/database/running-pgvector-in-production-on-amazon-aurora-postgresql/). Both are vendors with an interest of their own. On our data (probe 011) the index with default settings returned 65–71% of the exact answer.
 - The Apache AGE extension (a graph query language inside PostgreSQL) was not checked by the assistant: whether it works with version 18 is unknown.
 
 ## A question to the author
 
 This analysis needs no decision: the proposal is to change nothing. One question for the future:
 
-- **Check comparison by meaning with a probe?** It requires downloading a PostgreSQL image with pgvector and a model — several gigabytes; the assistant will name the exact size before downloading. The probe will show whether the database finds duplicates such as "Вращение Луны" (Rotation of the Moon) and the existing knowledge under a different name.
+- **Check comparison by meaning with a probe?** It requires downloading a PostgreSQL image with pgvector and a model — several gigabytes; the assistant will name the exact size before downloading. The probe will show whether the database finds duplicates such as "Вращение Луны" (Rotation of the Moon) and the existing knowledge under a different name. **Done: probe 011.**
