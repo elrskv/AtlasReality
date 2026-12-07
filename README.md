@@ -1,11 +1,71 @@
 # Atlas of Knowledge
 
-Интерактивная система исследования мира и человеческого знания: семантический граф, объяснения ИИ, визуальная навигация и игровые механики. Сначала — персональный инструмент самообразования.
+A personal tool for exploring the world and human knowledge. You ask a question and get a short route of connected pieces of knowledge; you step into any of them, read a short explanation, and move on to its neighbours. The next interesting topics are already prepared, so there is no need to type one chat request after another.
 
-Статус: стадия концепции, кода пока нет.
+Russian version: [`README.ru.md`](README.ru.md).
 
-## Документы
+**Status (8 December 2026): design and measurements, stage 2 of 6. There is no product code yet.** The repository holds decisions, proposals and probes — small experiments with one-off code and recorded results. The plan is in [`docs/roadmap.ru.md`](docs/roadmap.ru.md) (Russian).
 
-- [Контекст обсуждения v0.1](docs/concept/context-v0.1.ru.md) — история идеи, решения автора и гипотезы.
-- [Обсуждение 2](docs/concept/discussion-02-claude.ru.md) — уточнения автора, меняющие v0.1.
-- [Концепция продукта v0.1 (docx)](docs/concept/Atlas_of_Knowledge_Concept_v0.1.docx)
+## The idea
+
+- **The pain.** Curiosity in a chat means writing request after request, and the result is monotonous text. The atlas prepares the next topics in advance and shows where one is in the space of knowledge.
+- **Not an educational product.** The goal is the pleasure of satisfying curiosity, not learning outcomes.
+- **The unit is a Knowledge:** anything that can be named — a term, a phenomenon, a theory, a person, a place, a work.
+- **The database stores structure, not articles:** knowledge, names and synonyms, typed links, claims with an epistemic status. The text of a card is written by an AI when the knowledge is entered.
+- **Wikipedia gives the raw material, the AI builds the graph.** Links in the text of a Wikipedia article are candidates; the AI selects among them and may add its own. After every generation the text is reconciled with the database, without the AI.
+- **Honest about its origin.** Everything is marked as created and rechecked by an AI; perfect accuracy is not the goal of version 1.
+- **Version 1 is for one person** — the author — as a local application reachable from a phone over the home network.
+
+## What has been measured
+
+Every line is a probe with code in `prototype/` and a written result. Probes 006–011 work on the Russian Wikipedia dump of 1 December 2026.
+
+| Probe | Question | Result |
+|---|---|---|
+| 001 | Can cards be generated through the Claude Code command line on an existing subscription? | Yes; a card with a verification pass takes about 22 s on Sonnet |
+| 003 | Is the walk pleasant to use? | Proof of concept accepted by the author: a question, an answer as a constellation of several knowledge items in a 3D sky, a card with links on orbits; works on a phone. [`prototype/visual-probe-question-3d.html`](prototype/visual-probe-question-3d.html) |
+| 005 | Can the kind of a knowledge be taken from Wikidata? | Yes, but concepts are about 5% of the base and are separated worst |
+| [006](docs/probes/006-parsing-wikipedia-texts.en.md) | How long does parsing the Wikipedia texts take, and are links from the text cleaner than raw ones? | 11.5 minutes for 2.1 M articles; three times fewer links, and they carry 95.5% of reader transitions |
+| [007](docs/probes/007-links-and-reconciliation.en.md) | Who builds the links? | A mixed method: candidates from the article text, the AI selects and adds its own; reconciliation with the database works without the AI |
+| [008](docs/probes/008-loading-draft-into-postgresql.en.md) | Does it fit into PostgreSQL on a home PC? | 2.13 M records, 5.02 M names and 45.4 M link candidates load in 67 s and take 5.8 GB; the neighbours of a knowledge are found in 1–2 ms |
+| [009](docs/probes/009-route-for-a-question.en.md) | How to build a route for a question? | The AI writes the route itself, then the named knowledge is reconciled with the database; graph search is not needed for this |
+| [010](docs/probes/010-schema-in-database.en.md) | Does the table schema work? | The data of probes 007 and 009 went in without loss; a reload of the draft keeps knowledge ids and does not touch the author's layer |
+| 011 | Does a name the AI gave match an existing knowledge under another name — with and without an embedding model? | In progress |
+
+Proposals built on these measurements:
+
+- [`docs/concept/model-01-proposal.en.md`](docs/concept/model-01-proposal.en.md) — the data model: a reloadable draft from dumps and an author's layer that only grows.
+- [`docs/concept/model-02-table-schema.en.md`](docs/concept/model-02-table-schema.en.md) — the table schema; SQL in [`prototype/tools/probe_schema/schema.sql`](prototype/tools/probe_schema/schema.sql).
+- [`docs/concept/analysis-02-language-and-database.en.md`](docs/concept/analysis-02-language-and-database.en.md) — will a different language or a graph database be needed later; with measured graph walks in PostgreSQL.
+
+## Decided so far
+
+- Stack: .NET, PostgreSQL, a web interface. One developer, minimal budget.
+- Generation: Claude Code in non-interactive mode on an existing subscription, no API budget.
+- Two layers in the database: the draft from dumps is reloaded, the author's layer only grows.
+- A knowledge id is issued once; a reload recognises a knowledge by its Wikipedia article id.
+- Showing the whole graph at once is not an option; the accepted proof of concept enters through a question.
+- Game mechanics (rarity, collections) are not part of version 1.
+
+## How the work is organised
+
+- **The author decides, the assistant proposes and implements.** The assistant is Claude Code. Every proposal is a short document that can be approved or rejected.
+- **Decisions and hypotheses are kept apart.** Whatever the assistant proposed stays a hypothesis until the author approves it in so many words. The log of decisions is [`docs/concept/discussion-02-claude.ru.md`](docs/concept/discussion-02-claude.ru.md) (Russian).
+- **A probe before a decision.** A question, one-off code, a measured answer, and a list of what the probe did not show.
+- **Specifications before product code.** Code in `src/` cannot be changed without an approved spec; a hook enforces it ([`docs/process/sdd.ru.md`](docs/process/sdd.ru.md), Russian).
+
+## Repository map
+
+| Path | What is there |
+|---|---|
+| `docs/roadmap.ru.md` | Where the project is and what comes next |
+| `docs/backlog.ru.md` | All features and ideas: decided, hypothesis, idea, postponed |
+| `docs/data.ru.md` | Everything about data: what is on disk, what can be downloaded, what it costs |
+| `docs/concept/` | Concept, data model proposals, analyses, the log of the author's decisions |
+| `docs/probes/` | Probes with results |
+| `reports/`, `research_notes/` | Two deep analyses (feasibility; sources of the base) with source notes |
+| `prototype/` | Throwaway pages and probe code; not the final architecture |
+
+## Languages
+
+Code, the database and commit messages are in English. Documents that matter to an outside reader have two versions with one name: `name.en.md` and `name.ru.md`. The author reads and approves the Russian version; the English one mirrors it. The decision log, old concept versions and source notes are in Russian only. The content of the atlas itself is in Russian.
