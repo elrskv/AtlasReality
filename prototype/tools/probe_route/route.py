@@ -191,7 +191,7 @@ elif MODE == "report":
     # python -I route.py report <файл .md> — маршруты из result.json в виде, удобном для чтения
     res = json.load(open(os.path.join(HERE, "result.json"), encoding="utf-8"))
     out = ["# Проба 009 — маршруты для чтения", "",
-           "Приложение к [`009-marshrut-po-voprosu.md`](009-marshrut-po-voprosu.md). Собрано скриптом из `prototype/tools/probe_route/result.json`.", "",
+           "Приложение к [`009-route-for-a-question.ru.md`](009-route-for-a-question.ru.md). Собрано скриптом из `prototype/tools/probe_route/result.json`.", "",
            "Пометки: **синоним** — ИИ назвал знание иначе, чем статья; **нет в базе** — такого знания в реестре нет; **неоднозначно** — название ведёт к нескольким статьям.",
            "Между шагами: `⇄` статьи ссылаются друг на друга, `→` или `←` ссылка в одну сторону, `·` прямой ссылки нет.", ""]
     for qn in res["вопросы"]:

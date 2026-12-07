@@ -2,7 +2,7 @@
 
 - **Date:** 8 December 2026
 - **Status:** the assistant's analysis, requested by the author; the author has neither read nor approved it
-- **Russian:** [`analysis-02-yazyk-i-baza.md`](analysis-02-yazyk-i-baza.md). The author reads and approves the Russian version; this one mirrors it.
+- **Russian:** [`analysis-02-language-and-database.ru.md`](analysis-02-language-and-database.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
 The author's question (discussion 2, §32), translated:
 

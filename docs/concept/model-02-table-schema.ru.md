@@ -3,9 +3,9 @@
 - **Дата:** 8 декабря 2026
 - **Статус:** два вопроса из трёх автор решил 8 декабря 2026 (обсуждение 2, §31); вопрос о том, отдельная ли запись вопрос, открыт
 - **Этап:** 3 — модель данных
-- **English:** [`model-02-shema-tablic.en.md`](model-02-shema-tablic.en.md)
+- **English:** [`model-02-table-schema.en.md`](model-02-table-schema.en.md)
 
-Продолжение [`model-01-predlozhenie.md`](model-01-predlozhenie.md): те же части, но уже таблицами с полями. Схема создана в базе и проверена пробой 010 ([`../probes/010-shema-v-baze.md`](../probes/010-shema-v-baze.md)).
+Продолжение [`model-01-proposal.ru.md`](model-01-proposal.ru.md): те же части, но уже таблицами с полями. Схема создана в базе и проверена пробой 010 ([`../probes/010-schema-in-database.ru.md`](../probes/010-schema-in-database.ru.md)).
 
 Посмотреть: pgAdmin на `http://127.0.0.1:5050`, сервер «Atlas», база `atlas_probe`. Текст схемы — [`schema.sql`](../../prototype/tools/probe_schema/schema.sql). У каждой таблицы в базе есть комментарий на английском **[Р]**.
 

@@ -3,9 +3,9 @@
 - **Date:** 8 December 2026
 - **Status:** the author settled two of the three questions on 8 December 2026 (discussion 2, §31); whether a question is a separate record is still open
 - **Stage:** 3 — data model
-- **Russian:** [`model-02-shema-tablic.md`](model-02-shema-tablic.md). The author reads and approves the Russian version; this one mirrors it.
+- **Russian:** [`model-02-table-schema.ru.md`](model-02-table-schema.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
-A continuation of [`model-01-predlozhenie.md`](model-01-predlozhenie.md): the same parts, now as tables with fields. The schema has been created in the database and checked by probe 010 ([`../probes/010-shema-v-baze.md`](../probes/010-shema-v-baze.md)).
+A continuation of [`model-01-proposal.ru.md`](model-01-proposal.ru.md): the same parts, now as tables with fields. The schema has been created in the database and checked by probe 010 ([`../probes/010-schema-in-database.ru.md`](../probes/010-schema-in-database.ru.md)).
 
 Where to look: pgAdmin at `http://127.0.0.1:5050`, server "Atlas", database `atlas_probe`. The schema text is [`schema.sql`](../../prototype/tools/probe_schema/schema.sql). Every table in the database carries a comment in English **[D]**.
 

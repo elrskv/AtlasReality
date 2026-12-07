@@ -1,6 +1,6 @@
 # Реестр спек
 
-Процесс — [`docs/process/sdd.md`](../process/sdd.md). Шаблон — [`_template.md`](_template.md).
+Процесс — [`docs/process/sdd.ru.md`](../process/sdd.ru.md). Шаблон — [`_template.ru.md`](_template.ru.md).
 
 Статусы: черновик → на ревью → утверждена → реализована → принята. Также: отклонена, заменена.
 

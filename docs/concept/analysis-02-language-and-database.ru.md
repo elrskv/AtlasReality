@@ -2,7 +2,7 @@
 
 - **Дата:** 8 декабря 2026
 - **Статус:** разбор ассистента по просьбе автора; автор не читал и не утверждал
-- **Английская версия:** [`analysis-02-yazyk-i-baza.en.md`](analysis-02-yazyk-i-baza.en.md)
+- **Английская версия:** [`analysis-02-language-and-database.en.md`](analysis-02-language-and-database.en.md)
 
 Вопрос автора (обсуждение 2, §32):
 

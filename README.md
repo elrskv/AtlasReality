@@ -6,6 +6,6 @@
 
 ## Документы
 
-- [Контекст обсуждения v0.1](docs/concept/context-v0.1.md) — история идеи, решения автора и гипотезы.
-- [Обсуждение 2](docs/concept/discussion-02-claude.md) — уточнения автора, меняющие v0.1.
+- [Контекст обсуждения v0.1](docs/concept/context-v0.1.ru.md) — история идеи, решения автора и гипотезы.
+- [Обсуждение 2](docs/concept/discussion-02-claude.ru.md) — уточнения автора, меняющие v0.1.
 - [Концепция продукта v0.1 (docx)](docs/concept/Atlas_of_Knowledge_Concept_v0.1.docx)
