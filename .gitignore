@@ -9,3 +9,7 @@ node_modules/
 prototype/graphics/dist/
 prototype/graphics/public/models/
 prototype/graphics/shots/
+
+# Product service build output
+src/**/bin/
+src/**/obj/

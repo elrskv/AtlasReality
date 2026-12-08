@@ -1,0 +1,47 @@
+using Microsoft.Extensions.Options;
+
+namespace Atlas.Service.Platform;
+
+public static class Setup
+{
+    /// <summary>Everything every use case relies on: settings, mediator and its pipeline, errors, OpenAPI, the session that holds the trail.</summary>
+    public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder)
+    {
+        var services = builder.Services;
+
+        services.AddOptions<AtlasOptions>().Bind(builder.Configuration.GetSection(AtlasOptions.Section)).ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AtlasOptions>, AtlasOptionsValidator>();
+
+        services.AddScoped(sp => new WriteMode { IsDry = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.ForceDry });
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(typeof(Setup).Assembly);
+            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            cfg.AddOpenBehavior(typeof(DryRunBehavior<,>));
+        });
+
+        services.AddSingleton(TimeProvider.System);
+        services.AddAtlasProblems();
+        services.AddOpenApi("v1");
+
+        // The trail lives in the session on top of IDistributedCache: memory now, Redis later (ADR 0004, section 52).
+        services.AddDistributedMemoryCache();
+        services.AddSession(o =>
+        {
+            o.Cookie.Name = ".atlas.session";
+            o.Cookie.HttpOnly = true;
+            o.Cookie.IsEssential = true;
+            o.Cookie.SameSite = SameSiteMode.Lax;
+            o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
+            o.IdleTimeout = TimeSpan.FromDays(30);
+        });
+        return builder;
+    }
+
+    /// <summary>A write address asks for a dry run with <c>dry=true</c>; <c>Atlas:ForceDry</c> makes every write one.</summary>
+    public static void Request(this WriteMode mode, bool? dry)
+    {
+        if (dry == true)
+            mode.IsDry = true;
+    }
+}

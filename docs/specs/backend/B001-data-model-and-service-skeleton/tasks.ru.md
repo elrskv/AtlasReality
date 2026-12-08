@@ -8,10 +8,10 @@
 
 ## Подготовка
 
-- [ ] T01 — База доступна: Docker Desktop и контейнеры `atlas-pg-probe`, `atlas-pg-port` запущены · проверка: `select 1` через 5433
-- [ ] T02 — Живая схема `atlas` сверена с `schema.sql` пробы 010: таблицы, ограничения, индексы, их имена; черновик — столбцы читаемых таблиц, индексы `draft.candidate`, сигнатура `draft.first_ways` · проверка: расхождения записаны в «Что всплыло»; если они меняют план — план правится до кода
-- [ ] T03 — Каркас: `src/Atlas.slnx`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, проекты `Atlas.Service` и `Atlas.Service.Tests` · проверка: `dotnet build src/Atlas.slnx` без предупреждений
-- [ ] T04 — `Platform`: `IEndpoint`/`MapEndpoints`, `ICommand`/`IQuery`, шаг журнала, `ProblemDetails` с кодами, типизированные настройки · проверка: пустой адрес-образец отвечает; шаг конвейера MediatR 12.5.0 вызывается (тест)
+- [x] T01 — База доступна: Docker Desktop и контейнеры `atlas-pg-probe`, `atlas-pg-port` запущены · проверка: `select 1` через 5433
+- [x] T02 — Живая схема `atlas` сверена с `schema.sql` пробы 010: таблицы, ограничения, индексы, их имена; черновик — столбцы читаемых таблиц, индексы `draft.candidate`, сигнатура `draft.first_ways` · проверка: расхождения записаны в «Что всплыло»; если они меняют план — план правится до кода
+- [x] T03 — Каркас: `src/Atlas.slnx`, `Directory.Build.props`, `Directory.Packages.props`, `.editorconfig`, проекты `Atlas.Service` и `Atlas.Service.Tests` · проверка: `dotnet build src/Atlas.slnx` без предупреждений
+- [x] T04 — `Platform`: `IEndpoint`/`MapEndpoints`, `ICommand`/`IQuery`, шаг журнала, `ProblemDetails` с кодами, типизированные настройки · проверка: пустой адрес-образец отвечает; шаг конвейера MediatR 12.5.0 вызывается (тест)
 
 ## Базы и копии (критерии 3, 4)
 
@@ -59,4 +59,6 @@
 
 ## Что всплыло по ходу
 
-- Docker Desktop не запускается из сессии ассистента (9 декабря): нужен автор — T01.
+- T01: Docker Desktop не запускался — после переноса данных Docker на диск D у учётной записи автора не было права менять разрешения в `D:\DockerResources`, и WSL не мог подключить диски. Починено выдачей полного доступа (окно администратора подтвердил автор). Слой автора цел; свежая копия снята и проверена.
+- T02: живая схема `atlas` совпадает со `schema.sql` пробы 010. PostgreSQL 18 сам называет ограничения NOT NULL (`<таблица>_<столбец>_not_null`, у `link.kind_id` — `link_kind_id_not_null1`): сверка схемы сравнивает их по столбцам, а не по именам; переименовываются первичные, внешние и уникальные ключи, проверки и индексы. Три безымянные проверки (`knowledge_check`, `link_check`, `claim_check`) получают имена по смыслу. Черновик — 6,2 ГБ; индекс `draft.candidate (to_id, from_id)` есть — мера общности считается по индексу. `draft.first_ways(p_from, p_limit)` → `(to_id, score)`.
+- T04: `dotnet test` на SDK 11 требует Microsoft.Testing.Platform — в корне репозитория `global.json` с `test.runner`; пакеты VSTest не нужны. Шаги конвейера MediatR 12.5.0 на .NET 11 работают (`PipelineTests`).

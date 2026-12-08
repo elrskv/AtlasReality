@@ -167,7 +167,7 @@ odejs`; `npm install` в `prototype/graphics` (пакеты автор разр�
 
 **Решение автора, 8 декабря 2026 (`docs/concept/discussion-02-claude.ru.md`, §35):** «нам нельзя потерять эти БД с данными».
 
-- База лежит в томе Docker `atlas_pg_probe` на диске C. Копии — в `data\backup\` на диске D (другой физический диск, вне git).
+- База лежит в томе Docker `atlas_pg_probe`. **С 8 декабря данные Docker — на диске D**: `D:\DockerResources\DockerDesktopWSL\disk\docker_data.vhdx` (настройка Docker Desktop `CustomWslDistroDir`). Копии — в `data\backup\` на том же диске D (вне git): **копии и база теперь на одном физическом диске**. Автор сказал не копировать диск Docker на C и вынести базу из устройства Docker (9 декабря) — как, ещё не решено. После переноса Docker не запускался: WSL не мог подключить диски в `D:\DockerResources` (`E_ACCESSDENIED`) — у учётной записи автора не было права менять разрешения. Починено 9 декабря: `icacls D:\DockerResources /grant <SID автора>:(OI)(CI)F /T` от администратора (окно подтвердил автор). Переустанавливать Docker Desktop нельзя без свежей копии: удаление может стереть диск с базой.
 - Копия: `powershell -File prototype\tools\db_backup\backup.ps1 -Scope author` (слой автора, секунды) или `-Scope full` (вся база). Проверка копии восстановлением: `verify.ps1 -Name <файл>`.
 - **Без свежей проверенной копии и явного согласия автора не делать:** `drop schema`, `drop database`, `truncate` в схеме `atlas`, `schema.sql` (он теперь отказывается работать без `-v confirm_wipe=yes`), `docker volume rm`, `docker system prune --volumes`, сброс или удаление Docker Desktop, пересоздание контейнера базы с другим томом.
 - Перед любой правкой схемы `atlas` и перед каждой перезаливкой черновика — копия слоя автора.
