@@ -1,0 +1,72 @@
+# Probe 017 — the service: question, route, knowledge, trail
+
+- **Date:** 8 December 2026
+- **Status:** open — waits for the `claude` command to be signed in to the subscription and for the author's look
+- **Question:** does the table schema fit a .NET service, and does the accepted sky work on live data instead of a prepared file.
+- **Russian version:** [`017-service-skeleton.ru.md`](017-service-skeleton.ru.md)
+
+The basis is the author's words (discussion 2, §50): "we can start writing the service", "let's do it in PoC mode", "don't worry about clean code".
+
+Number 016 is taken by a probe on the rule for concepts that has been started (`prototype/tools/probe_concept/`, not finished).
+
+## What was done
+
+A service on .NET 11 and PostgreSQL: `prototype/service/Atlas.Service/`. One project, about 600 lines, hand-written queries, the database builds the JSON. The code is one-off and lives in `prototype/`, not in `src/`: there is no spec for it.
+
+| Address | What it does |
+|---|---|
+| `POST /api/questions` | A question → the AI writes the answer, the route and three follow-up questions → the names are reconciled with the base → everything is stored |
+| `POST /api/questions/{id}/ask` | The same for a question suggested after an earlier answer |
+| `POST /api/knowledge/{id}/card` | The card of a knowledge, the mixed way: up to a hundred candidates from the article, the AI picks 6–8 links and may add its own; description, links, claims, reconciliation |
+| `GET /api/knowledge/{id}`, `/api/search`, `/api/questions` | Reading |
+| `POST /api/visits` | The trail: where to, where from, by which link, on which question |
+| `GET /api/seed`, `/api/seed/node/{id}` | Data for the sky: everything at start and one knowledge on arrival |
+
+- **The sky is the page of probe 015, version 3**, accepted by the author (§47), moved into the service and fed from the database: `http://127.0.0.1:5080/`. Added: a field for a question, the trail written to the database, a card by the AI on the first arrival at a star, knowledge loaded as the traveller flies, follow-up questions in the answer window. The look is unchanged.
+- **The AI** is the `claude -p` command on the subscription, model Sonnet (probe 001). To test without it there is a `replay` mode: the answer is read from a file.
+- **Dry run.** The `dry=true` parameter of the writing addresses and `?dry` of the page: everything runs, the transaction is rolled back.
+- **Name reconciliation** is a cut of the rule of §41, without the author and without a model: the exact name in both layers; several matches or a disambiguation page — the one linked to the neighbours in the route or the card is chosen; not found — a knowledge "outside the registry" is created.
+- **The database from the host.** The database container publishes no port. A container `atlas-pg-port` runs next to it and serves the database on `127.0.0.1:5433`, to this PC only. The database container is untouched. The image was already on the disk; nothing was downloaded.
+- A backup of the author's layer was taken before the work: `data\backup\atlas_probe-author-20261208-0627.dump`.
+
+Run: `bash prototype/service/tools/pg_port.sh` (once), then `dotnet run --project prototype/service/Atlas.Service`.
+
+## What was found
+
+- **The schema fits the service with no changes.** All thirteen tables of the author's layer are read and written as they are.
+- **The sky works on live data.** Six questions and five visited stars came from the database; a flight beyond the edge of the former concept loads the knowledge on the fly.
+
+| Measurement | Time |
+|---|---|
+| Sky data at start (6 questions, 35 knowledge in full, 320 in brief) | 0.7 s |
+| One knowledge on arrival | 0.02 s |
+| The card of a knowledge from the database | 0.01 s |
+| Search by the beginning of a name | 0.1–0.3 s |
+| Storing a question with a route of 7 steps, without the AI time | 0.1 s; 1.4 s when the route has an ambiguous name |
+| Storing a card with 7 links, without the AI time | 0.08 s |
+
+- **Reconciliation on two recorded answers:** of the 7 route steps 5 were found exactly, 1 by a synonym ("Залив Фанди" → "Фанди"), 1 was ambiguous ("Сизигия") — "Сизигия (астрономия)" was chosen by its links to the neighbouring steps. Of the 7 links of the card 2 were found by a synonym ("Приливный захват" → "Синхронное вращение", "Тензор Римана" → "Тензор кривизны"). No new knowledge was created.
+
+## What the probe did not show
+
+- **Real generation.** There is no `claude` command in PATH; the one inside the Claude application answers "Not logged in". Both flows were checked on answers recorded in a file. The author has to sign in to the subscription.
+- **Writing to the database.** Every check was a dry run: the database still holds 6 questions, 10 descriptions, 76 links, 5 visits. Committing a transaction and writing the trail were not exercised for real.
+- **The second verification pass by the AI** is not written: a card stays at the step "created by AI".
+- **The full reconciliation rule:** there are no candidates by link text and by spelling, and no AI as the judge "same, close or new". A name that is not found exactly becomes a new knowledge at once — duplicates are possible.
+- **The kind of a knowledge** is empty in the registry: it lives only in the schema of probe 013 so far.
+- **The phone.** The service listens on `127.0.0.1` only.
+- **Many questions.** The sky has places for 18 questions; after that the constellations start to crowd each other. The rule of placement is the author's to set later.
+- **Working offline:** the page takes three.js from an external address.
+
+## Differences from the concept the author will see
+
+- In the concept 34 stars had cards and links written for the concept and never stored in the database. On the service these stars show the first paragraph of Wikipedia and ways "out of the fog" until the AI writes the card on arrival.
+- There is no "Start over" button: the trail lives in the database, not in the browser.
+- The former concept page stays as it was: `prototype/design/`.
+
+## What goes into the spec
+
+- The "question" and "card" flows are one AI call and one transaction each.
+- The dry run as a way to check writing flows on the real database.
+- The sky receives knowledge as the traveller flies, not as one file.
+- The draft needs an index for search by the beginning of a name and the links of disambiguation pages: both cases are scans now.

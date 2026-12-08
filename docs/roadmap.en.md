@@ -8,7 +8,7 @@ This document answers three questions: which stage we are at, what we are doing 
 
 ## Where we are now
 
-**Stage 2 of 6 — the data foundation.** There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
+**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
 
 ## Stages
 
@@ -17,7 +17,7 @@ This document answers three questions: which stage we are at, what we are doing 
 | 1 | Concept and PoC | It is clear what we are building; a probe page that is convenient to use | **done** 30 November |
 | 2 | Data foundation | Decided: what counts as a knowledge item, which planes there are, where the base comes from | **in progress** |
 | 3 | Data model | The database schema: knowledge items, synonyms, kind and areas, three layers of links, statuses | the basis was decided on 7 December; in the table schema the author approved the knowledge id and the question as a separate record (§31, §38), the rest is hypothesis: [`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md) |
-| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | not started |
+| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | started by probe 017: a service in PoC mode, one-off code |
 | 5 | Verification and accuracy | A second AI pass, statuses, reconciliation with Wikidata | not started |
 | 6 | The sky in the product | The design accepted by the author (probe 015, §47) moved into the application, works from a phone | not started |
 
@@ -145,3 +145,4 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |
+| 08.12.2026 | The author's words: the service can be written, in PoC mode. Probe 017: a .NET service over the database and the accepted sky on live data |

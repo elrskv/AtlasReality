@@ -4,7 +4,7 @@ A personal tool for exploring the world and human knowledge. You ask a question 
 
 Russian version: [`README.ru.md`](README.ru.md).
 
-**Status (8 December 2026): design and measurements, stage 2 of 6. There is no product code yet.** The repository holds decisions, proposals and probes — small experiments with one-off code and recorded results. The plan is in [`docs/roadmap.en.md`](docs/roadmap.en.md).
+**Status (8 December 2026): design and measurements, stage 2 of 6. There is no product code yet; since 8 December a proof-of-concept service runs the loop on the real database (probe 017).** The repository holds decisions, proposals and probes — small experiments with one-off code and recorded results. The plan is in [`docs/roadmap.en.md`](docs/roadmap.en.md).
 
 ![A playable concept of the game on a phone screen: the sky, a star with three ways on, the card of a knowledge](docs/probes/img/015-version-2.png)
 
