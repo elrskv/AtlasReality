@@ -113,12 +113,13 @@ Done:
 - **Standards** — [`code-design/backend.en.md`](code-design/backend.en.md), [`code-design/frontend.en.md`](code-design/frontend.en.md), [`db-design/standards.en.md`](db-design/standards.en.md). The assistant's proposals; the author has not read them.
 - **Analysis** — [`analysis/`](analysis/README.md): a glossary and the use cases of version 1.
 - **Project skills** for the backend, the database, the client, architecture and devops; the reviewing agent now also checks code against the standards.
+- **Plugins are installed for the project:** OMC 5.8.10 and the Microsoft `dotnet/skills` set (C#, EF Core, ASP.NET Core, .NET 11). The author installed Node.js himself. The testing plugin is disabled until tests exist. OMC has not been tried in real work: it starts in a new session after the application is restarted.
 - **Addition 1.1 to the process** ([`process/sdd.ru.md`](process/sdd.ru.md), Russian): the place of ADRs, standards and OMC in spec-driven work. Awaits the author's approval.
 
 Awaiting the author:
 
 1. **The mediator library** ([ADR 0005](adr/0005-mediator-library-license.en.md)): since version 13 MediatR requires a license key. Four options; one word is needed.
-2. **Node.js on the PC**: the OMC hooks and the build of the sky need it. It is not downloaded without the author's consent; until then OMC is not installed.
+2. **OMC setup** (`omc-setup`): not run — in its global mode it overwrites the author's personal rules file for all projects. Whether it is needed and in which mode is the author's decision.
 3. **A look at the standards and ADRs** — whenever convenient for the author; it does not hold spec 001.
 
 ## Web or engine
