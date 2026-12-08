@@ -113,7 +113,7 @@ Done:
 - **Standards** — [`code-design/backend.en.md`](code-design/backend.en.md), [`code-design/frontend.en.md`](code-design/frontend.en.md), [`db-design/standards.en.md`](db-design/standards.en.md). The assistant's proposals; the author has not read them.
 - **Analysis** — [`analysis/`](analysis/README.md): a glossary and the use cases of version 1.
 - **Project skills** for the backend, the database, the client, architecture and devops; the reviewing agent now also checks code against the standards.
-- **Plugins are installed for the project:** OMC 5.8.10 and the Microsoft `dotnet/skills` set (C#, EF Core, ASP.NET Core, .NET 11). The author installed Node.js himself. The testing plugin is disabled until tests exist. OMC has not been tried in real work: it starts in a new session after the application is restarted.
+- **Plugins are installed for the project:** OMC 5.8.10 and the Microsoft `dotnet/skills` set (C#, EF Core, ASP.NET Core, .NET 11). The author installed Node.js on their own. The testing plugin is disabled until tests exist. OMC has not been tried in real work: it starts in a new session after the application is restarted.
 - **Addition 1.1 to the process** ([`process/sdd.ru.md`](process/sdd.ru.md), Russian): the place of ADRs, standards and OMC in spec-driven work. Awaits the author's approval.
 
 Awaiting the author:

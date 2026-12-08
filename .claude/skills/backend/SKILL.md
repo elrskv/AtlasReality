@@ -27,7 +27,7 @@ The source of truth is in `docs/`; this skill tells you what to read and what mu
 
 ## How to work
 
-- The author is a senior .NET developer and reads the code himself. Do not explain common knowledge; do explain a non-obvious choice in one line with the ADR or discussion section number.
+- The author is a senior .NET developer and reads the code personally. Do not explain common knowledge; do explain a non-obvious choice in one line with the ADR or discussion section number.
 - If the standard and the task disagree, stop and say so: the fix is a change to the standard or a new ADR (`/adr-new`), not a silent exception.
 - Check before saying "done": `dotnet build` with warnings as errors, the tests, and the write paths on an instance that cannot write (`Atlas:ForceDry=true`). Never verify a writing use case against the working instance.
 - After `dotnet` commands run through Bash with `cd`, return the shell to the repository root: the `spec_gate.py` hook is called by a relative path.
