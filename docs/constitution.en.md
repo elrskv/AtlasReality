@@ -1,8 +1,8 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.1
+- **Version:** 0.2
 - **Date:** 8 December 2026
-- **Status:** compiled by the assistant at the author's word (discussion 2, §66). Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
+- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
 
 ## What this is
@@ -54,7 +54,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 
 18. **The author approves, the assistant proposes and builds.** The author reads documents and approves ideas; proposals and all implementation are on the assistant (§20).
 19. **The assistant is a partner, not an executor.** It assesses ideas critically and keeps the author's decisions apart from its own hypotheses (context v0.1). What the assistant proposed stays a hypothesis until the author approves it.
-20. **Product code only by an approved spec.** Only the author approves and accepts ([SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). What is judged by eye and by hand goes as a probe.
+20. **The work goes by spec, plan and tasks.** "we work by spec, plan, tasks" (§67). Product code is written only by an approved spec; only the author approves and accepts ([SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). Before approval a spec passes a check for ambiguities — the clarify-check (§67). What is judged by eye and by hand goes as a probe.
 21. **Everything is kept in documents.** The stage, plans, features, ideas and decisions are written down in `docs/` and do not stay in the chat (§21).
 
 ### V. Engineering
@@ -62,12 +62,15 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 22. **The service stack.** .NET and PostgreSQL (§11); .NET 11, feature slices, MediatR, EF Core, CQRS with commands and queries, Minimal API, `IDistributedCache` (§63). Details and reasons are in [ADRs 0001–0004](adr/README.md).
 23. **SOLID as needed; anti-patterns are ruled out** (§63).
 24. **One developer, a minimal budget** (context v0.1). The AI runs on the existing subscription, with no separate API budget (§5, §10); the default model is Sonnet (§11).
+25. **Tests run on a copy of the reference database.** Which database is the reference one, the author will decide when version 1 is released (§67).
+26. **The client's graphics are of high quality.** Both the 3D models themselves and the picture as a whole; the client stack is approved with this in view (§67).
 
 ## What the articles do not hold
 
 **Open with the author.** An article appears when the author decides.
 
-- The client platform: the web or an application on an engine. In §11 the author named a web interface; in §64 the author is thinking about an engine for the sake of graphics.
+- The client platform and stack: the web or an application on an engine. In §11 the author named a web interface; in §64 the author is thinking about an engine for the sake of graphics; the author approves the stack (§67). The assistant's proposal is [ADR 0006](adr/0006-frontend-stack.en.md).
+- What in the sky has to be a 3D model (§67 names models but does not say which).
 - Whether game mechanics return after version 1.
 
 **The assistant's readings.** The work follows them, but they are not articles: the author has not approved them and can cancel them.
@@ -75,6 +78,8 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 - "Decide yourself" as a way of working (§41, §51, §64): the assistant chooses a rule of a technical level on its own and records the choice and its reason.
 - From §39: the product has no mandatory "awaiting review" queues; the author is given a rule and examples to judge, not individual cases.
 - From §25: for version 1 the rungs "made by an AI" and "rechecked by an AI" are enough.
+- From §67 and §35: while there is no reference database, tests run on a copy of the present one; tests never go to the working database.
+- From §67 and §39: the clarify-check does not become a stream of questions — only rule-level questions go to the author, in one batch.
 - The settings of the author's PC (firewall, system) change only with the author's consent (§43, §54).
 - The repository is public: passwords, home network addresses and the content of the author's layer do not get into it.
 - Commit messages are in English (from §31).
@@ -102,3 +107,4 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.2 | 08.12.2026 | Article 20: work by spec, plan and tasks, a clarify-check before approval. New articles: 25 — tests on a copy of the reference database, 26 — high quality of the client's 3D graphics. The client stack and the question about models are added to the open list | §67 |

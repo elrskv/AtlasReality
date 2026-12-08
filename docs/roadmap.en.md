@@ -115,21 +115,37 @@ Done:
 - **Project skills** for the backend, the database, the client, architecture and devops; the reviewing agent now also checks code against the standards.
 - **Plugins are installed for the project:** OMC 5.8.10 and the Microsoft `dotnet/skills` set (C#, EF Core, ASP.NET Core, .NET 11). The author installed Node.js on their own. The testing plugin is disabled until tests exist. OMC has not been tried in real work: it starts in a new session after the application is restarted.
 - **Addition 1.1 to the process** ([`process/sdd.ru.md`](process/sdd.ru.md), Russian): the place of ADRs, standards and OMC in spec-driven work. Awaits the author's approval.
-- **The constitution** ([`constitution.en.md`](constitution.en.md)) — at the author's word (§66): 24 principles that specs, ADRs and code follow. The articles hold only the author's decisions, each with its paragraph of the log; only the author can change them. Version 0.1: the author has not read the selection or the wording. The assistant maintains it.
+- **The constitution** ([`constitution.en.md`](constitution.en.md)) — at the author's word (§66): principles that specs, ADRs and code follow. The articles hold only the author's decisions, each with its paragraph of the log; only the author can change them. Version 0.2: the author has not read the selection or the wording. The assistant maintains it.
+- **Five decisions of the author on 8 December (§67):** tests run on a copy of the reference database; the work goes by spec, plan and tasks; before approval a spec passes a check for ambiguities (the clarify-check); the client stack is approved with high-quality 3D graphics in view; MediatR is 12.5.0, the last free one ([ADR 0005](adr/0005-mediator-library-license.en.md) is accepted). The order of work is addition 1.2 to the process; the templates of the plan and the tasks are in [`specs/`](specs/README.md) (Russian).
 
 Awaiting the author:
 
-1. **The mediator library** ([ADR 0005](adr/0005-mediator-library-license.en.md)): since version 13 MediatR requires a license key. Four options; one word is needed.
-2. **OMC setup** (`omc-setup`): not run — in its global mode it overwrites the author's personal rules file for all projects. Whether it is needed and in which mode is the author's decision.
-3. **A look at the constitution, the standards and ADRs** — whenever convenient for the author; it does not hold spec 001. The constitution is one page; on the author's word it becomes version 1.0.
+Holding the work:
+
+1. **Where to start.** The assistant's proposal: spec 001 — the skeleton of the service in `src/`, the author's layer under migrations, one use case end to end ("question → route"), tests on a copy of the database; probe 021 runs alongside.
+2. **What in the sky has to be a 3D model** (§67): celestial bodies — stars, planets, nebulae; or objects by kind of knowledge and area; or something else. The client stack and the amount of work depend on the answer.
+
+One word, whenever convenient:
+
+3. **The plan before the code:** whether implementation waits for the author's word on the plan. By default it waits.
+4. **The constitution** ([`constitution.en.md`](constitution.en.md)): one page; on the author's word it becomes version 1.0.
+5. **OMC:** whether to run `omc-setup` in project mode; whether multi-agent modes may be run inside an approved spec without a separate word (the subscription is shared with the author's job).
+6. **Does the database of version 1 stay in a Docker container on this PC?** The author has not decided this; where the copy for tests lives depends on the answer.
+7. **Concept 0.4:** approve it or treat it as history — its decisions are now collected in the constitution.
+
+Later:
+
+8. **The client stack** ([ADR 0006](adr/0006-frontend-stack.en.md)) — after probe 021, by eye.
+9. **Which database is the reference one** — when version 1 is released (the author's decision, §67).
+10. **The standards, ADRs 0001–0004, additions 1.1 and 1.2 to the process** — the author has not read the assistant's proposals in them; it does not hold spec 001.
 
 ## Web or engine
 
 The author's words on 8 December (§64): the assistant chooses the client stack itself; the author is thinking of a desktop application on an engine for the sake of graphics; the current picture "does not come close at all" for the product; an analysis is needed.
 
 - The analysis — [`analysis/web-3d-or-desktop-engine.en.md`](analysis/web-3d-or-desktop-engine.en.md). The assistant's proposal: the picture is held back by the prototype (a library of 2021 and a single technique), not by the web; an engine costs the phone, the convenience of text and the speed of work.
-- The choice of stack — [ADR 0006](adr/0006-frontend-stack.en.md): the client stays on the web; TypeScript, three.js through WebGPU, Vite. The author can cancel it.
-- **Probe 021 — the ceiling of the picture on the web**: proposed, not started. The author looks with their own eyes and decides whether the web is enough. If not, and the cause is the platform — a client on Godot over the same service.
+- The stack — [ADR 0006](adr/0006-frontend-stack.en.md): the client stays on the web; TypeScript, three.js through WebGPU, Vite. **Awaits the author's approval (§67):** the stack is approved with high-quality 3D graphics in view — both the models and the picture as a whole. The author has not said what has to be a model.
+- **Probe 021 — the ceiling of the picture on the web**: proposed, not started; after §67 it also shows models — one procedural and one loaded. The author looks with their own eyes and decides whether the web is enough. If not, and the cause is the platform — a client on Godot over the same service.
 
 This question does not hold spec 001: that spec is about the data model and the skeleton of the service.
 
@@ -189,7 +205,8 @@ This question does not hold spec 001: that spec is about the data model and the 
 | 08.12.2026 | The author on the service of probe 017 (§62): "the PoC seems to have proven itself. I like it" |
 | 08.12.2026 | The author: "it is time to prepare for the first spec" (§63). The stack of the service is named; ADRs, database and code standards, a glossary, use cases and project skills are created. The question of the MediatR license is open |
 | 08.12.2026 | The author: the client stack is the assistant's choice; a thought about a desktop application on an engine (§64). The analysis "web or engine"; the choice is the web, three.js through WebGPU; a graphics probe is proposed |
-| 08.12.2026 | The author: "create and maintain a constitution as well" (§66). The constitution is created, version 0.1: 24 articles from the author's decisions; the check against it is in the spec template, the skills and the reviewing agent |
+| 08.12.2026 | The author: "create and maintain a constitution as well" (§66). The constitution is created, version 0.1: articles from the author's decisions; the check against it is in the spec template, the skills and the reviewing agent |
+| 08.12.2026 | Five decisions of the author (§67): tests on a copy of the reference database; work by spec, plan and tasks; the clarify-check; the client stack is approved with high-quality 3D in view; MediatR 12.5.0. Constitution 0.2, ADR 0005 accepted, addition 1.2 to the process |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

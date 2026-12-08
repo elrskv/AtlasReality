@@ -1,17 +1,29 @@
 # ADR 0006 — The client stays on the web; the stack of the sky
 
-- **Status:** chosen by the assistant on the author's instruction; the author can cancel it. The picture is confirmed or refuted by probe 021
+- **Status:** proposed by the assistant; awaits the author's approval (§67). It makes sense to approve after probe 021: it will show the picture and the models
 - **Date:** 8 December 2026
-- **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision)
+- **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision); "the stack has to be approved for high quality of 3D graphics on the front end (both the models themselves and overall)" (§67)
 - **Russian version:** [`0006-frontend-stack.ru.md`](0006-frontend-stack.ru.md)
 
 ## Context
 
 The sky of probe 017 is one 88 KB HTML file, three.js r128 from an external address, no build. For the author the picture is not good enough for the product, and the author is thinking about a desktop application on an engine (§64). The analysis is [`../analysis/web-3d-or-desktop-engine.en.md`](../analysis/web-3d-or-desktop-engine.en.md): the picture is held back by the prototype, not by the web; an engine costs the phone, text and the speed of work.
 
-## Decision
+## The author's requirement (§67)
 
-The assistant's choice; the author can cancel it.
+The client stack is approved with high-quality 3D graphics in view — both the models themselves and the picture as a whole. The author approves it.
+
+What this changes (the assistant's reading):
+
+- Before, this ADR was the assistant's choice that the author could cancel. Now it is a proposal that awaits approval.
+- The analysis looked at a sky without models: stars, nebulae, lines, text. Models add materials, lighting and the models themselves — and those have to come from somewhere.
+- **Models on the web:** the glTF 2.0 format with physically based materials, lighting from an HDR environment, compressed textures and meshes, levels of detail — three.js can do all of this. An engine is ahead where global illumination, ray tracing and a ready-made editor with an asset store are needed. This is from the assistant's memory, not verified by a probe.
+- **The main cost of models is not the platform but the models themselves.** There is no artist. The sources: procedural (a star, a planet, a nebula are written as a shader), ready-made ones under a free license, AI-generated ones. A model for every knowledge is impossible with two million of them; a model per kind of knowledge, per area or for celestial bodies is possible.
+- The author has not said what exactly has to be a model. Both the stack and the amount of work depend on the answer.
+
+## The assistant's proposal
+
+Until the author approves it, this is the working choice for probe 021.
 
 - **The client is a web page** served by the service. The phone stays.
 - **TypeScript**, strict mode.
@@ -40,5 +52,6 @@ The assistant's choice; the author can cancel it.
 
 ## When to revisit
 
-- Probe 021 has shown that the picture does not satisfy the author and the cause is the platform, not the techniques — a client on Godot on top of the same `/api`.
+- Probe 021 has shown that the picture or the models do not satisfy the author and the cause is the platform, not the techniques — a client on Godot on top of the same `/api`.
+- The author has named what has to be a model, and it requires an editor and ready-made sets of models — compare with an engine once more.
 - The phone is no longer needed — then an engine has one cost fewer.

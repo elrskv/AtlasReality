@@ -36,5 +36,5 @@ A spec links to ADRs and standards and does not retell them.
 | [0002](0002-mediator-and-cqrs.en.md) | Requests go through a mediator; commands and queries are separated | accepted (§63) | 08.12.2026 |
 | [0003](0003-data-access-ef-core.en.md) | Data access: EF Core for the author's layer, SQL where it is needed | accepted (§63) | 08.12.2026 |
 | [0004](0004-distributed-cache.en.md) | Cache and session — through `IDistributedCache` | accepted (§52, §63) | 08.12.2026 |
-| [0005](0005-mediator-library-license.en.md) | Which mediator library: the MediatR license | **proposed, awaiting the author** | 08.12.2026 |
-| [0006](0006-frontend-stack.en.md) | The client stays on the web; the stack of the sky | chosen by the assistant at the author's request (§64); the author can cancel it | 08.12.2026 |
+| [0005](0005-mediator-library-license.en.md) | The mediator library: MediatR 12.5.0, the last one under Apache 2.0 | accepted (§67) | 08.12.2026 |
+| [0006](0006-frontend-stack.en.md) | The client stays on the web; the stack of the sky | **proposed, awaiting the author's approval** (§64, §67) | 08.12.2026 |

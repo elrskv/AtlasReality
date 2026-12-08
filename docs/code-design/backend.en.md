@@ -11,7 +11,7 @@ The document is written for a developer: common knowledge is not explained; only
 
 ## 1. Foundation
 
-Named by the author **[D, §63]**: .NET 11, Feature Slice, MediatR, EF Core, CQRS (command and query), Minimal API with convenient endpoint registration, `IDistributedCache`, SOLID as needed, no anti-patterns.
+Named by the author **[D, §63]**: .NET 11, Feature Slice, MediatR, EF Core, CQRS (command and query), Minimal API with convenient endpoint registration, `IDistributedCache`, SOLID as needed, no anti-patterns. MediatR is version 12.5.0, the last free one **[D, §67]**; in `Directory.Packages.props` it is pinned exactly, `[12.5.0]` ([ADR 0005](../adr/0005-mediator-library-license.en.md)).
 
 Three rules from which the rest follows:
 
@@ -197,8 +197,10 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 ## 12. Tests
 
-- **The main test is a whole use case:** an HTTP request to a running service (`WebApplicationFactory`), a real PostgreSQL in a container (Testcontainers), the AI from `replay` files.
-- **Tests never go to the author's database [D, §35].**
+- **Tests run on a copy of the reference database [D, §67].** Which database is the reference one, the author will decide when version 1 is released. Until then — a copy of the present database: the schemas `atlas` and `draft`, without the probe schemas.
+- **Tests do not go to the working database [D, §35].** A test that sees the working database in its connection string does not start.
+- **The main test is a whole use case:** an HTTP request to a running service (`WebApplicationFactory`), PostgreSQL with a copy of the database, the AI from `replay` files.
+- Every test sees the database as it was before it: its changes are rolled back. How the copy is made and how it is returned to the initial state is in the plan of the first spec.
 - A unit test is for pure logic with many cases: name reconciliation, normalisation, parsing the AI's response.
 - There are no fakes (`mock`) for `DbContext`.
 - A test is named after the behaviour: `Asking_a_question_stores_the_route`.
@@ -241,12 +243,13 @@ SOLID as needed **[D, §63]** — as the assistant reads it:
 - [ ] The AI is called outside the transaction; the write is a single transaction; the AI call is recorded in `generation`.
 - [ ] Expected outcomes are values; errors are `ProblemDetails`.
 - [ ] No secrets and no home-network addresses.
-- [ ] There is a test of the use case; tests do not go to the author's database.
+- [ ] There is a test of the use case; tests run on a copy of the database, not on the working one.
 - [ ] Nothing from the anti-pattern table.
 
 ## Open
 
-- The mediator library — [ADR 0005](../adr/0005-mediator-library-license.en.md).
+- How the copy of the database for tests is made and how long it takes.
+- When the database becomes the reference one — the author will decide when version 1 is released (§67).
 - Our own `Result<T>` or a ready-made library.
 - Finding the `IEndpoint` implementations: reflection at startup or a code generator.
 - Whether architecture tests are needed (forbidding slice-to-slice references), or review is enough.

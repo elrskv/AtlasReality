@@ -87,6 +87,17 @@ None of the three causes is in the platform.
 
 This question does not get in the way of spec 001: it is about the data model and the skeleton of the service.
 
+## Addition of 8 December: models (§67)
+
+After the analysis the author said: the stack is approved with high-quality 3D graphics in view — "both the models themselves and overall". The analysis above was written about a sky without models, so the conclusion "the sky needs no lighting and no textures" is no longer complete.
+
+- **What changes.** With models come materials, lighting and a source of the models themselves. The web can do this (glTF 2.0, physically based materials, lighting from an HDR environment); an engine is stronger in global illumination, an editor and a store of ready-made models.
+- **What does not change.** The cost of an engine — the phone, text, the speed of work — is the same.
+- **Where the real cost is.** In the models themselves: there is no artist, and there are two million knowledge items. First it has to be decided what exactly has to be a model.
+- **Probe 021** now shows not only the sky but also a model: one procedural (a star or a planet) and one loaded, with materials and lighting.
+
+The proposal is the same: the web, probe 021, the author judges by eye. The status of ADR 0006 has changed: it awaits the author's approval.
+
 ## What has not been verified
 
 - **The author's phone.** The assistant does not know its model and browser; they determine whether the phone gets WebGPU or the fallback WebGL 2.

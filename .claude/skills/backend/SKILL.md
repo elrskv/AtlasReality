@@ -9,7 +9,7 @@ paths: "src/**/*.cs, src/**/*.csproj, src/**/*.props, src/**/appsettings*.json"
 The source of truth is in `docs/`; this skill tells you what to read and what must never be broken. Read before writing code:
 
 1. `docs/code-design/backend.ru.md` - the code standard (layout, slice anatomy, CQRS table, EF Core rules, anti-patterns, the checklist in section 14).
-2. `docs/adr/README.ru.md` and the ADRs it lists - why the service is built this way. ADR 0005 (mediator library) is open: do not add a mediator package until the author has chosen.
+2. `docs/adr/README.ru.md` and the ADRs it lists - why the service is built this way. The mediator library is MediatR 12.5.0, the last version under Apache 2.0 (ADR 0005, author's decision, section 67): pin it exactly as `[12.5.0]`, never upgrade to 13 or later - that is a commercial license.
 3. `docs/analysis/glossary.ru.md` - names. A type or column name that is not in the glossary goes into the glossary first.
 4. The spec you are implementing, in `docs/specs/`. No approved spec - no code in `src/` (the `spec_gate.py` hook blocks it; do not work around it).
 
@@ -23,7 +23,7 @@ The source of truth is in `docs/`; this skill tells you what to read and what mu
 - The AI is called outside the database transaction; the write that follows is one transaction; every call is stored in `atlas.generation`. A command that calls the AI is not cancelled by the HTTP connection (author's decision, section 60).
 - Expected outcomes are values; unexpected ones are exceptions handled in one place; errors go out as `ProblemDetails`.
 - Async only. English code and comments. No secrets, passwords or home-network addresses: the repository is public.
-- Tests never touch the author's database. A use case is tested through HTTP against PostgreSQL in a container, with the AI in `replay` mode.
+- Tests run on a copy of the reference database (author's decision, section 67; until version 1 is released - a copy of the present database) and never on the working one. A use case is tested through HTTP, with the AI in `replay` mode.
 
 ## How to work
 

@@ -63,7 +63,7 @@ Proposals built on these measurements:
 
 - **The author decides, the assistant proposes and implements.** The assistant is Claude Code. Every proposal is a short document that can be approved or rejected.
 - **Decisions and hypotheses are kept apart.** Whatever the assistant proposed stays a hypothesis until the author approves it in so many words. The log of decisions is [`docs/concept/discussion-02-claude.ru.md`](docs/concept/discussion-02-claude.ru.md) (Russian).
-- **A constitution above everything else.** The author's standing decisions are collected in [`docs/constitution.en.md`](docs/constitution.en.md): 24 articles, each with its source. Specs, architecture decisions and code may not contradict them; only the author can amend them.
+- **A constitution above everything else.** The author's standing decisions are collected in [`docs/constitution.en.md`](docs/constitution.en.md): each article has its source. Specs, architecture decisions and code may not contradict them; only the author can amend them.
 - **A probe before a decision.** A question, one-off code, a measured answer, and a list of what the probe did not show.
 - **Specifications before product code.** Code in `src/` cannot be changed without an approved spec; a hook enforces it ([`docs/process/sdd.ru.md`](docs/process/sdd.ru.md), Russian).
 
