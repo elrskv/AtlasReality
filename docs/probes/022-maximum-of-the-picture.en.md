@@ -1,7 +1,7 @@
 # Probe 022 — the maximum of the picture on the web
 
 - **Date:** 9 December 2026
-- **Status:** done, waiting for the author's look
+- **Status:** done; the author looked (§72) and barely saw a difference
 - **Question:** what else does the web give when the task is not to bring the picture up to the bar but to squeeze everything out of it? What does each step cost?
 - **Russian version:** [`022-maximum-of-the-picture.ru.md`](022-maximum-of-the-picture.ru.md)
 
@@ -102,6 +102,10 @@ What follows:
 - **The first frame of "Maximum"** took 14 s to arrive in a background tab, the time it takes to build the shaders. The full tier takes 1–3 s. This was not measured in an open window. If the delay stays, the shaders should be built in advance.
 - **Taste.** The assistant chose the brightness, the strength of the effects and the colours from screenshots; the author has not looked yet.
 - **The phone** was not tried, as in probe 021.
+
+## What the author said
+
+Discussion 2, §72: "what was I supposed to see in the changes? a bit of glow animation was added, the sun shines, I see the star animations". The author barely saw a difference from the full tier. The assistant's reading: the new rendering techniques give little on this scene, and the ceiling of the picture is now set by how the scene is staged, not by the platform.
 
 ## What next
 
