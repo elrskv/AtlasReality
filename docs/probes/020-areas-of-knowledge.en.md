@@ -1,7 +1,7 @@
 # Probe 020 — areas of knowledge: a convenient system
 
 - **Date:** 8 December 2026
-- **Status:** done; the system of areas is a proposal of the assistant and waits for the author's decision
+- **Status:** done; the author approved the system of areas (three axes, two levels of the theme) on 8 December 2026 (discussion 2, §57); the list of large areas, the rules of assignment and the numbers are hypotheses
 - **Question:** how to arrange areas of knowledge so that they fit the structure of the atlas and are assigned on their own, without the author?
 - **Russian version:** [`020-areas-of-knowledge.ru.md`](020-areas-of-knowledge.ru.md)
 
@@ -259,14 +259,14 @@ The tables "class — area" and "occupation — area" are `class_area.tsv` and `
 
 ## What follows
 
-A proposal of the assistant. Items 1–3 are about how the atlas is arranged, and the author decides them. Item 4 is a technical rule; under the reading of §41 the assistant chooses it, and the author can cancel it.
+**The author approved items 1–3 on 8 December 2026 ("I approve", discussion 2, §57).** The list of 18 large areas remains a hypothesis. Item 4 is a technical rule; under the reading of §41 the assistant chooses it, and the author can cancel it.
 
 1. **Three axes: theme, place, time.** Only the theme is called an area of knowledge. Place and time are kept with the knowledge separately and come from Wikidata.
 2. **The theme has two levels:** large areas (18 now, the list is a hypothesis) and area nodes without a limit on their number. An area node is an ordinary knowledge of the atlas; it has a large area and may have a parent area.
 3. **A knowledge has one or two large areas and several area nodes, with weights.** They are assigned when the draft is loaded, and the author is asked nothing. When the AI writes a card it may name the areas itself; a disagreement with the base is settled by the reconciliation.
 4. **The large area is the sum of the votes of Wikidata, the categories and the links.** The vectors are not needed.
 
-If the author agrees, the next step is to put the areas into the draft next to the kind of a knowledge (`draft.area`), so that the service can read them. That is minutes.
+The next step is to put the areas into the draft next to the kind of a knowledge (`draft.area`), so that the service can read them.
 
 Hypotheses for later:
 
