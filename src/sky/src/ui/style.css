@@ -1,0 +1,105 @@
+/* Windows over the canvas. The sky is a game, not a page: the overlay lets every touch through to the
+   canvas except where a window is (frontend standard, section 1). Look — probe 015, version 3: "Cosmos". */
+
+:root {
+  --ink: #e8ecff;
+  --ink-dim: #8e96b8;
+  --warm: #ffcf8a;
+  --space: #02030a;
+  --font: 'Inter', system-ui, sans-serif;
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--space);
+  color: var(--ink);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  touch-action: none;
+  user-select: none;
+}
+
+#sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.boot {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  background: radial-gradient(ellipse at 50% 55%, #0b1030 0%, var(--space) 70%);
+  pointer-events: auto;
+}
+
+.boot__title {
+  font-size: 2rem;
+  font-weight: 500;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  text-indent: 0.35em;
+}
+
+.boot__line {
+  color: var(--ink-dim);
+  font-size: 1rem;
+}
+
+.boot__line--starting {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+.boot__line--offline,
+.boot__line--unsupported,
+.boot__line--broken,
+.boot__line--failed {
+  color: var(--warm);
+}
+
+.boot__hint {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+}
+
+.meter {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.75rem;
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.4rem;
+  background: rgb(2 3 10 / 70%);
+  color: var(--ink-dim);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boot__line--starting {
+    animation: none;
+  }
+}

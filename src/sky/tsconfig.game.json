@@ -1,0 +1,13 @@
+{
+  // The game layer type-checked on its own, without the browser: any DOM or Node global in src/game is an
+  // error here (frontend standard, section 4). ESLint cannot catch globals in TypeScript files. JSX is off:
+  // Preact's JSX types would bring the DOM back in.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ES2023"],
+    "types": [],
+    "jsx": "preserve",
+    "jsxImportSource": null
+  },
+  "include": ["src/game"]
+}

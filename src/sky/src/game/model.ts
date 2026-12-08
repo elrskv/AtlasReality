@@ -1,0 +1,156 @@
+// The words of the game, as the glossary (docs/analysis/glossary.ru.md) names them.
+// These types are what the game knows about the atlas; the api layer maps the service's answers onto them.
+
+/** The number of a knowledge: given once, never changes (glossary: «номер знания»). */
+export type KnowledgeId = number;
+
+/** The number of a question in the author's layer. */
+export type QuestionId = number;
+
+/**
+ * The ten kinds of knowledge (glossary: «вид знания»), by the codes of `atlas.knowledge.kind`;
+ * `null` where the kind is not known yet.
+ */
+export type KnowledgeKind =
+  | 'person'
+  | 'place'
+  | 'work'
+  | 'organization'
+  | 'event'
+  | 'natural_object'
+  | 'artifact'
+  | 'concept'
+  | 'overview'
+  | 'fictional';
+
+export const KNOWLEDGE_KINDS: readonly KnowledgeKind[] = [
+  'person',
+  'place',
+  'work',
+  'organization',
+  'event',
+  'natural_object',
+  'artifact',
+  'concept',
+  'overview',
+  'fictional',
+];
+
+/** The six families of links, by the codes of `atlas.link_family` (glossary: «семейство связи»). */
+export type LinkFamily =
+  'explanation' | 'application' | 'kinship_dispute' | 'structure' | 'history' | 'cause';
+
+export const LINK_FAMILIES: readonly LinkFamily[] = [
+  'explanation',
+  'application',
+  'kinship_dispute',
+  'structure',
+  'history',
+  'cause',
+];
+
+/** What places and draws a knowledge on the sky. */
+export interface KnowledgeBasics {
+  readonly id: KnowledgeId;
+  readonly name: string;
+  readonly kind: KnowledgeKind | null;
+  /** One of the 18 large areas, by name; `null` when the knowledge has none. */
+  readonly largeArea: string | null;
+  /** How general the knowledge is: the number of articles that link to it (game design, section 7). */
+  readonly generality: number;
+}
+
+/** A knowledge as a star on the author's sky. */
+export interface StarInfo extends KnowledgeBasics {
+  /** The author has been at this star: it burns. */
+  readonly visited: boolean;
+}
+
+/** A question on the sky: its route drawn as a constellation. */
+export interface ConstellationInfo {
+  readonly questionId: QuestionId;
+  readonly question: string;
+  /** The knowledge of the route, in order. */
+  readonly steps: readonly KnowledgeId[];
+}
+
+/** What the sky shows when it opens (use case 3). */
+export interface SkySnapshot {
+  readonly constellations: readonly ConstellationInfo[];
+  readonly stars: readonly StarInfo[];
+  /** The star the author stands at; `null` before the first flight. */
+  readonly standingAt: KnowledgeId | null;
+}
+
+/** A way out of a star: a link from a card or a candidate from the fog (glossary: «путь»). */
+export interface Way {
+  readonly to: KnowledgeId;
+  readonly name: string;
+  readonly kind: KnowledgeKind | null;
+  /** `null` for a way from the fog that has no family yet. */
+  readonly family: LinkFamily | null;
+  /** The caption of the link, e.g. «состоит из»; `null` for a way from the fog. */
+  readonly label: string | null;
+}
+
+/** A card the AI has written about a knowledge (glossary: «карточка»). */
+export interface Card {
+  readonly description: string;
+  /** All links of the card: the «atlas» mode shows them at once. */
+  readonly links: readonly Way[];
+}
+
+/** A knowledge as the sky sees it on arrival (use cases 5 and 7). */
+export interface KnowledgeView {
+  readonly star: KnowledgeBasics;
+  readonly largeAreas: readonly string[];
+  /** Areas that are knowledge themselves, at most four, in order (glossary: «область-знание»). */
+  readonly areaNodes: readonly { readonly id: KnowledgeId; readonly name: string }[];
+  /** The opening of the Wikipedia article; `null` for a knowledge outside the registry. */
+  readonly articleStart: string | null;
+  /** The first ways, in the order the service gives them. */
+  readonly ways: readonly Way[];
+  /** How many more ways lie in the fog. */
+  readonly fogCount: number;
+  readonly card: Card | null;
+}
+
+/** One step of a route: the knowledge and why it is here. */
+export interface RouteStep {
+  readonly knowledge: KnowledgeId;
+  readonly name: string;
+  readonly why: string;
+}
+
+/** A question with its answer (use cases 1 and 2). */
+export interface AnsweredQuestion {
+  readonly id: QuestionId;
+  readonly question: string;
+  readonly answer: string;
+  readonly route: readonly RouteStep[];
+  /** Three suggested next questions. */
+  readonly next: readonly [string, string, string];
+  /** When the question was asked, ms since the epoch. */
+  readonly askedAt: number;
+}
+
+/** A question in the list of asked questions (to find an answer after a lost connection). */
+export interface QuestionSummary {
+  readonly id: QuestionId;
+  readonly question: string;
+  readonly askedAt: number;
+}
+
+/** Where the author stands and where they came from, for this session (glossary: «след»). */
+export interface Trail {
+  readonly standingAt: KnowledgeId | null;
+  readonly cameFrom: KnowledgeId | null;
+}
+
+/** The answer to a flight or to «Назад». */
+export interface Arrival {
+  readonly trail: Trail;
+  readonly knowledge: KnowledgeView;
+  /** The first entry into the star: a visit was written. */
+  readonly firstVisit: boolean;
+}

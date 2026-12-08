@@ -1,0 +1,36 @@
+import preact from '@preact/preset-vite';
+import type { ProxyOptions } from 'vite';
+import { defineConfig } from 'vitest/config';
+import { stubApiPlugin } from './dev/stubPlugin.ts';
+
+/**
+ * The product service the dev server forwards `/api` to. 5090 is the working instance; checks use 5091,
+ * which cannot write (plan of spec F001). Mode `stub` answers from the made-up universe instead (task T06).
+ */
+const apiTarget = process.env['ATLAS_API'] ?? 'http://127.0.0.1:5090';
+
+export default defineConfig(({ mode }) => {
+  const stub = mode === 'stub';
+  const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': { target: apiTarget } };
+  return {
+    plugins: stub ? [preact(), stubApiPlugin()] : [preact()],
+    server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
+    build: {
+      outDir: 'dist',
+      target: 'es2023',
+      sourcemap: true,
+      // three.js with its WebGPU renderer is ~0.8 MB minified and is needed before the first frame; the sky
+      // is one page served on the home network, so splitting it would only add round trips.
+      chunkSizeWarningLimit: 1_200,
+    },
+    test: {
+      include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'dev/**/*.test.ts'],
+      coverage: {
+        provider: 'v8',
+        include: ['src/game/**'],
+        exclude: ['src/game/**/*.test.ts', 'src/game/testing.ts'],
+        thresholds: { lines: 80 },
+      },
+    },
+  };
+});

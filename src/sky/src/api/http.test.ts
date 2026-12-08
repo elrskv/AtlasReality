@@ -1,0 +1,117 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { decodeKnowledge, decodeSky } from './contract';
+import { call, type Request } from './http';
+import { API_TEXT } from './text';
+
+const answering =
+  (status: number, body: string): typeof fetch =>
+  () =>
+    Promise.resolve(new Response(body, { status }));
+
+const get = <T>(decode: Request<T>['decode']): Request<T> => ({
+  method: 'GET',
+  path: '/api/test',
+  decode,
+  timeoutMs: 1_000,
+});
+
+const star = (kind: unknown): unknown => ({
+  id: 1,
+  name: 'Свет',
+  kind,
+  largeArea: null,
+  generality: 3,
+  visited: false,
+});
+
+const knowledge = {
+  id: 1,
+  name: 'Свет',
+  kind: 'natural_object',
+  largeAreas: ['Физика'],
+  areaNodes: [],
+  articleStart: null,
+  ways: [],
+  fogCount: 0,
+  card: null,
+};
+
+describe('call', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('counts a gateway with no answer from the service as offline', async () => {
+    const result = await call({ dryRun: false, fetch: answering(502, '') }, get(decodeSky));
+    expect(result).toEqual({ ok: false, error: { kind: 'offline', message: API_TEXT.offline, code: null } });
+  });
+
+  it('keeps an error from the service that has no ProblemDetails body', async () => {
+    const result = await call(
+      { dryRun: false, fetch: answering(500, 'Internal Server Error') },
+      get(decodeSky),
+    );
+    expect(result).toEqual({
+      ok: false,
+      error: { kind: 'service', message: API_TEXT.serviceError, code: null },
+    });
+  });
+
+  it('gives a call a time limit', async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetch: typeof globalThis.fetch = (_input, init) => {
+      signal = init?.signal;
+      return Promise.reject(new DOMException('timed out', 'TimeoutError'));
+    };
+    const result = await call({ dryRun: false, fetch }, get(decodeSky));
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(result.ok ? null : result.error.kind).toBe('offline');
+  });
+
+  it('adds dry=true to writing calls only', async () => {
+    const urls: string[] = [];
+    const fetch: typeof globalThis.fetch = (input) => {
+      urls.push(typeof input === 'string' ? input : '?');
+      return Promise.resolve(new Response('{}', { status: 500 }));
+    };
+    await call({ dryRun: true, fetch }, get(decodeSky));
+    await call({ dryRun: true, fetch }, { ...get(decodeSky), method: 'POST' });
+    expect(urls).toEqual(['/api/test', '/api/test?dry=true']);
+  });
+
+  it('draws an unknown kind as unknown, with one warning per code', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const sky = JSON.stringify({
+      constellations: [],
+      stars: [star('comet'), star('comet')],
+      standingAt: null,
+    });
+    const result = await call({ dryRun: false, fetch: answering(200, sky) }, get(decodeSky));
+    expect(result.ok && result.value.stars.map((s) => s.kind)).toEqual([null, null]);
+    expect(warn).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a missing field rather than reading it as null', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const withoutCard = Object.fromEntries(Object.entries(knowledge).filter(([key]) => key !== 'card'));
+    const result = await call(
+      { dryRun: false, fetch: answering(200, JSON.stringify(withoutCard)) },
+      get(decodeKnowledge),
+    );
+    expect(result.ok ? null : result.error.message).toBe(API_TEXT.malformed);
+  });
+
+  it('refuses a date-time without a zone', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { instant } = await import('./decode');
+    expect(() => instant('2026-12-09T10:00:00', 'at')).toThrow('a date-time with a zone');
+    expect(instant('2026-12-09T10:00:00Z', 'at')).toBe(Date.UTC(2026, 11, 9, 10));
+  });
+
+  it('lets a bug in a decoder fail loudly instead of passing for offline', async () => {
+    const broken: Request<never>['decode'] = () => {
+      throw new TypeError('bug');
+    };
+    await expect(call({ dryRun: false, fetch: answering(200, '{}') }, get(broken))).rejects.toThrow('bug');
+  });
+});
