@@ -1,8 +1,8 @@
 # Code design of the sky
 
-- **Version:** 0.1
+- **Version:** 0.2
 - **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]**; the rest are hypotheses
-- **Date:** 8 December 2026
+- **Date:** 9 December 2026
 - **Russian version:** [`frontend.ru.md`](frontend.ru.md)
 
 How the client is written. The stack and the reasons are in [ADR 0006](../adr/0006-frontend-stack.en.md). How the game works and looks is in [`../concept/design-01-game-design.en.md`](../concept/design-01-game-design.en.md); this document is only about code.
@@ -65,14 +65,45 @@ src/sky/
 - Strict TypeScript; `any` is forbidden.
 - A shader that is not obvious begins with a comment: what it draws and where the technique comes from.
 
-## 4. Checking
+## 4. Code quality
 
-- The assistant checks the sky itself, in the built-in browser, and only on an instance that cannot write (`service-test`, `service-next`). **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
+**The front is written from scratch, with an emphasis on code quality; the prototype is referenced for its graphics, not its code [D, §81].** Probe code is not copied and is not a model of structure: from the probes only the look of the sky is taken (screenshots); behaviour is set by the spec. Below is how the emphasis on quality is checked; the rules are the assistant's proposal.
+
+**Layer boundaries** are checked by the linter, not by agreement:
+
+| Layer | May import |
+|---|---|
+| `game` | nothing from the client; only its own modules |
+| `engine`, `ui` | `game` |
+| `api` | `game` — types and the `AtlasApi` port it implements |
+| `main.ts` | everything: assembles the parts and passes dependencies |
+
+- `game` declares what it needs from the service as an interface (`AtlasApi`); `api` implements it; `main.ts` wires them. No global objects and no singletons except the assembly in `main.ts`.
+- One module, one responsibility. A module longer than 300 lines or a function longer than 50 is a reason to split; an exception is explained by a comment.
+
+**Tools.** One command, `npm run check`: type check, linter, tests, build. A task is closed when it passes with no errors and no warnings.
+
+- TypeScript in strict mode, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`. `any`, unchecked `as` and `!` are forbidden by the linter.
+- ESLint with `typescript-eslint` in strict type-checked mode; layer boundaries by an import rule. Formatting is Prettier: no arguments about style.
+- `vitest` tests for the logic of `game`; line coverage of `game` at least 80%. Code that draws is not covered by tests: it is checked by eye and by measurement.
+
+**Resources and errors.**
+
+- Whoever creates a GPU object (geometry, material, texture, render target) has `dispose()`; the object count in `renderer.info` does not grow after a hundred flights.
+- An error is never swallowed silently: an `api` call returns a result or an error with a human-readable text, and the game decides what to show.
+- Tuning numbers (speeds, sizes, colours, thresholds) live in named constants with units, one file per layer, not inside function bodies.
+- Names are English, from the glossary.
+
+**Review.** After each step of the plan, the code review agent; what it finds is fixed before the next step. After implementation, the `spec-reviewer` agent.
+
+## 5. Checking
+
+- The assistant checks the sky itself, in the built-in browser, and only on an instance that cannot write (the product instances on ports 5091 and 5092, the page with `?dry`). **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
 - What is checked: errors in the console, frames per second, both quality tiers, phone width.
 - Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
 - Unit tests are for the pure logic of `game`: camera, placement, trail.
 
-## 5. What we do not do
+## 6. What we do not do
 
 | We do not do | Instead |
 |---|---|
@@ -83,9 +114,9 @@ src/sky/
 | Libraries from external addresses | In the build |
 | A technique "as in web design": cards, grids, page shadows | Game-design rules |
 | An effect for its own sake that drops frames on the phone | A quality tier, or giving it up |
+| Probe code — as a copy or as a model of structure | From scratch; probes for the picture only **[D, §81]** |
 
 ## Open
 
-- Where the client lives: `src/sky/` next to the service or inside the service project.
-- The picture: what exactly raises the quality is the task of probe 021.
+- The picture: the model is probes 015 (version 3) and 021; what of the "Maximum" of probe 022 will be needed is open.
 - The author has not assessed convenience on the phone.

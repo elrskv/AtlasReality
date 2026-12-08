@@ -1,6 +1,6 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.4
+- **Version:** 0.5
 - **Date:** 9 December 2026
 - **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74 and §78. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
@@ -56,12 +56,12 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 19. **The assistant is a partner, not an executor.** It assesses ideas critically and keeps the author's decisions apart from its own hypotheses (context v0.1). What the assistant proposed stays a hypothesis until the author approves it.
 20. **The work goes by spec, plan and tasks.** "we work by spec, plan, tasks" (§67). Product code is written only by an approved spec; only the author approves and accepts ([SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). Before approval a spec passes a check for ambiguities — the clarify-check (§67). What is judged by eye and by hand goes as a probe. Backend and frontend specs are separate — their own folder, registry and numbering; a spec describes one side, a feature on both sides is two specs linked by the API contract (§78).
 21. **Everything is kept in documents.** The stage, plans, features, ideas and decisions are written down in `docs/` and do not stay in the chat (§21).
-27. **The prototype is for ideas, the product is written from scratch.** "let's write the service from scratch. our prototype is not fit. let the prototype develop for ideas. the real service will develop here" (§74). Prototype code is not carried into the product. The author's working layer belongs to the product; the prototype runs on its own copy of the database (§74).
+27. **The prototype is for ideas, the product is written from scratch.** "let's write the service from scratch. our prototype is not fit. let the prototype develop for ideas. the real service will develop here" (§74). Prototype code is not carried into the product. The author's working layer belongs to the product; the prototype runs on its own copy of the database (§74). The front is written from scratch too; the prototype is referenced for its graphics, not for its code: "it was a prototype, anything could be done there" (§81).
 
 ### V. Engineering
 
 22. **The service stack.** .NET and PostgreSQL (§11); .NET 11, feature slices, MediatR, EF Core, CQRS with commands and queries, Minimal API, `IDistributedCache` (§63). Details and reasons are in [ADRs 0001–0004](adr/README.md).
-23. **SOLID as needed; anti-patterns are ruled out** (§63).
+23. **SOLID as needed; anti-patterns are ruled out** (§63). The front is written "with an emphasis on code quality" (§81).
 24. **One developer, a minimal budget** (context v0.1). The AI runs on the existing subscription, with no separate API budget (§5, §10); the default model is Sonnet (§11).
 25. **Tests run on a copy of the reference database.** Which database is the reference one, the author will decide when version 1 is released (§67).
 26. **The client's graphics are of high quality.** Both the 3D models themselves and the picture as a whole; the client stack is approved with this in view (§67).
@@ -109,6 +109,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.5 | 09.12.2026 | Article 27: the front is from scratch too, the prototype is referenced for its graphics, not its code. Article 23: the front is written with an emphasis on code quality | §81 |
 | 0.4 | 09.12.2026 | Article 20: backend and frontend specs are separate | §78 |
 | 0.3 | 09.12.2026 | New article 27 (in "Work"): the prototype is for ideas, the product is written from scratch; the prototype runs on its own copy of the database | §74 |
 | 0.2.1 | 09.12.2026 | No article changed. The client platform moved from the open list to the assistant's readings; the question about models narrowed: none is required, the player's ship is an idea | §69 |
