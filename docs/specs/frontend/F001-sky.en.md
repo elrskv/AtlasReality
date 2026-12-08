@@ -1,6 +1,6 @@
 # Spec F001 — the product sky
 
-- **Version:** 1.0
+- **Version:** 1.0.1
 - **Status:** approved
 - **Date:** 9 December 2026
 - **Russian version:** [`F001-sky.ru.md`](F001-sky.ru.md) — the author reads and approves the Russian one.
@@ -41,7 +41,7 @@ The sky does not touch articles 2, 9, 11, 17–19, 21–25. No conflicts. Checke
 
 ## Why
 
-The author uses the sky of probe 017, and by the author's word the prototype is unfit for the product and keeps changing for the sake of ideas (§74). The product service of spec B001 is accepted without a sky. This spec gives the product a face: a sky on the ADR 0006 stack that does everything the author uses in the probe's sky, with a picture the author recognised as sufficient (§69). After acceptance the author moves from the probe to the product, the phone included; the product will start writing new cards under the card specs — B002 (service) and F002 (sky) (§75, §78).
+The author uses the sky of probe 017, and by the author's word the prototype is unfit for the product and keeps changing for the sake of ideas (§74). The product service of spec B001 is accepted without a sky. This spec gives the product a face: a sky on the ADR 0006 stack that does everything the author uses in the probe's sky, with a picture the author recognised as sufficient (§69). After acceptance the author moves from the probe to the product, the phone included; the product will start writing new cards under the card specs — B003 (service) and F002 (sky) (§75, §78).
 
 ## What is included
 
@@ -60,7 +60,7 @@ The author uses the sky of probe 017, and by the author's word the prototype is 
 
 ## What is deliberately not included
 
-- **Writing a card with a button** (scenario 6) — separate specs: B002 (the service writes the card) and F002 (the sky asks for it and shows it) (the author's decision, §75, §78). The sky shows the cards that are already written.
+- **Writing a card with a button** (scenario 6) — separate specs: B003 (the service writes the card) and F002 (the sky asks for it and shows it) (the author's decision, §75, §78). The sky shows the cards that are already written.
 - **The "Maximum" mode of probe 022** — the author barely saw the difference (§72). It stays in the probe.
 - **The luminary and compass of probe 021** — test objects, not knowledge. The player's ship is an idea (§69), not included.
 - **Search by name and a list of questions as a screen** (scenarios 10, 11) — there are no author decisions about them.
@@ -113,7 +113,7 @@ The clarify-check was passed on 9 December 2026 and repeated after the author's 
 
 **Boundaries.**
 
-1. **Order with spec B001.** The sky is written in parallel with the service (§74: "in parallel") — by the OpenAPI description of spec B001 and a stand-in service that answers with recorded responses. The sky is accepted on the real product service, after spec B001 is implemented.
+1. **Order with spec B001.** The sky is written in parallel with the service (§74: "in parallel") — by the OpenAPI description of spec B001 and a stand-in service that answers with recorded responses. The sky is accepted on the real product service, after specs B001 and B002 are implemented — B002: the service serves the sky's files and opens on the home network.
 2. **What the sky needs from the B001 contract.** Below, by scenario. If something is missing in the contract, spec B001 is fixed; the sky does not bypass it with endpoints of its own. The contract of spec B001 version 0.3 (section "Behaviour", clarification 3) covers these needs.
 
    | The sky needs | Scenario |
@@ -150,7 +150,7 @@ The clarify-check was passed on 9 December 2026 and repeated after the author's 
 
 There are no questions for the author.
 
-**Decided by the author (§75): writing a card is a separate spec** (option A): "A separate spec". Since §78 these are two specs — B002 and F002. Until they are implemented, the product sky shows only the cards that are already written.
+**Decided by the author (§75): writing a card is a separate spec** (option A): "A separate spec". Since §78 these are two specs — B003 and F002. Until they are implemented, the product sky shows only the cards that are already written.
 
 **The assistant's choice accepted while preparing the draft:**
 
@@ -171,3 +171,4 @@ There are no questions for the author.
 | 0.4.2 | 09.12.2026 | By §78: writing a card is specs B002 and F002, not one spec for both sides. Behaviour did not change | draft |
 | 0.4.3 | 09.12.2026 | Check against constitution 0.4: articles 20 and 27 — probe code is not copied, the picture repeats the techniques. Behaviour did not change | draft |
 | 1.0 | 09.12.2026 | Approved by the author: "апрув спеки" (approve the spec) (§79) | approved |
+| 1.0.1 | 09.12.2026 | Numbers without a change of behaviour: the card is B003 and F002; the sky's files and the home network come from spec B002 | approved |
