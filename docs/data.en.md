@@ -75,7 +75,7 @@ The files are loaded into PostgreSQL 18.7 in the Docker container `atlas-pg-prob
 
 | Schema | What is in it | Size |
 |---|---|---|
-| `draft` — the draft | articles 2,132,569, names 5,022,964, link candidates 45,416,821 | 5.8 GB |
+| `draft` — the draft | articles 2,132,569, names 5,022,964, link candidates 45,416,821; since 8 December — the kind of a knowledge from Wikidata, `draft.kind`, 1,807,194 rows (probe 016) | 5.8 GB + 172 MB |
 | `atlas` — the author's layer | the knowledge registry 2,132,572 and the data of probes 007 and 009: 10 descriptions, 76 links, 6 questions | 0.3 GB |
 
 - A reload of the draft takes about two minutes; the plain load without the knowledge registry in probe 008 took 67 seconds.

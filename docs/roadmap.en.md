@@ -91,7 +91,8 @@ Next, in order:
 - the way to build a route is **decided** (§37): the AI writes it itself, then reconciliation with the database. The author read the routes blind (§36): both ways give good, connected routes;
 - spec 001 — the data model; product code starts with it;
 - **the rule for concepts** — probe 016 is done ([`probes/016-rule-for-concepts.en.md`](probes/016-rule-for-concepts.en.md)): the AI labels the 2,127 most frequent Wikidata classes once, and an article takes the kind of its nearest labelled class. There are 93.6 thousand concepts (5.1% of the base), 97.7% of the articles get a kind. The rule is **adopted**: the author entrusted the choice to the assistant (§51) and can cancel it. Nature ("Water", "Cat") is kept apart from concepts; the tenth kind is "fictional";
-- close probe 004 with the chosen way of filling;
+- probe 004 is **closed**: the way of filling took shape from the author's decisions — Wikipedia dumps as the skeleton, links the mixed way (§27), Wikidata from the file (§49), the kind of a knowledge from labelled classes (§51);
+- the kind of a knowledge is in the draft: table `draft.kind`, 1.8 million rows; the service of probe 017 does not read it yet;
 - concept 0.4: the draft is written and extended with the design decisions and probe 013 ([`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md), Russian), awaits the author's approval; the English version follows the approval.
 
 Everything about data is collected in [`data.en.md`](data.en.md).
@@ -143,6 +144,7 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | Probe 013: Wikidata parsed and loaded for the whole base — the kind of a knowledge, names, links |
 | 08.12.2026 | The author approved four conclusions of probe 013 (§49). Probe 016: the rule for concepts — the kind of a knowledge from labelled Wikidata classes, 93.6 thousand concepts |
 | 08.12.2026 | "Decide yourself" (§51): the rule for concepts is adopted by the assistant on the author's behalf; nature is kept apart from concepts |
+| 08.12.2026 | The kind of a knowledge is moved into the draft (`draft.kind`). Probe 004 closed |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

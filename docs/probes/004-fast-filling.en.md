@@ -1,7 +1,7 @@
 # Probe 004 — fast filling of the database
 
 - **Date:** 30 November 2026
-- **Status:** open — three methods tried, waiting for the author's decision
+- **Status:** closed on 8 December 2026 — the way of filling is chosen by the author's decisions (discussion 2, §27, §28, §49); what closes it is at the end of the document
 - **Question:** how to get a skeleton of knowledge (titles, areas, links) quickly, without spending 22 seconds of AI on each knowledge item.
 - **Russian:** [`004-fast-filling.ru.md`](004-fast-filling.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
@@ -110,3 +110,36 @@ Asked in the session of 1 December 2026, the author did not answer:
 - AI labelling in batches works and is an order of magnitude cheaper than a card per knowledge item.
 - The link kind cannot be left as a free phrase: a step of merging into a common list is needed.
 - The Wikidata passport — one request on entering a knowledge item, not in advance for all.
+
+## What closes the probe
+
+The probe is closed on 8 December 2026. The author gave no separate decision "I choose method 3": the way took shape from the author's decisions on the later probes. Section numbers refer to discussion 2 (`docs/concept/discussion-02-claude.ru.md`). The questions to the author above were answered later; the answers are here.
+
+**The chosen way of filling:**
+
+1. **The skeleton is the dump files of the Russian Wikipedia** (method 3): titles, synonyms, article texts. The draft is reloaded as a whole, the author's layer only grows (§28). Loading into the database takes 67 seconds (probe 008).
+2. **Links are built the mixed way** (§27): candidates come from the links in the article text, the AI picks and may add its own. Not in batches in advance, but when a knowledge is first entered.
+3. **Wikidata comes from the file on every reload** (§49): the identifier, the kind of a knowledge, the aliases. Not by one query per topic.
+4. **The kind of a knowledge comes from labelled Wikidata classes** (probe 016, §51).
+
+**The answers to the two questions:**
+
+1. People, places and works are knowledge of the atlas too (§20–21). They are not dropped but told apart by kind.
+2. The author allowed downloading the article texts on 7 December (§24) and the short Wikidata dump on 8 December (§41).
+
+**What of "did not show" was closed later:**
+
+| Question | Closed by |
+|---|---|
+| Loading into PostgreSQL and the size of the database | probe 008: 67 seconds, 5.8 GB |
+| Selection by the kind of a knowledge | probes 005, 013, 016: 97.7% of the articles have a kind |
+| How many links remain after cleaning template links | probe 006: links from the text are a third of the raw ones, and 95.5% of reader transitions go along them |
+| The time to read the table of links | not needed: links are taken from the texts, parsing takes 11.5 minutes (probe 006) |
+
+Left unanswered: the share of the subscription limit; the accuracy of facts in links on a large sample — the author decided that ideal accuracy is not the goal (§25).
+
+**What of the section "What goes into the spec" is outdated:**
+
+- "AI labelling in batches" is not taken: links are written when a knowledge is entered.
+- "The Wikidata passport — one request on entering a knowledge item" is replaced: Wikidata is taken from the file for the whole base (§49).
+- "The link kind cannot be left as a free phrase" stays: in the table schema it is a dictionary of link kinds with merging of wordings.

@@ -153,6 +153,9 @@ Code: `prototype/tools/probe_concept/`, the output of the calculations is in `ou
 | 5 | Labelling: nine Sonnet helpers inside the session, 240 classes each, the instruction is `label_prompt.md`. The result is `class_kind.tsv` | minutes |
 | 6 | `apply.sql`: the kind of every class and of every article | 22 s |
 | 7 | `samples.sql`: samples to read; from them the assistant corrected 10 labels (`class_kind_fix.tsv`) and steps 3–4 of the rule | seconds |
+| 8 | `to_draft.sql`: the kind of a knowledge goes into the draft, table `draft.kind` (after the decision of §51) | 3 s |
+
+**The kind of a knowledge is in the draft:** table `draft.kind`, 1,807,194 rows, 172 MB — the knowledge number, the kind and the basis (an instance, a class itself, a subclass). No row means Wikidata is silent. The kind of one knowledge is read in 0.01 ms, the concepts among the 230 neighbours of "Black hole" in 0.4 ms. The author's layer was not changed: its kind field is empty, and the service of probe 017 does not read the table yet. As an example, neighbours by kind: "Entropy" has 51 concepts among 72 candidates, "Black hole" 106 among 230, "Renaissance" 75 concepts and 88 people among 229.
 
 What was corrected after reading the samples:
 

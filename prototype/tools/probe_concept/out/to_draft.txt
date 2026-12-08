@@ -1,0 +1,117 @@
+Timing is on.
+BEGIN
+Time: 0.057 ms
+DROP TABLE
+Time: 0.952 ms
+CREATE TABLE
+Time: 1.730 ms
+COMMENT
+Time: 0.122 ms
+COMMENT
+Time: 0.274 ms
+COMMENT
+Time: 0.102 ms
+INSERT 0 1807194
+Time: 2558.911 ms (00:02.559)
+CREATE INDEX
+Time: 409.201 ms
+COMMIT
+Time: 28.839 ms
+ANALYZE
+Time: 67.463 ms
+=== rows by kind
+      kind      | count  
+----------------+--------
+ person         | 615642
+ place          | 546788
+ work           | 148608
+ organization   | 108303
+ natural_object | 105105
+ event          |  94698
+ concept        |  93584
+ artifact       |  58870
+ overview       |  25713
+ fictional      |   9254
+ service        |    629
+
+Time: 53.148 ms
+  rows   |  size  
+---------+--------
+ 1807194 | 172 MB
+
+Time: 19.630 ms
+=== draft articles by record kind: how many have a kind
+ record_kind | articles | with_kind 
+-------------+----------+-----------
+           0 |  1849217 |   1807194
+           1 |   224703 |         0
+           2 |    17392 |         0
+           3 |     3915 |         0
+           4 |    37342 |         0
+
+Time: 404.251 ms
+=== every row points to an article of the draft
+ orphans 
+---------
+       0
+
+Time: 266.891 ms
+=== what the service gets: neighbours of a knowledge by kind
+    name     |      kind      | candidates 
+-------------+----------------+------------
+ Возрождение | person         |         88
+ Возрождение | concept        |         75
+ Возрождение | place          |         37
+ Возрождение | organization   |         11
+ Возрождение | work           |          8
+ Возрождение | no kind        |          3
+ Возрождение | natural_object |          2
+ Возрождение | overview       |          2
+ Возрождение | artifact       |          2
+ Возрождение | event          |          1
+ Чёрная дыра | concept        |        106
+ Чёрная дыра | natural_object |         46
+ Чёрная дыра | person         |         36
+ Чёрная дыра | overview       |         14
+ Чёрная дыра | place          |          8
+ Чёрная дыра | organization   |          6
+ Чёрная дыра | artifact       |          5
+ Чёрная дыра | no kind        |          4
+ Чёрная дыра | work           |          3
+ Чёрная дыра | service        |          1
+ Чёрная дыра | event          |          1
+ Энтропия    | concept        |         51
+ Энтропия    | person         |          9
+ Энтропия    | no kind        |          7
+ Энтропия    | natural_object |          3
+ Энтропия    | service        |          1
+ Энтропия    | overview       |          1
+
+Time: 5.448 ms
+=== lookup time: the kind of one knowledge; the concepts among the neighbours of one knowledge
+Time: 0.217 ms
+                                   QUERY PLAN                                    
+---------------------------------------------------------------------------------
+ Index Scan using kind_pkey on kind (actual time=0.006..0.007 rows=1.00 loops=1)
+   Index Cond: (knowledge_id = 4598)
+   Index Searches: 1
+ Planning Time: 0.021 ms
+ Execution Time: 0.011 ms
+
+Time: 0.150 ms
+                                                QUERY PLAN                                                
+----------------------------------------------------------------------------------------------------------
+ Nested Loop (actual time=0.013..0.384 rows=106.00 loops=1)
+   ->  Index Only Scan using candidate_pkey on candidate c (actual time=0.006..0.019 rows=230.00 loops=1)
+         Index Cond: (from_id = 4598)
+         Heap Fetches: 0
+         Index Searches: 1
+   ->  Index Scan using kind_pkey on kind k (actual time=0.001..0.001 rows=0.46 loops=230)
+         Index Cond: (knowledge_id = c.to_id)
+         Filter: (kind = 'concept'::text)
+         Rows Removed by Filter: 1
+         Index Searches: 230
+ Planning Time: 0.107 ms
+ Execution Time: 0.394 ms
+
+Time: 0.632 ms
