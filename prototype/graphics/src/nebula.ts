@@ -1,11 +1,12 @@
 // Volumetric nebula, ray-marched per pixel as a post-processing node over the scene pass.
 // The ray stops at the depth of the scene, so stars and models inside the cloud sit in it correctly.
-// Density comes from a 3D noise texture made once on the CPU (domain-warped fBm).
+// Density comes from a 3D noise texture made once (GPU compute, or CPU on WebGL 2); the gas is moved by a
+// flow map and its edges billow under fine noise drifting through it.
 import * as THREE from 'three/webgpu';
 import {
   Fn, uniform, vec2, vec3, vec4, float, texture3D, screenUV, screenCoordinate, getViewPosition, Loop, If, Break,
   smoothstep, mix, exp, max, min, fract, dot, length, instanceIndex, textureStore, uvec3, sin, clamp,
-  mx_noise_vec3, mx_fractal_noise_float, time,
+  mx_noise_vec3, mx_fractal_noise_float, mx_noise_float, time, abs,
 } from 'three/tsl';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 
@@ -96,7 +97,7 @@ export interface NebulaControls {
  * sceneColor - colour texture node of the scene pass; viewZ - its view-space depth node.
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, steps: number, sunPos: THREE.Vector3) {
+export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, steps: number, sunPos: THREE.Vector3, detail: boolean) {
   const projInv = uniform(new THREE.Matrix4());
   const camWorld = uniform(new THREE.Matrix4());
   const camPos = uniform(new THREE.Vector3());
@@ -111,8 +112,11 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
   const half = uniform(nebulaHalf.clone());
   const sun = uniform(sunPos.clone());
   const volume = texture3D(tex, null, 0);
-  const flowSpeed = uniform(1.0);   // how fast the gas churns (0 stops it)
-  const flowAmount = uniform(1.0);  // how far it moves
+  const flowSpeed = uniform(1.0);    // how fast the gas moves (0 stops it)
+  const flowAmount = uniform(0.05);  // how far the gas is carried within one flow cycle, in box units
+  const flowPeriod = uniform(18.0);  // seconds per flow cycle
+  const detailAmount = uniform(0.12); // how strongly the fine noise eats into the cloud
+  const detailScale = uniform(0.05); // its frequency in world units
 
   const node = Fn(() => {
     const tt = time.mul(flowSpeed);
@@ -145,22 +149,35 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
       Loop(steps, () => {
         const p = camPos.add(dir.mul(t));
         const uvw = p.sub(center).div(half.mul(2)).add(0.5);
-        // The gas churns: the sample point wanders along a slow, smooth flow field.
-        const flow = vec3(
-          sin(uvw.y.mul(9).add(tt.mul(0.21))).add(sin(uvw.z.mul(13).sub(tt.mul(0.17))).mul(0.5)),
-          sin(uvw.z.mul(8).add(tt.mul(0.19))).add(sin(uvw.x.mul(11).add(tt.mul(0.13))).mul(0.5)),
-          sin(uvw.x.mul(10).sub(tt.mul(0.23))).add(sin(uvw.y.mul(12).add(tt.mul(0.15))).mul(0.5)),
-        ).mul(float(0.007).mul(flowAmount));
-        const s = volume.sample(uvw.add(flow));
+        // Flow map: the gas is carried along a smooth swirl. Two samples carried by phases half a cycle apart
+        // are cross-faded, so the motion goes on forever without the volume tearing.
+        const c = uvw.sub(0.5);
+        const swirl = vec3(c.z.negate(), c.x.mul(0.15), c.x).mul(1.4)
+          .add(vec3(sin(c.y.mul(7).add(1.3)), sin(c.z.mul(6).add(2.1)).mul(0.4), sin(c.x.mul(5).add(0.7))).mul(0.6));
+        const ph0 = fract(tt.div(flowPeriod));
+        const ph1 = fract(tt.div(flowPeriod).add(0.5));
+        const w0 = float(1).sub(abs(ph0.mul(2).sub(1)));
+        const sA = volume.sample(uvw.sub(swirl.mul(ph0.sub(0.5)).mul(flowAmount)));
+        const sB = volume.sample(uvw.sub(swirl.mul(ph1.sub(0.5)).mul(flowAmount)));
+        const s = mix(sB, sA, w0).toVar();
         // A bubble blown around the central star.
         const toSun = length(p.sub(sun));
         const bubble = smoothstep(22.0, 95.0, toSun);
-        const dens = smoothstep(densLo, densHi, s.r).mul(bubble);
+        // Fine noise drifting through the gas erodes its edges, so they boil and fray (full tier only).
+        // It is evaluated only where it can change the result: near the edge of the gas, not in empty space.
+        const fine = float(0).toVar();
+        if (detail) {
+          If(s.r.greaterThan(densLo.sub(detailAmount.mul(1.2))).and(bubble.greaterThan(0.0)), () => {
+            fine.assign(mx_noise_float(p.mul(detailScale).add(vec3(tt.mul(0.05), tt.mul(-0.035), tt.mul(0.04))))
+              .add(mx_noise_float(p.mul(detailScale.mul(2.7)).add(vec3(tt.mul(-0.08), tt.mul(0.06), 0))).mul(0.5)));
+          });
+        }
+        const dens = smoothstep(densLo, densHi, s.r.add(fine.mul(detailAmount))).mul(bubble);
         const dust = smoothstep(0.35, 0.9, s.b).mul(bubble);
 
         const teal = vec3(0.05, 0.36, 0.75);
         const rose = vec3(0.75, 0.12, 0.4);
-        const gas = mix(teal, rose, clamp(s.g.add(sin(tt.mul(0.3).add(uvw.x.mul(20)).add(uvw.z.mul(14))).mul(0.06)), 0.0, 1.0));
+        const gas = mix(teal, rose, clamp(s.g.add(fine.mul(0.25)), 0.0, 1.0));
         // Light of the central star falls off with distance and warms the gas near it.
         // The star's light breathes a little, and the glow ripples outward through the gas.
         const sunLight = float(2600).div(toSun.mul(toSun).add(500)).mul(sin(tt.mul(0.9).sub(toSun.mul(0.04))).mul(0.12).add(1));
@@ -179,7 +196,7 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
   })();
 
   const controls: NebulaControls = {
-    intensity, densLo, densHi, gasGain, sunGain, absorb, dustAbsorb, flowSpeed, flowAmount,
+    intensity, densLo, densHi, gasGain, sunGain, absorb, dustAbsorb, flowSpeed, flowAmount, flowPeriod, detailAmount, detailScale,
     update(camera) {
       projInv.value.copy(camera.projectionMatrixInverse);
       camWorld.value.copy(camera.matrixWorld);

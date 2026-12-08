@@ -1,6 +1,6 @@
 # ADR 0006 — The client stays on the web; the stack of the sky
 
-- **Status:** proposed by the assistant; awaits the author's approval (§67). It makes sense to approve after probe 021: it will show the picture and the models
+- **Status:** accepted for the platform and the rendering stack (§69): the author looked at probe 021 — "the quality itself reaches the bar". That this is an acceptance and not only a judgement of the picture is the assistant's reading; the author can cancel it. Windows on Preact were not checked by the probe and remain the assistant's choice
 - **Date:** 8 December 2026
 - **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision); "the stack has to be approved for high quality of 3D graphics on the front end (both the models themselves and overall)" (§67)
 - **Russian version:** [`0006-frontend-stack.ru.md`](0006-frontend-stack.ru.md)
@@ -21,9 +21,9 @@ What this changes (the assistant's reading):
 - **The main cost of models is not the platform but the models themselves.** There is no artist. The sources: procedural (a star, a planet, a nebula are written as a shader), ready-made ones under a free license, AI-generated ones. A model for every knowledge is impossible with two million of them; a model per kind of knowledge, per area or for celestial bodies is possible.
 - The author has not said what exactly has to be a model. Both the stack and the amount of work depend on the answer.
 
-## The assistant's proposal
+## Decision
 
-Until the author approves it, this is the working choice for probe 021.
+The platform and the rendering stack are accepted by §69; windows on Preact are the assistant's choice.
 
 - **The client is a web page** served by the service. The phone stays.
 - **TypeScript**, strict mode.
@@ -40,7 +40,7 @@ Until the author approves it, this is the working choice for probe 021.
 
 ## What was turned down
 
-- **A desktop application on Godot, Unity or Unreal** — see the analysis. The question is returned to after probe 021.
+- **A desktop application on Godot, Unity or Unreal** — see the analysis. Probe 021 showed the picture on the web; the author: "the quality itself reaches the bar" (§69).
 - **React Three Fiber.** Convenient for pages with 3D; to a game with its own loop and its own shaders it adds a layer between the code and the frame.
 - **One file without a build, as in the probe.** It does not scale beyond a prototype and keeps the library at an external address.
 
@@ -53,5 +53,5 @@ Until the author approves it, this is the working choice for probe 021.
 ## When to revisit
 
 - Probe 021 has shown that the picture or the models do not satisfy the author and the cause is the platform, not the techniques — a client on Godot on top of the same `/api`.
-- The author has named what has to be a model, and it requires an editor and ready-made sets of models — compare with an engine once more.
+- The author has named what has to be a model, and it requires an editor and ready-made sets of models — compare with an engine once more. For now no model is required; the player's ship is the author's idea (§69).
 - The phone is no longer needed — then an engine has one cost fewer.

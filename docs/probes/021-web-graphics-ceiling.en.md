@@ -1,7 +1,7 @@
 # Probe 021 — the ceiling of the picture on the web
 
 - **Date:** 9 December 2026
-- **Status:** done; the author has looked (discussion 2, §68): the model's quality is good, motion was missing — added. Waiting for an answer: does the picture as a whole reach the bar, and what in the sky has to be a 3D model
+- **Status:** closed. The author (discussion 2, §68–69): "the quality itself reaches the bar", "the model's quality is good"; no 3D model is required, the player's ship is an idea. Next — a probe of the picture's maximum
 - **Question:** is a browser enough for a high-quality picture — both the sky and the models — or is a desktop engine needed?
 - **Russian version:** [`021-web-graphics-ceiling.ru.md`](021-web-graphics-ceiling.ru.md)
 
@@ -37,12 +37,11 @@ One scene, no service and no database; the eight named stars are made up. The co
 | Rendering | `WebGPURenderer`: WebGPU, and WebGL 2 where it is missing. Shaders in TSL: one code for both | `main.ts` |
 | Frame | HDR inside the frame → nebula → depth of field → bloom → ACES tone mapping → screen. Anti-aliasing: MSAA 4× (full) or FXAA (simple) | `main.ts` |
 | Background stars | 400 thousand (simple tier: 80 thousand). Position, colour and brightness come from a compute shader on the GPU: a Milky Way band, few bright and many faint stars, orange to blue. They twinkle, each at its own pace; the whole sphere turns very slowly | `stars.ts` |
-| Nebula | A 192³ volume made by a compute shader (simple tier: 64³ on the CPU). A ray goes through every screen pixel in 72 steps (simple: 26) and stops at the nearest object, so stars and models sit inside the cloud correctly. It glows by itself, is lit by the star, and dust absorbs. It flows: the sample is shifted by a slow displacement field, the colour shimmers, the star's light breathes | `nebula.ts` |
+| Nebula | A 192³ volume made by a compute shader (simple tier: 64³ on the CPU). A ray goes through every screen pixel in 72 steps (simple: 26) and stops at the nearest object, so stars and models sit inside the cloud correctly. It glows by itself, is lit by the star, and dust absorbs. It moves (§69): the gas is carried along a swirl by a flow map — two samples half a cycle apart take turns, so the motion goes on forever and the volume does not tear; fine noise drifts through the gas and eats into its edges, which billow (full tier only, evaluated only near the edges of the gas) | `nebula.ts` |
 | The star — procedural model | Surface: granulation cells, turbulence, spots, limb darkening. A corona with streamer rays. All in shaders: the surface boils, the corona's rays run outward | `sun.ts` |
 | Loaded model | Brass compass "Seadogs Compass", Benny Weimer, Poly Haven, CC0; glTF 2.0, 2k textures (colour, normals, roughness and metalness), 8.4 MB. Downloaded with the author's permission; not in git, `fetch_model.py` downloads it | `compass.ts` |
 | Model lighting | A point light from the star and an HDR environment built from the scene's own colours (nebula, the star's glow). No separate HDR map was downloaded | `compass.ts` |
 | Constellation | Eight stars with glow and spikes (the spikes turn slowly, the stars breathe), links as thin lines, names in Russian | `constellation.ts` |
-| Dust near the camera | 6 thousand (simple tier: 2 thousand) faint motes in a box around the camera; they drift and give parallax against the far stars — a sense of depth and motion | `dust.ts` |
 | Camera | Soft, with inertia: velocity instead of position, damping, a spring for flights | `camera.ts` |
 | Two tiers | Full — WebGPU; simple — WebGL 2. Chosen automatically or by `?tier=full` / `?tier=simple` | `tier.ts` |
 | Measurement | Frame time on screen; frame cost without waiting for the screen; GPU time (where the browser reports it) | `meter.ts`, `main.ts` |
@@ -67,7 +66,7 @@ The author's PC: RTX 3080, the Claude app's built-in browser (Chromium), 9 Decem
 Also:
 
 - **On screen:** while the browser pane was visible, at 1024×768 the counter showed 4.6 ms between frames (about 220 frames per second).
-- **After the animation (§68)** — the flowing nebula, twinkling, dust — the frame cost did not grow: 4.5 ms at 1920×1080 (median 4.3, 95% faster than 6.1, worst 7.8).
+- **After the animation (§68–69)** — the nebula flows and billows, the stars twinkle: 6.7 ms at 1920×1080 (95% of frames faster than 8.4 ms). The fine noise at the edges of the gas costs most: without limiting it to the edges it cost 13.5 ms.
 - **The first frame** comes 0.9–2.8 s after opening: shaders are being compiled.
 - **The nebula on the CPU** (simple tier, 64³) takes about 0.3 s; a 112³ volume on the CPU took 0.8–2 s. That is why the full tier makes the nebula on the GPU.
 
@@ -96,14 +95,21 @@ Also:
 Discussion 2, §68, 9 December:
 
 - "everything seems beautiful, but it feels like animations are missing. neither the fog nor the stars themselves. the rotation speed is too high when it turns by itself" — motion was added (see the table above), the idle turn slowed down.
-- "the model's quality is good" — about the compass. This answers the question about models, not about the picture as a whole.
+- "the model's quality is good" — about the compass.
+
+§69:
+
+- "the flying dust looks bad" — the dust is removed.
+- "I'd like the nebula to be animated. maybe it needs a different model" — the nebula has a new model of motion (see the table).
+- **"the quality itself reaches the bar. I'd like to test the maximum of what we are capable of".**
+- **"the player's ship can in principle be added as an idea".**
 
 ## What next
 
-1. The author looks at the animated scene; nobody has opened the scene from a phone yet.
-2. Two questions to the author: does the picture as a whole reach the bar; what in the sky has to be a 3D model.
-3. From the answers — [ADR 0006](../adr/0006-frontend-stack.en.md) and the constitution.
+1. [ADR 0006](../adr/0006-frontend-stack.en.md) is accepted for the platform and the rendering stack (the assistant's reading of "reaches the bar", §69).
+2. A probe of the picture's maximum — by the author's words "test the maximum of what we are capable of".
+3. Nobody has opened the scene from a phone yet.
 
 ## What goes into a spec
 
-Nothing yet: the client stack is not approved. If the author says it reaches the bar, the spec of the sky gets: two quality tiers, the frame-processing chain, the nebula on the GPU, the rule "frames drawn by hand advance the frame counter".
+When the spec of the sky comes, it gets: two quality tiers, the frame-processing chain, the nebula on the GPU, the rule "frames drawn by hand advance the frame counter".

@@ -135,7 +135,7 @@ One word, whenever convenient:
 
 Later:
 
-8. **The client stack** ([ADR 0006](adr/0006-frontend-stack.en.md)) — probe 021 is done; the author has looked (§68): the model is good, motion was missing — added. Waiting: does the picture as a whole reach the bar, what in the sky has to be a model.
+8. **A probe of the picture's maximum** — the author's words (§69): "I'd like to test the maximum of what we are capable of". The client stack ([ADR 0006](adr/0006-frontend-stack.en.md)) is accepted for the platform: "the quality itself reaches the bar" (the assistant's reading).
 9. **Which database is the reference one** — when version 1 is released (the author's decision, §67).
 10. **The standards, ADRs 0001–0004, additions 1.1 and 1.2 to the process** — the author has not read the assistant's proposals in them; it does not hold spec 001.
 
@@ -144,8 +144,8 @@ Later:
 The author's words on 8 December (§64): the assistant chooses the client stack itself; the author is thinking of a desktop application on an engine for the sake of graphics; the current picture "does not come close at all" for the product; an analysis is needed.
 
 - The analysis — [`analysis/web-3d-or-desktop-engine.en.md`](analysis/web-3d-or-desktop-engine.en.md). The assistant's proposal: the picture is held back by the prototype (a library of 2021 and a single technique), not by the web; an engine costs the phone, the convenience of text and the speed of work.
-- The stack — [ADR 0006](adr/0006-frontend-stack.en.md): the client stays on the web; TypeScript, three.js through WebGPU, Vite. **Awaits the author's approval (§67):** the stack is approved with high-quality 3D graphics in view — both the models and the picture as a whole. The author has not said what has to be a model.
-- **Probe 021 — the ceiling of the picture on the web** ([`probes/021-web-graphics-ceiling.en.md`](probes/021-web-graphics-ceiling.en.md)): done on 9 December. One scene on three.js 0.187 through WebGPU: a volumetric nebula, 400 thousand stars on the GPU, a shader star with a corona, a loaded compass with materials, bloom, depth of field. A frame on an RTX 3080 costs 4.8 ms in 1080p and 8.7 ms in 4K; the simple tier on WebGL 2 works. The web did not give ray tracing or global illumination. Open on the PC (`http://localhost:5084/`) and for the phone (`http://192.168.0.3:5084/`). **Waiting for the author:** does the picture reach the bar; what in the sky has to be a 3D model. If it does not, and the cause is the platform — a client on Godot over the same service.
+- The stack — [ADR 0006](adr/0006-frontend-stack.en.md): the client stays on the web; TypeScript, three.js through WebGPU, Vite. **Accepted for the platform and the rendering stack (§69):** the author on probe 021 — "the quality itself reaches the bar"; that this is a decision about the platform is the assistant's reading. No 3D model is required; the player's ship is the author's idea.
+- **Probe 021 — the ceiling of the picture on the web** ([`probes/021-web-graphics-ceiling.en.md`](probes/021-web-graphics-ceiling.en.md)): done on 9 December. One scene on three.js 0.187 through WebGPU: a volumetric nebula, 400 thousand stars on the GPU, a shader star with a corona, a loaded compass with materials, bloom, depth of field. A frame on an RTX 3080 costs 4.8 ms in 1080p and 8.7 ms in 4K; the simple tier on WebGL 2 works. The web did not give ray tracing or global illumination. Open on the PC (`http://localhost:5084/`) and for the phone (`http://192.168.0.3:5084/`). **Closed (§68–69):** "the quality itself reaches the bar", "the model's quality is good"; at the author's request the nebula flows and billows (a frame costs 6.7 ms in 1080p), the flying dust is removed. Next — a probe of the picture's maximum.
 
 This question does not hold spec 001: that spec is about the data model and the skeleton of the service.
 
@@ -212,3 +212,4 @@ This question does not hold spec 001: that spec is about the data model and the 
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |
 | 08.12.2026 | The author's words: the service can be written, in PoC mode. Probe 017: a .NET service over the database and the accepted sky on live data |
 | 09.12.2026 | Probe 021: the ceiling of the picture on the web — a nebula, stars on the GPU, a star, a model with materials; a frame costs 4.8 ms in 1080p on an RTX 3080. Waiting for the author's eye |
+| 09.12.2026 | The author on probe 021 (§68–69): "the quality itself reaches the bar", "the model's quality is good"; the nebula is animated in a new way, the dust is removed. ADR 0006 accepted for the platform, constitution 0.2.1. The player's ship is the author's idea; the next probe is the picture's maximum |
