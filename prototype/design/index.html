@@ -489,6 +489,9 @@ const G = (() => {
   // ---------- names over the sky: HTML, dropped when they would sit on one another ----------
   const els = new Map(); let tick = 0; const scr = (p) => { v.copy(p).project(camera); return v.z > 1 ? null : { x: (v.x + 1) / 2 * W, y: (1 - v.y) / 2 * H }; };
   const pxR = (s) => s.R * s.grp.scale.x / (camera.position.distanceTo(s.p) * TAN) * (H / 2);   // radius of a star on the screen
+  const pxW = (w, p) => w / (camera.position.distanceTo(p) * TAN) * (H / 2);                           // a length at a point, on the screen
+  const AIM_MIN = 30;                                                                                  // the ring never gets smaller than this, px
+  const aimD = (t) => Math.max(AIM_MIN, t.s ? (t.s.lit ? 2.3 * pxR(t.s) + 18 : 1.22 * pxR(t.s) + 12) : 0.62 * pxW(t.d.base * t.d.k, t.d.p) + 10);   // the ring follows the size of what it points at: a lit ball, an unlit glow, a way
   function labels() {
     const list = [], placed = [], ok = new Set(), camDist = camera.position.length(), atStar = S.level === "star";
     if (atStar) { const b = $("star").getBoundingClientRect(); if (b.width) placed.push({ x: b.left, y: b.top, w: b.width, h: b.height }); }
@@ -500,9 +503,9 @@ const G = (() => {
         const mine = s.q === S.q && S.q >= 0, step = mine ? SEED.questions[S.q].steps.findIndex((x) => x.id === s.id) + 1 : 0, isHot = hot && hot.s === s;
         if (atStar && !isHot) return;                        // at a star, names show only for what is pointed at
         if (!atStar && !mine && !isHot) return;
-        list.push({ k: "s" + s.id, p: s.p, html: (step ? step + ". " : "") + esc(node(s.id).t), w: atStar ? 170 : 140, cls: "lb" + (atStar ? " door tip" : "") + (s.lit ? "" : " off"), rank: isHot ? 0 : mine ? 1 : 3, dy: atStar ? Math.max(62, 2 * pxR(s) + 30) / 2 + 9 : (s.lit ? pxR(s) : 4) + 8, act: () => tapStar(s), id: s.id });
+        list.push({ k: "s" + s.id, p: s.p, html: (step ? step + ". " : "") + esc(node(s.id).t), w: atStar ? 170 : 140, cls: "lb" + (atStar ? " door tip" : "") + (s.lit ? "" : " off"), rank: isHot ? 0 : mine ? 1 : 3, dy: atStar ? aimD({ s }) / 2 + 9 : (s.lit ? pxR(s) : 4) + 8, act: () => tapStar(s), id: s.id });
       });
-      doors.forEach((d, i) => { if (!(hot && hot.d === d)) return; const c = Math.cos(d.deg * RAD), sn = Math.sin(d.deg * RAD), side = d.slot >= 0 ? (d.slot === 1 ? "t" : "b") : c > 0.4 ? "r" : c < -0.4 ? "l" : sn > 0 ? "t" : "b"; list.push({ k: "d" + i + "-" + d.id, p: d.p, html: esc(node(d.id).t) + "<small>" + esc(d.kind || "из тумана") + "</small>", w: 170, cls: "lb door tip" + (d.seen ? " off" : ""), rank: 0, side, gap: 40, small: d.f >= 0 ? FAM[d.f].c : "", act: () => follow(d.id, d.f), id: d.id }); });
+      doors.forEach((d, i) => { if (!(hot && hot.d === d)) return; const c = Math.cos(d.deg * RAD), sn = Math.sin(d.deg * RAD), side = d.slot >= 0 ? (d.slot === 1 ? "t" : "b") : c > 0.4 ? "r" : c < -0.4 ? "l" : sn > 0 ? "t" : "b"; list.push({ k: "d" + i + "-" + d.id, p: d.p, html: esc(node(d.id).t) + "<small>" + esc(d.kind || "из тумана") + "</small>", w: 170, cls: "lb door tip" + (d.seen ? " off" : ""), rank: 0, side, gap: aimD({ d }) / 2 + 9, small: d.f >= 0 ? FAM[d.f].c : "", act: () => follow(d.id, d.f), id: d.id }); });
       fams.forEach((x) => list.push({ k: "f" + x.f, p: x.p, html: FAM[x.f].label, w: 120, cls: "lb fam" + (x.n ? "" : " none"), rank: x.n ? 2 : 5, color: FAM[x.f].c, side: "c" }));
       if (fogAt && atStar) list.push({ k: "fog", p: fogAt, html: "туман: ещё " + fogN, w: 120, cls: "lb fog", rank: 1, side: "c", act: () => openCard(S.k, true) });
     }
@@ -600,7 +603,6 @@ const G = (() => {
   cvs.addEventListener("wheel", (e) => { e.preventDefault(); tween = null; camera.fov = 50; camera.updateProjectionMatrix(); auto = false; cam.d = Math.min(7000, Math.max(50, cam.d * Math.exp(e.deltaY * 0.0012))); leave(); }, { passive: false });
   // ---------- the cursor: a ring that closes on what it points at ----------
   const curEl = $("cur"), mouse = { on: false, x: 0, y: 0, over: false, btn: false, down: null, drag: false };
-  const aimD = (t) => t.s ? Math.max(62, 2 * pxR(t.s) + 30) : 62;   // the ring stands outside the glow of what it points at
   function cursor() {
     let cls = "on", k = 0.46, dx = 0, dy = 0, c = "";
     const s = mouse.over && hot && !mouse.drag ? scr(hot.p) : null;

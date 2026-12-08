@@ -96,7 +96,7 @@ The author's remarks on version 2 (discussion 2, §46): show the names of links 
 | Where the cursor is | How it looks |
 |---|---|
 | over the empty sky | a small ring with a dot |
-| over a star or a way | the ring jumps to the target and opens around it as a reticle of four arcs; the colour follows the family of the link; it turns slowly |
+| over a star or a way | the ring jumps to the target and opens around it as a reticle of four arcs; the colour follows the family of the link; it turns slowly. The diameter follows the size of the target on the screen, but is never under 30 pixels (§48) |
 | over a button | the ring shrinks and turns warm, the button lights up |
 | while the sky is being turned | the ring shrinks into a filled dot |
 | on a press | the ring shrinks a little |
