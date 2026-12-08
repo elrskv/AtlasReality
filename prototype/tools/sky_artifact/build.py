@@ -39,6 +39,11 @@ def neighbours(n):
     return [x[0] for x in n['ai']] + list(n['c'])
 
 
+def shown(n):
+    """Everything a star names: its neighbours and the area nodes of its card (those are kept, but not crawled)."""
+    return neighbours(n) + [x[0] for x in n.get('an', [])]
+
+
 def crawl():
     seed = get('/api/seed')
     full = {int(k): n for k, n in seed['nodes'].items() if not n.get('lite')}
@@ -66,8 +71,8 @@ def crawl():
                     nxt.extend(neighbours(n))
         print('depth %d: asked %d, full stars now %d' % (depth, len(level), len(full)))
         level, depth = nxt, depth + 1
-    edge = {k: [n['t'], n['lead'][:LITE_LEAD] + ('…' if len(n['lead']) > LITE_LEAD else ''), n['i']] for k, n in lite.items() if k not in full}
-    used = {k for n in full.values() for k in neighbours(n)}
+    edge = {k: [n['t'], n['lead'][:LITE_LEAD] + ('…' if len(n['lead']) > LITE_LEAD else ''), n['i'], n.get('ar', [])] for k, n in lite.items() if k not in full}
+    used = {k for n in full.values() for k in shown(n)}
     edge = {k: v for k, v in edge.items() if k in used}
     by_depth = {}
     for d in depth_of.values():

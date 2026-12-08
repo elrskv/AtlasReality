@@ -20,12 +20,13 @@
   // ---------- nodes: full from the snapshot, thin from its edge, virtual from the AI ----------
   function full(d, id) {
     const e = d.lite[id], v = L.nodes[id];
-    const base = d.full[id] || (e ? { t: e[0], lead: e[1], o: 0, i: e[2], card: null, ai: [], c: [], thin: 1 } : v ? { t: v.t, lead: "", o: 0, i: 0, card: null, ai: [], c: [], thin: 1 } : null);
+    const base = d.full[id] || (e ? { t: e[0], lead: e[1], o: 0, i: e[2], ar: e[3] || [], card: null, ai: [], c: [], thin: 1 } : v ? { t: v.t, lead: "", o: 0, i: 0, card: null, ai: [], c: [], thin: 1 } : null);
     const card = L.cards[id];
     return base && card ? Object.assign({}, base, { card: card.card, ai: card.ai }) : base;
   }
-  function lite(d, id) { const f = full(d, id); return f ? { t: f.t, lead: f.lead.slice(0, 300), o: 0, i: f.i, card: null, ai: [], c: [], lite: 1 } : null; }
-  function near(d, n, out) { n.ai.map((x) => x[0]).concat(n.c).forEach((id) => { if (!(id in out)) { const l = lite(d, id); if (l) out[id] = l; } }); }
+  function lite(d, id) { const f = full(d, id); return f ? { t: f.t, lead: f.lead.slice(0, 300), o: 0, i: f.i, ar: f.ar || [], card: null, ai: [], c: [], lite: 1 } : null; }
+  // the neighbours of a star: its ways, the candidates and the area nodes of its card
+  function near(d, n, out) { n.ai.map((x) => x[0]).concat(n.c, (n.an || []).map((x) => x[0])).forEach((id) => { if (!(id in out)) { const l = lite(d, id); if (l) out[id] = l; } }); }
   const routeIds = (d) => { const s = new Set(); d.questions.concat(L.questions).forEach((q) => q.steps.forEach((x) => s.add(x.id))); return s; };
 
   // ---------- names: a title the AI remembers -> a star of the snapshot ----------

@@ -126,6 +126,8 @@ public static class Queries
 
     // ---------- data for the sky page (the shape of the seed of probe 015) ----------
 
+    // Areas of a knowledge (probe 020): 'ar' - the names of its one or two large areas; 'an' - the area nodes it is tied to,
+    // [knowledge id, title], the four strongest. Both come from the draft: draft.area, draft.area_tie (probe_areas/to_draft.sql).
     // A knowledge the traveller stands on: card, chosen links [to, family, label, origin, link id], the twelve first candidates
     // in the order of probe 018: the function draft.first_ways (link back, place of the link, reader transitions, kind of the target).
     private const string FullNode = """
@@ -136,14 +138,22 @@ public static class Queries
           'ai', (select coalesce(json_agg(json_build_array(l.to_id, f.code, coalesce(s.label, lk.label), l.origin, l.id) order by f.position, l.id), '[]')
                  from atlas.link l join atlas.link_kind lk on lk.id = l.kind_id left join atlas.link_kind s on s.id = lk.same_as_id
                  join atlas.link_family f on f.id = lk.family_id where l.from_id = k.id and l.retired_at is null),
-          'c', (select coalesce(json_agg(w.to_id order by w.score desc, w.to_id), '[]') from draft.first_ways(k.id, 12) w))
+          'c', (select coalesce(json_agg(w.to_id order by w.score desc, w.to_id), '[]') from draft.first_ways(k.id, 12) w),
+          'ar', (select coalesce(json_agg(la.name order by x.ord), '[]') from draft.area ar
+                 cross join lateral (values (ar.area, 1), (ar.second_area, 2)) x(code, ord) join draft.large_area la on la.code = x.code
+                 where ar.knowledge_id = k.id),
+          'an', (select coalesce(json_agg(json_build_array(t.node_id, nk.title) order by t.rank), '[]')
+                 from draft.area_tie t join atlas.knowledge nk on nk.id = t.node_id where t.knowledge_id = k.id and t.rank <= 4))
         """;
 
     // A knowledge seen from a neighbour: enough to draw and name the star; the rest is fetched on arrival.
     private const string LiteNode = """
         json_build_object('t', k.title, 'lead', coalesce(left(a.lead, 300), ''), 'o', 0,
           'i', (select count(*) from draft.candidate c where c.to_id = k.id),
-          'card', null, 'ai', '[]'::json, 'c', '[]'::json, 'lite', 1)
+          'card', null, 'ai', '[]'::json, 'c', '[]'::json, 'lite', 1,
+          'ar', (select coalesce(json_agg(la.name order by x.ord), '[]') from draft.area ar
+                 cross join lateral (values (ar.area, 1), (ar.second_area, 2)) x(code, ord) join draft.large_area la on la.code = x.code
+                 where ar.knowledge_id = k.id))
         """;
 
     // full nodes for the "core" ids, lite nodes for everything they point to
@@ -155,7 +165,9 @@ public static class Queries
             select distinct x.id from (
                 select (l ->> 0)::int as id from full_nodes, json_array_elements(node -> 'ai') l
                 union all
-                select (c #>> '{"{}"}')::int from full_nodes, json_array_elements(node -> 'c') c) x
+                select (c #>> '{"{}"}')::int from full_nodes, json_array_elements(node -> 'c') c
+                union all
+                select (n ->> 0)::int from full_nodes, json_array_elements(node -> 'an') n) x
             where x.id not in (select id from core)),
         nodes as (
             select id, node from full_nodes

@@ -291,7 +291,7 @@ The tables "class — area" and "occupation — area" are `class_area.tsv` and `
 - **Area nodes in numbers.** Their quality was judged by eye on 35 well-known knowledge items. Peoples and languages ("Russians", "Latin") got into the list, and they should not be areas.
 - **The nesting of area nodes.** How many errors and cycles it has was not looked at: only that 4,255 have a parent was counted.
 - **An exact search over vectors.** The neighbours in meaning were taken through the index with a margin (`ef_search = 200`), not by a full scan.
-- **How the areas look in the sky.** The probe is about data; the areas are in the draft, but the service does not read them and the sky does not show them.
+- **How the areas look in the sky.** The probe is about data. After the probe (§59) the service of probe 017 began to read the areas from the draft, and the sky shows them at a star, in the card, at a constellation and at a way out of the fog (`concept/design-01-game-design.en.md`, §13); the author has not said whether it looks good.
 
 ## What follows
 
@@ -302,7 +302,7 @@ The tables "class — area" and "occupation — area" are `class_area.tsv` and `
 3. **A knowledge has one or two large areas and several area nodes, with weights.** They are assigned when the draft is loaded, and the author is asked nothing. When the AI writes a card it may name the areas itself; a disagreement with the base is settled by the reconciliation.
 4. **The large area is the sum of the votes of Wikidata, the categories and the links.** The vectors are not needed.
 
-The areas are in the draft next to the kind of a knowledge (step 10). Next: the service reads them and the sky shows them; place and time are not in the draft yet.
+The areas are in the draft next to the kind of a knowledge (step 10). The service of probe 017 reads them and the sky shows them (§59). Place and time are not in the draft yet.
 
 Hypotheses for later:
 

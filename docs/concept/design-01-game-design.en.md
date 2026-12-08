@@ -59,7 +59,7 @@ There are three levels, and they are the same scene at different distances.
 - **Constellation.** One question: the answer, the steps in order.
 - **Star.** One knowledge: the card, the doors, the fog.
 
-The controls are the same on every level: a finger turns, a pinch zooms, a tap flies.
+The controls are the same on every level: a finger turns, a pinch zooms, a tap flies. How to walk across the sky and not only turn is in section 13.
 
 No text hangs on the screen **[D]** (§45). The card is a modal window: a double tap, a long press, the right mouse button or the "Read" button. A long press on another star shows its card without flying there.
 
@@ -146,3 +146,36 @@ The author answered on 8 December (§45).
 | Should version 1 get back rarity, collections, signatures? | "Not for now. I only want to work out the visual part. Beauty, convenience" |
 
 Open: which links to show first when they are shown three at a time. Before the card probe 018 gave the answer; after the card it is open.
+
+## 13. Moving across the sky, and the areas
+
+Added on 8 December (§59). The author asked: "we need a way to move horizontally and vertically. We can turn, but we cannot go in a direction" — and said "we do the areas". Both parts are made in the service of probe 017 and in the artifact page. **The author has not looked at them yet: everything below is a hypothesis.**
+
+### Moving
+
+The camera looks at a point and turns around it. To go means to move the point itself: sideways and up in the plane of the screen, forward along the look. Turning stays as it was.
+
+| What to do | Phone | PC |
+|---|---|---|
+| Turn the sky | one finger | the mouse with a button held |
+| Shift sideways and up | two fingers | Shift with the mouse, or the middle button; keys A, D, R, F |
+| Go forward and back | a pinch: at the nearest distance it does not stop but walks forward | the wheel does the same; keys W, S |
+| Return the view to the star | the ⌖ button at the top right | the same |
+
+- The step depends on the distance to the point: from afar the sky shifts fast, close up it shifts precisely.
+- The ⌖ button appears only after a shift. A flight to a star also returns the usual view.
+- One cannot go beyond the edge of the sky.
+- There are no arrow buttons on the phone screen: two fingers replace them.
+
+Checked in a browser on the PC: keys, the wheel, Shift with the mouse, the return; two fingers — with synthetic touches. **Not checked on a real phone.**
+
+### Areas
+
+The data is probe 020: a knowledge has one or two large areas out of eighteen and several area nodes.
+
+- **Above the name of the star** — its large area, in a small line.
+- **In the card** — a section "areas": the large areas as text, the area nodes as buttons, four at most. A button leads to the area node as to an ordinary star.
+- **At a constellation on the sky level** — the area of the question: the one most frequent among the steps of the route.
+- **At a way out of the fog** — on hover, the area of the knowledge it leads to.
+
+What is not there: the colour and the place of a star by its area (the author kept the rule of star placement to themself), a filter by area, place and time.

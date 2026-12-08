@@ -74,6 +74,8 @@ body.cur .lb.tip { pointer-events: none; }
 #star[hidden] { display: flex; opacity: 0; visibility: hidden; }
 #star h1 { font: 300 23px/1.15 var(--f-display); letter-spacing: .16em; text-transform: uppercase; text-wrap: balance; text-shadow: 0 0 14px #000, 0 0 4px #000; }
 #star p { font-size: 13.5px; line-height: 1.4; color: #c3cbe8; text-shadow: 0 0 8px #000, 0 0 3px #000; max-width: 300px; }
+#sarea { font: 500 10.5px/1.3 var(--f-display); letter-spacing: .16em; text-transform: uppercase; color: var(--dim); text-shadow: 0 0 8px #000, 0 0 3px #000; }
+#sarea:empty { display: none; }
 #star .row { display: flex; gap: 8px; margin-top: 4px; pointer-events: auto; flex-wrap: wrap; justify-content: center; }
 
 #dock { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 16px calc(16px + env(safe-area-inset-bottom)); pointer-events: none; }
@@ -146,12 +148,12 @@ h3 span { letter-spacing: 0; text-transform: none; opacity: .8; }
 <body>
 <canvas id="gl" aria-label="Трёхмерное небо знаний"></canvas>
 <div id="labels"></div>
-<div id="star" hidden><h1 id="sname"></h1><p id="scap"></p><div class="row"><button class="pill" id="read">Читать</button><button class="pill" id="more"></button></div></div>
+<div id="star" hidden><div id="sarea"></div><h1 id="sname"></h1><p id="scap"></p><div class="row"><button class="pill" id="read">Читать</button><button class="pill" id="more"></button></div></div>
 <svg id="press" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="34"></circle></svg>
 <div id="top">
   <button id="back" class="pill" hidden>◂ Назад</button>
   <button id="ctx"></button>
-  <div id="right"><button id="mode" class="pill" aria-pressed="false" title="Показать все связи звезды разом">Атлас</button><button id="help" class="pill" aria-label="О концепте">?</button></div>
+  <div id="right"><button id="home" class="pill" hidden title="Вернуть вид к звезде" aria-label="Вернуть вид">⌖</button><button id="mode" class="pill" aria-pressed="false" title="Показать все связи звезды разом">Атлас</button><button id="help" class="pill" aria-label="О концепте">?</button></div>
 </div>
 <div id="dock"><button id="sub" class="pill" hidden>Ответ и маршрут</button><button id="go" hidden></button></div>
 <div id="toast" role="status"></div>
@@ -189,6 +191,9 @@ const FI = Object.fromEntries(FAM.map((f, i) => [f.code, i]));
 let SEED = null;
 // A node is "lite" when it is only seen from a neighbour: title, lead, generality. It is fetched in full on arrival.
 function node(id) { return SEED.nodes[id] || { t: "?", lead: "", o: 0, i: 0, card: null, ai: [], c: [], lite: 1 }; }
+// Areas of a knowledge (probe 020): ar - the names of its one or two large areas, an - the area nodes [id, title] it is tied to.
+const areas = (id) => node(id).ar || [];
+function areaOfQ(q) { const m = {}; let best = ""; q.steps.forEach((s) => { const a = areas(s.id)[0]; if (a) { m[a] = (m[a] || 0) + 1; if (!best || m[a] > m[best]) best = a; } }); return best; }
 const pulling = {};
 function pull(id, force) {
   return pulling[id] || (pulling[id] = fetch("/api/seed/node/" + id).then((r) => r.ok ? r.json() : Promise.reject()).then((d) => {
@@ -491,6 +496,17 @@ const G = (() => {
   }
   const angles = (p) => ({ th: Math.atan2(p.x, p.z), ph: Math.min(2.5, Math.max(0.6, Math.acos(p.y / p.length()))) });
   // the part of the screen that is free: under the top line, above the bottom button
+  // Moving: the focus itself travels - sideways and up in the plane of the screen, forward along the look.
+  // Two fingers or Shift with the mouse drag the sky; W A S D R F walk; pulling closer than the nearest distance walks forward.
+  const mv = { f: new V(), r: new V(), u: new V() }, keys = new Set(), MIN_D = 50, FAR = 3200; let moved = false, mid = null;
+  const MOVE = { KeyW: [0, 0, 1], KeyS: [0, 0, -1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyR: [0, 1, 0], KeyF: [0, -1, 0] };
+  const perPx = () => 2 * cam.d * TAN / H;                                             // world units under one pixel at the focus
+  function shift(dx, dy, dz) {
+    mv.f.subVectors(cam.t, camera.position).normalize(); mv.r.crossVectors(mv.f, up).normalize(); mv.u.crossVectors(mv.r, mv.f);
+    cam.t.addScaledVector(mv.r, dx).addScaledVector(mv.u, dy).addScaledVector(mv.f, dz); if (cam.t.length() > FAR) cam.t.setLength(FAR);
+    tween = null; auto = false; if (!moved) { moved = true; $("home").hidden = false; }
+  }
+  function dolly(d) { if (d < MIN_D) { shift(0, 0, (MIN_D - d) * 1.4); d = MIN_D; } cam.d = Math.min(7000, d); }
   function free() { const top = 60, bottom = S.level === "star" ? 200 : 96, h = Math.max(160, H - top - bottom); return { w: W, h, cx: W / 2, cy: top + h / 2 }; }
   const fit = (need) => { const f = free(); return need / (TAN * Math.min(f.w, f.h) / H); };
   function goal() {
@@ -498,7 +514,7 @@ const G = (() => {
     if (S.level !== "sky" && S.q >= 0) { const P = SEED.questions[S.q].steps.map((s) => POS.get(s.id).p), c = new V(); P.forEach((p) => c.add(p)); c.multiplyScalar(1 / P.length); return Object.assign({ t: c, d: fit(Math.max(...P.map((p) => p.distanceTo(c))) + 50) }, angles(c)); }
     return { t: new V(), d: fit(R0 * 0.86), ph: 1.15 };
   }
-  function aim(ms) { const f = free(); off.gx = W / 2 - f.cx; off.gy = H / 2 - f.cy; auto = true; fly(goal(), ms); }
+  function aim(ms) { moved = false; $("home").hidden = true; const f = free(); off.gx = W / 2 - f.cx; off.gy = H / 2 - f.cy; auto = true; fly(goal(), ms); }
   function resize() { const b = renderer.domElement.getBoundingClientRect(); W = Math.max(b.width, 1); H = Math.max(b.height, 1); renderer.setSize(W, H, false); if (composer) composer.setSize(W, H); camera.aspect = W / H; camera.updateProjectionMatrix(); }
   if (THREE.EffectComposer && THREE.UnrealBloomPass && THREE.RenderPass && THREE.ShaderPass) {
     try {
@@ -518,7 +534,7 @@ const G = (() => {
     const list = [], placed = [], ok = new Set(), camDist = camera.position.length(), atStar = S.level === "star";
     if (atStar) { const b = $("star").getBoundingClientRect(); if (b.width) placed.push({ x: b.left, y: b.top, w: b.width, h: b.height }); }
     if (S.level === "sky") {
-      SEED.questions.forEach((q, qi) => { const c = new V(); let fy = 0; q.steps.forEach((s) => { const p = POS.get(s.id).p, o = scr(p); c.add(p); if (o) fy = Math.max(fy, o.y); }); c.multiplyScalar(1 / q.steps.length); if (camera.position.distanceTo(c) > camDist * 1.02) return; const n = q.steps.filter((s) => S.visited.has(s.id)).length; list.push({ k: "q" + qi, p: c, html: esc(q.body) + "<small>" + (n === q.steps.length ? "пройдено" : n ? n + " из " + q.steps.length : "ещё не начато") + "</small>", w: 160, cls: "lb q", rank: 1, dy: 16, fy, act: () => openQ(qi) }); });
+      SEED.questions.forEach((q, qi) => { const c = new V(); let fy = 0; q.steps.forEach((s) => { const p = POS.get(s.id).p, o = scr(p); c.add(p); if (o) fy = Math.max(fy, o.y); }); c.multiplyScalar(1 / q.steps.length); if (camera.position.distanceTo(c) > camDist * 1.02) return; const n = q.steps.filter((s) => S.visited.has(s.id)).length; list.push({ k: "q" + qi, p: c, html: esc(q.body) + "<small>" + (areaOfQ(q) ? esc(areaOfQ(q)) + " · " : "") + (n === q.steps.length ? "пройдено" : n ? n + " из " + q.steps.length : "ещё не начато") + "</small>", w: 160, cls: "lb q", rank: 1, dy: 16, fy, act: () => openQ(qi) }); });
     } else {
       stars.forEach((s) => {
         if (s.here && atStar) return;
@@ -527,7 +543,7 @@ const G = (() => {
         if (!atStar && !mine && !isHot) return;
         list.push({ k: "s" + s.id, p: s.p, html: (step ? step + ". " : "") + esc(node(s.id).t), w: atStar ? 170 : 140, cls: "lb" + (atStar ? " door tip" : "") + (s.lit ? "" : " off"), rank: isHot ? 0 : mine ? 1 : 3, dy: atStar ? aimD({ s }) / 2 + 9 : (s.lit ? pxR(s) : 4) + 8, act: () => tapStar(s), id: s.id });
       });
-      doors.forEach((d, i) => { if (!(hot && hot.d === d)) return; const c = Math.cos(d.deg * RAD), sn = Math.sin(d.deg * RAD), side = d.slot >= 0 ? (d.slot === 1 ? "t" : "b") : c > 0.4 ? "r" : c < -0.4 ? "l" : sn > 0 ? "t" : "b"; list.push({ k: "d" + i + "-" + d.id, p: d.p, html: esc(node(d.id).t) + "<small>" + esc(d.kind || "из тумана") + "</small>", w: 170, cls: "lb door tip" + (d.seen ? " off" : ""), rank: 0, side, gap: aimD({ d }) / 2 + 9, small: d.f >= 0 ? FAM[d.f].c : "", act: () => follow(d.id, d.f), id: d.id }); });
+      doors.forEach((d, i) => { if (!(hot && hot.d === d)) return; const c = Math.cos(d.deg * RAD), sn = Math.sin(d.deg * RAD), side = d.slot >= 0 ? (d.slot === 1 ? "t" : "b") : c > 0.4 ? "r" : c < -0.4 ? "l" : sn > 0 ? "t" : "b"; list.push({ k: "d" + i + "-" + d.id, p: d.p, html: esc(node(d.id).t) + "<small>" + esc((d.kind || "из тумана") + (d.f < 0 && areas(d.id)[0] ? " · " + areas(d.id)[0] : "")) + "</small>", w: 170, cls: "lb door tip" + (d.seen ? " off" : ""), rank: 0, side, gap: aimD({ d }) / 2 + 9, small: d.f >= 0 ? FAM[d.f].c : "", act: () => follow(d.id, d.f), id: d.id }); });
       fams.forEach((x) => list.push({ k: "f" + x.f, p: x.p, html: FAM[x.f].label, w: 120, cls: "lb fam" + (x.n ? "" : " none"), rank: x.n ? 2 : 5, color: FAM[x.f].c, side: "c" }));
       if (fogAt && atStar) list.push({ k: "fog", p: fogAt, html: "туман: ещё " + fogN, w: 120, cls: "lb fog", rank: 1, side: "c", act: () => openCard(S.k, true) });
     }
@@ -561,6 +577,7 @@ const G = (() => {
     wisps.forEach((w) => { w.m.rotation += w.v * dt; });
     if (fogG && !still) fogG.quaternion.copy(fogG.userData.q).multiply(spinQ.setFromAxisAngle(zAxis, now / 30000));
     const boost = Math.max(1, Math.min(3.4, cam.d / 800)), lineBoost = Math.max(1, Math.min(3, cam.d / 700));
+    if (keys.size && $("modal").hidden) { const k = cam.d * 0.0011 * Math.min(dt, 50); let x = 0, y = 0, z = 0; keys.forEach((c) => { x += MOVE[c][0]; y += MOVE[c][1]; z += MOVE[c][2]; }); shift(x * k, y * k, z * k); }
     stars.forEach((s) => { s.hot += ((hot && hot.s === s ? 1 : 0) - s.hot) * 0.18; const dimmed = S.level !== "sky" && s.q !== S.q && !s.here ? 0.75 : 1, sc = (s.here && S.level === "star" ? HERE : boost) * s.k * (1 + 0.16 * s.hot); s.grp.scale.setScalar(sc); s.cor.material.uniforms.uScale.value = s.base * sc; s.cor.material.uniforms.uPow.value = s.pow * dimmed * (1 + 0.7 * s.hot + (s.lit ? 0.08 : 0.25) * Math.sin(now / (s.lit ? 620 : 900) + s.ph * 7)); });
     doors.forEach((d) => { d.hot += ((hot && hot.d === d ? 1 : 0) - d.hot) * 0.18; d.cor.material.uniforms.uScale.value = d.base * d.k * (1 + 0.35 * d.hot); d.cor.material.uniforms.uPow.value = d.pow * (1 + 0.9 * d.hot + 0.12 * Math.sin(now / 700 + d.id)); });
     beams.forEach((b) => { if (!b.fixed) { b.m.scale.x = b.m.scale.z = b.r * lineBoost; } });
@@ -604,9 +621,12 @@ const G = (() => {
     const p = ptr.get(e.pointerId);
     if (!p) return;
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) stopPress();
-    if (ptr.size === 1 && !press.on) { vth = -(e.clientX - p.x) * 0.0055; vph = -(e.clientY - p.y) * 0.0055; cam.th += vth; cam.ph = Math.min(2.7, Math.max(0.4, cam.ph + vph)); }
+    if (ptr.size === 1 && !press.on) {
+      if (e.shiftKey || (e.buttons & 4)) shift(-(e.clientX - p.x) * perPx(), (e.clientY - p.y) * perPx(), 0);
+      else { vth = -(e.clientX - p.x) * 0.0055; vph = -(e.clientY - p.y) * 0.0055; cam.th += vth; cam.ph = Math.min(2.7, Math.max(0.4, cam.ph + vph)); }
+    }
     p.x = e.clientX; p.y = e.clientY;
-    if (ptr.size === 2) { stopPress(); const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch) { cam.d = Math.min(7000, Math.max(50, cam.d * pinch / d)); leave(); } pinch = d; }
+    if (ptr.size === 2) { stopPress(); const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if (pinch) { dolly(cam.d * pinch / d); if (mid) shift(-(mx - mid.x) * perPx(), (my - mid.y) * perPx(), 0); leave(); } pinch = d; mid = { x: mx, y: my }; }
   });
   cvs.addEventListener("pointerup", (e) => {
     ptr.delete(e.pointerId); pinch = 0; stopPress();
@@ -622,7 +642,10 @@ const G = (() => {
   });
   cvs.addEventListener("pointercancel", (e) => { ptr.delete(e.pointerId); down = null; stopPress(); });
   cvs.addEventListener("contextmenu", (e) => { e.preventDefault(); const t = pick(...local(e)); if (t) openCard(t.id); });
-  cvs.addEventListener("wheel", (e) => { e.preventDefault(); tween = null; camera.fov = 50; camera.updateProjectionMatrix(); auto = false; cam.d = Math.min(7000, Math.max(50, cam.d * Math.exp(e.deltaY * 0.0012))); leave(); }, { passive: false });
+  cvs.addEventListener("wheel", (e) => { e.preventDefault(); tween = null; camera.fov = 50; camera.updateProjectionMatrix(); auto = false; dolly(cam.d * Math.exp(e.deltaY * 0.0012)); leave(); }, { passive: false });
+  window.addEventListener("keydown", (e) => { if (MOVE[e.code] && $("modal").hidden && !e.ctrlKey && !e.metaKey && !e.altKey) keys.add(e.code); });
+  window.addEventListener("keyup", (e) => keys.delete(e.code)); window.addEventListener("blur", () => keys.clear());
+  $("home").addEventListener("click", () => aim(700));
   // ---------- the cursor: a ring that closes on what it points at ----------
   const curEl = $("cur"), mouse = { on: false, x: 0, y: 0, over: false, btn: false, down: null, drag: false };
   function cursor() {
@@ -710,7 +733,7 @@ function render() {
   } else {
     const q = inRoute(S.q, S.k) ? SEED.questions[S.q] : null, si = q ? q.steps.findIndex((s) => s.id === S.k) : -1, nx = nextStep(S.q), p = paths(S.k);
     ctx.textContent = q ? "шаг " + (si + 1) + " из " + q.steps.length + " · " + q.body : S.q >= 0 ? "в стороне от маршрута" : "свободный полёт"; ctx.onclick = S.q >= 0 ? () => openQ(S.q) : null;
-    $("sname").textContent = node(S.k).t; $("scap").textContent = caption(S.k);
+    $("sarea").textContent = areas(S.k).join(" · "); $("sname").textContent = node(S.k).t; $("scap").textContent = caption(S.k);
     const more = $("more"); more.hidden = !(S.mode === "explore" && p.length > 3); more.textContent = "Другие пути · " + (S.page + 1) + " из " + Math.ceil(p.length / 3);
     if (nx) { label(q ? "дальше по маршруту" : "вернуться на маршрут", node(nx.id).t); btn.onclick = () => go(nx.id, S.k); }
     else if (S.q >= 0) { label("экспедиция пройдена", "К созвездию"); btn.onclick = () => openQ(S.q); }
@@ -744,6 +767,8 @@ function openCard(id, all) {
   }
   modal(h, mine ? (n.card || n.lite || writing.has(id) || DRY ? "" : `<button class="primary" data-write="${id}">Написать карточку</button>`) : `<button class="primary" data-fly="${id}">Лететь сюда ›</button>`);
   cardOf = id;
+  const ar = areas(id), an = (n.an || []).filter((x) => x[0] !== id);                 // the theme: large areas by name, area nodes as places to fly to
+  if (ar.length || an.length) h += `<div class="sec"><h3>области <span>${esc(ar.join(" · "))}</span></h3>` + (an.length ? `<div class="chips">${an.map((x) => mine ? `<button class="chip${S.visited.has(x[0]) ? " seen" : ""}" data-d="${x[0]}" data-f="-1">${esc(x[1])}</button>` : `<span class="chip ghost">${esc(x[1])}</span>`).join("")}</div>` : "") + `</div>`;
 }
 function openAnswer(qi) {
   const q = SEED.questions[qi], n = q.steps.filter((s) => S.visited.has(s.id)).length, nx = nextStep(qi);
@@ -771,7 +796,7 @@ function ask(url, body) {
 }
 function openAbout() {
   modal(`<div class="eyebrow">Проба 017 · небо на сервисе</div><h2>Атлас</h2><p>Каждый вопрос к атласу — экспедиция. Ответ ложится на небо созвездием. Вы летите от звезды к звезде, читаете и сворачиваете туда, куда тянет.</p>
-<ul class="plain"><li>Наведите курсор на путь или звезду — появится название. Нажатие — лететь.</li><li>На телефоне первое нажатие называет путь, второе — летит.</li><li>Двойное нажатие, долгое нажатие или правая кнопка мыши — карточка знания.</li><li>Палец или мышь вращают небо, щипок или колесо приближают и отдаляют.</li><li>«Назад» возвращает туда, где вы только что были.</li></ul>
+<ul class="plain"><li>Наведите курсор на путь или звезду — появится название. Нажатие — лететь.</li><li>На телефоне первое нажатие называет путь, второе — летит.</li><li>Двойное нажатие, долгое нажатие или правая кнопка мыши — карточка знания.</li><li>Палец или мышь вращают небо, щипок или колесо приближают и отдаляют.</li><li>Два пальца вместе или мышь с клавишей Shift сдвигают небо. Клавиши W A S D — идти вперёд, назад и вбок, R и F — вверх и вниз. Щипок или колесо дальше упора — идти вперёд. Кнопка ⌖ возвращает вид.</li><li>«Назад» возвращает туда, где вы только что были.</li></ul>
 <p><b>Исследователь и атлас.</b> Обычно у звезды видны три пути и следующий шаг маршрута; остальные листаются. Кнопка «Атлас» показывает все связи звезды разом, разложенные по видам:</p>
 <div class="legend">${FAM.map((f) => `<i style="background:${f.c}"></i><span>${f.label} <small>— ${f.hint}</small></span>`).join("")}</div>
 <p><b>Глубина.</b> Чем общее знание, тем ближе оно к ядру и тем крупнее и горячее звезда.</p>
