@@ -66,6 +66,10 @@ const int MaxQuestion = 1000;
 // an instance started for testing cannot write to the database.
 var forceDry = app.Configuration.GetValue("Atlas:ForceDry", false);
 
+// The AI call and the write that follows are not tied to the connection: a phone whose screen went dark drops the request,
+// the answer is still stored, and the page finds it when the phone is back. They stop only together with the service.
+var stopping = app.Lifetime.ApplicationStopping;
+
 var api = app.MapGroup("/api");
 static IResult Json(string? json) => json is null ? Results.NotFound(new { error = "not found" }) : Results.Text(json, "application/json");
 
@@ -92,8 +96,8 @@ api.MapGet("/knowledge/{id:int}", async (int id, Db db) =>
 });
 
 // writes the card: description, links, claims. dry=true stores nothing
-api.MapPost("/knowledge/{id:int}/card", async (int id, bool? dry, Flows flows, CancellationToken ct) =>
-    Json(await flows.Card(id, forceDry || (dry ?? false), ct)));
+api.MapPost("/knowledge/{id:int}/card", async (int id, bool? dry, Flows flows) =>
+    Json(await flows.Card(id, forceDry || (dry ?? false), stopping)));
 
 api.MapGet("/questions", async (Db db) =>
 {
@@ -108,18 +112,18 @@ api.MapGet("/questions/{id:int}", async (int id, Db db) =>
 });
 
 // a new question: {"body": "...", "parentId": 12}
-api.MapPost("/questions", async (AskRequest req, bool? dry, Flows flows, CancellationToken ct) =>
+api.MapPost("/questions", async (AskRequest req, bool? dry, Flows flows) =>
 {
     if ((req.Body?.Length ?? 0) > MaxQuestion) return Results.BadRequest(new { error = $"the question is longer than {MaxQuestion} characters" });
     var body = Clean(req.Body, MaxQuestion);
     return body.Length == 0
         ? Results.BadRequest(new { error = "body is empty" })
-        : Json(await flows.Ask(body, null, req.ParentId, forceDry || (dry ?? false), ct));
+        : Json(await flows.Ask(body, null, req.ParentId, forceDry || (dry ?? false), stopping));
 });
 
 // a follow-up question suggested after an earlier answer
-api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows, CancellationToken ct) =>
-    Json(await flows.Ask(null, id, null, forceDry || (dry ?? false), ct)));
+api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows) =>
+    Json(await flows.Ask(null, id, null, forceDry || (dry ?? false), stopping)));
 
 // A flight: {"knowledgeId": 1, "fromKnowledgeId": 2, "viaLinkId": 3, "questionId": 4}.
 // Every flight goes to the trail of the session. The database gets one row per star, on the first arrival only:

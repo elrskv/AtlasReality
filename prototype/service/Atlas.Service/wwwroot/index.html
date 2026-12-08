@@ -205,10 +205,18 @@ function pull(id, force) {
 // The card of a knowledge is written by the AI only when the author asks for it with the button (discussion 2, section 53);
 // until then the star shows the Wikipedia lead and ways out of the fog.
 let cardOf = null; const writing = new Set();
+// The service finishes an answer of the AI even when the connection is lost (the screen of a phone went dark) and stores it.
+// The page then looks for the stored answer instead of reporting a failure: every 3 seconds, for 45 seconds.
+const lost = (e) => !DRY && !(e && e.error);                                          // no answer at all, not a refusal of the service
+function waitFor(check, n = 15) {
+  if (n === 15) toast("Связь прервалась: жду ответ ИИ…");
+  return check().catch(() => false).then((ok) => ok || (n > 0 ? new Promise((r) => setTimeout(r, 3000)).then(() => waitFor(check, n - 1)) : Promise.reject()));
+}
 function write(id) {
   const n = SEED.nodes[id]; if (!n || n.lite || n.card || writing.has(id) || DRY) return;
   writing.add(id); toast("ИИ пишет карточку… около 10 секунд"); if (cardOf === id && !$("modal").hidden) openCard(id);
   fetch("/api/knowledge/" + id + "/card", { method: "POST" }).then((r) => r.json().then((d) => r.ok ? d : Promise.reject(d)))
+    .catch((e) => lost(e) ? waitFor(() => fetch("/api/knowledge/" + id).then((r) => r.json()).then((d) => !!d.description)) : Promise.reject(e))
     .then(() => pull(id, true)).then(() => { writing.delete(id); if (S.k === id && S.level === "star") { const open = cardOf === id && !$("modal").hidden; render(); G && G.rebuild(true); if (open) openCard(id); } })
     .catch((e) => { writing.delete(id); toast("ИИ не ответил: " + ((e && e.error) || "нет связи с сервисом")); if (cardOf === id && !$("modal").hidden) openCard(id); });
 }
@@ -488,14 +496,6 @@ const G = (() => {
   const cam = { t: new V(), d: 2600, th: 0.5, ph: 1.15 }, off = { x: 0, y: 0, gx: 0, gy: 0 }; let tween = null, auto = true, W = 1, H = 1, vth = 0, vph = 0, composer = null, finalPass = null;
   const TAN = Math.tan(25 * RAD), HERE = 1.7;
   function apply() { const s = Math.sin(cam.ph); camera.position.set(cam.t.x + cam.d * s * Math.sin(cam.th), cam.t.y + cam.d * Math.cos(cam.ph), cam.t.z + cam.d * s * Math.cos(cam.th)); camera.lookAt(cam.t); }
-  function fly(to, ms) {
-    const a = { t: cam.t.clone(), d: cam.d, th: cam.th, ph: cam.ph }, b = Object.assign({}, a, to);
-    let dth = (b.th - a.th) % 6.2832; if (dth > 3.1416) dth -= 6.2832; if (dth < -3.1416) dth += 6.2832; b.th = a.th + dth;
-    if (!ms || still) { tween = null; cam.t.copy(b.t); cam.d = b.d; cam.th = b.th; cam.ph = b.ph; return; }
-    tween = { a, b, t0: performance.now(), ms, arc: Math.min(1, a.t.distanceTo(b.t) / 160) * (Math.abs(Math.log(b.d / a.d)) < 0.5 ? 1 : 0) };
-  }
-  const angles = (p) => ({ th: Math.atan2(p.x, p.z), ph: Math.min(2.5, Math.max(0.6, Math.acos(p.y / p.length()))) });
-  // the part of the screen that is free: under the top line, above the bottom button
   // Moving: the focus itself travels - sideways and up in the plane of the screen, forward along the look.
   // Two fingers or Shift with the mouse drag the sky; W A S D R F walk; pulling closer than the nearest distance walks forward.
   const mv = { f: new V(), r: new V(), u: new V() }, keys = new Set(), MIN_D = 50, FAR = 3200; let moved = false, mid = null;
@@ -507,6 +507,14 @@ const G = (() => {
     tween = null; auto = false; if (!moved) { moved = true; $("home").hidden = false; }
   }
   function dolly(d) { if (d < MIN_D) { shift(0, 0, (MIN_D - d) * 1.4); d = MIN_D; } cam.d = Math.min(7000, d); }
+  function fly(to, ms) {
+    const a = { t: cam.t.clone(), d: cam.d, th: cam.th, ph: cam.ph }, b = Object.assign({}, a, to);
+    let dth = (b.th - a.th) % 6.2832; if (dth > 3.1416) dth -= 6.2832; if (dth < -3.1416) dth += 6.2832; b.th = a.th + dth;
+    if (!ms || still) { tween = null; cam.t.copy(b.t); cam.d = b.d; cam.th = b.th; cam.ph = b.ph; return; }
+    tween = { a, b, t0: performance.now(), ms, arc: Math.min(1, a.t.distanceTo(b.t) / 160) * (Math.abs(Math.log(b.d / a.d)) < 0.5 ? 1 : 0) };
+  }
+  const angles = (p) => ({ th: Math.atan2(p.x, p.z), ph: Math.min(2.5, Math.max(0.6, Math.acos(p.y / p.length()))) });
+  // the part of the screen that is free: under the top line, above the bottom button
   function free() { const top = 60, bottom = S.level === "star" ? 200 : 96, h = Math.max(160, H - top - bottom); return { w: W, h, cx: W / 2, cy: top + h / 2 }; }
   const fit = (need) => { const f = free(); return need / (TAN * Math.min(f.w, f.h) / H); };
   function goal() {
@@ -569,6 +577,7 @@ const G = (() => {
   let last = 0;
   function frame(now) {
     const dt = Math.min(50, now - last); last = now; uniT.value = now / 1000;
+    if (keys.size && $("modal").hidden) { const k = cam.d * 0.0011 * Math.min(dt, 50); let x = 0, y = 0, z = 0; keys.forEach((c) => { x += MOVE[c][0]; y += MOVE[c][1]; z += MOVE[c][2]; }); shift(x * k, y * k, z * k); }
     if (tween) { const u = Math.min(1, (now - tween.t0) / tween.ms), e = u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2, a = tween.a, b = tween.b, arc = Math.sin(u * 3.1416) * tween.arc; cam.t.copy(a.t).lerp(b.t, e); cam.d = Math.exp(Math.log(a.d) + (Math.log(b.d) - Math.log(a.d)) * e) * (1 + 0.3 * arc); cam.th = a.th + (b.th - a.th) * e; cam.ph = a.ph + (b.ph - a.ph) * e; camera.fov = 50 + 7 * arc; if (u >= 1) { tween = null; camera.fov = 50; } camera.updateProjectionMatrix(); }
     else { if (auto && !still) cam.th += (S.level === "sky" ? 0.00006 : 0.000012) * dt; cam.th += vth; cam.ph = Math.min(2.7, Math.max(0.4, cam.ph + vph)); vth *= 0.9; vph *= 0.9; }
     off.x += (off.gx - off.x) * 0.12; off.y += (off.gy - off.y) * 0.12;
@@ -577,7 +586,6 @@ const G = (() => {
     wisps.forEach((w) => { w.m.rotation += w.v * dt; });
     if (fogG && !still) fogG.quaternion.copy(fogG.userData.q).multiply(spinQ.setFromAxisAngle(zAxis, now / 30000));
     const boost = Math.max(1, Math.min(3.4, cam.d / 800)), lineBoost = Math.max(1, Math.min(3, cam.d / 700));
-    if (keys.size && $("modal").hidden) { const k = cam.d * 0.0011 * Math.min(dt, 50); let x = 0, y = 0, z = 0; keys.forEach((c) => { x += MOVE[c][0]; y += MOVE[c][1]; z += MOVE[c][2]; }); shift(x * k, y * k, z * k); }
     stars.forEach((s) => { s.hot += ((hot && hot.s === s ? 1 : 0) - s.hot) * 0.18; const dimmed = S.level !== "sky" && s.q !== S.q && !s.here ? 0.75 : 1, sc = (s.here && S.level === "star" ? HERE : boost) * s.k * (1 + 0.16 * s.hot); s.grp.scale.setScalar(sc); s.cor.material.uniforms.uScale.value = s.base * sc; s.cor.material.uniforms.uPow.value = s.pow * dimmed * (1 + 0.7 * s.hot + (s.lit ? 0.08 : 0.25) * Math.sin(now / (s.lit ? 620 : 900) + s.ph * 7)); });
     doors.forEach((d) => { d.hot += ((hot && hot.d === d ? 1 : 0) - d.hot) * 0.18; d.cor.material.uniforms.uScale.value = d.base * d.k * (1 + 0.35 * d.hot); d.cor.material.uniforms.uPow.value = d.pow * (1 + 0.9 * d.hot + 0.12 * Math.sin(now / 700 + d.id)); });
     beams.forEach((b) => { if (!b.fixed) { b.m.scale.x = b.m.scale.z = b.r * lineBoost; } });
@@ -680,7 +688,12 @@ const G = (() => {
 const here = () => ({ level: S.level, q: S.q, k: S.k });
 function show(st, fresh, from) { S.level = st.level; S.q = st.q; S.k = st.k; S.page = 0; render(); G && G.rebuild(fresh, from); }
 function move(st, fresh, from) { HIST.push(here()); if (HIST.length > 60) HIST.shift(); show(st, fresh, from); }
-function back() { if (!$("modal").hidden) return closeModal(); const st = HIST.pop(); if (!st) return; const from = S.k; show(st, st.level === "star" && st.k !== from, from); }
+// A return to another star is a flight too: it goes to the trail, so that after a reload the traveller stands where they stopped.
+function back() {
+  if (!$("modal").hidden) return closeModal(); const st = HIST.pop(); if (!st) return; const from = S.k;
+  if (st.k != null && st.k !== from) post("/api/trail" + (DRY ? "?dry=true" : ""), { knowledgeId: st.k, fromKnowledgeId: from, viaLinkId: null, questionId: st.q >= 0 && inRoute(st.q, st.k) ? SEED.questions[st.q].id : null });
+  show(st, st.level === "star" && st.k !== from, from);
+}
 function tapStar(s) {
   if (S.level === "sky") return s.q >= 0 ? openQ(s.q) : go(s.id, S.k);
   if (s.id === S.k && S.level === "star") return hint();
@@ -754,6 +767,8 @@ function openCard(id, all) {
   else if (n.lead) h += `<p>${esc(n.lead)}</p><span class="status">первый абзац статьи Википедии · ${writing.has(id) ? "ИИ пишет карточку…" : "карточки ИИ ещё нет"}</span>`;
   else h += `<p class="fine">${writing.has(id) ? "ИИ пишет карточку…" : "Статьи в Википедии об этом знании нет, карточки ИИ ещё нет."}</p>`;
   if (!n.lite) h += `<div class="nums">в базе: ${n.o} ${plural(n.o, "связь", "связи", "связей")} отсюда · ${n.i} сюда</div>`;
+  const ar = areas(id), an = (n.an || []).filter((x) => x[0] !== id);                 // the theme: large areas by name, area nodes as places to fly to
+  if (ar.length || an.length) h += `<div class="sec"><h3>области <span>${esc(ar.join(" · "))}</span></h3>` + (an.length ? `<div class="chips">${an.map((x) => mine ? `<button class="chip${S.visited.has(x[0]) ? " seen" : ""}" data-d="${x[0]}" data-f="-1">${esc(x[1])}</button>` : `<span class="chip ghost">${esc(x[1])}</span>`).join("")}</div>` : "") + `</div>`;
   if (mine) {
     const p = paths(id), chosen = new Set(n.ai.map((l) => l[0])), fog = n.c.filter((c) => !chosen.has(c)), rest = Math.max(0, n.o - n.ai.length);
     if (!all) {
@@ -767,8 +782,6 @@ function openCard(id, all) {
   }
   modal(h, mine ? (n.card || n.lite || writing.has(id) || DRY ? "" : `<button class="primary" data-write="${id}">Написать карточку</button>`) : `<button class="primary" data-fly="${id}">Лететь сюда ›</button>`);
   cardOf = id;
-  const ar = areas(id), an = (n.an || []).filter((x) => x[0] !== id);                 // the theme: large areas by name, area nodes as places to fly to
-  if (ar.length || an.length) h += `<div class="sec"><h3>области <span>${esc(ar.join(" · "))}</span></h3>` + (an.length ? `<div class="chips">${an.map((x) => mine ? `<button class="chip${S.visited.has(x[0]) ? " seen" : ""}" data-d="${x[0]}" data-f="-1">${esc(x[1])}</button>` : `<span class="chip ghost">${esc(x[1])}</span>`).join("")}</div>` : "") + `</div>`;
 }
 function openAnswer(qi) {
   const q = SEED.questions[qi], n = q.steps.filter((s) => S.visited.has(s.id)).length, nx = nextStep(qi);
@@ -791,6 +804,9 @@ function ask(url, body) {
   say("ИИ отвечает и прокладывает маршрут…");
   fetch(url + (DRY ? "?dry=true" : ""), { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined })
     .then((r) => r.json().then((d) => r.ok ? d : Promise.reject(d)))
+    .catch((e) => !lost(e) ? Promise.reject(e) : waitFor(body                          // a new question is found by its text, a suggested one by its number
+      ? () => fetch("/api/questions").then((r) => r.json()).then((qs) => qs.find((q) => q.body === body.body && !SEED.questions.some((x) => x.id === q.id)))
+      : () => fetch(url.replace(/\/ask$/, "")).then((r) => r.json()).then((q) => q.answer && q)))
     .then((d) => { if (DRY) { asking = false; return say("Пробный прогон: маршрут из " + d.steps.length + " знаний получен и не записан"); } location.hash = "q" + d.id; location.reload(); })
     .catch((e) => { asking = false; say("Не получилось: " + ((e && e.error) || "нет связи с сервисом")); });
 }

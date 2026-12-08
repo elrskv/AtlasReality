@@ -88,14 +88,19 @@ At the author's request (§55) a separate agent tested the service: 91 actions, 
 - **The check** is a dry run on a recorded answer: in the card "Луна" the name "лунные сутки" became a new knowledge; "импактный кратер" and "моря и океаны Земли" were found as "Ударный кратер" and "Мировой океан" — the article "Луна" links to both.
 - **Not measured:** how many correct aliases the rule will reject. A rejected alias gives a duplicate knowledge; it is marked and merged later. The registry has 180 thousand names (3.6%) that rest on a single Wikidata alias.
 
+**Fixed later, on the author's word (§60) — two findings that got in the way on a phone.**
+
+- **A dropped connection during the wait** (the phone screen went dark) cancelled the request and lost the AI's answer. Now a question and a card are finished and stored without the connection, and the page looks for the stored answer for 45 seconds instead of reporting a failure. Checked: the connection was dropped at the second second, the AI finished the card in 8.9 seconds.
+- **"Back" was not written to the trail**, so after a reload the traveller stood at the last star they flew to. Now a return to another star is a flight in the session trail too.
+- **Not checked:** a real phone with a dark screen and a real write after a drop — the instance used for the check cannot write.
+
 **Not fixed — a decision is needed, or it is a property of a PoC:**
 
 - **There is no login.** Any device in the home network can ask questions, write cards and light stars: this is intended for the author's version, but there is no protection other than the firewall rule.
 - **Constellations opposite each other.** Questions 1 and 4, 2 and 5, 3 and 6 stand on opposite sides of the sphere: the stars of one are seen and pressed through the other. It was the same in the accepted concept (probe 015).
-- **The session trail:** with dozens of simultaneous flights some are lost; "Back" is not written to the trail, so after a reload the traveller stands at the last star they flew to.
+- **The session trail:** with dozens of simultaneous flights some are lost.
 - **A card can be requested for a list or a disambiguation page** — only by a direct request, the sky has no such button.
-- **A dropped connection during the wait** (the phone screen went dark) cancels the request and loses the AI's answer.
-- At a width of 375 points the top line overlaps the "Back" and "Atlas" buttons by about 5 points.
+- At a width of 375 points the top line overlaps the "Back" and "Atlas" buttons by about 5 points. The author: "this is not the responsibility of the service" (§60) — a matter of the page's design.
 
 **What the tester could not check:** a real write to the database, real finger touches, the smoothness of flight, failures of the AI itself (a timeout, non-JSON), a real phone.
 
