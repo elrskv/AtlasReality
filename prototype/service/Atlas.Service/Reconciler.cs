@@ -9,11 +9,14 @@ public sealed record Resolved(string Said, string Outcome, int? KnowledgeId);
 /// Reconciliation of names with the base, without the author and without a model (discussion 2, sections 37, 39).
 /// PoC cut of the accepted rule (section 41): exact name in both layers; several matches or a disambiguation page -
 /// the one closest to the context; nothing - a new knowledge "outside the registry" (section 28).
+/// A match that rests only on a Wikidata alias is taken when a neighbour links to that knowledge, otherwise the name
+/// is new (section 58): an alias may belong to another sense of the name.
 /// Not here yet: candidates by link text and by spelling, and the AI as the judge "same, close or new".
 /// </summary>
 public sealed class Reconciler(NpgsqlConnection c)
 {
-    private sealed record Hit(int Id, short RecordKind, bool Exact);
+    /// <param name="AliasOnly">The knowledge has this name only as a Wikidata alias (draft.name.source = 3).</param>
+    private sealed record Hit(int Id, short RecordKind, bool Exact, bool AliasOnly);
 
     public static string Clean(string said) => string.Join(' ', said.Replace('_', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
@@ -37,12 +40,16 @@ public sealed class Reconciler(NpgsqlConnection c)
                 near.Add(id);
                 continue;
             }
-            var hits = await c.Rows(r => new Hit(r.GetInt32(0), r.GetInt16(1), r.GetBoolean(2)), """
-                select k.id, coalesce(a.record_kind, 0)::smallint, atlas.norm(k.title) = atlas.norm($1)
-                from (select distinct knowledge_id from atlas.name_lookup where norm = atlas.norm($1)) n
+            // the same rows as atlas.name_lookup, read from both tables: the view does not tell where a name came from
+            var hits = await c.Rows(r => new Hit(r.GetInt32(0), r.GetInt16(1), r.GetBoolean(2), r.GetBoolean(3)), """
+                select k.id, coalesce(max(a.record_kind), 0)::smallint, atlas.norm(k.title) = atlas.norm($1), bool_and(n.alias)
+                from (select knowledge_id, source = 3 as alias from draft.name where norm = atlas.norm($1)
+                      union all
+                      select knowledge_id, false from atlas.name where norm = atlas.norm($1)) n
                 join atlas.knowledge k0 on k0.id = n.knowledge_id
                 join atlas.knowledge k on k.id = coalesce(k0.merged_into_id, k0.id)
                 left join draft.article a on a.knowledge_id = k.id
+                group by k.id, k.title
                 """, name);
 
             // 0 knowledge, 4 short stub - an article about the thing; 2 list, 3 date - taken only when nothing else has the name
@@ -51,17 +58,36 @@ public sealed class Reconciler(NpgsqlConnection c)
             var exact = know.Where(h => h.Exact).ToList();
 
             if (exact.Count == 1) result[said] = new Resolved(said, "found", exact[0].Id);
-            else if (know.Count == 1) result[said] = new Resolved(said, know[0].Exact ? "found" : "synonym", know[0].Id);
-            else if (know.Count > 1) open.Add((said, know, false));
+            else if (know.Count == 1 && !know[0].AliasOnly) result[said] = new Resolved(said, know[0].Exact ? "found" : "synonym", know[0].Id);
+            else if (know.Count > 0) open.Add((said, know, false));
             else if (hits.Count > 0) open.Add((said, hits, true));
             else result[said] = new Resolved(said, "created", await Create(name));
 
             if (result.TryGetValue(said, out var done) && done.KnowledgeId is int k) near.Add(k);
         }
 
-        // ambiguous names are settled last, when the unambiguous neighbours are known
-        foreach (var (said, options, disambiguation) in open)
+        // ambiguous names and matches by a Wikidata alias are settled last, when the unambiguous neighbours are known
+        foreach (var (said, all, disambiguation) in open)
         {
+            var options = all;
+            var weak = disambiguation ? [] : all.Where(o => o.AliasOnly).Select(o => o.Id).ToArray();
+            if (weak.Length > 0)
+            {
+                // only a link from a neighbour counts: the article's own links lead to hubs ("Moon", "Sun") and prove nothing
+                var backed = await c.Rows(r => r.GetInt32(0),
+                    "select distinct to_id from draft.candidate where to_id = any($1) and from_id = any($2)", weak, near.ToArray());
+                options = all.Where(o => !o.AliasOnly || backed.Contains(o.Id)).ToList();
+                if (options.Count == 0)
+                {
+                    result[said] = new Resolved(said, "created", await Create(Clean(said)));
+                    continue;
+                }
+                if (all.Count == 1)
+                {
+                    result[said] = new Resolved(said, "synonym", options[0].Id);
+                    continue;
+                }
+            }
             var ids = options.Select(o => o.Id).ToArray();
             if (disambiguation)
                 // meanings of the name: what the disambiguation page links to, and articles titled "name (...)".
