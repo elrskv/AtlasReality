@@ -104,7 +104,7 @@ Half of all knowledge has up to 15 candidate links, 3% has more than a hundred (
 | The AI's whole choice | atlas | all six to eight links on the compass |
 | The fog | atlas and the card | everything else: a number and a list on request |
 
-Which three come first is the author's open question. In the concept: one from each family in turn, in the order the AI gave; the visited ones go last.
+Which three come first is the author's open question. In the concept: one from each family in turn, in the order the AI gave; the visited ones go last. While there is no card there are no ways from the AI: then the candidates from the article go first by weight — reader transitions, a link back, the first paragraph, a correction for the kind of a knowledge (probe 018, the assistant's choice under §41).
 
 "Roman Empire" has 366 links; the screen shows three ways and the route button.
 
@@ -145,4 +145,4 @@ The author answered on 8 December (§45).
 | Is the layout of the compass right? | "Not relevant" |
 | Should version 1 get back rarity, collections, signatures? | "Not for now. I only want to work out the visual part. Beauty, convenience" |
 
-Open: which links to show first when they are shown three at a time.
+Open: which links to show first when they are shown three at a time. Before the card probe 018 gave the answer; after the card it is open.

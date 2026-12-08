@@ -1,0 +1,309 @@
+sources 60 candidates 5723 chosen 420 titles not found 0
+sources with a number of chosen other than 7: 0
+share of chosen among all candidates: 7.3%
+
+=== place of the link
+                       candidates  chosen  chosen %  lift
+3 body                 4559        238     5.2       0.71
+1 lead                 698         161     23.1      3.14
+2 infobox or template  466         21      4.5       0.61
+
+=== the target links back
+         candidates  chosen  chosen %  lift
+one way  3862        140     3.6       0.49
+mutual   1861        280     15.0      2.05
+
+=== reader transitions per month
+            candidates  chosen  chosen %  lift
+none (<10)  3874        113     2.9       0.40
+10-99       1527        213     13.9      1.90
+100-999     310         91      29.4      4.00
+1000+       12          3       25.0      3.41
+
+=== inbound links of the target
+           candidates  chosen  chosen %  lift
+<100       2300        140     6.1       0.83
+100-999    2217        200     9.0       1.23
+1000-9999  984         73      7.4       1.01
+10000+     222         7       3.2       0.43
+
+=== kind of the target
+                candidates  chosen  chosen %  lift
+concept         1760        159     9.0       1.23
+place           1061        41      3.9       0.53
+person          999         62      6.2       0.85
+natural_object  593         50      8.4       1.15
+organization    445         32      7.2       0.98
+event           266         25      9.4       1.28
+work            255         27      10.6      1.44
+artifact        158         12      7.6       1.03
+none            88          5       5.7       0.77
+overview        64          1       1.6       0.21
+fictional       34          6       17.6      2.40
+
+=== kind of the target, the source is a concept
+                candidates  chosen  chosen %  lift
+concept         1235        126     10.2      1.39
+person          456         23      5.0       0.69
+place           496         19      3.8       0.52
+natural_object  174         16      9.2       1.25
+organization    166         8       4.8       0.66
+event           105         6       5.7       0.78
+work            87          8       9.2       1.25
+artifact        27          0       0.0       0.00
+overview        33          0       0.0       0.00
+fictional       14          1       7.1       0.97
+none            61          3       4.9       0.67
+
+=== kind of the target, the source is not a concept
+                candidates  chosen  chosen %  lift
+concept         525         33      6.3       0.86
+person          543         39      7.2       0.98
+place           565         22      3.9       0.53
+natural_object  419         34      8.1       1.11
+organization    279         24      8.6       1.17
+event           161         19      11.8      1.61
+work            168         19      11.3      1.54
+artifact        131         12      9.2       1.25
+overview        31          1       3.2       0.44
+fictional       20          5       25.0      3.41
+none            27          2       7.4       1.01
+
+=== same kind as the source
+       candidates  chosen  chosen %  lift
+other  3608        210     5.8       0.79
+same   2115        210     9.9       1.35
+
+=== ways of ordering: how they match the choice of the AI
+way                                                          top 3 chosen %  at least one of 3 %  the first is chosen %  chosen found in top 12 %
+random order                                                 11              27                   10                     16                      
+only: the target links back                                  29              60                   25                     45                      
+only: place of the link                                      23              47                   22                     37                      
+only: reader transitions                                     47              82                   53                     51                      
+the service now (mutual, place, transitions)                 51              90                   57                     54                      
+fitted, without the kind (6 folds)                           54              85                   72                     55                      
+fitted, with the kind (6 folds)                              58              90                   67                     57                      
+the proposed rule                                            57              90                   62                     54                      
+the proposed rule, at most 2 of one kind in the first three  52              87                   62                     54                      
+the proposed rule, at most 1 of one kind in the first three  44              85                   62                     54                      
+
+=== sources that are concepts (30)
+way                                                          top 3 chosen %  at least one of 3 %  the first is chosen %  chosen found in top 12 %
+the service now (mutual, place, transitions)                 50              93                   60                     55                      
+fitted, without the kind (6 folds)                           52              87                   67                     55                      
+fitted, with the kind (6 folds)                              54              90                   63                     57                      
+the proposed rule                                            52              90                   60                     55                      
+the proposed rule, at most 2 of one kind in the first three  48              83                   60                     55                      
+the proposed rule, at most 1 of one kind in the first three  40              83                   60                     54                      
+
+=== sources of other kinds (30)
+way                                                          top 3 chosen %  at least one of 3 %  the first is chosen %  chosen found in top 12 %
+the service now (mutual, place, transitions)                 51              87                   53                     53                      
+fitted, without the kind (6 folds)                           56              83                   77                     55                      
+fitted, with the kind (6 folds)                              61              90                   70                     58                      
+the proposed rule                                            61              90                   63                     52                      
+the proposed rule, at most 2 of one kind in the first three  57              90                   63                     52                      
+the proposed rule, at most 1 of one kind in the first three  49              87                   63                     54                      
+
+=== fitted weights on all sources, with the kind
+feature                  weight
+const                    -5.81 
+mutual                   1.14  
+in the lead              0.72  
+in an infobox            -0.41 
+ln(1+clicks)             0.40  
+ln(1+inbound)            0.19  
+ln(1+size)               0.07  
+same kind as the source  0.13  
+target: concept          0.29  
+target: person           -0.30 
+target: place            -0.93 
+target: natural_object   0.64  
+target: organization     0.24  
+target: event            0.13  
+target: work             0.26  
+target: artifact         -0.16 
+target: overview         -1.36 
+target: fictional        0.73  
+
+=== the first three by the service now and by the proposed rule (x = chosen by the AI)
+10479 [concept, 75 candidates]
+   now : . Дискриминация мужчин; x Матриархат; x Феминизм
+   rule: . Дискриминация мужчин; x Феминизм; x Матриархат
+1134832 [concept, 97 candidates]
+   now : x Центризм (политика); . Консервативная партия Великобритании; . Христианско-демократический союз Германии
+   rule: x Центризм (политика); x Разделение на правых и левых в политике; . Правые
+1341738 [concept, 45 candidates]
+   now : . Бёрнс, Артур; x Бэннон, Стивен; x Подеста, Джон
+   rule: . Бёрнс, Артур; x Исполнительный офис президента США; x Бэннон, Стивен
+19655 [concept, 124 candidates]
+   now : . Символ иены; . Фынь; x Резервная валюта
+   rule: . Символ иены; . Фынь; x Резервная валюта
+20248 [concept, 33 candidates]
+   now : . Мастурбация; . Точка G; x Влагалище человека
+   rule: . Мастурбация; x Влагалище человека; x Анус человека
+212523 [concept, 35 candidates]
+   now : x Мальта; x Мальтийский язык; . Семиты
+   rule: x Мальтийский язык; . Семиты; . Мальтийский вариант английского языка
+21509 [concept, 44 candidates]
+   now : x Табель о рангах; . Российское дворянство; . Майор
+   rule: x Табель о рангах; . Российское дворянство; . Майор
+27929 [concept, 46 candidates]
+   now : x Малайзия; . Бруней; x Джави
+   rule: x Джави; x Австронезийские языки; x Малайско-полинезийские языки
+297779 [concept, 221 candidates]
+   now : x Сионизм; . Новые левые; . Национально-патриотический фронт «Память»
+   rule: x Сионизм; . Новые левые; . Национально-патриотический фронт «Память»
+31206 [concept, 214 candidates]
+   now : x Речь Посполитая; x Золотая вольность; . Великое княжество Литовское
+   rule: x Золотая вольность; x Дворянство; x Люблинская уния
+35373 [concept, 126 candidates]
+   now : . Расовая борьба; . Программа Т-4; x Евгеника
+   rule: x Евгеника; . Мальтузианство; . Расовая борьба
+35646 [concept, 188 candidates]
+   now : . Буддизм; x Ваджраяна; . Махаяна
+   rule: . Буддизм; x Ваджраяна; . Махаяна
+36239 [concept, 70 candidates]
+   now : x Катастрофа бронзового века; x Филистимляне; . Микенская цивилизация
+   rule: x Катастрофа бронзового века; x Филистимляне; . Микенская цивилизация
+36333 [concept, 47 candidates]
+   now : x Шизофрения; . Дистимия; . Рибо, Теодюль
+   rule: x Шизофрения; . Дистимия; x Гедонизм
+36361 [concept, 77 candidates]
+   now : x Самоубийство; . Висельная петля; x Асфиксия
+   rule: x Самоубийство; . Висельная петля; x Асфиксия
+37651 [concept, 30 candidates]
+   now : x Сэйнэн; x Сёдзё (аниме); x Аниме
+   rule: x Сэйнэн; x Аниме; x Манга
+420417 [concept, 84 candidates]
+   now : . Тревожный невроз; . Фабомотизол; . Тревожность
+   rule: . Тревожный невроз; . Фабомотизол; . Прегабалин
+42576 [concept, 102 candidates]
+   now : . Хорватия; . Воеводина; . Босния и Герцеговина
+   rule: . Славянские языки; . Боснийский язык; . Сербский язык
+43943 [concept, 65 candidates]
+   now : . Беларусь; x Лукашенко, Александр Григорьевич; . Референдум в Беларуси (2022)
+   rule: . Референдум в Беларуси (2022); . Беларусь; x Лукашенко, Александр Григорьевич
+45852 [concept, 123 candidates]
+   now : . Варяги; . Древние скандинавы; x Норманская теория
+   rule: . Варяги; . Древние скандинавы; x Норманская теория
+486671 [concept, 70 candidates]
+   now : x Беременность человека; . Половой процесс; . Половой акт
+   rule: x Беременность человека; . Половой процесс; . Половой акт
+508430 [concept, 128 candidates]
+   now : x Роды у человека; x Зачатие у человека; . Многоплодная беременность
+   rule: x Роды у человека; . Многоплодная беременность; x Менструальный цикл
+53160 [concept, 197 candidates]
+   now : x Кыргызский каганат; . Фуюйские кыргызы; . Хонгорай
+   rule: . Фуюйские кыргызы; . Киргизы; x Древнекыргызский язык
+53647 [concept, 100 candidates]
+   now : . Бернем, Энди; x Уолпол, Роберт; . Британская монархия
+   rule: . Бернем, Энди; . Британская монархия; . Правительство Великобритании
+6073 [concept, 55 candidates]
+   now : x Скиннер, Беррес Фредерик; x Павлов, Иван Петрович; x Уотсон, Джон Бродес
+   rule: . Прикладной анализ поведения; x Скиннер, Беррес Фредерик; x Подкрепление (психология)
+630258 [concept, 58 candidates]
+   now : . Русь; . Российская империя; x Великий князь
+   rule: x Великий князь; . Русь; . Российская империя
+6365 [concept, 103 candidates]
+   now : x Шаман; x Анимизм; . Магия
+   rule: x Шаман; x Анимизм; . Магия
+66923 [concept, 81 candidates]
+   now : x Тунгусо-маньчжурские народы; x Маньчжурский язык; x Маньчжурия
+   rule: x Тунгусо-маньчжурские народы; x Маньчжурский язык; x Маньчжурское письмо
+94618 [concept, 114 candidates]
+   now : x Айнский язык; x Бурушаски; x Баскский язык
+   rule: x Айнский язык; x Бурушаски; x Баскский язык
+96506 [concept, 102 candidates]
+   now : x Обсессивно-компульсивное расстройство; . Психоз; . Истерия
+   rule: x Обсессивно-компульсивное расстройство; . Психоз; . Истерия
+161396 [event, 186 candidates]
+   now : x Масса, Фелипе; x Хэмилтон, Льюис; . Ковалайнен, Хейкки
+   rule: x Масса, Фелипе; x Хэмилтон, Льюис; . Ковалайнен, Хейкки
+17282 [event, 138 candidates]
+   now : x Тимашук, Лидия Феодосьевна; . Вовси, Мирон Семёнович; . Жданов, Андрей Александрович
+   rule: x Тимашук, Лидия Феодосьевна; . Джойнт (организация); . Вовси, Мирон Семёнович
+1991841 [event, 57 candidates]
+   now : x Чемпионат мира по борьбе 2023; x Чемпионат мира по борьбе 2025; . Магомаев, Магомед Магомедович
+   rule: x Чемпионат мира по борьбе 2023; x Чемпионат мира по борьбе 2025; . Магомаев, Магомед Магомедович
+425520 [event, 51 candidates]
+   now : x Чемпионат Англии по футболу 1995/1996; x Блэкберн Роверс; x Чемпионат Англии по футболу 1993/1994
+   rule: x Блэкберн Роверс; x Чемпионат Англии по футболу 1995/1996; x Чемпионат Англии по футболу 1993/1994
+167929 [natural_object, 39 candidates]
+   now : . Листолазы; x Древолазы; x Тетродотоксин
+   rule: . Листолазы; x Древолазы; . Яд
+180990 [natural_object, 31 candidates]
+   now : x Валяние; x Нетканые текстильные материалы; x Пыж (оружие)
+   rule: x Валяние; x Нетканые текстильные материалы; x Пыж (оружие)
+28659 [natural_object, 193 candidates]
+   now : x Головоногие; x Десятирукие; x Гигантские кальмары
+   rule: x Головоногие; x Десятирукие; x Гигантские кальмары
+333371 [natural_object, 57 candidates]
+   now : . Хвощовые; x Высшие растения; . Птеридология
+   rule: . Хвощовые; x Высшие растения; x Папоротниковидные
+4627 [natural_object, 138 candidates]
+   now : . Нонаконтатриктан; x Метан; . Алифатические соединения
+   rule: . Нонаконтатриктан; x Метан; . Алифатические соединения
+556150 [natural_object, 167 candidates]
+   now : . Хлебные зерновые культуры; . Злаки; x Попкорн
+   rule: . Хлебные зерновые культуры; . Злаки; . Кукурузное масло
+598677 [natural_object, 39 candidates]
+   now : x Пшеница; x Однозернянка культурная; x Полба дикая
+   rule: x Пшеница; x Однозернянка культурная; x Полба дикая
+8079 [natural_object, 92 candidates]
+   now : . Опиоиды; . Налтрексон; x Метадоновая заместительная терапия
+   rule: . Опиоиды; . Налтрексон; x Тебаин
+11307 [organization, 93 candidates]
+   now : x Микоян, Артём Иванович; . МиГ-35; x Гуревич, Михаил Иосифович
+   rule: . МиГ-35; x Микоян, Артём Иванович; x Гуревич, Михаил Иосифович
+186287 [organization, 83 candidates]
+   now : . Маслов, Алексей Александрович; x Московский государственный университет; . Абылгазиев, Игорь Ишеналиевич
+   rule: x Московский государственный университет; . Маслов, Алексей Александрович; . Абылгазиев, Игорь Ишеналиевич
+45317 [organization, 127 candidates]
+   now : x Миттеран, Франсуа; . Фор, Оливье; x Социалистический интернационал
+   rule: x Социалистический интернационал; x Миттеран, Франсуа; x Партия европейских социалистов
+106011 [person, 51 candidates]
+   now : . Боярский, Сергей Михайлович; x Санкт-Петербургский академический театр имени Ленсовета; x Боярский, Михаил Сергеевич
+   rule: x Санкт-Петербургский академический театр имени Ленсовета; . Боярский, Сергей Михайлович; x Боярский, Михаил Сергеевич
+12661 [person, 208 candidates]
+   now : . Конфедерация горских народов Кавказа; . Убийство Шамиля Басаева; . Чеченская Республика Ичкерия
+   rule: . Конфедерация горских народов Кавказа; . Убийство Шамиля Басаева; . Терроризм
+380520 [person, 109 candidates]
+   now : x Ходячие мертвецы: Дэрил Диксон; . Крюгер, Диана; . Кристенсен, Хелена
+   rule: x Ходячие мертвецы: Дэрил Диксон; x Death Stranding; x Ходячие мертвецы (телесериал)
+60858 [person, 109 candidates]
+   now : . Бондарчук, Наталья Сергеевна; . Перельман, Михаил Израилевич; . Бурляев, Иван Николаевич
+   rule: x Девчата (фильм); x Молодая гвардия (фильм); x Высота (фильм, 1957)
+62249 [person, 53 candidates]
+   now : . Беляева, Галина Викторовна; . Тома, Светлана Андреевна; x Табор уходит в небо
+   rule: . Беляева, Галина Викторовна; . Тома, Светлана Андреевна; x Табор уходит в небо
+817739 [person, 74 candidates]
+   now : x Ахмед I; x Мурад IV; x Ибрагим (османский султан)
+   rule: x Ахмед I; x Женский султанат; x Мурад IV
+106848 [place, 34 candidates]
+   now : . Зульфикар (меч); . Долмабахче; x Мехмед II
+   rule: . Зульфикар (меч); . Мухаммед; x Мехмед II
+227108 [place, 41 candidates]
+   now : x Распутин, Григорий Ефимович; x Юсупов, Феликс Феликсович; . Юсупов, Борис Николаевич
+   rule: x Распутин, Григорий Ефимович; x Юсуповы; x Юсупов, Феликс Феликсович
+27071 [place, 76 candidates]
+   now : . Калки; x Калачакра; . Тибет
+   rule: x Калачакра; . Калки; x Беловодье
+3103 [place, 126 candidates]
+   now : x Обь; . Синьцзян-Уйгурский автономный район; . Омская область
+   rule: x Обь; . Синьцзян-Уйгурский автономный район; . Сибирские водные пути
+31857 [place, 218 candidates]
+   now : x Николаевская область; . Город-герой Украины; x Вторжение России на Украину (с 2022)
+   rule: . Город-герой Украины; x Вторжение России на Украину (с 2022); x Николаевская область
+85304 [place, 142 candidates]
+   now : x Туркестан (город); x Шымкент; . Кызылординская область
+   rule: x Туркестан (город); x Шымкент; . Кызылординская область
+1283201 [work, 55 candidates]
+   now : x Вий (фильм, 2014); . Путешествие в Индию: На пороге бессмертия; x Степченко, Олег Анатольевич
+   rule: x Вий (фильм, 2014); x Степченко, Олег Анатольевич; . Путешествие в Индию: На пороге бессмертия
+1919629 [work, 46 candidates]
+   now : . Коэн, Лорен; . Иванек, Желько; . Морган, Джеффри Дин
+   rule: x Ходячие мертвецы (франшиза); x Ниган; . Коэн, Лорен
+54865 [work, 36 candidates]
+   now : . Лыкшин, Василий Сергеевич; . Тарханова, Глафира Александровна; . Маховиков, Сергей Анатольевич
+   rule: . Лыкшин, Василий Сергеевич; . Тарханова, Глафира Александровна; . Маховиков, Сергей Анатольевич

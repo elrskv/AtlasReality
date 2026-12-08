@@ -194,6 +194,12 @@ By probe 012 ([`probes/012-names-dropped-by-parsing.en.md`](probes/012-names-dro
 - **Link texts cannot be taken as synonyms:** among those absent from the registry are grammatical cases, word order in names of people, words of a sentence. Bold names are cleaner: 39% are the title without brackets, about a quarter are real other names.
 - In the database there is the schema `probe_names`, 5.7 GB.
 
+Probe 018 ([`probes/018-first-three-ways.en.md`](probes/018-first-three-ways.en.md)) — which candidates to show first:
+
+- The chance that the AI chooses a candidate: a link in the first paragraph — 3.1 times the average, a link back — 2.1 times, a hundred and more reader transitions — 4 times. A place as a target — half the average, an overview — a fifth.
+- The order by these signals with a correction for the kind of a knowledge is the function `draft.first_ways`: 1.7 ms for 366 candidates, 10 ms for 1,997.
+- In the database there is the schema `probe_ways`, 124 MB; working files are in `data\probe_ways\`.
+
 ## What can be downloaded
 
 The texts of the Russian Wikipedia and the reader transitions were downloaded on 7 December to the second PC (see above). On 8 December the author allowed the `page_props` table and the short Wikidata dump (discussion 2, §41). The rest is not downloaded. Each needs the author's permission.

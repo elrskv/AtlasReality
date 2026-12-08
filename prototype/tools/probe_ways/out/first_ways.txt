@@ -1,0 +1,89 @@
+Timing is on.
+CREATE FUNCTION
+Time: 5.088 ms
+COMMENT
+Time: 0.939 ms
+=== the first three for the sources of the probe, to compare with measure.py
+Output format is unaligned.
+Time: 88.791 ms
+Output format is aligned.
+=== examples
+        star        |                                                                              first_six
+--------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Возрождение        | Новое время; Средние века; Северное Возрождение; Проторенессанс; Французский Ренессанс; Высокое Возрождение
+ Война и мир        | Эпопея; Толстой, Лев Николаевич; Роман; Пьер Безухов; Отечественная война 1812 года; Война и мир (телесериал, 2016)
+ Демократия         | Политическая система; Социальный институт; Народ; Государство; Прямая демократия; Авторитаризм
+ Квантовая механика | Субатомная частица; Квантовая физика; Квантовая информатика; Волновая функция; Корпускулярно-волновой дуализм; Принцип неопределённости
+ Римская империя    | Принципат; Западная Римская империя; Византия; Октавиан Август; Кризис Римской империи III века; Латинский язык
+ Россия             | Авторитаризм; Смешанная республика; Русский язык; Российский рубль; Вторжение России на Украину (с 2022); Федеративное государство
+ Фотосинтез         | Хлорофилл; Археи; Органические вещества; Бактериохлорофиллы; Кислород; Эффективность фотосинтеза
+ Чёрная дыра        | M 87 (галактика); Сверхмассивная чёрная дыра; GW170817; Горизонт событий; Гравитационный радиус; Пространство-время
+ Эйнштейн, Альберт  | Теория относительности; Специальная теория относительности; Общая теория относительности; Эквивалентность массы и энергии; Нобелевская премия по физике; Фотоэффект
+ Энтропия           | Негэнтропия; Термодинамика; Экстропианство; Термодинамическая функция состояния; Энтропия в классической термодинамике; Равновесный процесс
+
+Time: 51.321 ms
+=== time: a star with hundreds of candidates and the heaviest one
+Time: 0.234 ms
+Time: 0.172 ms
+ rome_candidates | russia_candidates
+-----------------+-------------------
+             366 |              1997
+
+Time: 0.342 ms
+                                                                                                                                                                                                                                   QUERY PLAN ...
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ ...
+ Limit (actual rows=12.00 loops=1)
+   ->  Sort (actual rows=12.00 loops=1)
+         Sort Key: (((((CASE WHEN EXISTS(SubPlan 1) THEN 3 ELSE 0 END + CASE c.place WHEN 1 THEN 3 WHEN 3 THEN 1 ELSE 0 END))::double precision + ln(((1 + COALESCE(c.clicks, 0)))::double precision)) + (CASE k.kind WHEN 'place'::text THEN '-2'::numeric WHEN 'overview'::text THEN '-3'::numeric WHEN 'p ...
+         Sort Method: top-N heapsort  Memory: 25kB
+         ->  Nested Loop Left Join (actual rows=366.00 loops=1)
+               Filter: (k.kind IS DISTINCT FROM 'service'::text)
+               ->  Nested Loop (actual rows=366.00 loops=1)
+                     ->  Index Scan using candidate_pkey on candidate c (actual rows=366.00 loops=1)
+                           Index Cond: (from_id = 8600)
+                           Index Searches: 1
+                     ->  Index Scan using article_pkey on article t (actual rows=1.00 loops=366)
+                           Index Cond: (knowledge_id = c.to_id)
+                           Filter: (record_kind = 0)
+                           Index Searches: 366
+               ->  Index Scan using kind_pkey on kind k (actual rows=0.99 loops=366)
+                     Index Cond: (knowledge_id = c.to_id)
+                     Index Searches: 366
+               SubPlan 1
+                 ->  Index Only Scan using candidate_to on candidate r (actual rows=0.48 loops=366)
+                       Index Cond: ((to_id = c.from_id) AND (from_id = c.to_id))
+                       Heap Fetches: 0
+                       Index Searches: 366
+ Planning Time: 0.351 ms
+ Execution Time: 1.734 ms
+
+Time: 2.351 ms
+                                                                                                                                                                                                                                   QUERY PLAN ...
+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ ...
+ Limit (actual rows=12.00 loops=1)
+   ->  Sort (actual rows=12.00 loops=1)
+         Sort Key: (((((CASE WHEN EXISTS(SubPlan 1) THEN 3 ELSE 0 END + CASE c.place WHEN 1 THEN 3 WHEN 3 THEN 1 ELSE 0 END))::double precision + ln(((1 + COALESCE(c.clicks, 0)))::double precision)) + (CASE k.kind WHEN 'place'::text THEN '-2'::numeric WHEN 'overview'::text THEN '-3'::numeric WHEN 'p ...
+         Sort Method: top-N heapsort  Memory: 25kB
+         ->  Nested Loop Left Join (actual rows=1995.00 loops=1)
+               Filter: (k.kind IS DISTINCT FROM 'service'::text)
+               Rows Removed by Filter: 2
+               ->  Nested Loop (actual rows=1997.00 loops=1)
+                     ->  Index Scan using candidate_pkey on candidate c (actual rows=1997.00 loops=1)
+                           Index Cond: (from_id = 2)
+                           Index Searches: 1
+                     ->  Index Scan using article_pkey on article t (actual rows=1.00 loops=1997)
+                           Index Cond: (knowledge_id = c.to_id)
+                           Filter: (record_kind = 0)
+                           Index Searches: 1997
+               ->  Index Scan using kind_pkey on kind k (actual rows=0.98 loops=1997)
+                     Index Cond: (knowledge_id = c.to_id)
+                     Index Searches: 1997
+               SubPlan 1
+                 ->  Index Only Scan using candidate_to on candidate r (actual rows=0.44 loops=1995)
+                       Index Cond: ((to_id = c.from_id) AND (from_id = c.to_id))
+                       Heap Fetches: 0
+                       Index Searches: 1995
+ Planning Time: 0.341 ms
+ Execution Time: 9.870 ms
+
+Time: 10.423 ms
