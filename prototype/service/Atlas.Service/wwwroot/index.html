@@ -196,14 +196,15 @@ function pull(id, force) {
     delete pulling[id]; return true;
   }).catch(() => { delete pulling[id]; toast("Сервис не ответил: знание не загрузилось"); return false; }));
 }
-// The card of a knowledge is written by the AI on the first arrival; the star shows the Wikipedia lead meanwhile.
-let aiDown = DRY, cardOf = null; const writing = new Set();
-function write(id, manual) {
-  const n = SEED.nodes[id]; if (!n || n.lite || n.card || writing.has(id) || (aiDown && !manual) || DRY) return;
-  writing.add(id); if (manual) toast("ИИ пишет карточку… около 20 секунд");
+// The card of a knowledge is written by the AI only when the author asks for it with the button (discussion 2, section 53);
+// until then the star shows the Wikipedia lead and ways out of the fog.
+let cardOf = null; const writing = new Set();
+function write(id) {
+  const n = SEED.nodes[id]; if (!n || n.lite || n.card || writing.has(id) || DRY) return;
+  writing.add(id); toast("ИИ пишет карточку… около 10 секунд"); if (cardOf === id && !$("modal").hidden) openCard(id);
   fetch("/api/knowledge/" + id + "/card", { method: "POST" }).then((r) => r.json().then((d) => r.ok ? d : Promise.reject(d)))
-    .then(() => pull(id, true)).then(() => { writing.delete(id); aiDown = false; if (S.k === id && S.level === "star") { const open = cardOf === id && !$("modal").hidden; render(); G && G.rebuild(true); if (open) openCard(id); } })
-    .catch((e) => { writing.delete(id); if (!aiDown || manual) toast("ИИ не ответил: " + ((e && e.error) || "нет связи с сервисом")); aiDown = true; if (cardOf === id && !$("modal").hidden) openCard(id); });
+    .then(() => pull(id, true)).then(() => { writing.delete(id); if (S.k === id && S.level === "star") { const open = cardOf === id && !$("modal").hidden; render(); G && G.rebuild(true); if (open) openCard(id); } })
+    .catch((e) => { writing.delete(id); toast("ИИ не ответил: " + ((e && e.error) || "нет связи с сервисом")); if (cardOf === id && !$("modal").hidden) openCard(id); });
 }
 const gen = (id) => Math.min(1, Math.log10(1 + (node(id).i || 0)) / 3.9);           // how general: by the number of articles that link here
 const routeOf = (id) => SEED.questions.findIndex((q) => q.steps.some((s) => s.id === id));
@@ -677,7 +678,6 @@ function go(id, from) {
   const via = from == null ? null : node(from).ai.find((x) => x[0] === id);
   post("/api/trail" + (DRY ? "?dry=true" : ""), { knowledgeId: id, fromKnowledgeId: from != null && from !== id ? from : null, viaLinkId: via ? via[4] : null, questionId: q >= 0 && inRoute(q, id) ? SEED.questions[q].id : null });
   move({ level: "star", q, k: id }, true, from);
-  write(id);
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
   if (S.q >= 0 && !wasDone && done(S.q) && inRoute(S.q, id)) { toast("Экспедиция пройдена"); G && G.pulse(S.q); } else hint();
 }
@@ -726,8 +726,8 @@ function openCard(id, all) {
   let h = `<div class="eyebrow">${q ? "Шаг " + (si + 1) + " из " + q.steps.length + " · " + esc(q.body) : "Знание"}</div><h2>${esc(n.t)}</h2>`;
   if (q && q.steps[si].why) h += `<p class="why">${esc(q.steps[si].why)}</p>`;
   if (n.card) h += `<p>${esc(plain(n.card))}</p><span class="status ai">создано ИИ · не перепроверено</span>`;
-  else if (n.lead) h += `<p>${esc(n.lead)}</p><span class="status">первый абзац статьи Википедии · ${writing.has(id) ? "ИИ пишет карточку…" : "карточку ИИ напишет при первом входе"}</span>`;
-  else h += `<p class="fine">${writing.has(id) ? "ИИ пишет карточку…" : "Статьи в Википедии об этом знании нет. Карточку и связи ИИ напишет при первом входе, примерно за 20 секунд."}</p>`;
+  else if (n.lead) h += `<p>${esc(n.lead)}</p><span class="status">первый абзац статьи Википедии · ${writing.has(id) ? "ИИ пишет карточку…" : "карточки ИИ ещё нет"}</span>`;
+  else h += `<p class="fine">${writing.has(id) ? "ИИ пишет карточку…" : "Статьи в Википедии об этом знании нет, карточки ИИ ещё нет."}</p>`;
   if (!n.lite) h += `<div class="nums">в базе: ${n.o} ${plural(n.o, "связь", "связи", "связей")} отсюда · ${n.i} сюда</div>`;
   if (mine) {
     const p = paths(id), chosen = new Set(n.ai.map((l) => l[0])), fog = n.c.filter((c) => !chosen.has(c)), rest = Math.max(0, n.o - n.ai.length);
@@ -785,7 +785,7 @@ $("modal").addEventListener("click", (e) => {
   if (b.dataset.d) return follow(+b.dataset.d, +b.dataset.f);
   if (b.dataset.k) return go(+b.dataset.k, S.k);
   if (b.dataset.q) { closeModal(); return openQ(+b.dataset.q); }
-  if (b.dataset.write) return write(+b.dataset.write, true);
+  if (b.dataset.write) return write(+b.dataset.write);
   if (b.dataset.ask) return ask("/api/questions/" + b.dataset.ask + "/ask");
 });
 $("back").addEventListener("click", back);
