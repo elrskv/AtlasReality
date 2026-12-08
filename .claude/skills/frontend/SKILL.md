@@ -26,7 +26,7 @@ Everything else in the game design document is a hypothesis.
 
 ## Invariants
 
-- The front is written from scratch with an emphasis on code quality; probes are referenced for their picture (screenshots), never for their code (the author's words, section 81). The quality rules are in section 4 of `docs/code-design/frontend.ru.md`: layer boundaries checked by the linter, `npm run check` clean, coverage of `game`, `dispose()` for GPU objects, review after each plan step.
+- The front is written from scratch with an emphasis on code quality; probes are referenced for their picture (screenshots), never for their code (the author's words, section 82). The quality rules are in section 4 of `docs/code-design/frontend.ru.md`: layer boundaries checked by the linter, `npm run check` clean, coverage of `game`, `dispose()` for GPU objects, review after each plan step.
 
 - The client is thin: it draws and calls `/api`. No data is baked into it.
 - `game` (state, camera, input) does not know three.js; `engine` draws the state; `ui` overlays read state through signals. Text is drawn by the browser over the canvas, never on the canvas.

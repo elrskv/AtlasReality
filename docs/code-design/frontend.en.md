@@ -67,7 +67,7 @@ src/sky/
 
 ## 4. Code quality
 
-**The front is written from scratch, with an emphasis on code quality; the prototype is referenced for its graphics, not its code [D, §81].** Probe code is not copied and is not a model of structure: from the probes only the look of the sky is taken (screenshots); behaviour is set by the spec. Below is how the emphasis on quality is checked; the rules are the assistant's proposal.
+**The front is written from scratch, with an emphasis on code quality; the prototype is referenced for its graphics, not its code [D, §82].** Probe code is not copied and is not a model of structure: from the probes only the look of the sky is taken (screenshots); behaviour is set by the spec. Below is how the emphasis on quality is checked; the rules are the assistant's proposal.
 
 **Layer boundaries** are checked by the linter, not by agreement:
 
@@ -114,7 +114,7 @@ src/sky/
 | Libraries from external addresses | In the build |
 | A technique "as in web design": cards, grids, page shadows | Game-design rules |
 | An effect for its own sake that drops frames on the phone | A quality tier, or giving it up |
-| Probe code — as a copy or as a model of structure | From scratch; probes for the picture only **[D, §81]** |
+| Probe code — as a copy or as a model of structure | From scratch; probes for the picture only **[D, §82]** |
 
 ## Open
 
