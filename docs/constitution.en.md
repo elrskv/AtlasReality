@@ -1,8 +1,8 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.2.1
+- **Version:** 0.3
 - **Date:** 9 December 2026
-- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67 and §69. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
+- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69 and §74. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
 
 ## What this is
@@ -56,6 +56,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 19. **The assistant is a partner, not an executor.** It assesses ideas critically and keeps the author's decisions apart from its own hypotheses (context v0.1). What the assistant proposed stays a hypothesis until the author approves it.
 20. **The work goes by spec, plan and tasks.** "we work by spec, plan, tasks" (§67). Product code is written only by an approved spec; only the author approves and accepts ([SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). Before approval a spec passes a check for ambiguities — the clarify-check (§67). What is judged by eye and by hand goes as a probe.
 21. **Everything is kept in documents.** The stage, plans, features, ideas and decisions are written down in `docs/` and do not stay in the chat (§21).
+27. **The prototype is for ideas, the product is written from scratch.** "let's write the service from scratch. our prototype is not fit. let the prototype develop for ideas. the real service will develop here" (§74). Prototype code is not carried into the product. The author's working layer belongs to the product; the prototype runs on its own copy of the database (§74).
 
 ### V. Engineering
 
@@ -82,6 +83,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 - The settings of the author's PC (firewall, system) change only with the author's consent (§43, §54).
 - The repository is public: passwords, home network addresses and the content of the author's layer do not get into it.
 - Commit messages are in English (from §31).
+- From §74: "here" means this repository, `src/`; what was liked in the prototype comes into the product through a spec, not as code; the findings of probes are material for specs.
 - From §69: the client stays on the web. About the picture of probe 021 the author said "the quality itself reaches the bar"; that this is a decision about the platform is the assistant's reading ([ADR 0006](adr/0006-frontend-stack.en.md)).
 
 **Particular decisions.** How the product is built is in the ADRs; the look of the sky, the controls and the card are in [`concept/design-01-game-design.en.md`](concept/design-01-game-design.en.md); the rules for data are in the probe documents and in `CLAUDE.md`.
@@ -107,5 +109,6 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.3 | 09.12.2026 | New article 27 (in "Work"): the prototype is for ideas, the product is written from scratch; the prototype runs on its own copy of the database | §74 |
 | 0.2.1 | 09.12.2026 | No article changed. The client platform moved from the open list to the assistant's readings; the question about models narrowed: none is required, the player's ship is an idea | §69 |
 | 0.2 | 08.12.2026 | Article 20: work by spec, plan and tasks, a clarify-check before approval. New articles: 25 — tests on a copy of the reference database, 26 — high quality of the client's 3D graphics. The client stack and the question about models are added to the open list | §67 |

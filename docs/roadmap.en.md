@@ -122,7 +122,7 @@ Awaiting the author:
 
 Holding the work:
 
-1. **Spec 001** — the draft is written on the author's word (§71): [`specs/001-data-model-and-service-skeleton.ru.md`](specs/001-data-model-and-service-skeleton.ru.md) (Russian). The skeleton of the service in `src/`, the author's layer under migrations, the use case "question → route → knowledge → transition", tests on a copy of the database; the card comes with the next spec. For the author to decide: the scope of the spec and the consent to three changes of the working database.
+1. **Spec 001** — the draft is written on the author's word (§71): [`specs/001-data-model-and-service-skeleton.ru.md`](specs/001-data-model-and-service-skeleton.ru.md) (Russian). Version 0.3 by §74: the service is written from scratch, without the probe's code; the skeleton in `src/`, the author's layer under migrations, the use case "question → route → knowledge → flight" through its own API (checked with an `.http` file and the OpenAPI description), tests on a copy of the database; the probe moves to the copy `atlas_proto`, the author's working layer belongs only to the product. The contract matches what spec 002 (the sky) asks for. No questions for the author; it waits for approval.
 2. **What in the sky has to be a 3D model** (§67): celestial bodies — stars, planets, nebulae; or objects by kind of knowledge and area; or something else. The client stack and the amount of work depend on the answer.
 
 One word, whenever convenient:
@@ -137,7 +137,7 @@ Later:
 
 8. **A probe of the picture's maximum** ([`probes/022-maximum-of-the-picture.en.md`](probes/022-maximum-of-the-picture.en.md)) — the author's words (§69): "I'd like to test the maximum of what we are capable of"; started on "Yes, start" (§70), done on 9 December; **closed (§72–73):** the author barely saw a difference, "let's move on already". The client stack ([ADR 0006](adr/0006-frontend-stack.en.md)) is accepted for the platform: "the quality itself reaches the bar" (the assistant's reading).
 9. **Which database is the reference one** — when version 1 is released (the author's decision, §67).
-10. **The standards, ADRs 0001–0004, additions 1.1 and 1.2 to the process** — the author has not read the assistant's proposals in them; it does not hold spec 001.
+10. **The standards, the constitution, ADRs 0001–0006, additions 1.1 and 1.2 to the process** — the author will read them again (§74); the assistant's proposals in them are not approved yet.
 
 ## Web or engine
 
@@ -217,3 +217,4 @@ This question does not hold spec 001: that spec is about the data model and the 
 | 09.12.2026 | The author: "Write the spec" (§71). The draft of spec 001 — the data model and the service skeleton — is written; it waits for the clarify-check and the approval |
 | 09.12.2026 | Probe 022: the maximum of the picture on the web — light through the dust, the nebula lights the model, shadows, TRAA, lens; a frame costs 10.2 ms in 1080p and 33.9 ms in 4K on an RTX 3080. Waiting for the author's look |
 | 09.12.2026 | The author on probe 022 (§72–73): barely saw a difference, "let's move on already". The probe is closed, work on the picture stops; next — spec 001 |
+| 09.12.2026 | The author (§74): "let's write the service from scratch. our prototype is not fit"; the prototype develops for ideas. Spec 001 is rewritten as version 0.3: API only, the probe on its own copy of the database, the question stays in the spec. Article 27 of the constitution. The new sky is spec 002, in a parallel session |
