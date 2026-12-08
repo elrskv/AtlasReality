@@ -154,6 +154,7 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | Probe 020: areas of knowledge — a system of three axes and two levels of the theme is proposed; the large area by the sum of the votes of Wikidata, the categories and the links is right for 92% of the articles of the sample |
 | 08.12.2026 | The author approved the system of areas of knowledge: three axes (theme, place, time), the theme in two levels (§57). The list of 18 large areas and the rules of assignment are hypotheses |
 | 08.12.2026 | The areas are put into the draft: a large area for 1.85 million articles, 6,491 area nodes, 1.3 million ties of knowledge items with them; 254 MB, 35 seconds |
+| 08.12.2026 | The sky of the service of probe 017 is built as an artifact page at the author's request: a snapshot of 3,201 knowledge items around the asked questions, with no writing and no AI (`prototype/tools/sky_artifact/build.py`) |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

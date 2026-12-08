@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "prototype", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8765", "--directory", "prototype"], "port": 8765 },
+    { "name": "sky-artifact", "runtimeExecutable": "python", "runtimeArgs": ["-m", "http.server", "8766", "--bind", "127.0.0.1", "--directory", "data/sky_artifact"], "port": 8766 },
     { "name": "explorer", "runtimeExecutable": "python", "runtimeArgs": ["-I", "prototype/explorer/server.py", "8090"], "port": 8090 },
     { "name": "service", "runtimeExecutable": "dotnet", "runtimeArgs": ["run", "--project", "prototype/service/Atlas.Service"], "port": 5080 },
     { "name": "service-test", "runtimeExecutable": "dotnet", "runtimeArgs": ["run", "--no-build", "--project", "prototype/service/Atlas.Service", "--", "--Urls", "http://127.0.0.1:5081", "--Atlas:ForceDry", "true", "--Atlas:Ai:Mode", "replay"], "port": 5081 },
