@@ -1,0 +1,35 @@
+---
+name: backend
+description: Rules for the product's .NET service (src/, C#) - feature slices, MediatR commands and queries, EF Core, Minimal API endpoints, IDistributedCache, the AI gateway. Use before writing, changing or reviewing any C# code of the product, and when planning the backend part of a spec.
+paths: "src/**/*.cs, src/**/*.csproj, src/**/*.props, src/**/appsettings*.json"
+---
+
+# Backend of Atlas of Knowledge
+
+The source of truth is in `docs/`; this skill tells you what to read and what must never be broken. Read before writing code:
+
+1. `docs/code-design/backend.ru.md` - the code standard (layout, slice anatomy, CQRS table, EF Core rules, anti-patterns, the checklist in section 14).
+2. `docs/adr/README.ru.md` and the ADRs it lists - why the service is built this way. ADR 0005 (mediator library) is open: do not add a mediator package until the author has chosen.
+3. `docs/analysis/glossary.ru.md` - names. A type or column name that is not in the glossary goes into the glossary first.
+4. The spec you are implementing, in `docs/specs/`. No approved spec - no code in `src/` (the `spec_gate.py` hook blocks it; do not work around it).
+
+## Invariants
+
+- One use case = one file in `Features/<Feature>/`, holding request, handler, endpoint. A new slice edits no shared file.
+- A query handler never writes. A command returns exactly what the page shows after the write, never an entity.
+- Slices depend on the project's own `ICommand<T>` / `IQuery<T>`, not on the mediator library.
+- Handlers use `DbContext` directly: no generic repository, no pass-through services, no AutoMapper.
+- Reads are `Select` projections on the read context; no `Include`, no query in a loop.
+- The AI is called outside the database transaction; the write that follows is one transaction; every call is stored in `atlas.generation`. A command that calls the AI is not cancelled by the HTTP connection (author's decision, section 60).
+- Expected outcomes are values; unexpected ones are exceptions handled in one place; errors go out as `ProblemDetails`.
+- Async only. English code and comments. No secrets, passwords or home-network addresses: the repository is public.
+- Tests never touch the author's database. A use case is tested through HTTP against PostgreSQL in a container, with the AI in `replay` mode.
+
+## How to work
+
+- The author is a senior .NET developer and reads the code himself. Do not explain common knowledge; do explain a non-obvious choice in one line with the ADR or discussion section number.
+- If the standard and the task disagree, stop and say so: the fix is a change to the standard or a new ADR (`/adr-new`), not a silent exception.
+- Check before saying "done": `dotnet build` with warnings as errors, the tests, and the write paths on an instance that cannot write (`Atlas:ForceDry=true`). Never verify a writing use case against the working instance.
+- After `dotnet` commands run through Bash with `cd`, return the shell to the repository root: the `spec_gate.py` hook is called by a relative path.
+- .NET 11, EF Core 11 and the mediator libraries are newer than what you remember best. When an API detail matters, look it up (Microsoft Learn, the package's repository) instead of relying on memory.
+- After implementing a spec, run the `spec-reviewer` agent before reporting to the author.

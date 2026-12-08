@@ -8,7 +8,7 @@ This document answers three questions: which stage we are at, what we are doing 
 
 ## Where we are now
 
-**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. The author on it (§62): "the PoC seems to have proven itself. I like it". The author has not said what is next; the assistant's proposal is spec 001 (the data model and the application skeleton), with which product code begins. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
+**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. The author on it (§62): "the PoC seems to have proven itself. I like it". The author said (§63): "it is time to prepare for the first spec" — and named the stack of the service. The preparation was done on 8 December: architecture decisions, standards, a glossary, use cases, skills (see "Preparing for the first spec"). The next step is spec 001 (the data model and the application skeleton), with which product code begins. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
 
 ## Stages
 
@@ -103,10 +103,38 @@ Everything about data is collected in [`data.en.md`](data.en.md).
 
 Not yet checked: a reload with a real second dump; how the schema will fit into .NET code; the share of the subscription limit per card; a route for a question at the junction of distant areas; choosing among variants when a name is ambiguous; the accuracy of the kind of a knowledge from Wikidata; areas; the AI as a judge "the same knowledge, a close one or a new one"; tuning the index for vectors.
 
+## Preparing for the first spec
+
+The author's words on 8 December (§63): "it is time to prepare for the first spec"; connect OMC and the skills for development; create folders for ADRs, analysis, database standards and code standards; the stack of the service is .NET 11, Feature Slice, MediatR, EF Core, CQRS, Minimal API, `IDistributedCache`.
+
+Done:
+
+- **Architecture decisions** — [`adr/`](adr/README.md): the stack named by the author is recorded in ADRs 0001–0004 as accepted; what the assistant added is kept apart in each of them and remains a hypothesis.
+- **Standards** — [`code-design/backend.en.md`](code-design/backend.en.md), [`code-design/frontend.en.md`](code-design/frontend.en.md), [`db-design/standards.en.md`](db-design/standards.en.md). The assistant's proposals; the author has not read them.
+- **Analysis** — [`analysis/`](analysis/README.md): a glossary and the use cases of version 1.
+- **Project skills** for the backend, the database, the client, architecture and devops; the reviewing agent now also checks code against the standards.
+- **Addition 1.1 to the process** ([`process/sdd.ru.md`](process/sdd.ru.md), Russian): the place of ADRs, standards and OMC in spec-driven work. Awaits the author's approval.
+
+Awaiting the author:
+
+1. **The mediator library** ([ADR 0005](adr/0005-mediator-library-license.en.md)): since version 13 MediatR requires a license key. Four options; one word is needed.
+2. **Node.js on the PC**: the OMC hooks and the build of the sky need it. It is not downloaded without the author's consent; until then OMC is not installed.
+3. **A look at the standards and ADRs** — whenever convenient for the author; it does not hold spec 001.
+
+## Web or engine
+
+The author's words on 8 December (§64): the assistant chooses the client stack itself; the author is thinking of a desktop application on an engine for the sake of graphics; the current picture "does not come close at all" for the product; an analysis is needed.
+
+- The analysis — [`analysis/web-3d-or-desktop-engine.en.md`](analysis/web-3d-or-desktop-engine.en.md). The assistant's proposal: the picture is held back by the prototype (a library of 2021 and a single technique), not by the web; an engine costs the phone, the convenience of text and the speed of work.
+- The choice of stack — [ADR 0006](adr/0006-frontend-stack.en.md): the client stays on the web; TypeScript, three.js through WebGPU, Vite. The author can cancel it.
+- **Probe 021 — the ceiling of the picture on the web**: proposed, not started. The author looks with their own eyes and decides whether the web is enough. If not, and the cause is the platform — a client on Godot over the same service.
+
+This question does not hold spec 001: that spec is about the data model and the skeleton of the service.
+
 ## How we work
 
 - The author reads documents and approves ideas. Proposals and implementation are the assistant's.
-- For now we work without specs: design and probes. The process with specs is switched on when product code starts (stage 4).
+- For now we work without specs: design and probes. The process with specs is switched on when product code starts (stage 4); the preparation for the first spec was done on 8 December (§63).
 - Every proposal is a short document. The author's decisions are recorded in `concept/discussion-02-claude.ru.md` and here.
 
 ## What the author has postponed
@@ -114,7 +142,6 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 - The rule for placing stars in the sky.
 - Game mechanics, rarity, collections, signatures.
 - A plan for spending the subscription limit.
-- OMC — possibly during development.
 - Filtering, tracking of relevance, scientific evidence.
 
 ## History
@@ -158,6 +185,8 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author's words (§59): "we do the areas", and a way to move across the sky is needed. The service of probe 017 reads the areas from the draft, the sky shows them at a star, in the card, at a constellation and at a way; one can walk across the sky — two fingers, Shift with the mouse, keys, a return button. The artifact page is rebuilt. How it looks is a hypothesis, the author has not looked |
 | 08.12.2026 | The author tried the moving (§61): with the Shift key it is "inconvenient", one should move with the mouse buttons. The right button with a movement shifts the sky up, down, left, right |
 | 08.12.2026 | The author on the service of probe 017 (§62): "the PoC seems to have proven itself. I like it" |
+| 08.12.2026 | The author: "it is time to prepare for the first spec" (§63). The stack of the service is named; ADRs, database and code standards, a glossary, use cases and project skills are created. The question of the MediatR license is open |
+| 08.12.2026 | The author: the client stack is the assistant's choice; a thought about a desktop application on an engine (§64). The analysis "web or engine"; the choice is the web, three.js through WebGPU; a graphics probe is proposed |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

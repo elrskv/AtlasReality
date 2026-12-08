@@ -1,0 +1,90 @@
+# Code design of the sky
+
+- **Version:** 0.1
+- **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]**; the rest are hypotheses
+- **Date:** 8 December 2026
+- **Russian version:** [`frontend.ru.md`](frontend.ru.md)
+
+How the client is written. The stack and the reasons are in [ADR 0006](../adr/0006-frontend-stack.en.md). How the game works and looks is in [`../concept/design-01-game-design.en.md`](../concept/design-01-game-design.en.md); this document is only about code.
+
+## 1. Foundation
+
+- **The atlas is a three-dimensional game, not a web page [D, §44].** The code is built like a game: a frame loop, a camera, input, state. Page-design skills and techniques are not applied to the sky.
+- **The design of version 1 is accepted by the author [D, §47]:** the "Cosmos" style, the card as a modal window, going back, links are shown gradually, link names on hover, a cursor of its own. The graphics "definitely have room to grow"; their quality is not enough for the product **[D, §64]**.
+- **The phone is a full-fledged platform [D]:** the application is opened from a phone over the home network.
+- The stack: TypeScript, three.js (WebGPU with a fallback to WebGL 2), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
+
+## 2. Layout
+
+```
+src/sky/
+  index.html
+  src/
+    main.ts              wiring: creates the parts and starts the loop
+    engine/              rendering: scene, materials and shaders, post-processing, quality tiers
+    game/                state and rules: sky, star, trail, camera, input
+    ui/                  windows on top of the canvas: question, answer, card, trail
+    api/                 typed client of the service
+  vite.config.ts         the build puts the files into the service's wwwroot
+```
+
+- `game` knows nothing about three.js: the camera and the state are numbers and structures. `engine` reads the state and draws.
+- `ui` knows nothing about `engine`. A window reads the state through signals and calls `game` actions.
+- `api` is the only place that has the service's endpoints and the response shapes.
+
+## 3. Rules
+
+**Frame**
+
+- The target is 60 frames per second on PC and no fewer than 30 on the phone. Measurement is part of the check, not an impression.
+- Nothing is created in the frame loop: objects, vectors and arrays are allocated in advance and reused.
+- Many identical objects are drawn with one call (instancing), background stars — as particles.
+- Shaders are compiled in advance, on the loading screen, so that the first showing of an effect causes no pause.
+- Two quality tiers: full (WebGPU) and simple (WebGL 2). The tier is chosen automatically; the game works on both.
+
+**Data**
+
+- The client is thin: there is no data in it, everything comes from `/api`. Knowledge is loaded as the flight goes (a conclusion of probe 017).
+- The shapes of the service's responses are described by types in `api/` and match the types of the service's slices.
+- A writing call supports the dry run (`?dry`).
+
+**Text and windows**
+
+- Text is drawn by the browser, on top of the canvas. The content of the atlas is Russian **[D, §32]**; interface labels are in one file.
+- A window does not stop the frame loop and does not block the sky longer than it is open.
+
+**Input**
+
+- Mouse, touch and keyboard are reduced to the same game actions (`flyTo`, `pan`, `openCard`); the rules of the game do not know what the press was made with.
+- Moving with the mouse is the right button with motion **[D, §61]**. The other gestures are game-design hypotheses.
+
+**Other**
+
+- All libraries and fonts are in the build; there are no external addresses.
+- Strict TypeScript; `any` is forbidden.
+- A shader that is not obvious begins with a comment: what it draws and where the technique comes from.
+
+## 4. Checking
+
+- The assistant checks the sky itself, in the built-in browser, and only on an instance that cannot write (`service-test`, `service-next`). **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
+- What is checked: errors in the console, frames per second, both quality tiers, phone width.
+- Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
+- Unit tests are for the pure logic of `game`: camera, placement, trail.
+
+## 5. What we do not do
+
+| We do not do | Instead |
+|---|---|
+| Game state in the markup (DOM) or in three.js objects | State in `game`, the others read it |
+| Creating objects in the frame loop | In advance, and reuse |
+| Text on the canvas | Markup (DOM) on top of the canvas |
+| Data hard-coded into the client | `/api` |
+| Libraries from external addresses | In the build |
+| A technique "as in web design": cards, grids, page shadows | Game-design rules |
+| An effect for its own sake that drops frames on the phone | A quality tier, or giving it up |
+
+## Open
+
+- Where the client lives: `src/sky/` next to the service or inside the service project.
+- The picture: what exactly raises the quality is the task of probe 021.
+- The author has not assessed convenience on the phone.

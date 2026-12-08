@@ -1,0 +1,38 @@
+# Architecture decisions (ADR)
+
+Russian version: [`README.ru.md`](README.ru.md).
+
+This folder records decisions about how the product is built: what was decided, why, what was turned down, and when the decision should be revisited. One file — one decision.
+
+## How an ADR differs from its neighbours
+
+| Document | Answers the question | Where |
+|---|---|---|
+| Spec | What we are building and by what criteria the work is accepted | [`../specs/`](../specs/) |
+| ADR | Why the product is built this way and not another | here |
+| Standard | How to write code and schema once the decision has been made | [`../code-design/`](../code-design/), [`../db-design/`](../db-design/) |
+| Analysis | What happens in the domain: terms, scenarios | [`../analysis/`](../analysis/) |
+| Probe | What a measurement or throwaway code showed | [`../probes/`](../probes/) |
+
+A spec links to ADRs and standards and does not retell them.
+
+## Rules
+
+- File name: `NNNN-short-name.ru.md` and `NNNN-short-name.en.md`, a four-digit number in sequence. Template: [`_template.ru.md`](_template.ru.md) (Russian).
+- When the author hands a choice over to the assistant ("decide yourself", §41, §64), the status is **chosen by the assistant; the author can cancel it**.
+- Statuses: **proposed** → **accepted** or **rejected**; later — **superseded** by an ADR with a different number.
+- "Accepted" is set only on the author's words, with a link to the discussion paragraph. Everything the assistant added sits in the "The assistant's proposals" section of the same file and remains a hypothesis.
+- An accepted decision is not rewritten. If minds change — a new ADR, and the previous one gets the status "superseded".
+- An ADR is short: one page. Details on how to write code are in the standards.
+- A new ADR is created by the `/adr-new` skill.
+
+## Registry
+
+| No. | Decision | Status | Date |
+|---|---|---|---|
+| [0001](0001-backend-application-shape.en.md) | One service on .NET 11, code by feature, Minimal API | accepted (§63) | 08.12.2026 |
+| [0002](0002-mediator-and-cqrs.en.md) | Requests go through a mediator; commands and queries are separated | accepted (§63) | 08.12.2026 |
+| [0003](0003-data-access-ef-core.en.md) | Data access: EF Core for the author's layer, SQL where it is needed | accepted (§63) | 08.12.2026 |
+| [0004](0004-distributed-cache.en.md) | Cache and session — through `IDistributedCache` | accepted (§52, §63) | 08.12.2026 |
+| [0005](0005-mediator-library-license.en.md) | Which mediator library: the MediatR license | **proposed, awaiting the author** | 08.12.2026 |
+| [0006](0006-frontend-stack.en.md) | The client stays on the web; the stack of the sky | chosen by the assistant at the author's request (§64); the author can cancel it | 08.12.2026 |
