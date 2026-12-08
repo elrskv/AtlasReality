@@ -8,7 +8,7 @@ This document answers three questions: which stage we are at, what we are doing 
 
 ## Where we are now
 
-**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
+**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. The author on it (§62): "the PoC seems to have proven itself. I like it". The author has not said what is next; the assistant's proposal is spec 001 (the data model and the application skeleton), with which product code begins. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
 
 ## Stages
 
@@ -157,6 +157,7 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The sky of the service of probe 017 is built as an artifact page at the author's request: a snapshot of 3,201 knowledge items around the asked questions, with no writing and no AI (`prototype/tools/sky_artifact/build.py`) |
 | 08.12.2026 | The author's words (§59): "we do the areas", and a way to move across the sky is needed. The service of probe 017 reads the areas from the draft, the sky shows them at a star, in the card, at a constellation and at a way; one can walk across the sky — two fingers, Shift with the mouse, keys, a return button. The artifact page is rebuilt. How it looks is a hypothesis, the author has not looked |
 | 08.12.2026 | The author tried the moving (§61): with the Shift key it is "inconvenient", one should move with the mouse buttons. The right button with a movement shifts the sky up, down, left, right |
+| 08.12.2026 | The author on the service of probe 017 (§62): "the PoC seems to have proven itself. I like it" |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

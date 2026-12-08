@@ -1,7 +1,7 @@
 # Probe 017 — the service: question, route, knowledge, trail
 
 - **Date:** 8 December 2026
-- **Status:** open — waits for the author's look
+- **Status:** open; the author has looked (§62): "the PoC seems to have proven itself. I like it". This does not approve the details; the code is one-off
 - **Question:** does the table schema fit a .NET service, and does the accepted sky work on live data instead of a prepared file.
 - **Russian version:** [`017-service-skeleton.ru.md`](017-service-skeleton.ru.md)
 
