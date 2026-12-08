@@ -117,7 +117,8 @@ public static class Queries
 
     // ---------- data for the sky page (the shape of the seed of probe 015) ----------
 
-    // A knowledge the traveller stands on: card, chosen links [to, family, label, origin, link id], the twelve heaviest candidates.
+    // A knowledge the traveller stands on: card, chosen links [to, family, label, origin, link id], the twelve first candidates
+    // in the order of probe 018: the function draft.first_ways (link back, place of the link, reader transitions, kind of the target).
     private const string FullNode = """
         json_build_object('t', k.title, 'lead', coalesce(left(a.lead, 460), ''),
           'o', (select count(*) from draft.candidate c where c.from_id = k.id),
@@ -126,12 +127,7 @@ public static class Queries
           'ai', (select coalesce(json_agg(json_build_array(l.to_id, f.code, coalesce(s.label, lk.label), l.origin, l.id) order by f.position, l.id), '[]')
                  from atlas.link l join atlas.link_kind lk on lk.id = l.kind_id left join atlas.link_kind s on s.id = lk.same_as_id
                  join atlas.link_family f on f.id = lk.family_id where l.from_id = k.id and l.retired_at is null),
-          'c', (select coalesce(json_agg(z.id order by z.s desc, z.id), '[]') from (
-                 select t.knowledge_id as id,
-                   (case when exists (select 1 from draft.candidate r where r.from_id = c.to_id and r.to_id = c.from_id) then 3 else 0 end)
-                   + (case c.place when 1 then 2 when 3 then 1 else 0.5 end) + ln(1 + coalesce(c.clicks, 0)) as s
-                 from draft.candidate c join draft.article t on t.knowledge_id = c.to_id
-                 where c.from_id = k.id and t.record_kind = 0 order by s desc, t.knowledge_id limit 12) z))
+          'c', (select coalesce(json_agg(w.to_id order by w.score desc, w.to_id), '[]') from draft.first_ways(k.id, 12) w))
         """;
 
     // A knowledge seen from a neighbour: enough to draw and name the star; the rest is fetched on arrival.

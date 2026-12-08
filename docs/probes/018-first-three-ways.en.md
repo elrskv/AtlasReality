@@ -123,7 +123,7 @@ By stars:
 
 ## What was done
 
-Code: `prototype/tools/probe_ways/`, the output of the calculations is in `out/` next to it. Data: database `atlas_probe`, schema `probe_ways` (124 MB); working files are in `data\probe_ways\`. The function `draft.first_ways` was added to schema `draft`; the data in `draft` and `atlas` was not changed. The service of probe 017 was not changed.
+Code: `prototype/tools/probe_ways/`, the output of the calculations is in `out/` next to it. Data: database `atlas_probe`, schema `probe_ways` (124 MB); working files are in `data\probe_ways\`. The function `draft.first_ways` was added to schema `draft`; the data in `draft` and `atlas` was not changed. On the author's word ("wire the rule in here") the service of probe 017 calls this function instead of its own query: a one-line change in `Queries.cs`.
 
 | Step | What | Time |
 |---|---|---|
@@ -131,6 +131,7 @@ Code: `prototype/tools/probe_ways/`, the output of the calculations is in `out/`
 | 2 | The choice of the AI: four Sonnet helpers, 15 items each | about 20 s each |
 | 3 | `measure.py`: what raises the chance, the comparison of ways, the first three for every item | half a minute |
 | 4 | `first_ways.sql`: the rule as a function in the database; its threes match the calculation for all 60 items | seconds |
+| 5 | The service: the query for the twelve candidates is replaced with a call of the function (`prototype/service/Atlas.Service/Queries.cs`) | — |
 
 ## What the probe does not show
 
@@ -138,13 +139,13 @@ Code: `prototype/tools/probe_ways/`, the output of the calculations is in `out/`
 - **Rare knowledge.** The set has only well-known items with 30–250 candidates. A knowledge with five candidates hardly has the question "which three"; the rule was not checked on knowledge with thousands of candidates.
 - **The stability of the gain.** 60 items are 180 places in the threes; a difference of six points is about eleven places.
 - **The three after the card.** Once the AI has written the card, the ways are its six to eight links with families. Which three of them go first the probe did not touch: in the concept it is one from each of different families, in the order of the AI.
-- **Work inside the service.** The function is in the database; the service does not call it yet.
+- **Work inside the service through the author's eyes.** The service calls the function: checked with a second instance on a neighbouring port, whose answers matched the function for four stars. Nobody has looked at the new order in the sky. The service running at the author's picks the change up after a restart.
 
 ## What follows
 
 The assistant's choice under its reading of §41; the author can cancel it.
 
-1. **Before the card, the ways go by the rule above.** The service only has to replace its query with a call of `draft.first_ways`.
+1. **Before the card, the ways go by the rule above.** The service takes them by calling `draft.first_ways`.
 2. **The kind of a knowledge is a correction in the order of ways, not its base.** The base is reader transitions, the link back and the first paragraph.
 3. **Variety by kind is not forced in the three.**
 4. **Service pages are not shown among the ways.**
