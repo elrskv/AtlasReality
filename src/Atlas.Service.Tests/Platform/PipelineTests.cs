@@ -1,4 +1,5 @@
-using Atlas.Service.Platform;
+using Atlas.Service.Platform.Messaging;
+using Atlas.Service.Platform.Pipeline;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

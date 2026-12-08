@@ -1,4 +1,5 @@
 using Atlas.Service.Platform;
+using Atlas.Service.Platform.Endpoints;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddAtlasPlatform();

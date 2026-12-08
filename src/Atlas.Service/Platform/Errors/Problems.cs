@@ -1,19 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Platform;
-
-/// <summary>Kinds of expected failure. The code is the <c>type</c> of the answer: clients tell failures apart by it.</summary>
-public enum ProblemCode
-{
-    InvalidInput,
-    NotFound,
-    AiTimeout,
-    AiBadAnswer,
-    AiUnavailable,
-}
-
-/// <summary>An expected failure returned as a value, not thrown (backend standard, section 6). Detail is text for a person, in Russian.</summary>
-public sealed record Failure(ProblemCode Code, string Detail);
+namespace Atlas.Service.Platform.Errors;
 
 public static class Problems
 {

@@ -45,7 +45,7 @@ src/
       Configurations/
       Migrations/
     Ai/                         the AI call, prompt texts
-    Platform/                   IEndpoint, ICommand and IQuery, pipeline behaviors, error responses, cache keys
+    Platform/                   by folder: Endpoints, Messaging, Pipeline, Settings, Errors
     wwwroot/                    the sky
   Atlas.Service.Tests/
 ```
@@ -188,7 +188,8 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 ## 11. Small things we agree on once
 
-- File-scoped namespaces, `sealed` and `internal` by default, `record` for messages.
+- **One type per file [D, §85].** The exception is a use case file: next to the handler lie its command or query, its response and helper records. Tests likewise: next to a test, its stand-in types.
+- The namespace follows the folder and is file-scoped; `sealed` and `internal` by default, `record` for messages.
 - `Nullable` is enabled, warnings are errors.
 - Time goes through `TimeProvider`, not `DateTime.Now`. A point in time written to the database is set by the database itself.
 - The log is structured: a template and parameters, no string interpolation.

@@ -1,3 +1,6 @@
+using Atlas.Service.Platform.Errors;
+using Atlas.Service.Platform.Pipeline;
+using Atlas.Service.Platform.Settings;
 using Microsoft.Extensions.Options;
 
 namespace Atlas.Service.Platform;
