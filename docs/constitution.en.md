@@ -1,0 +1,104 @@
+# Constitution of the Atlas of Knowledge project
+
+- **Version:** 0.1
+- **Date:** 8 December 2026
+- **Status:** compiled by the assistant at the author's word (discussion 2, §66). Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
+- **Russian version:** [`constitution.ru.md`](constitution.ru.md)
+
+## What this is
+
+A short set of principles that specs, ADRs, standards and code must follow. The articles hold only the author's decisions that last and that constrain future work. There are no hypotheses of the assistant in the articles.
+
+References such as §12 point to the discussion log: [`concept/discussion-02-claude.ru.md`](concept/discussion-02-claude.ru.md) (Russian). "Context v0.1" is [`concept/context-v0.1.ru.md`](concept/context-v0.1.ru.md) (Russian). The author's words are quoted in translation.
+
+| Document | What is in it |
+|---|---|
+| Discussion log | Everything the author said, in order. The source for everything else |
+| **Constitution** | Principles: what no spec may break |
+| Concept | What the product is meant to be; decisions and hypotheses together |
+| ADR ([`adr/`](adr/)) | One decision about how the product is built, and its reasons |
+| Standards ([`code-design/`](code-design/), [`db-design/`](db-design/)) | How to write code and schema |
+| Spec ([`specs/`](specs/)) | What we are building and by what criteria the work is accepted |
+
+**Precedence:** the author's words in the log → the constitution → ADRs → standards → specs → code. A lower document does not contradict a higher one. If the wording of an article differs from the log, the log is right: the article is corrected.
+
+## Articles
+
+### I. Product
+
+1. **Version 1 is for the author only.** "v1 is made exclusively for me and for my convenience in satisfying my curiosity" (§12). Authorship of discoveries and multiple users are not built into version 1 (§5).
+2. **Pleasure, not learning.** "this is not an educational product. it is a convenient product" (§3).
+3. **The next interesting thing is ready in advance.** The author does not write request after request: topics are prepared and lead further by links (§3).
+4. **Not monotonous.** Bare text, "a card and links", will not do; visual expressiveness is part of version 1 (§5).
+5. **The atlas is a 3D game.** "I am building a 3D game", "I need a beautiful, convenient game" (§43, §44). It needs game design, not web page design.
+6. **The whole graph is never shown at once** (§17).
+7. **Game mechanics are outside version 1.** Asked whether to bring back rarity, collections and signatures, the author answered: "not for now. I only want to work out the visual part" (§45). There is no earning from them (context v0.1).
+8. **A local application.** From a phone it opens over the home network, not from outside (§9, §11).
+
+### II. Knowledge
+
+9. **The base unit is a Knowledge.** It is an identifiable node, not necessarily a true statement. The structure of knowledge is stored, not ready-made articles; an AI explains (context v0.1).
+10. **The content is made by an AI, and that is visible.** Scientific accuracy matters: the reader trusts the content and understands that it was made by an AI and may need checking (§6). Perfect accuracy is not the goal; the mark "made by an AI and checked by it" stays in the product (§25).
+11. **Wikidata is the passport, the AI builds the graph.** Wikidata gives a knowledge its passport and a check of facts; the links for moving on are built by the AI (§13). After every generation the text is reconciled with the database (§27). The AI writes the route for a question on its own, then the knowledge it named is reconciled with the database (§37).
+12. **The author is not asked constantly.** "that way I will never build the Atlas" (§39).
+
+### III. Data
+
+13. **The data in the database must not be lost.** "we must not lose these databases with the data" (§35). Backups and prohibitions are in `CLAUDE.md`, the section on data that must not be lost.
+14. **Two layers.** The draft built from dumps is reloaded; the author's layer only grows (§28). The number of a knowledge is issued once (§31).
+15. **Language.** Everything is in English except the author's communication with the assistant (§31). The content of the atlas in the author's version is in Russian only (§32).
+16. **Documents come in two versions.** One name with the locale appended: `name.ru.md` and `name.en.md`; the author reads and approves the Russian one (§34). What is translated is what has value for a potential investor or employer (§38).
+17. **Only what is permitted is downloaded.** Every new dump needs the author's separate permission (§21, §24, §41).
+
+### IV. Work
+
+18. **The author approves, the assistant proposes and builds.** The author reads documents and approves ideas; proposals and all implementation are on the assistant (§20).
+19. **The assistant is a partner, not an executor.** It assesses ideas critically and keeps the author's decisions apart from its own hypotheses (context v0.1). What the assistant proposed stays a hypothesis until the author approves it.
+20. **Product code only by an approved spec.** Only the author approves and accepts ([SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). What is judged by eye and by hand goes as a probe.
+21. **Everything is kept in documents.** The stage, plans, features, ideas and decisions are written down in `docs/` and do not stay in the chat (§21).
+
+### V. Engineering
+
+22. **The service stack.** .NET and PostgreSQL (§11); .NET 11, feature slices, MediatR, EF Core, CQRS with commands and queries, Minimal API, `IDistributedCache` (§63). Details and reasons are in [ADRs 0001–0004](adr/README.md).
+23. **SOLID as needed; anti-patterns are ruled out** (§63).
+24. **One developer, a minimal budget** (context v0.1). The AI runs on the existing subscription, with no separate API budget (§5, §10); the default model is Sonnet (§11).
+
+## What the articles do not hold
+
+**Open with the author.** An article appears when the author decides.
+
+- The client platform: the web or an application on an engine. In §11 the author named a web interface; in §64 the author is thinking about an engine for the sake of graphics.
+- Whether game mechanics return after version 1.
+
+**The assistant's readings.** The work follows them, but they are not articles: the author has not approved them and can cancel them.
+
+- "Decide yourself" as a way of working (§41, §51, §64): the assistant chooses a rule of a technical level on its own and records the choice and its reason.
+- From §39: the product has no mandatory "awaiting review" queues; the author is given a rule and examples to judge, not individual cases.
+- From §25: for version 1 the rungs "made by an AI" and "rechecked by an AI" are enough.
+- The settings of the author's PC (firewall, system) change only with the author's consent (§43, §54).
+- The repository is public: passwords, home network addresses and the content of the author's layer do not get into it.
+- Commit messages are in English (from §31).
+
+**Particular decisions.** How the product is built is in the ADRs; the look of the sky, the controls and the card are in [`concept/design-01-game-design.en.md`](concept/design-01-game-design.en.md); the rules for data are in the probe documents and in `CLAUDE.md`.
+
+## How the articles are checked
+
+- **A spec.** Its section "Check against the constitution" names the articles it touches. A spec does not break an article "as an exception".
+- **An ADR and a standard.** They do not contradict the articles. A decision that does is a question to the author about an amendment, not an ADR.
+- **An implementation.** The `spec-reviewer` agent checks the code against the articles that can be verified from code and behaviour.
+- **A contradiction is found.** The work stops; the author is told the article and what contradicts it. The author decides.
+
+## Amendments
+
+- **Only the author can change the articles** — by a word in the discussion. The assistant adds no principles of its own.
+- **The order.** The author's words are recorded in the log as a new paragraph. Then the article is edited, in both language versions. Then the version and a row in the table below. All in one commit.
+- **A later word of the author is stronger than an article.** The article is edited, not the word.
+- **After an amendment** the assistant checks the ADRs, the standards and the specs not yet approved, and tells the author what now contradicts. An approved spec is not edited silently: it needs a new version.
+- **The assistant maintains the constitution.** It checks every decision of the author: is it a principle or a particular decision. A principle goes here, in the same commit as the log entry.
+- **Versions.** Until the author has read and approved the compilation — 0.x. After that — 1.0. From then on: the first number — an article is removed or changed in meaning; the second — an article is added; the third — the wording is corrected.
+
+## Amendment log
+
+| Version | Date | What changed | Basis |
+|---|---|---|---|
+| 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |

@@ -115,12 +115,13 @@ Done:
 - **Project skills** for the backend, the database, the client, architecture and devops; the reviewing agent now also checks code against the standards.
 - **Plugins are installed for the project:** OMC 5.8.10 and the Microsoft `dotnet/skills` set (C#, EF Core, ASP.NET Core, .NET 11). The author installed Node.js on their own. The testing plugin is disabled until tests exist. OMC has not been tried in real work: it starts in a new session after the application is restarted.
 - **Addition 1.1 to the process** ([`process/sdd.ru.md`](process/sdd.ru.md), Russian): the place of ADRs, standards and OMC in spec-driven work. Awaits the author's approval.
+- **The constitution** ([`constitution.en.md`](constitution.en.md)) — at the author's word (§66): 24 principles that specs, ADRs and code follow. The articles hold only the author's decisions, each with its paragraph of the log; only the author can change them. Version 0.1: the author has not read the selection or the wording. The assistant maintains it.
 
 Awaiting the author:
 
 1. **The mediator library** ([ADR 0005](adr/0005-mediator-library-license.en.md)): since version 13 MediatR requires a license key. Four options; one word is needed.
 2. **OMC setup** (`omc-setup`): not run — in its global mode it overwrites the author's personal rules file for all projects. Whether it is needed and in which mode is the author's decision.
-3. **A look at the standards and ADRs** — whenever convenient for the author; it does not hold spec 001.
+3. **A look at the constitution, the standards and ADRs** — whenever convenient for the author; it does not hold spec 001. The constitution is one page; on the author's word it becomes version 1.0.
 
 ## Web or engine
 
@@ -188,6 +189,7 @@ This question does not hold spec 001: that spec is about the data model and the 
 | 08.12.2026 | The author on the service of probe 017 (§62): "the PoC seems to have proven itself. I like it" |
 | 08.12.2026 | The author: "it is time to prepare for the first spec" (§63). The stack of the service is named; ADRs, database and code standards, a glossary, use cases and project skills are created. The question of the MediatR license is open |
 | 08.12.2026 | The author: the client stack is the assistant's choice; a thought about a desktop application on an engine (§64). The analysis "web or engine"; the choice is the web, three.js through WebGPU; a graphics probe is proposed |
+| 08.12.2026 | The author: "create and maintain a constitution as well" (§66). The constitution is created, version 0.1: 24 articles from the author's decisions; the check against it is in the spec template, the skills and the reviewing agent |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

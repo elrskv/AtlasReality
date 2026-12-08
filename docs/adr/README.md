@@ -8,6 +8,7 @@ This folder records decisions about how the product is built: what was decided, 
 
 | Document | Answers the question | Where |
 |---|---|---|
+| Constitution | Which principles no spec and no ADR may break | [`../constitution.en.md`](../constitution.en.md) |
 | Spec | What we are building and by what criteria the work is accepted | [`../specs/`](../specs/) |
 | ADR | Why the product is built this way and not another | here |
 | Standard | How to write code and schema once the decision has been made | [`../code-design/`](../code-design/), [`../db-design/`](../db-design/) |
@@ -22,6 +23,7 @@ A spec links to ADRs and standards and does not retell them.
 - When the author hands a choice over to the assistant ("decide yourself", §41, §64), the status is **chosen by the assistant; the author can cancel it**.
 - Statuses: **proposed** → **accepted** or **rejected**; later — **superseded** by an ADR with a different number.
 - "Accepted" is set only on the author's words, with a link to the discussion paragraph. Everything the assistant added sits in the "The assistant's proposals" section of the same file and remains a hypothesis.
+- An ADR does not contradict the articles of the constitution. A decision that does is a question to the author about an amendment, not an ADR.
 - An accepted decision is not rewritten. If minds change — a new ADR, and the previous one gets the status "superseded".
 - An ADR is short: one page. Details on how to write code are in the standards.
 - A new ADR is created by the `/adr-new` skill.

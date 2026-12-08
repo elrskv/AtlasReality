@@ -6,7 +6,7 @@ argument-hint: "[decision in a few words]"
 
 Create an ADR. The argument is the decision or the question: $ARGUMENTS
 
-1. Read `docs/adr/README.ru.md` and the `architecture` skill.
+1. Read `docs/adr/README.ru.md`, the constitution `docs/constitution.ru.md` and the `architecture` skill. If the decision would contradict an article of the constitution, do not write an ADR: tell the author which article and ask whether they amend it (the `constitution` skill).
 2. Take the next free number `NNNN` (four digits) from the registry.
 3. Copy `docs/adr/_template.ru.md` to `docs/adr/NNNN-short-name.ru.md` (file name in English, hyphenated, locale before the extension) and fill it in. One decision per file, one page.
 4. Status:

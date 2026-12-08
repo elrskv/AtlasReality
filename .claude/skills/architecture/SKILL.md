@@ -9,6 +9,7 @@ description: How architecture decisions are made and recorded in Atlas of Knowle
 
 | Question | Document |
 |---|---|
+| Which principles may nothing break? | `docs/constitution.ru.md` - the author's standing decisions; above ADRs, standards and specs |
 | Why is the product built this way? | `docs/adr/` - one decision per file, index in `README.ru.md` |
 | How do I write code and schema once the decision is made? | `docs/code-design/`, `docs/db-design/` |
 | What are the words and the use cases? | `docs/analysis/` |
@@ -28,7 +29,7 @@ description: How architecture decisions are made and recorded in Atlas of Knowle
 
 ## When a structural choice comes up
 
-1. Check `docs/adr/README.ru.md`: is it already decided? If the task contradicts an accepted ADR or a standard, stop and tell the author; do not make a silent exception.
+1. Check `docs/constitution.ru.md` and `docs/adr/README.ru.md`: is it already decided? If the task contradicts an article of the constitution, an accepted ADR or a standard, stop and tell the author; do not make a silent exception. An article can only be changed by the author (the `constitution` skill).
 2. Check the facts instead of remembering them: library versions, licenses, support for .NET 11, what a probe measured.
 3. If the choice is new, write an ADR with `/adr-new`: context, the options with their costs, your recommendation, and what is needed from the author - ideally one word.
 4. Update the standard that the decision changes, in the same commit.
