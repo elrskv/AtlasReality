@@ -19,7 +19,7 @@ export function createSun(radius: number, segments: number): Sun {
   const surface = new THREE.MeshBasicNodeMaterial();
   surface.colorNode = Fn(() => {
     const p = positionLocal.div(radius);
-    const flow = vec3(time.mul(0.015), time.mul(-0.011), time.mul(0.008));
+    const flow = vec3(time.mul(0.045), time.mul(-0.033), time.mul(0.024));
     // Granulation cells: Worley noise, boiling slowly.
     const cells = mx_worley_noise_float(p.mul(58.0).add(flow.mul(9.0)));
     const turbulence = mx_fractal_noise_float(p.mul(2.2).add(flow), 4, 2.0, 0.55, 1.0);
@@ -48,7 +48,7 @@ export function createSun(radius: number, segments: number): Sun {
     const q = uv().sub(0.5).mul(2); // -1..1
     const r = q.length().mul(coronaScale / 2 / radius); // in star radii
     const ang = atan(q.y, q.x);
-    const streams = mx_fractal_noise_float(vec3(ang.cos().mul(2.2), ang.sin().mul(2.2), time.mul(0.05).add(r.mul(0.35))), 3, 2.0, 0.5, 1.0);
+    const streams = mx_fractal_noise_float(vec3(ang.cos().mul(2.2), ang.sin().mul(2.2), time.mul(0.16).sub(r.mul(0.35))), 3, 2.0, 0.5, 1.0);
     const rays = smoothstep(-0.25, 0.6, streams).mul(0.85).add(0.25);
     const fall = exp(r.sub(1).mul(-3.2)).mul(rays).add(exp(r.sub(1).mul(-1.1)).mul(0.03));
     const inside = smoothstep(0.92, 1.02, r);

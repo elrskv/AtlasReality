@@ -45,9 +45,11 @@ export function createConstellation(scene: THREE.Scene, labels: HTMLElement): Na
       const halo = exp(d.mul(-6.5)).mul(0.6);
       const spikes = exp(uv().x.sub(0.5).abs().mul(-90)).add(exp(uv().y.sub(0.5).abs().mul(-90)))
         .mul(exp(d.mul(-3.0))).mul(0.5);
-      const breathe = sin(time.mul(0.8).add(float(position.x))).mul(0.08).add(1).add(pulse);
+      const breathe = sin(time.mul(0.8).add(float(position.x))).mul(0.2).add(1).add(pulse);
       return vec4(c.mul(core.add(halo).add(spikes)).mul(breathe), 1);
     })();
+    // The spikes turn slowly, each star its own way.
+    mat.rotationNode = time.mul(position.x > 0 ? 0.12 : -0.09);
     const sprite = new THREE.Sprite(mat);
     sprite.position.copy(position);
     sprite.scale.setScalar(size * 6);

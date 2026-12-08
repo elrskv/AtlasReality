@@ -2,7 +2,7 @@
 // by a compute shader on the GPU (WebGPU compute; on the WebGL 2 backend three.js emulates it).
 import * as THREE from 'three/webgpu';
 import {
-  Fn, instancedArray, instanceIndex, hash, vec3, vec4, float, select, mix, uv, exp, sin, time, sqrt, cos, TWO_PI,
+  Fn, instancedArray, instanceIndex, hash, vec3, vec4, float, select, mix, uv, exp, sin, time, sqrt, cos, TWO_PI, fract,
 } from 'three/tsl';
 
 export interface BackgroundStars {
@@ -50,7 +50,10 @@ export function createBackgroundStars(count: number, radius: number): Background
   const look = looks.element(instanceIndex);
   const d = uv().sub(0.5).length().mul(2);
   const core = exp(d.mul(d).mul(-9));
-  const twinkle = sin(time.mul(1.7).add(look.w)).mul(0.18).add(0.88);
+  // Every star twinkles at its own pace; two waves beat against each other so it never looks periodic.
+  const pace = fract(look.w.mul(7.31)).mul(2.6).add(0.5);
+  const twinkle = sin(time.mul(pace).add(look.w)).mul(0.22)
+    .add(sin(time.mul(pace.mul(2.71)).add(look.w.mul(3.0))).mul(0.12)).add(0.86);
   material.positionNode = positions.toAttribute();
   material.colorNode = vec4(look.rgb.mul(core).mul(twinkle), 1);
   material.opacityNode = core;

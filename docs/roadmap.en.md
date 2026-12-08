@@ -135,7 +135,7 @@ One word, whenever convenient:
 
 Later:
 
-8. **The client stack** ([ADR 0006](adr/0006-frontend-stack.en.md)) — probe 021 is done; the author looks at the scene and says whether the picture reaches the bar.
+8. **The client stack** ([ADR 0006](adr/0006-frontend-stack.en.md)) — probe 021 is done; the author has looked (§68): the model is good, motion was missing — added. Waiting: does the picture as a whole reach the bar, what in the sky has to be a model.
 9. **Which database is the reference one** — when version 1 is released (the author's decision, §67).
 10. **The standards, ADRs 0001–0004, additions 1.1 and 1.2 to the process** — the author has not read the assistant's proposals in them; it does not hold spec 001.
 

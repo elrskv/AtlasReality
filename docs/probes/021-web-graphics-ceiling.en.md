@@ -1,7 +1,7 @@
 # Probe 021 — the ceiling of the picture on the web
 
 - **Date:** 9 December 2026
-- **Status:** done, waiting for the author's eye: does the picture reach the bar, and what in the sky has to be a 3D model
+- **Status:** done; the author has looked (discussion 2, §68): the model's quality is good, motion was missing — added. Waiting for an answer: does the picture as a whole reach the bar, and what in the sky has to be a 3D model
 - **Question:** is a browser enough for a high-quality picture — both the sky and the models — or is a desktop engine needed?
 - **Russian version:** [`021-web-graphics-ceiling.ru.md`](021-web-graphics-ceiling.ru.md)
 
@@ -23,7 +23,7 @@ On the PC: in the Claude app, the `graphics` configuration in `.claude/launch.js
 
 From the phone on the same Wi-Fi: `http://192.168.0.3:5084/`. The firewall rule was added on 9 December with the author's consent (the same script as for the service: `prototype\service\tools\open_for_phone.ps1 -Port 5084`, undo with `-Undo`). It works while the `graphics` configuration runs on the PC.
 
-Controls: drag to turn the sky (it keeps turning by inertia and slows down by itself); wheel or pinch to come closer or move away; click a star to fly to it; after four seconds without input the sky turns slowly by itself. The name of the current star is always shown, the others under the cursor (§46).
+Controls: drag to turn the sky (it keeps turning by inertia and slows down by itself); wheel or pinch to come closer or move away; click a star to fly to it; after six seconds without input the sky turns slowly by itself (one turn takes about three minutes). The name of the current star is always shown, the others under the cursor (§46).
 
 The corner panel: tier, resolution, frame time. Buttons: "Full · WebGPU", "Simple · WebGL 2", "15 s run" (a fly-around measuring real frames on screen), "Frame cost" (300 frames back to back, each waiting for the GPU).
 
@@ -36,12 +36,13 @@ One scene, no service and no database; the eight named stars are made up. The co
 | Build | Vite 8.4, TypeScript 7.0 (strict), three.js 0.187 | `package.json`, `vite.config.ts` |
 | Rendering | `WebGPURenderer`: WebGPU, and WebGL 2 where it is missing. Shaders in TSL: one code for both | `main.ts` |
 | Frame | HDR inside the frame → nebula → depth of field → bloom → ACES tone mapping → screen. Anti-aliasing: MSAA 4× (full) or FXAA (simple) | `main.ts` |
-| Background stars | 400 thousand (simple tier: 80 thousand). Position, colour and brightness come from a compute shader on the GPU: a Milky Way band, few bright and many faint stars, orange to blue. They twinkle | `stars.ts` |
-| Nebula | A 192³ volume made by a compute shader (simple tier: 64³ on the CPU). A ray goes through every screen pixel in 72 steps (simple: 26) and stops at the nearest object, so stars and models sit inside the cloud correctly. It glows by itself, is lit by the star, and dust absorbs | `nebula.ts` |
-| The star — procedural model | Surface: granulation cells, turbulence, spots, limb darkening. A corona with streamer rays. All in shaders, animated | `sun.ts` |
+| Background stars | 400 thousand (simple tier: 80 thousand). Position, colour and brightness come from a compute shader on the GPU: a Milky Way band, few bright and many faint stars, orange to blue. They twinkle, each at its own pace; the whole sphere turns very slowly | `stars.ts` |
+| Nebula | A 192³ volume made by a compute shader (simple tier: 64³ on the CPU). A ray goes through every screen pixel in 72 steps (simple: 26) and stops at the nearest object, so stars and models sit inside the cloud correctly. It glows by itself, is lit by the star, and dust absorbs. It flows: the sample is shifted by a slow displacement field, the colour shimmers, the star's light breathes | `nebula.ts` |
+| The star — procedural model | Surface: granulation cells, turbulence, spots, limb darkening. A corona with streamer rays. All in shaders: the surface boils, the corona's rays run outward | `sun.ts` |
 | Loaded model | Brass compass "Seadogs Compass", Benny Weimer, Poly Haven, CC0; glTF 2.0, 2k textures (colour, normals, roughness and metalness), 8.4 MB. Downloaded with the author's permission; not in git, `fetch_model.py` downloads it | `compass.ts` |
 | Model lighting | A point light from the star and an HDR environment built from the scene's own colours (nebula, the star's glow). No separate HDR map was downloaded | `compass.ts` |
-| Constellation | Eight stars with glow and spikes, links as thin lines, names in Russian | `constellation.ts` |
+| Constellation | Eight stars with glow and spikes (the spikes turn slowly, the stars breathe), links as thin lines, names in Russian | `constellation.ts` |
+| Dust near the camera | 6 thousand (simple tier: 2 thousand) faint motes in a box around the camera; they drift and give parallax against the far stars — a sense of depth and motion | `dust.ts` |
 | Camera | Soft, with inertia: velocity instead of position, damping, a spring for flights | `camera.ts` |
 | Two tiers | Full — WebGPU; simple — WebGL 2. Chosen automatically or by `?tier=full` / `?tier=simple` | `tier.ts` |
 | Measurement | Frame time on screen; frame cost without waiting for the screen; GPU time (where the browser reports it) | `meter.ts`, `main.ts` |
@@ -66,6 +67,7 @@ The author's PC: RTX 3080, the Claude app's built-in browser (Chromium), 9 Decem
 Also:
 
 - **On screen:** while the browser pane was visible, at 1024×768 the counter showed 4.6 ms between frames (about 220 frames per second).
+- **After the animation (§68)** — the flowing nebula, twinkling, dust — the frame cost did not grow: 4.5 ms at 1920×1080 (median 4.3, 95% faster than 6.1, worst 7.8).
 - **The first frame** comes 0.9–2.8 s after opening: shaders are being compiled.
 - **The nebula on the CPU** (simple tier, 64³) takes about 0.3 s; a 112³ volume on the CPU took 0.8–2 s. That is why the full tier makes the nebula on the GPU.
 
@@ -89,10 +91,17 @@ Also:
 - Many models at once. The probe has one model; a hundred star models with materials is a different question.
 - **Taste.** The assistant picked the colours, brightness and shape from screenshots; the author has not looked.
 
+## What the author said
+
+Discussion 2, §68, 9 December:
+
+- "everything seems beautiful, but it feels like animations are missing. neither the fog nor the stars themselves. the rotation speed is too high when it turns by itself" — motion was added (see the table above), the idle turn slowed down.
+- "the model's quality is good" — about the compass. This answers the question about models, not about the picture as a whole.
+
 ## What next
 
-1. The author looks at the scene on the PC and on the phone.
-2. Two questions to the author: does the picture reach the bar; what in the sky has to be a 3D model.
+1. The author looks at the animated scene; nobody has opened the scene from a phone yet.
+2. Two questions to the author: does the picture as a whole reach the bar; what in the sky has to be a 3D model.
 3. From the answers — [ADR 0006](../adr/0006-frontend-stack.en.md) and the constitution.
 
 ## What goes into a spec

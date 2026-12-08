@@ -14,16 +14,17 @@ export interface Tier {
   nebulaSteps: number;      // ray-marching steps per pixel
   depthOfField: boolean;
   sunSegments: number;
+  dustMotes: number;        // drifting specks near the camera
 }
 
 const tiers: Record<TierName, Tier> = {
   full: {
     name: 'full', forceWebGL: false, maxPixelRatio: 2, msaaSamples: 4, fxaa: false,
-    backgroundStars: 400_000, nebulaVoxels: 192, nebulaSteps: 72, depthOfField: true, sunSegments: 160,
+    backgroundStars: 400_000, nebulaVoxels: 192, nebulaSteps: 72, depthOfField: true, sunSegments: 160, dustMotes: 6000,
   },
   simple: {
     name: 'simple', forceWebGL: true, maxPixelRatio: 1.25, msaaSamples: 0, fxaa: true,
-    backgroundStars: 80_000, nebulaVoxels: 64, nebulaSteps: 26, depthOfField: false, sunSegments: 64,
+    backgroundStars: 80_000, nebulaVoxels: 64, nebulaSteps: 26, depthOfField: false, sunSegments: 64, dustMotes: 2000,
   },
 };
 

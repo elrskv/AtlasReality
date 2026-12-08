@@ -8,6 +8,7 @@ import { pickTier } from './tier';
 import { createBackgroundStars } from './stars';
 import { makeNebulaTexture, makeNebulaTextureGPU, nebulaOver } from './nebula';
 import { createSun } from './sun';
+import { createDust } from './dust';
 import { loadCompass, makeEnvironment } from './compass';
 import { createConstellation, placeLabels, pick } from './constellation';
 import { InertialCamera } from './camera';
@@ -38,6 +39,11 @@ async function main() {
   const stars = createBackgroundStars(tier.backgroundStars, 1500);
   scene.add(stars.object);
   renderer.compute(stars.init);
+
+  // Dust near the camera: parallax gives depth and motion.
+  const dust = createDust(tier.dustMotes, 60);
+  scene.add(dust.object);
+  renderer.compute(dust.init);
 
   // Procedural star with corona.
   const sun = createSun(10, tier.sunSegments);
@@ -140,6 +146,8 @@ async function main() {
     compass.rotation.y += dt * 0.12;
     compass.rotation.x = Math.sin(now * 0.0002) * 0.25;
     camera.updateMatrixWorld();
+    stars.object.rotation.y += dt * 0.0012; // the sky turns very slowly on its own
+    dust.follow(camera);
     nebula.controls.update(camera);
     focus.value = camera.position.distanceTo(rig.target);
     placeLabels(named, camera, window.innerWidth, window.innerHeight, current, hovered);

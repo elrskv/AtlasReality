@@ -83,7 +83,7 @@ export class InertialCamera {
     dt = Math.min(dt, 0.05);
     this.idle += dt;
     // Idle drift: after a few seconds without input the sky turns slowly by itself.
-    if (this.drift && this.idle > 4 && this.drag.length === 0) this.vYaw += (0.045 - this.vYaw) * (1 - Math.exp(-dt * 0.6));
+    if (this.drift && this.idle > 6 && this.drag.length === 0) this.vYaw += (0.0006 - this.vYaw) * (1 - Math.exp(-dt * 0.4));
     const damping = Math.exp(-dt * (this.drag.length ? 14 : 2.6));
     this.yaw += this.vYaw * dt * 60;
     this.pitch = THREE.MathUtils.clamp(this.pitch + this.vPitch * dt * 60, -1.2, 1.2);

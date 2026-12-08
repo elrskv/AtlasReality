@@ -5,7 +5,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, uniform, vec2, vec3, vec4, float, texture3D, screenUV, screenCoordinate, getViewPosition, Loop, If, Break,
   smoothstep, mix, exp, max, min, fract, dot, length, instanceIndex, textureStore, uvec3, sin, clamp,
-  mx_noise_vec3, mx_fractal_noise_float,
+  mx_noise_vec3, mx_fractal_noise_float, time,
 } from 'three/tsl';
 import { ImprovedNoise } from 'three/addons/math/ImprovedNoise.js';
 
@@ -111,8 +111,11 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
   const half = uniform(nebulaHalf.clone());
   const sun = uniform(sunPos.clone());
   const volume = texture3D(tex, null, 0);
+  const flowSpeed = uniform(1.0);   // how fast the gas churns (0 stops it)
+  const flowAmount = uniform(1.0);  // how far it moves
 
   const node = Fn(() => {
+    const tt = time.mul(flowSpeed);
     // Ray from the camera through this pixel, in world space.
     const farView = getViewPosition(screenUV, float(1.0), projInv);
     const dirView = farView.normalize();
@@ -142,7 +145,13 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
       Loop(steps, () => {
         const p = camPos.add(dir.mul(t));
         const uvw = p.sub(center).div(half.mul(2)).add(0.5);
-        const s = volume.sample(uvw);
+        // The gas churns: the sample point wanders along a slow, smooth flow field.
+        const flow = vec3(
+          sin(uvw.y.mul(9).add(tt.mul(0.21))).add(sin(uvw.z.mul(13).sub(tt.mul(0.17))).mul(0.5)),
+          sin(uvw.z.mul(8).add(tt.mul(0.19))).add(sin(uvw.x.mul(11).add(tt.mul(0.13))).mul(0.5)),
+          sin(uvw.x.mul(10).sub(tt.mul(0.23))).add(sin(uvw.y.mul(12).add(tt.mul(0.15))).mul(0.5)),
+        ).mul(float(0.007).mul(flowAmount));
+        const s = volume.sample(uvw.add(flow));
         // A bubble blown around the central star.
         const toSun = length(p.sub(sun));
         const bubble = smoothstep(22.0, 95.0, toSun);
@@ -151,9 +160,10 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
 
         const teal = vec3(0.05, 0.36, 0.75);
         const rose = vec3(0.75, 0.12, 0.4);
-        const gas = mix(teal, rose, s.g);
+        const gas = mix(teal, rose, clamp(s.g.add(sin(tt.mul(0.3).add(uvw.x.mul(20)).add(uvw.z.mul(14))).mul(0.06)), 0.0, 1.0));
         // Light of the central star falls off with distance and warms the gas near it.
-        const sunLight = float(2600).div(toSun.mul(toSun).add(500));
+        // The star's light breathes a little, and the glow ripples outward through the gas.
+        const sunLight = float(2600).div(toSun.mul(toSun).add(500)).mul(sin(tt.mul(0.9).sub(toSun.mul(0.04))).mul(0.12).add(1));
         const warm = vec3(1.0, 0.62, 0.32);
         const emission = gas.mul(gasGain).add(warm.mul(sunLight).mul(sunGain)).mul(dens).mul(intensity);
         const sigma = dens.mul(absorb).add(dust.mul(dustAbsorb));
@@ -169,7 +179,7 @@ export function nebulaOver(sceneColor: any, viewZ: any, tex: THREE.Texture, step
   })();
 
   const controls: NebulaControls = {
-    intensity, densLo, densHi, gasGain, sunGain, absorb, dustAbsorb,
+    intensity, densLo, densHi, gasGain, sunGain, absorb, dustAbsorb, flowSpeed, flowAmount,
     update(camera) {
       projInv.value.copy(camera.projectionMatrixInverse);
       camWorld.value.copy(camera.matrixWorld);
