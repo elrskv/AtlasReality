@@ -1,8 +1,9 @@
 """The sky of probe 017 as an artifact page: the page of the service plus a snapshot of the data around the asked questions.
 
-The service page talks to /api/. An artifact has no service, so the build puts a small script in front of the page code
-that answers those requests from seed.json. Nothing is written anywhere: the build only sends GET requests to the service,
-and in the page a flight is not stored, a card and a question are refused with a message.
+The service page talks to /api/. An artifact has no service, so the build puts shim.js in front of the page code: it answers
+those requests from seed.json, asks Claude of the person who opened the page for a question or a card (capability "sample"
+of the artifact) and keeps what is new in the browser. Nothing is written to the base: the build only sends GET requests
+to the service.
 
 Usage: python -I build.py <service page index.html> <out dir> [service url] [depth] [cap]
   depth  how many flights away from the stars of the questions a star can still be entered (2 by default)
@@ -13,6 +14,7 @@ Pure Python, no packages. One-off code.
 """
 import datetime
 import json
+import os
 import re
 import sys
 import urllib.request
@@ -75,48 +77,6 @@ def crawl():
             'full': full, 'lite': edge, 'alias': alias}
 
 
-SHIM = r'''<script>
-// Artifact build of the sky of probe 017 (prototype/tools/sky_artifact/build.py): there is no service here.
-// Requests to /api/ are answered from seed.json, a snapshot of the base. Nothing is written anywhere.
-(function () {
-  const real = window.fetch.bind(window);
-  let snap = null;
-  const data = () => snap || (snap = real("seed.json").then((r) => r.json()));
-  const reply = (o, status) => new Response(JSON.stringify(o), { status: status || 200, headers: { "Content-Type": "application/json" } });
-  const lite = (d, id) => {
-    const f = d.full[id], l = d.lite[id];
-    if (f) return { t: f.t, lead: f.lead.slice(0, 300), o: 0, i: f.i, card: null, ai: [], c: [], lite: 1 };
-    return l ? { t: l[0], lead: l[1], o: 0, i: l[2], card: null, ai: [], c: [], lite: 1 } : null;
-  };
-  const near = (d, n, out) => n.ai.map((x) => x[0]).concat(n.c).forEach((id) => { if (!(id in out)) { const l = lite(d, id); if (l) out[id] = l; } });
-  const noAi = "в этой странице ИИ не подключён — это снимок; пишет только сервис на домашнем ПК";
-  window.fetch = function (url, opt) {
-    if (typeof url !== "string" || url.indexOf("/api/") !== 0) return real(url, opt);
-    const path = url.split("?")[0], method = (opt && opt.method) || "GET";
-    return data().then((d) => {
-      if (path === "/api/seed") {
-        const nodes = {};
-        d.core.forEach((id) => { nodes[id] = d.full[id]; });
-        d.core.forEach((id) => near(d, d.full[id], nodes));
-        return reply({ questions: d.questions, nodes: nodes, visited: d.visited, extra: d.extra });
-      }
-      const m = /^\/api\/seed\/node\/(\d+)$/.exec(path);
-      if (m) {
-        const id = d.alias[m[1]] || +m[1], n = d.full[id];
-        if (!n) return reply({ error: "not in the snapshot" }, 404);
-        const nodes = {}; nodes[id] = n; near(d, n, nodes);
-        return reply({ id: id, nodes: nodes });
-      }
-      if (path === "/api/trail") return method === "POST" ? reply({ moves: 0, opened: false }) : reply([]);
-      if (/^\/api\/(knowledge\/\d+\/card|questions)/.test(path)) return reply({ error: noAi }, 503);
-      return reply({ error: "not in the snapshot" }, 404);
-    });
-  };
-})();
-</script>
-'''
-
-
 def once(text, old, new):
     assert text.count(old) == 1, ('the service page changed, the build must be looked at', old[:60], text.count(old))
     return text.replace(old, new)
@@ -124,20 +84,31 @@ def once(text, old, new):
 
 def page(snapshot):
     t = open(PAGE, encoding='utf-8').read()
+    shim = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'shim.js'), encoding='utf-8').read()
     day = datetime.date.today().strftime('%d.%m.%Y')
     stars, edge = len(snapshot['full']), len(snapshot['lite'])
     t = once(t, '<title>Atlas</title>', '<title>Атлас: небо, снимок</title>')
     t, n = re.subn(r'<meta name="claude:search" content="[^"]*">',
                    '<meta name="claude:search" content="Атлас знаний: трёхмерное звёздное небо, где каждый вопрос - созвездие из знаний. '
-                   'Игрок летит от звезды к звезде, читает и сворачивает в сторону. Это снимок неба сервиса: данные застывшие, '
-                   'новые вопросы и карточки здесь не пишутся. Тёмная космическая игра-исследование на three.js.">', t)
+                   'Игрок задаёт вопрос, летит от звезды к звезде, читает и сворачивает в сторону. Это снимок неба сервиса: данные базы застывшие, '
+                   'ответы и карточки пишет Claude того, кто открыл страницу. Тёмная космическая игра-исследование на three.js.">', t)
     assert n == 1, 'the search tag of the page changed'
-    t = once(t, '<script>\n// Probe 017: the sky of probe 015', SHIM + '<script>\n// Probe 017: the sky of probe 015')
-    t = once(t, 'toast("Сервис не ответил: знание не загрузилось")', 'toast("Край снимка: этой звезды в странице нет")')
+    t = once(t, '<script>\n// Probe 017: the sky of probe 015', '<script>\n' + shim + '</script>\n<script>\n// Probe 017: the sky of probe 015')
+    # a new question: the service page reloads itself; a page inside claude.ai takes the new sky in place
+    t = once(t, 'location.hash = "q" + d.id; location.reload(); })',
+             'asking = false; return fetch("/api/seed").then((r) => r.json()).then((s) => { '
+             'Object.entries(s.nodes).forEach(([k, n]) => { const old = SEED.nodes[k]; if (!old || (old.lite && !n.lite)) SEED.nodes[k] = n; }); '
+             'SEED.questions = s.questions.filter((q) => q.steps.length); const qi = SEED.questions.findIndex((q) => q.id === d.id); '
+             'closeModal(); render(); G && G.rebuild(false); if (qi >= 0) { openQ(qi); openAnswer(qi); } }); })')
+    t = once(t, 'toast("Сервис не ответил: знание не загрузилось")', 'toast("Этой звезды в странице нет")')
+    t = once(t, 'if (!n.lite) h += `<div class="nums">', 'if (!n.lite && !n.thin) h += `<div class="nums">')
+    t = once(t, 'Статьи в Википедии об этом знании нет, карточки ИИ ещё нет.', 'В снимке базы этого знания нет, карточки ИИ ещё нет.')
+    t = once(t, 'ответ и маршрут: создано ИИ, названия сверены с базой', 'ответ и маршрут: создано ИИ, названия сверены с базой или со снимком')
     t = once(t, 'Проба 017 · небо на сервисе', 'Проба 017 · небо, снимок от ' + day)
     t, n = re.subn(r'<p class="fine">Данные живые[^<]*</p>',
-                   '<p class="fine">Это снимок от %s: %d знаний вокруг заданных вопросов из базы на 1,85 млн, ещё %d видны на краю, но войти в них нельзя. '
-                   'Новые вопросы, карточки и след здесь не пишутся: их пишет ИИ в сервисе на домашнем ПК. '
+                   '<p class="fine">Это снимок от %s: %d знаний вокруг заданных вопросов из базы на 1,85 млн, ещё %d — на краю, у них только название и начало статьи. '
+                   'Ответы и карточки пишет Claude по подписке того, кто открыл страницу; названия сверяются со снимком, а не с базой. '
+                   'Новые вопросы, карточки и след хранятся только в этом браузере и в базу не попадают. '
                    'Содержимое создано ИИ и никем не перепроверено.</p>' % (day, stars, edge), t)
     assert n == 1, 'the fine print of the page changed'
     return t
