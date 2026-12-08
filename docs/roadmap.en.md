@@ -8,7 +8,7 @@ This document answers three questions: which stage we are at, what we are doing 
 
 ## Where we are now
 
-**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. The author on it (§62): "the PoC seems to have proven itself. I like it". The author said (§63): "it is time to prepare for the first spec" — and named the stack of the service. The preparation was done on 8 December: architecture decisions, standards, a glossary, use cases, skills (see "Preparing for the first spec"). The next step is spec 001 (the data model and the application skeleton), with which product code begins. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
+**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. The author on it (§62): "the PoC seems to have proven itself. I like it". The author said (§63): "it is time to prepare for the first spec" — and named the stack of the service. The preparation was done on 8 December: architecture decisions, standards, a glossary, use cases, skills (see "Preparing for the first spec"). The author said "Write the spec" (§71): the draft of spec 001 was written on 9 December — [`specs/001-data-model-and-service-skeleton.ru.md`](specs/001-data-model-and-service-skeleton.ru.md) (Russian), it waits for the clarify-check and the author's look. Product code begins with its approval. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
 
 ## Stages
 
@@ -122,7 +122,7 @@ Awaiting the author:
 
 Holding the work:
 
-1. **Where to start.** The assistant's proposal: spec 001 — the skeleton of the service in `src/`, the author's layer under migrations, one use case end to end ("question → route"), tests on a copy of the database; probe 021 runs alongside.
+1. **Spec 001** — the draft is written on the author's word (§71): [`specs/001-data-model-and-service-skeleton.ru.md`](specs/001-data-model-and-service-skeleton.ru.md) (Russian). The skeleton of the service in `src/`, the author's layer under migrations, the use case "question → route → knowledge → transition", tests on a copy of the database; the card comes with the next spec. For the author to decide: the scope of the spec and the consent to three changes of the working database.
 2. **What in the sky has to be a 3D model** (§67): celestial bodies — stars, planets, nebulae; or objects by kind of knowledge and area; or something else. The client stack and the amount of work depend on the answer.
 
 One word, whenever convenient:
@@ -213,3 +213,4 @@ This question does not hold spec 001: that spec is about the data model and the 
 | 08.12.2026 | The author's words: the service can be written, in PoC mode. Probe 017: a .NET service over the database and the accepted sky on live data |
 | 09.12.2026 | Probe 021: the ceiling of the picture on the web — a nebula, stars on the GPU, a star, a model with materials; a frame costs 4.8 ms in 1080p on an RTX 3080. Waiting for the author's eye |
 | 09.12.2026 | The author on probe 021 (§68–69): "the quality itself reaches the bar", "the model's quality is good"; the nebula is animated in a new way, the dust is removed. ADR 0006 accepted for the platform, constitution 0.2.1. The player's ship is the author's idea; the next probe is the picture's maximum |
+| 09.12.2026 | The author: "Write the spec" (§71). The draft of spec 001 — the data model and the service skeleton — is written; it waits for the clarify-check and the approval |
