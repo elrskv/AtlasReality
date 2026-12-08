@@ -62,6 +62,36 @@ Run: `bash prototype/service/tools/pg_port.sh` (once), then `dotnet run --projec
 - **Many questions.** The sky has places for 18 questions; after that the constellations start to crowd each other. The rule of placement is the author's to set later.
 - **Working offline:** the page takes three.js from an external address.
 
+## A check by a tester agent
+
+At the author's request (§55) a separate agent tested the service: 91 actions, 18 minutes, eight calls to the real AI. It worked on instances with `Atlas:ForceDry=true` and wrote nothing to the database; it did not touch the working instance. The assistant re-checked every finding listed as fixed, before and after the fix.
+
+**Fixed:**
+
+| Finding | Before | After |
+|---|---|---|
+| Writing from another site | Any page open in a browser in the home network could trigger the generation of a card or a question: addresses without a request body were accepted from any site | A writing request from another site, and a request under a foreign host name, get 403 |
+| Messages under the window | "The AI is answering…" and "It did not work…" were drawn under an open window: when the AI failed, the person saw nothing | The message is above the window |
+| Double flight | A double press on a star that was still loading sent the flight twice; two simultaneous requests could store the opening of a star twice | One press is one flight; the opening is stored under a lock on the star |
+| A question with no steps | A question none of whose steps was found in the base blacked out the sky until a reload | An empty route from the AI is a 502 error; such a question does not reach the sky |
+| Bad input | A parent question that does not exist, a null character, an emoji at the cut gave 500, the first two after a paid AI call | 404 before the AI is called; control characters are removed; a question longer than 1000 characters is 400 |
+| Search `%%%` | A scan of every name, 13 seconds per request | An empty answer at once |
+| AI calls | Any number of processes at a time | No more than two, the rest wait |
+| A flight to a knowledge that does not exist | Accepted in a dry run, would be 500 in working mode | 404 in both; a dry run goes the same way and is rolled back |
+| Small things | The first paragraph was cut mid-word; the "Ask" button looked like text; the hint promised 20 seconds | Cut at a word with an ellipsis; the button is a button; 10 seconds |
+
+**Not fixed — a decision is needed, or it is a property of a PoC:**
+
+- **A wrong link through a Wikidata alias.** In the card "Вращение Луны" the AI named the lunar day, and reconciliation led the link to "Титхи (единица времени)": in the registry that name exists only as a Wikidata alias of an article on the Hindu calendar. One wrong link out of sixteen in two real cards. The cut rule accepts a single match with no check.
+- **There is no login.** Any device in the home network can ask questions, write cards and light stars: this is intended for the author's version, but there is no protection other than the firewall rule.
+- **Constellations opposite each other.** Questions 1 and 4, 2 and 5, 3 and 6 stand on opposite sides of the sphere: the stars of one are seen and pressed through the other. It was the same in the accepted concept (probe 015).
+- **The session trail:** with dozens of simultaneous flights some are lost; "Back" is not written to the trail, so after a reload the traveller stands at the last star they flew to.
+- **A card can be requested for a list or a disambiguation page** — only by a direct request, the sky has no such button.
+- **A dropped connection during the wait** (the phone screen went dark) cancels the request and loses the AI's answer.
+- At a width of 375 points the top line overlaps the "Back" and "Atlas" buttons by about 5 points.
+
+**What the tester could not check:** a real write to the database, real finger touches, the smoothness of flight, failures of the AI itself (a timeout, non-JSON), a real phone.
+
 ## Differences from the concept the author will see
 
 - In the concept 34 stars had cards and links written for the concept and never stored in the database. On the service these stars show the first paragraph of Wikipedia and ways "out of the fog" until the author asks for the card with the button.

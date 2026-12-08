@@ -24,13 +24,24 @@ public sealed partial class Flows(Db db, Ai ai)
             body = await c.One<string>("select body from atlas.question where id = $1 and asked_at is null", known);
         if (string.IsNullOrWhiteSpace(body)) return null;
         body = body.Trim();
+        // checked before the AI is called: a wrong parent must not cost a generation
+        if (parentId is int parent && await c.One<int?>("select id from atlas.question where id = $1", parent) is null) return null;
 
         var answer = await ai.Run("route", Prompts.System, Prompts.Route(body), ct);
         var json = Ai.Json(answer.Text);
-        var steps = json.GetProperty("route").EnumerateArray()
-            .Select(s => (Name: Str(s, "name"), Why: Str(s, "why"))).Where(s => s.Name.Length > 0).ToList();
-        var next = json.TryGetProperty("next", out var n) && n.ValueKind == JsonValueKind.Array
-            ? n.EnumerateArray().Select(x => x.GetString() ?? "").Where(x => x.Length > 0).ToList() : [];
+        List<(string Name, string Why)> steps;
+        List<string> next;
+        try
+        {
+            steps = json.GetProperty("route").EnumerateArray()
+                .Select(s => (Name: Str(s, "name"), Why: Str(s, "why"))).Where(s => s.Name.Length > 0).ToList();
+            next = json.TryGetProperty("next", out var n) && n.ValueKind == JsonValueKind.Array
+                ? n.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() ?? "" : "").Where(x => x.Length > 0).ToList() : [];
+        }
+        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException)
+        { throw new AiException("The AI answer has no usable route: " + e.Message); }
+        // a route with no steps has nothing to show in the sky and nothing to store
+        if (steps.Count == 0) throw new AiException("The AI answer has an empty route");
 
         await using var tx = await c.BeginTransactionAsync(ct);
         var gen = await Generation(c, "route", answer, null);
@@ -83,7 +94,10 @@ public sealed partial class Flows(Db db, Ai ai)
         var answer = await ai.Run("card", Prompts.System, Prompts.Card(head[0].Title, head[0].Lead, candidates.Select(x => x.Title).ToList()), ct);
         var json = Ai.Json(answer.Text);
         var description = Str(json, "description");
-        var links = json.GetProperty("links").EnumerateArray().Where(l => Str(l, "to").Length > 0).ToList();
+        List<JsonElement> links;
+        try { links = json.GetProperty("links").EnumerateArray().Where(l => Str(l, "to").Length > 0).ToList(); }
+        catch (Exception e) when (e is KeyNotFoundException or InvalidOperationException)
+        { throw new AiException("The AI answer has no usable links: " + e.Message); }
         var mentions = Mention().Matches(description).Select(m => m.Groups[1].Value.Trim()).Distinct().ToList();
 
         await using var tx = await c.BeginTransactionAsync(ct);

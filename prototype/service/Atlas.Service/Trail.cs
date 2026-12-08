@@ -12,7 +12,7 @@ public sealed record Move(int KnowledgeId, int? FromKnowledgeId, int? ViaLinkId,
 public static class Trail
 {
     private const string Key = "trail";
-    private const int Max = 500;
+    public const int Max = 500;
     private static readonly JsonSerializerOptions Web = new(JsonSerializerDefaults.Web);
 
     public static List<Move> Read(ISession session) =>

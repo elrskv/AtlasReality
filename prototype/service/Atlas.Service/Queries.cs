@@ -109,18 +109,27 @@ public static class Queries
         """);
 
     /// <summary>The first arrival at a star: one row per knowledge, later flights write nothing. True when the star was opened now.</summary>
-    public static async Task<bool> OpenStar(NpgsqlConnection c, int knowledgeId, int? from, int? viaLink, int? question) => await c.One<long?>("""
-        insert into atlas.visit (knowledge_id, from_knowledge_id, via_link_id, question_id)
-        select $1, $2::int, $3::int, $4::int where not exists (select 1 from atlas.visit v where v.knowledge_id = $1)
-        returning id
-        """, knowledgeId, from, viaLink, question) is not null;
+    public static async Task<bool> OpenStar(NpgsqlConnection c, int knowledgeId, int? from, int? viaLink, int? question, bool dry)
+    {
+        // Two flights to one star may arrive together (a double click): the lock makes the second one wait and see the row of the first.
+        // It is taken by its own statement: a statement sees the data as of its start, so one statement would not see that row.
+        await using var tx = await c.BeginTransactionAsync();
+        await c.Exec("select pg_advisory_xact_lock(7001, $1)", knowledgeId);
+        var opened = await c.One<long?>("""
+            insert into atlas.visit (knowledge_id, from_knowledge_id, via_link_id, question_id)
+            select $1, $2::int, $3::int, $4::int where not exists (select 1 from atlas.visit v where v.knowledge_id = $1)
+            returning id
+            """, knowledgeId, from, viaLink, question) is not null;
+        if (dry) await tx.RollbackAsync(); else await tx.CommitAsync();
+        return opened;
+    }
 
     // ---------- data for the sky page (the shape of the seed of probe 015) ----------
 
     // A knowledge the traveller stands on: card, chosen links [to, family, label, origin, link id], the twelve first candidates
     // in the order of probe 018: the function draft.first_ways (link back, place of the link, reader transitions, kind of the target).
     private const string FullNode = """
-        json_build_object('t', k.title, 'lead', coalesce(left(a.lead, 460), ''),
+        json_build_object('t', k.title, 'lead', coalesce(case when length(a.lead) > 460 then regexp_replace(left(a.lead, 460), '\s+\S*$', '') || '…' else a.lead end, ''),
           'o', (select count(*) from draft.candidate c where c.from_id = k.id),
           'i', (select count(*) from draft.candidate c where c.to_id = k.id),
           'card', (select d.body from atlas.description d where d.knowledge_id = k.id and d.is_current),

@@ -48,6 +48,16 @@ public sealed class Ai(IConfiguration cfg, IHostEnvironment env, ILogger<Ai> log
             return new AiAnswer("replay", text, (int)sw.ElapsedMilliseconds, JsonSerializer.Serialize(new { replay = Path.GetFileName(file) }));
         }
 
+        // every call is a process on the author's subscription: no more than two at a time, the rest wait
+        await Gate.WaitAsync(ct);
+        try { return await Call(purpose, system, prompt, sw, ct); }
+        finally { Gate.Release(); }
+    }
+
+    private static readonly SemaphoreSlim Gate = new(2);
+
+    private async Task<AiAnswer> Call(string purpose, string system, string prompt, Stopwatch sw, CancellationToken ct)
+    {
         var psi = new ProcessStartInfo(Command)
         {
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,

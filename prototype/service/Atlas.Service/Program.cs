@@ -36,6 +36,32 @@ app.Use(async (ctx, next) =>
     }
 });
 
+// The service has no login: it is for the home network. Two cheap guards against a web page opened in a browser there:
+// the host must be this PC by address (not a name an outside site can point here), and a writing request that
+// names its origin must come from the page of this very service.
+app.Use(async (ctx, next) =>
+{
+    var host = ctx.Request.Host.Host;
+    string? refuse = null;
+    if (host != "localhost" && !System.Net.IPAddress.TryParse(host.Trim('[', ']'), out _)) refuse = "unknown host";
+    else if (!HttpMethods.IsGet(ctx.Request.Method) && !HttpMethods.IsHead(ctx.Request.Method)
+             && ctx.Request.Headers.Origin.ToString() is { Length: > 0 } origin
+             && !(Uri.TryCreate(origin, UriKind.Absolute, out var o) && string.Equals(o.Authority, ctx.Request.Host.Value, StringComparison.OrdinalIgnoreCase)))
+        refuse = "a request from another site";
+    if (refuse is null) { await next(ctx); return; }
+    ctx.Response.StatusCode = 403;
+    await ctx.Response.WriteAsJsonAsync(new { error = refuse });
+});
+
+// what a person types: no control characters, no surrogate pair cut in half
+static string Clean(string? s, int max)
+{
+    var t = new string((s ?? "").Where(ch => !char.IsControl(ch) || ch is '\n' or '\t').ToArray()).Trim();
+    if (t.Length > max) t = t[..(char.IsHighSurrogate(t[max - 1]) ? max - 1 : max)];
+    return t;
+}
+const int MaxQuestion = 1000;
+
 // Atlas:ForceDry=true makes every writing address a dry run whatever the caller asks for:
 // an instance started for testing cannot write to the database.
 var forceDry = app.Configuration.GetValue("Atlas:ForceDry", false);
@@ -52,10 +78,11 @@ api.MapGet("/health", async (Db db, Ai ai) =>
 
 api.MapGet("/search", async (string q, Db db) =>
 {
-    q = string.Join(' ', q.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+    // '%' and '_' are wildcards of the search itself: without them "%%%" would scan every name
+    q = Clean(string.Join(' ', q.Replace('%', ' ').Replace('_', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)), 80);
     if (q.Length < 3) return Results.Text("[]", "application/json");
     await using var c = await db.Open();
-    return Json(await Queries.Search(c, q[..Math.Min(q.Length, 80)]));
+    return Json(await Queries.Search(c, q));
 });
 
 api.MapGet("/knowledge/{id:int}", async (int id, Db db) =>
@@ -82,9 +109,13 @@ api.MapGet("/questions/{id:int}", async (int id, Db db) =>
 
 // a new question: {"body": "...", "parentId": 12}
 api.MapPost("/questions", async (AskRequest req, bool? dry, Flows flows, CancellationToken ct) =>
-    string.IsNullOrWhiteSpace(req.Body)
+{
+    if ((req.Body?.Length ?? 0) > MaxQuestion) return Results.BadRequest(new { error = $"the question is longer than {MaxQuestion} characters" });
+    var body = Clean(req.Body, MaxQuestion);
+    return body.Length == 0
         ? Results.BadRequest(new { error = "body is empty" })
-        : Json(await flows.Ask(req.Body, null, req.ParentId, forceDry || (dry ?? false), ct)));
+        : Json(await flows.Ask(body, null, req.ParentId, forceDry || (dry ?? false), ct));
+});
 
 // a follow-up question suggested after an earlier answer
 api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows, CancellationToken ct) =>
@@ -95,16 +126,18 @@ api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows, Ca
 // which stars are lit must outlive the sitting, the restart of the service and the change of device.
 api.MapPost("/trail", async (Move move, bool? dry, HttpContext http, Db db) =>
 {
-    var opened = false;
-    if (!forceDry && dry != true)
+    bool opened;
+    await using (var c = await db.Open())
     {
-        await using var c = await db.Open();
-        opened = await Queries.OpenStar(c, move.KnowledgeId, move.FromKnowledgeId, move.ViaLinkId, move.QuestionId);
+        // a dry run goes the same way and is rolled back, so a star, a link or a question that does not exist is refused in both
+        try { opened = await Queries.OpenStar(c, move.KnowledgeId, move.FromKnowledgeId, move.ViaLinkId, move.QuestionId, forceDry || dry == true); }
+        catch (PostgresException e) when (e.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        { return Results.NotFound(new { error = "the flight names a knowledge, a link or a question that does not exist" }); }
     }
     var trail = Trail.Read(http.Session);
     trail.Add(move with { At = DateTimeOffset.UtcNow });
     Trail.Write(http.Session, trail);
-    return Results.Ok(new { moves = trail.Count, opened });
+    return Results.Ok(new { moves = Math.Min(trail.Count, Trail.Max), opened });
 });
 
 api.MapGet("/trail", (HttpContext http) => Results.Json(Trail.Read(http.Session)));
