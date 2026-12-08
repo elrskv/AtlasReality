@@ -149,7 +149,7 @@ Open: which links to show first when they are shown three at a time. Before the 
 
 ## 13. Moving across the sky, and the areas
 
-Added on 8 December (§59). The author asked: "we need a way to move horizontally and vertically. We can turn, but we cannot go in a direction" — and said "we do the areas". Both parts are made in the service of probe 017 and in the artifact page. **The author has not looked at them yet: everything below is a hypothesis.**
+Added on 8 December (§59). The author asked: "we need a way to move horizontally and vertically. We can turn, but we cannot go in a direction" — and said "we do the areas". Both parts are made in the service of probe 017 and in the artifact page. The author tried the moving: shifting with Shift and the mouse is "inconvenient", one should move with the mouse buttons (§61, the author's decision); the scheme below is already corrected. The author has not spoken about the areas. **The rest below is a hypothesis.**
 
 ### Moving
 
@@ -157,17 +157,20 @@ The camera looks at a point and turns around it. To go means to move the point i
 
 | What to do | Phone | PC |
 |---|---|---|
-| Turn the sky | one finger | the mouse with a button held |
-| Shift sideways and up | two fingers | Shift with the mouse, or the middle button; keys A, D, R, F |
+| Turn the sky | one finger | the mouse with the left button held |
+| Shift up, down, left, right | two fingers | the mouse with the right button held, alone or with the left one **[D]** (§61); keys A, D, R, F |
 | Go forward and back | a pinch: at the nearest distance it does not stop but walks forward | the wheel does the same; keys W, S |
 | Return the view to the star | the ⌖ button at the top right | the same |
 
 - The step depends on the distance to the point: from afar the sky shifts fast, close up it shifts precisely.
 - The ⌖ button appears only after a shift. A flight to a star also returns the usual view.
 - One cannot go beyond the edge of the sky.
+- The sky is "taken by hand": the mouse goes right — the sky goes right. This is the assistant's reading of the words "depending on the mouse".
+- A right click that did not move still opens the card.
+- Shifting with Shift and with the middle button is kept as a spare.
 - There are no arrow buttons on the phone screen: two fingers replace them.
 
-Checked in a browser on the PC: keys, the wheel, Shift with the mouse, the return; two fingers — with synthetic touches. **Not checked on a real phone.**
+Checked in a browser on the PC: keys, the wheel, the return; the right button and two fingers — with synthetic events. **Not checked on a real phone.**
 
 ### Areas
 

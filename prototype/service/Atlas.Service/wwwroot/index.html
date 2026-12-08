@@ -497,8 +497,9 @@ const G = (() => {
   const TAN = Math.tan(25 * RAD), HERE = 1.7;
   function apply() { const s = Math.sin(cam.ph); camera.position.set(cam.t.x + cam.d * s * Math.sin(cam.th), cam.t.y + cam.d * Math.cos(cam.ph), cam.t.z + cam.d * s * Math.cos(cam.th)); camera.lookAt(cam.t); }
   // Moving: the focus itself travels - sideways and up in the plane of the screen, forward along the look.
-  // Two fingers or Shift with the mouse drag the sky; W A S D R F walk; pulling closer than the nearest distance walks forward.
-  const mv = { f: new V(), r: new V(), u: new V() }, keys = new Set(), MIN_D = 50, FAR = 3200; let moved = false, mid = null;
+  // The right mouse button (alone or with the left one), two fingers, Shift or the middle button drag the sky: up, down, left, right.
+  // W A S D R F walk; pulling closer than the nearest distance walks forward. A right click that did not move opens the card.
+  const mv = { f: new V(), r: new V(), u: new V() }, keys = new Set(), MIN_D = 50, FAR = 3200; let moved = false, mid = null, rmb = null, racc = 0;
   const MOVE = { KeyW: [0, 0, 1], KeyS: [0, 0, -1], KeyA: [-1, 0, 0], KeyD: [1, 0, 0], KeyR: [0, 1, 0], KeyF: [0, -1, 0] };
   const perPx = () => 2 * cam.d * TAN / H;                                             // world units under one pixel at the focus
   function shift(dx, dy, dz) {
@@ -506,6 +507,7 @@ const G = (() => {
     cam.t.addScaledVector(mv.r, dx).addScaledVector(mv.u, dy).addScaledVector(mv.f, dz); if (cam.t.length() > FAR) cam.t.setLength(FAR);
     tween = null; auto = false; if (!moved) { moved = true; $("home").hidden = false; }
   }
+  function drag(dx, dy, right) { if (right) racc += Math.hypot(dx, dy); if (camera.fov !== 50) { camera.fov = 50; camera.updateProjectionMatrix(); } shift(-dx * perPx(), dy * perPx(), 0); }
   function dolly(d) { if (d < MIN_D) { shift(0, 0, (MIN_D - d) * 1.4); d = MIN_D; } cam.d = Math.min(7000, d); }
   function fly(to, ms) {
     const a = { t: cam.t.clone(), d: cam.d, th: cam.th, ph: cam.ph }, b = Object.assign({}, a, to);
@@ -620,23 +622,25 @@ const G = (() => {
   const local = (e) => { const b = cvs.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
   function stopPress() { clearTimeout(press.timer); press.on = false; press.t = null; $("press").classList.remove("on"); }
   cvs.addEventListener("pointerdown", (e) => {
-    if (e.button === 2) return;
+    if (e.button === 2) { if (!ptr.size) { rmb = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { cvs.setPointerCapture(e.pointerId); } catch (x) {} } return; }
     try { cvs.setPointerCapture(e.pointerId); } catch (x) {} ptr.set(e.pointerId, { x: e.clientX, y: e.clientY }); down = ptr.size === 1 ? { x: e.clientX, y: e.clientY, t: performance.now() } : null; tween = null; camera.fov = 50; camera.updateProjectionMatrix(); auto = false; vth = vph = 0; pinch = 0; stopPress();
     const t = down && S.level !== "sky" ? pick(...local(e)) : null;
     if (t) { press.t = t; press.on = true; const s = scr(t.p); if (s) $("press").style.transform = "translate(" + s.x.toFixed(1) + "px," + s.y.toFixed(1) + "px)"; requestAnimationFrame(() => { if (press.on) $("press").classList.add("on"); }); press.timer = setTimeout(() => { const id = t.id; stopPress(); down = null; try { navigator.vibrate && navigator.vibrate(14); } catch (x) {} openCard(id); }, 480); }
   });
   cvs.addEventListener("pointermove", (e) => {
+    if (rmb && e.pointerId === rmb.id) { if (e.buttons & 2) drag(e.clientX - rmb.x, e.clientY - rmb.y, true); else rmb = null; if (rmb) { rmb.x = e.clientX; rmb.y = e.clientY; } return; }
     const p = ptr.get(e.pointerId);
     if (!p) return;
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) stopPress();
     if (ptr.size === 1 && !press.on) {
-      if (e.shiftKey || (e.buttons & 4)) shift(-(e.clientX - p.x) * perPx(), (e.clientY - p.y) * perPx(), 0);
+      if (e.shiftKey || (e.buttons & 6)) drag(e.clientX - p.x, e.clientY - p.y, e.buttons & 2);
       else { vth = -(e.clientX - p.x) * 0.0055; vph = -(e.clientY - p.y) * 0.0055; cam.th += vth; cam.ph = Math.min(2.7, Math.max(0.4, cam.ph + vph)); }
     }
     p.x = e.clientX; p.y = e.clientY;
     if (ptr.size === 2) { stopPress(); const [a, b] = [...ptr.values()], d = Math.hypot(a.x - b.x, a.y - b.y); const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2; if (pinch) { dolly(cam.d * pinch / d); if (mid) shift(-(mx - mid.x) * perPx(), (my - mid.y) * perPx(), 0); leave(); } pinch = d; mid = { x: mx, y: my }; }
   });
   cvs.addEventListener("pointerup", (e) => {
+    if (rmb && e.pointerId === rmb.id) { rmb = null; return; }
     ptr.delete(e.pointerId); pinch = 0; stopPress();
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || performance.now() - down.t > 470) { down = null; return; }
     down = null; vth = vph = 0; const t = pick(...local(e)), now = performance.now();
@@ -648,8 +652,8 @@ const G = (() => {
     if (e.pointerType !== "mouse" && S.level === "star" && !(t.s && t.s.here) && !(hot && hot.id === t.id)) { hot = t; return; }
     if (t.d) follow(t.d.id, t.d.f); else tapStar(t.s);
   });
-  cvs.addEventListener("pointercancel", (e) => { ptr.delete(e.pointerId); down = null; stopPress(); });
-  cvs.addEventListener("contextmenu", (e) => { e.preventDefault(); const t = pick(...local(e)); if (t) openCard(t.id); });
+  cvs.addEventListener("pointercancel", (e) => { ptr.delete(e.pointerId); down = null; rmb = null; stopPress(); });
+  cvs.addEventListener("contextmenu", (e) => { e.preventDefault(); const far = racc > 8; racc = 0; if (far) return; const t = pick(...local(e)); if (t) openCard(t.id); });
   cvs.addEventListener("wheel", (e) => { e.preventDefault(); tween = null; camera.fov = 50; camera.updateProjectionMatrix(); auto = false; dolly(cam.d * Math.exp(e.deltaY * 0.0012)); leave(); }, { passive: false });
   window.addEventListener("keydown", (e) => { if (MOVE[e.code] && $("modal").hidden && !e.ctrlKey && !e.metaKey && !e.altKey) keys.add(e.code); });
   window.addEventListener("keyup", (e) => keys.delete(e.code)); window.addEventListener("blur", () => keys.clear());
@@ -812,7 +816,7 @@ function ask(url, body) {
 }
 function openAbout() {
   modal(`<div class="eyebrow">Проба 017 · небо на сервисе</div><h2>Атлас</h2><p>Каждый вопрос к атласу — экспедиция. Ответ ложится на небо созвездием. Вы летите от звезды к звезде, читаете и сворачиваете туда, куда тянет.</p>
-<ul class="plain"><li>Наведите курсор на путь или звезду — появится название. Нажатие — лететь.</li><li>На телефоне первое нажатие называет путь, второе — летит.</li><li>Двойное нажатие, долгое нажатие или правая кнопка мыши — карточка знания.</li><li>Палец или мышь вращают небо, щипок или колесо приближают и отдаляют.</li><li>Два пальца вместе или мышь с клавишей Shift сдвигают небо. Клавиши W A S D — идти вперёд, назад и вбок, R и F — вверх и вниз. Щипок или колесо дальше упора — идти вперёд. Кнопка ⌖ возвращает вид.</li><li>«Назад» возвращает туда, где вы только что были.</li></ul>
+<ul class="plain"><li>Наведите курсор на путь или звезду — появится название. Нажатие — лететь.</li><li>На телефоне первое нажатие называет путь, второе — летит.</li><li>Двойное нажатие, долгое нажатие или щелчок правой кнопкой мыши — карточка знания.</li><li>Палец или левая кнопка мыши вращают небо, щипок или колесо приближают и отдаляют.</li><li>Правая кнопка мыши с движением сдвигает небо вверх, вниз, влево и вправо; на телефоне — два пальца вместе. Клавиши W A S D — идти вперёд, назад и вбок, R и F — вверх и вниз. Щипок или колесо дальше упора — идти вперёд. Кнопка ⌖ возвращает вид.</li><li>«Назад» возвращает туда, где вы только что были.</li></ul>
 <p><b>Исследователь и атлас.</b> Обычно у звезды видны три пути и следующий шаг маршрута; остальные листаются. Кнопка «Атлас» показывает все связи звезды разом, разложенные по видам:</p>
 <div class="legend">${FAM.map((f) => `<i style="background:${f.c}"></i><span>${f.label} <small>— ${f.hint}</small></span>`).join("")}</div>
 <p><b>Глубина.</b> Чем общее знание, тем ближе оно к ядру и тем крупнее и горячее звезда.</p>
