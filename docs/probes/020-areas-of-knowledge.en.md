@@ -1,7 +1,7 @@
 # Probe 020 — areas of knowledge: a convenient system
 
 - **Date:** 8 December 2026
-- **Status:** done; the author approved the system of areas (three axes, two levels of the theme) on 8 December 2026 (discussion 2, §57); the list of large areas, the rules of assignment and the numbers are hypotheses
+- **Status:** done; the author approved the system of areas (three axes, two levels of the theme) on 8 December 2026 (discussion 2, §57), the areas are in the draft; the list of large areas, the rules of assignment and the numbers are hypotheses
 - **Question:** how to arrange areas of knowledge so that they fit the structure of the atlas and are assigned on their own, without the author?
 - **Russian version:** [`020-areas-of-knowledge.ru.md`](020-areas-of-knowledge.ru.md)
 
@@ -80,7 +80,7 @@ The second level is not invented but taken from the base. An area node is a conc
 - **6,491 in all.** 4,531 of them are named as an area three or more times, 4,044 are marked in Wikidata as a discipline, a genre or a sport, 2,084 are both.
 - **The most frequent:** History, Painting, Politics, Poetry, Literature, Music, Botany, Philosophy, Mathematics, Medicine, Physics; of the genres — Drama film, Pop music, Comedy film; of the sports — Football, Ice hockey.
 - **The nesting is in the data:** for 4,255 area nodes Wikidata names a parent among the other areas ("Thermodynamics" is a part of "Physics").
-- **The large area of an area node is taken from those who point to it.** "Mathematics" is the field of mathematicians, so it is mathematics. Its own Wikidata classes do worse: "Literature", "Botany" and "Physics" landed in philosophy. The correction changed the large area of 1,749 area nodes.
+- **The large area of an area node is taken from those who point to it.** "Mathematics" is the field of mathematicians, so it is mathematics. Its own Wikidata classes do worse: "Literature", "Botany" and "Physics" landed in philosophy. The correction changed the large area of 1,749 area nodes. The opposite error exists too: paintings point to "Buddhism" as a genre, and it moves to art. So in the draft (step 10) the surer of the two sources wins.
 - **The list grows on its own.** When the AI writes a card and names an area that is not in the list, it is added — the same reconciliation as for links (§27).
 
 How many articles reach an area node without the AI:
@@ -112,7 +112,7 @@ Villages and animal species mostly have no area node. The large area is enough f
 
 The vectors can be left out: the sum of the other three gives the same.
 
-**Area nodes** are those the knowledge is tied to: by a Wikidata statement, a link in the first paragraph, a link in the body, a link back; the closer in meaning, the higher. Three or four are taken.
+**Area nodes** are those the knowledge is tied to: by a Wikidata statement, a link in the first paragraph, a link in the body, a link back; the closer in meaning, the higher. Three or four are taken. The examples below were computed this way. In the draft the rule is simpler and uses no vectors — step 10.
 
 ### What comes out
 
@@ -228,7 +228,7 @@ Two clusters are visible: the natural sciences (space, physics, chemistry, mathe
 
 ## What was done
 
-Code: `prototype/tools/probe_areas/`, the output of the calculations is in `out/` next to it. Data: database `atlas_probe`, schema `probe_areas` (1.6 GB); working files are in `data\probe_areas\`. Schemas `draft` and `atlas` were not changed.
+Code: `prototype/tools/probe_areas/`, the output of the calculations is in `out/` next to it. Data: database `atlas_probe`, schema `probe_areas` (1.6 GB); working files are in `data\probe_areas\`. After the author's decision the areas were put into schema `draft` (step 10, 254 MB); schema `atlas` was not changed.
 
 | Step | What | Time |
 |---|---|---|
@@ -241,8 +241,44 @@ Code: `prototype/tools/probe_areas/`, the output of the calculations is in `out/
 | 7 | `measure.py`: the comparison of the ways with the reference | seconds |
 | 8 | `demo.sql`: 35 well-known knowledge items; `facets.sql`: place and time by kind | seconds |
 | 9 | `whole.sql`: the large area of every article of the base, the sum of three sources without vectors | 1.5 min |
+| 10 | `to_draft.sql`: the areas go into the draft, after the author's decision (§57) | 35 s |
 
 The result of step 9 is the table `probe_areas.area`: 1,849,103 articles, the main area with its weight and, where there is one, the second. A second area is given for 13% of the articles, for 27% of the concepts.
+
+### Step 10: what is in the draft
+
+| Table | What it holds | Rows |
+|---|---|---|
+| `draft.large_area` | the list of large areas: code, name in Russian and in English | 18 |
+| `draft.area` | the large areas of a knowledge: the main one, its share of the votes, the second | 1,849,103 |
+| `draft.area_node` | area nodes: the large area, how many times it is named as an area | 6,491 |
+| `draft.area_node_parent` | nesting of the area nodes as Wikidata tells it | 5,730 |
+| `draft.area_tie` | a knowledge and its area nodes: weight and rank | 1,305,461 |
+
+The rules of step 10 are the assistant's choice (§41), and the author can cancel them:
+
+- **The large area of an area node: the surer source wins.** Two shares are compared: the share of the main area among those who point to the area node, and the share of the main area among the votes. "Astronomy": 44% of those who point to it are space, the votes are spread (history, 21%) — space is taken. "Buddhism": 38% of those who point to it are art, the votes give religion 44% — religion stays. 795 area nodes were corrected this way.
+- **The tie of a knowledge with an area node uses no vectors.** The weight: a Wikidata statement 4, a link in the first paragraph 3, a link in the body 1, a link back 1. A lone link in the body is not a tie: "Moscow" links to "Variety show", but that is not its area.
+- **The order:** by weight; for equal weights, where readers go more often, then the narrower area. On 3,000 articles the first four match the order by vectors by 79% (measured before the lone links were left out).
+- **Pairs that name each other as parents are left out** (three pairs). Longer cycles were not looked for.
+
+39% of the articles of the base have an area node: 81% of the works, 69% of the events, 57% of the people, 56% of the concepts, 5% of the places. This is less than in the table above: any link was counted there. The large area in the draft matches the reference sample as before: 92%.
+
+The areas of a knowledge are read in 0.03 ms, the knowledge items of one area node in half a millisecond. After a reload of the draft run again: `apply.sql`, `nodes.sql`, `votes.sql`, `whole.sql`, `to_draft.sql`.
+
+| Knowledge | Large area | Second | Area nodes |
+|---|---|---|---|
+| Entropy | Physics | — | Thermodynamics; Statistical physics; Probability; Energy |
+| Black hole | Space | Physics | Astrophysics; Gravity; General relativity; Theoretical physics |
+| Buddhism | Religion and mythology | Language and writing | Buddhist studies; Religion; Tibetan Buddhism; Zen |
+| Behaviorism | Mind and behaviour | — | Organizational behavior; Methodology; Philosophy; Perception |
+| Albert Einstein | Physics | Art and entertainment | Theoretical physics; Theory of relativity; Special relativity; General relativity |
+| Napoleon I | Military | Society | Military commander; Tactics (military) |
+| The Matrix (film) | Art and entertainment | — | Artificial intelligence; Science fiction film; Action film; Cyberpunk |
+| Moscow | Earth | — | Russians; Russian language; Buddhism; World War II |
+| Battle of Kulikovo | Military | — | none |
+
+The weak spots show too: the area nodes of "Moscow" are accidental (peoples and languages should not be in the list), the second area of Einstein is art, the large area of "Mechanics" is mathematics.
 
 The tables "class — area" and "occupation — area" are `class_area.tsv` and `occupation_area.tsv` next to the code; the labelled sample is `reference_sample.tsv` (number of the knowledge, kind, title, main area, second area). Of the 2,127 classes 226 say nothing about the area ("human", "concept", "organization"), of the 600 occupations 16.
 
@@ -255,7 +291,7 @@ The tables "class — area" and "occupation — area" are `class_area.tsv` and `
 - **Area nodes in numbers.** Their quality was judged by eye on 35 well-known knowledge items. Peoples and languages ("Russians", "Latin") got into the list, and they should not be areas.
 - **The nesting of area nodes.** How many errors and cycles it has was not looked at: only that 4,255 have a parent was counted.
 - **An exact search over vectors.** The neighbours in meaning were taken through the index with a margin (`ef_search = 200`), not by a full scan.
-- **How the areas look in the sky.** The probe is about data; nothing is wired into the service or the sky.
+- **How the areas look in the sky.** The probe is about data; the areas are in the draft, but the service does not read them and the sky does not show them.
 
 ## What follows
 
@@ -266,7 +302,7 @@ The tables "class — area" and "occupation — area" are `class_area.tsv` and `
 3. **A knowledge has one or two large areas and several area nodes, with weights.** They are assigned when the draft is loaded, and the author is asked nothing. When the AI writes a card it may name the areas itself; a disagreement with the base is settled by the reconciliation.
 4. **The large area is the sum of the votes of Wikidata, the categories and the links.** The vectors are not needed.
 
-The next step is to put the areas into the draft next to the kind of a knowledge (`draft.area`), so that the service can read them.
+The areas are in the draft next to the kind of a knowledge (step 10). Next: the service reads them and the sky shows them; place and time are not in the draft yet.
 
 Hypotheses for later:
 

@@ -207,6 +207,7 @@ Probe 020 ([`probes/020-areas-of-knowledge.en.md`](probes/020-areas-of-knowledge
 - **Occupations:** 7,502 different ones, the first 600 cover 93% of the statements.
 - **Place and time:** 79% of the articles have a place (country, territory, coordinates), 58% have a date; for concepts, 21% and 12%.
 - **The large area, one of eighteen,** by the sum of the votes of Wikidata, the categories and the links is right for 92% of the articles of the sample (81% of the concepts); the whole base takes a minute and a half, the result is the table `probe_areas.area`.
+- **The areas are in the draft** (after the author's decision, §57): `draft.large_area` (18 large areas), `draft.area` (the large areas of every article, 1.85 million rows), `draft.area_node` (6,491 area nodes), `draft.area_node_parent` (5,730 pairs), `draft.area_tie` (a knowledge and its area nodes, 1.3 million rows). 254 MB in all, loading takes 35 seconds (`prototype/tools/probe_areas/to_draft.sql`). 39% of the articles have an area node, 56% of the concepts.
 - In the database there is the schema `probe_areas`, 1.6 GB; working files are in `data\probe_areas\`.
 
 ## What can be downloaded
