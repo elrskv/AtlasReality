@@ -61,7 +61,7 @@ The repository is `D:\Projects\AtlasReality`. The data lies inside it in `data\`
 | `links.tsv` | links from the text with a place mark, 62 M | 2.1 GB |
 | `cats.tsv` | categories written in the text | 0.38 GB |
 
-There are no Wikidata identifiers in the texts: they come from the `page_props` table. It was downloaded on 8 December and is not loaded into the database yet.
+There are no Wikidata identifiers in the texts: they come from the `page_props` table. It was downloaded on 8 December and loaded into the database (probe 013): 99.3% of the articles of the draft have an identifier.
 
 `data\probe_pg\` — the files for loading the draft into PostgreSQL, probe 008, 2.2 GB. Produced from `data\ruwiki_parsed\` in 2 minutes. The link texts, bold names and redirects to a section of probe 012 are there too, 2.4 GB: produced by a pass over the dump in 11.5 minutes.
 
@@ -201,7 +201,7 @@ The texts of the Russian Wikipedia and the reader transitions were downloaded on
 | What | Size | What it gives |
 |---|---|---|
 | The `page_props` table of the Russian Wikipedia of 1 December | 59 MB | **Downloaded on 8 December.** The link "article — Wikidata identifier". The other six tables are not needed on the second PC: titles, synonyms, links and categories come from the texts (probe 006) |
-| The Wikidata dump, short, of 2 December 2026 | 43.8 GB (bz2); 67 GB (gz) | **Allowed on 8 December, the bz2 is downloading** into `data\wikidata\`. Kind, titles, descriptions, synonyms, dates and people — for all at once |
+| The Wikidata dump, short, of 2 December 2026 | 43.8 GB (bz2); 67 GB (gz) | **Downloaded on 8 December** (bz2, 43,814,898,953 bytes, the SHA1 matches the official list) into `data\wikidata\`, parsed and loaded into the database — [probe 013](probes/013-wikidata-for-the-whole-base.en.md). The result of parsing is in `data\probe_wd\` (1.25 GB), its copy for loading in `data\probe_pg\wd\`, in the database — the schema `probe_wd` (4.4 GB) |
 | The Wikidata dump, full | 104 GB | The same with sources. Not recommended |
 | The search dump of the Russian Wikipedia | 11.5 GB | The lead paragraph, templates, popularity. The composition is not checked |
 
@@ -236,7 +236,7 @@ Queries to Wikipedia on a single topic in probe 004 ran into the refusal "too ma
 |---|---|---|
 | In essence | The name registry from what is already downloaded; the kind and the neighbours by query when entering a knowledge item | Download the Wikipedia and Wikidata texts, parse them, load them into the database |
 | To download | nothing | about 50 GB |
-| Machine time | none | Wikipedia texts — 11.5 minutes, measured in probe 006; preparation and loading into the database — 3 minutes, measured in probe 008; Wikidata — at least an hour and a half, an estimate from the unpacking speed |
+| Machine time | none | Wikipedia texts — 11.5 minutes, measured in probe 006; preparation and loading into the database — 3 minutes, measured in probe 008; Wikidata — 53 minutes of parsing and 80 seconds of loading, measured in probe 013 |
 | Dependence on other people's services | at every step | none |
 | A route for a question | only through the AI and the name registry | can search the whole graph |
 | Risk | service failures, a slow first entry | parsing may take longer than estimated |
@@ -245,7 +245,7 @@ The ways do not exclude each other: the first works at once, the second can be a
 
 ## What is not checked
 
-- Parsing Wikidata on the author's PC: time and volume. The Wikipedia texts are checked by probe 006.
+- Wikidata: the accuracy of the kind of a knowledge on a sample, labels in other languages, the difference between two dumps. The time and the volume of parsing are checked by probe 013.
 - A route for a question is checked on six "school" questions (probe 009). A question at the junction of distant areas is not checked.
 - Search by part of a name and with typos: checked on hidden synonyms by probe 011, on typos — not.
 - A reload with a real second dump: in probe 010 another dump is imitated by editing the same one. To check, a dump of another month is needed, another 6 GB.
@@ -255,7 +255,7 @@ The ways do not exclude each other: the first works at once, the second can be a
 - A name "outside the registry": it is decided to create a new knowledge item (discussion 2, §28). In probes 007 and 009, 7 names out of 106 did not match the database; for five of the six without an article in the database the same or a close knowledge item was found (probe 011). How the AI decides "the same, close or new" is not checked.
 - What to define areas by: Wikipedia categories or closeness in meaning. There are fewer categories from the text than in the tables.
 - The refined rule for concepts.
-- Synonyms from Wikidata as a source of former names, abbreviations and translations: 58 Russian synonyms out of 149 are found neither by word search, nor by the models, nor by the names of probe 012. Permission to download is needed.
+- Synonyms from Wikidata are checked by probe 013: of the 149 synonyms not found by words Wikidata knows 56; it adds 2.3 points to word search with a model. There are 271 thousand new names, a third of them already a name of another knowledge. They are not added to the registry of names yet.
 - Which link texts to count as a name of a knowledge item: the frequency threshold and the share of the most frequent target are not chosen.
 
 ## What the author decided about data

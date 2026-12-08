@@ -1,0 +1,82 @@
+Timing is on.
+SET
+Time: 0.064 ms
+psql:/tmp/load_wikidata.sql:10: NOTICE:  table "label" does not exist, skipping
+psql:/tmp/load_wikidata.sql:10: NOTICE:  table "descr" does not exist, skipping
+psql:/tmp/load_wikidata.sql:10: NOTICE:  table "alias" does not exist, skipping
+psql:/tmp/load_wikidata.sql:10: NOTICE:  table "claim" does not exist, skipping
+psql:/tmp/load_wikidata.sql:10: NOTICE:  table "val" does not exist, skipping
+psql:/tmp/load_wikidata.sql:10: NOTICE:  table "class_up" does not exist, skipping
+DROP TABLE
+Time: 1.347 ms
+CREATE TABLE
+Time: 9.772 ms
+CREATE TABLE
+Time: 1.476 ms
+CREATE TABLE
+Time: 1.988 ms
+CREATE TABLE
+Time: 1.715 ms
+CREATE TABLE
+Time: 2.015 ms
+COPY 9545162
+Time: 4599.889 ms (00:04.600)
+COPY 1924095
+Time: 1322.485 ms (00:01.322)
+COPY 1426279
+Time: 777.940 ms
+COPY 29236801
+Time: 8899.613 ms (00:08.900)
+COPY 2406980
+Time: 1077.065 ms (00:01.077)
+CREATE INDEX
+Time: 1434.976 ms (00:01.435)
+CREATE INDEX
+Time: 368.284 ms
+CREATE INDEX
+Time: 237.306 ms
+CREATE INDEX
+Time: 4922.914 ms (00:04.923)
+CREATE INDEX
+Time: 6038.649 ms (00:06.039)
+CREATE INDEX
+Time: 456.068 ms
+ANALYZE
+Time: 1299.862 ms (00:01.300)
+ANALYZE
+Time: 347.975 ms
+ANALYZE
+Time: 327.222 ms
+ANALYZE
+Time: 1285.913 ms (00:01.286)
+ANALYZE
+Time: 309.773 ms
+=== rows
+   t   |  count   |  items  
+-------+----------+---------
+ alias |  1426279 |  795260
+ descr |  1924095 | 1924095
+ val   |  2406980 | 1494185
+ label |  9545162 | 9545162
+ claim | 29236801 | 7323089
+
+Time: 6196.140 ms (00:06.196)
+SELECT 2600357
+Time: 39584.459 ms (00:39.584)
+CREATE INDEX
+Time: 530.866 ms
+CREATE INDEX
+Time: 347.060 ms
+ANALYZE
+Time: 50.419 ms
+ class_ancestor_pairs | classes 
+----------------------+---------
+              2600357 |   34462
+
+Time: 954.756 ms
+=== size of the schema
+ pg_size_pretty 
+----------------
+ 4429 MB
+
+Time: 8.952 ms

@@ -83,9 +83,9 @@ The author looked at version 1 (§45): the style is "Cosmos"; the card is a moda
 Next, in order:
 
 - **the name reconciliation rule** from probe 011 with the addition from probe 012 (candidates by link text) — adopted: the author entrusted the choice to the assistant (§41) and can cancel it;
-- **downloading Wikidata and `page_props` is allowed** (§41): the `page_props` table is downloaded and verified; the Wikidata dump (43.8 GB) is downloading. Next comes a parsing probe: the kind of knowledge, identifiers and synonyms for the whole base;
+- **downloading Wikidata and `page_props` is allowed** (§41): the `page_props` table is downloaded and verified; the Wikidata dump (43.8 GB) is downloaded, parsed in 53 minutes and loaded into the database — probe 013 ([`probes/013-wikidata-for-the-whole-base.en.md`](probes/013-wikidata-for-the-whole-base.en.md)). The kind of a knowledge is obtained for the whole base; concepts are in the remainder of 8.9% (164 thousand articles); Wikidata adds few names; its links are a passport, not a way on. The conclusions are hypotheses;
 - the parsing for the draft collects link texts, bold names and the mark "name of a part" — a hypothesis of probe 012, to be done at the next reload;
-- translation into English of the documents valuable to investors and employers (§38): done — the face of the repository, the plan, the data, the model proposals, the analyses, probes 001 and 004–012;
+- translation into English of the documents valuable to investors and employers (§38): done — the face of the repository, the plan, the data, the model proposals, the analyses, probes 001, 004–013 and 015;
 - the way to build a route is **decided** (§37): the AI writes it itself, then reconciliation with the database. The author read the routes blind (§36): both ways give good, connected routes;
 - spec 001 — the data model; product code starts with it;
 - refine the rule for concepts and check it through the author's eyes;
@@ -94,7 +94,7 @@ Next, in order:
 
 Everything about data is collected in [`data.en.md`](data.en.md).
 
-Not yet checked: a reload with a real second dump; how the schema will fit into .NET code; the share of the subscription limit per card; a route for a question at the junction of distant areas; choosing among variants when a name is ambiguous; parsing of Wikidata; areas; the AI as a judge "the same knowledge, a close one or a new one"; tuning the index for vectors.
+Not yet checked: a reload with a real second dump; how the schema will fit into .NET code; the share of the subscription limit per card; a route for a question at the junction of distant areas; choosing among variants when a name is ambiguous; the accuracy of the kind of a knowledge from Wikidata; areas; the AI as a judge "the same knowledge, a close one or a new one"; tuning the index for vectors.
 
 ## How we work
 
@@ -138,5 +138,6 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | Probe 014 closed: the page suits the author. The author's words: the atlas is a 3D game and needs game design. A game design proposal and probe 015 — a playable concept |
 | 08.12.2026 | The author's remarks on the concept (§45): the "Cosmos" style, the card as a window, going back, less choice. Version 2 of the concept |
 | 08.12.2026 | The author's remarks on version 2 (§46): the names of links only on hover, a cursor of its own. Version 3 of the concept |
+| 08.12.2026 | Probe 013: Wikidata parsed and loaded for the whole base — the kind of a knowledge, names, links |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |
