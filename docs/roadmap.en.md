@@ -135,7 +135,7 @@ One word, whenever convenient:
 
 Later:
 
-8. **The client stack** ([ADR 0006](adr/0006-frontend-stack.en.md)) — after probe 021, by eye.
+8. **The client stack** ([ADR 0006](adr/0006-frontend-stack.en.md)) — probe 021 is done; the author looks at the scene and says whether the picture reaches the bar.
 9. **Which database is the reference one** — when version 1 is released (the author's decision, §67).
 10. **The standards, ADRs 0001–0004, additions 1.1 and 1.2 to the process** — the author has not read the assistant's proposals in them; it does not hold spec 001.
 
@@ -145,7 +145,7 @@ The author's words on 8 December (§64): the assistant chooses the client stack 
 
 - The analysis — [`analysis/web-3d-or-desktop-engine.en.md`](analysis/web-3d-or-desktop-engine.en.md). The assistant's proposal: the picture is held back by the prototype (a library of 2021 and a single technique), not by the web; an engine costs the phone, the convenience of text and the speed of work.
 - The stack — [ADR 0006](adr/0006-frontend-stack.en.md): the client stays on the web; TypeScript, three.js through WebGPU, Vite. **Awaits the author's approval (§67):** the stack is approved with high-quality 3D graphics in view — both the models and the picture as a whole. The author has not said what has to be a model.
-- **Probe 021 — the ceiling of the picture on the web**: proposed, not started; after §67 it also shows models — one procedural and one loaded. The author looks with their own eyes and decides whether the web is enough. If not, and the cause is the platform — a client on Godot over the same service.
+- **Probe 021 — the ceiling of the picture on the web** ([`probes/021-web-graphics-ceiling.en.md`](probes/021-web-graphics-ceiling.en.md)): done on 9 December. One scene on three.js 0.187 through WebGPU: a volumetric nebula, 400 thousand stars on the GPU, a shader star with a corona, a loaded compass with materials, bloom, depth of field. A frame on an RTX 3080 costs 4.8 ms in 1080p and 8.7 ms in 4K; the simple tier on WebGL 2 works. The web did not give ray tracing or global illumination. Open on the PC (`http://localhost:5084/`) and for the phone (`http://192.168.0.3:5084/`). **Waiting for the author:** does the picture reach the bar; what in the sky has to be a 3D model. If it does not, and the cause is the platform — a client on Godot over the same service.
 
 This question does not hold spec 001: that spec is about the data model and the skeleton of the service.
 
@@ -211,3 +211,4 @@ This question does not hold spec 001: that spec is about the data model and the 
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |
 | 08.12.2026 | The author's words: the service can be written, in PoC mode. Probe 017: a .NET service over the database and the accepted sky on live data |
+| 09.12.2026 | Probe 021: the ceiling of the picture on the web — a nebula, stars on the GPU, a star, a model with materials; a frame costs 4.8 ms in 1080p on an RTX 3080. Waiting for the author's eye |

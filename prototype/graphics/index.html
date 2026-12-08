@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Атлас — проба 021: потолок картинки в вебе</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div id="labels"></div>
+  <div id="hud">
+    <div id="hud-line">загрузка…</div>
+    <div id="hud-more"></div>
+    <div id="hud-buttons">
+      <a data-tier="full" href="?tier=full">Полный · WebGPU</a>
+      <a data-tier="simple" href="?tier=simple">Простой · WebGL 2</a>
+      <button id="bench" type="button">Замер 15 с</button>
+      <button id="cost" type="button">Цена кадра</button>
+    </div>
+  </div>
+  <div id="hint">тянуть — повернуть · колесо или щипок — ближе/дальше · щелчок по звезде — лететь</div>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

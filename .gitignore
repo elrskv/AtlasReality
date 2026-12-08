@@ -4,3 +4,8 @@ __pycache__/
 .vs/
 .omc/
 node_modules/
+
+# Probe 021: build output and the downloaded CC0 model (prototype/graphics/fetch_model.py)
+prototype/graphics/dist/
+prototype/graphics/public/models/
+prototype/graphics/shots/
