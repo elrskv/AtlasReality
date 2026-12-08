@@ -1,4 +1,14 @@
 <Solution>
-  <Project Path="Atlas.Service/Atlas.Service.csproj" />
-  <Project Path="Atlas.Service.Tests/Atlas.Service.Tests.csproj" />
+  <Folder Name="/Solution Items/">
+    <File Path="../global.json" />
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+  </Folder>
+  <Folder Name="/service/">
+    <Project Path="Atlas.Service/Atlas.Service.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="Atlas.Service.Tests/Atlas.Service.Tests.csproj" />
+  </Folder>
 </Solution>
