@@ -1,7 +1,7 @@
 # Probe 016 — the rule for concepts: kind of a knowledge from labelled Wikidata classes
 
 - **Date:** 8 December 2026
-- **Status:** done; the rule is the assistant's proposal and awaits the author's decision
+- **Status:** done; the rule is adopted — the author entrusted the choice to the assistant ("decide yourself", discussion 2, §51) and can cancel it
 - **Question:** how to decide for every article of the base whether it is a concept, without an AI call per article and without questions to the author?
 - **Russian version:** [`016-rule-for-concepts.ru.md`](016-rule-for-concepts.ru.md)
 
@@ -59,7 +59,7 @@ This is a choice the author should see: it defines what gets into concepts.
 | A national team, a dynasty, a clan | organization | — |
 | A type of place, organization or event ("Nightclub", "Guardhouse") | concept | a sort, not one place |
 
-The most visible border is **nature apart from concepts**. "Electron", "Water", "Heart" are natural objects under this rule. If the author needs them together with concepts, it is a one-line change: but then there would be about 200 thousand "concepts" instead of 94, and more than half of them would be beetle species and asteroids.
+The most visible border is **nature apart from concepts**. "Electron", "Water", "Heart" are natural objects under this rule. This is the assistant's choice on the author's behalf (§51). If the author needs them together with concepts, it is a one-line change: but then there would be about 200 thousand "concepts" instead of 94, and more than half of them would be beetle species and asteroids.
 
 ## The result on the whole base
 
@@ -168,7 +168,7 @@ The labels are distributed as follows: concept 592 classes, place 429, organizat
 - **The quality of every label.** The 2,127 labels were set by Sonnet in one pass; the assistant read articles, not labels. A wrong label on a frequent class would show in the samples, on a rare one it would not.
 - **Far ancestors.** 2,099 articles got their kind from an ancestor five or more steps away; three of a sample of 30 are wrong. No limit on the distance was introduced.
 - **How the AI will set the kind for the 42 thousand** where Wikidata is silent.
-- **The author's opinion on the borders.** The author has not read the table of disputed borders.
+- **The author's opinion on the borders.** The author did not go through the borders: the choice is entrusted to the assistant (§51).
 
 ## What follows — the proposal
 
@@ -179,4 +179,4 @@ The labels are distributed as follows: concept 592 classes, place 429, organizat
 5. **Where Wikidata is silent (2.3%), the kind stays empty** until the knowledge is first entered; then the AI sets it together with the card.
 6. **Nature is kept apart from concepts.**
 
-All of this is the assistant's hypotheses until the author approves. Items 1–5 go into spec 001.
+**The author entrusted the choice to the assistant ("decide yourself", discussion 2, §51): all six items are adopted, and the author can cancel any of them.** They go into spec 001. The numbers of the probe and the labels of the classes themselves remain hypotheses.
