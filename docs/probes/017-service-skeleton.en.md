@@ -58,7 +58,7 @@ Run: `bash prototype/service/tools/pg_port.sh` (once), then `dotnet run --projec
 - **The second verification pass by the AI** is not written: a card stays at the step "created by AI".
 - **The full reconciliation rule:** there are no candidates by link text and by spelling, and no AI as the judge "same, close or new". A name that is not found exactly becomes a new knowledge at once — duplicates are possible.
 - **The kind of a knowledge** is empty in the registry: it lives only in the schema of probe 013 so far.
-- **The phone.** The service listens on `127.0.0.1` only.
+- **The phone.** The author tried to open the atlas from a phone and could not. There were two causes: the service listened on `127.0.0.1` only — fixed, it now listens on every address of the PC; the Windows firewall lets no incoming connections in — the rule is added by `prototype\service	ools\open_for_phone.ps1` (port 5080, from the home subnet only; the network category is not changed), and the author runs it. The sky has not been opened on a real phone yet.
 - **Many questions.** The sky has places for 18 questions; after that the constellations start to crowd each other. The rule of placement is the author's to set later.
 - **Working offline:** the page takes three.js from an external address.
 
