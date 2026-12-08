@@ -9,10 +9,19 @@ builder.Services.AddSingleton(_ => Db.Connect(builder.Configuration, builder.Env
 builder.Services.AddSingleton<Db>();
 builder.Services.AddSingleton<Ai>();
 builder.Services.AddSingleton<Flows>();
+// The trail of a sitting lives in the session, the session lives in IDistributedCache (author's decision, discussion 2, section 52).
+// In memory for now; Redis later is this one line: AddStackExchangeRedisCache.
+builder.Services.AddDistributedMemoryCache();
+builder.Services.AddSession(o =>
+{
+    o.Cookie.Name = "atlas.session"; o.Cookie.HttpOnly = true; o.Cookie.IsEssential = true;
+    o.IdleTimeout = TimeSpan.FromHours(builder.Configuration.GetValue("Atlas:Session:IdleHours", 12));
+});
 
 var app = builder.Build();
 app.UseDefaultFiles();
 app.UseStaticFiles();
+app.UseSession();
 
 // errors as JSON: the AI being unavailable is 502, the rest is 500
 app.Use(async (ctx, next) =>
@@ -77,12 +86,24 @@ api.MapPost("/questions", async (AskRequest req, bool? dry, Flows flows, Cancell
 api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows, CancellationToken ct) =>
     Json(await flows.Ask(null, id, null, dry ?? false, ct)));
 
-// the trail: {"knowledgeId": 1, "fromKnowledgeId": 2, "viaLinkId": 3, "questionId": 4}
-api.MapPost("/visits", async (VisitRequest req, Db db) =>
+// A flight: {"knowledgeId": 1, "fromKnowledgeId": 2, "viaLinkId": 3, "questionId": 4}.
+// Every flight goes to the trail of the session. The database gets one row per star, on the first arrival only:
+// which stars are lit must outlive the sitting, the restart of the service and the change of device.
+api.MapPost("/trail", async (Move move, bool? dry, HttpContext http, Db db) =>
 {
-    await using var c = await db.Open();
-    return Results.Ok(new { id = await Queries.Visit(c, req.KnowledgeId, req.FromKnowledgeId, req.ViaLinkId, req.QuestionId) });
+    var opened = false;
+    if (dry != true)
+    {
+        await using var c = await db.Open();
+        opened = await Queries.OpenStar(c, move.KnowledgeId, move.FromKnowledgeId, move.ViaLinkId, move.QuestionId);
+    }
+    var trail = Trail.Read(http.Session);
+    trail.Add(move with { At = DateTimeOffset.UtcNow });
+    Trail.Write(http.Session, trail);
+    return Results.Ok(new { moves = trail.Count, opened });
 });
+
+api.MapGet("/trail", (HttpContext http) => Results.Json(Trail.Read(http.Session)));
 
 api.MapGet("/sky", async (Db db) =>
 {
@@ -106,4 +127,3 @@ api.MapGet("/seed/node/{id:int}", async (int id, Db db) =>
 app.Run();
 
 record AskRequest(string? Body, int? ParentId);
-record VisitRequest(int KnowledgeId, int? FromKnowledgeId, int? ViaLinkId, int? QuestionId);

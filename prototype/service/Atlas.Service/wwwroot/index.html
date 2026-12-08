@@ -675,7 +675,7 @@ function go(id, from) {
   closeModal(); const wasDone = S.q >= 0 && done(S.q), r = routeOf(id), q = r >= 0 && !inRoute(S.q, id) ? r : S.q;
   S.visited.add(id);
   const via = from == null ? null : node(from).ai.find((x) => x[0] === id);
-  if (!DRY) post("/api/visits", { knowledgeId: id, fromKnowledgeId: from != null && from !== id ? from : null, viaLinkId: via ? via[4] : null, questionId: q >= 0 && inRoute(q, id) ? SEED.questions[q].id : null });
+  post("/api/trail" + (DRY ? "?dry=true" : ""), { knowledgeId: id, fromKnowledgeId: from != null && from !== id ? from : null, viaLinkId: via ? via[4] : null, questionId: q >= 0 && inRoute(q, id) ? SEED.questions[q].id : null });
   move({ level: "star", q, k: id }, true, from);
   write(id);
   try { navigator.vibrate && navigator.vibrate(12); } catch (e) {}
@@ -807,6 +807,10 @@ fetch("/api/seed").then((r) => r.json()).then((d) => {
   else $("labels").innerHTML = '<div class="fail">Трёхмерное небо не запустилось: в этом окне недоступна графика видеокарты.</div>';
   const m = /^#q(\d+)$/.exec(location.hash);                                          // just asked: open the new expedition
   if (m) { const qi = SEED.questions.findIndex((q) => q.id === +m[1]); history.replaceState(null, "", location.pathname + location.search); if (qi >= 0) { openQ(qi); openAnswer(qi); } }
+  else fetch("/api/trail").then((r) => r.json()).then((t) => {                         // the trail of this sitting: the traveller stands where they stopped
+    const last = t[t.length - 1], n = last && SEED.nodes[last.knowledgeId];
+    if (n && !n.lite && S.level === "sky" && S.k == null) show({ level: "sky", q: -1, k: last.knowledgeId }, false);
+  }).catch(() => {});
 }).catch(() => { $("ctx").textContent = "Сервис не ответил: данные неба не загрузились"; });
 </script>
 </body>

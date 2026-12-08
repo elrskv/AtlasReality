@@ -108,9 +108,12 @@ public static class Queries
               group by 1, 2 order by min(v.visited_at)) x))::text
         """);
 
-    public static Task<long> Visit(NpgsqlConnection c, int knowledgeId, int? from, int? viaLink, int? question) => c.One<long>("""
-        insert into atlas.visit (knowledge_id, from_knowledge_id, via_link_id, question_id) values ($1, $2::int, $3::int, $4::int) returning id
-        """, knowledgeId, from, viaLink, question);
+    /// <summary>The first arrival at a star: one row per knowledge, later flights write nothing. True when the star was opened now.</summary>
+    public static async Task<bool> OpenStar(NpgsqlConnection c, int knowledgeId, int? from, int? viaLink, int? question) => await c.One<long?>("""
+        insert into atlas.visit (knowledge_id, from_knowledge_id, via_link_id, question_id)
+        select $1, $2::int, $3::int, $4::int where not exists (select 1 from atlas.visit v where v.knowledge_id = $1)
+        returning id
+        """, knowledgeId, from, viaLink, question) is not null;
 
     // ---------- data for the sky page (the shape of the seed of probe 015) ----------
 

@@ -19,13 +19,14 @@ A service on .NET 11 and PostgreSQL: `prototype/service/Atlas.Service/`. One pro
 | `POST /api/questions/{id}/ask` | The same for a question suggested after an earlier answer |
 | `POST /api/knowledge/{id}/card` | The card of a knowledge, the mixed way: up to a hundred candidates from the article, the AI picks 6–8 links and may add its own; description, links, claims, reconciliation |
 | `GET /api/knowledge/{id}`, `/api/search`, `/api/questions` | Reading |
-| `POST /api/visits` | The trail: where to, where from, by which link, on which question |
+| `POST /api/trail`, `GET /api/trail` | A flight: always into the trail of the session; into the database — one row per star, on the first arrival |
 | `GET /api/seed`, `/api/seed/node/{id}` | Data for the sky: everything at start and one knowledge on arrival |
 
-- **The sky is the page of probe 015, version 3**, accepted by the author (§47), moved into the service and fed from the database: `http://127.0.0.1:5080/`. Added: a field for a question, the trail written to the database, a card by the AI on the first arrival at a star, knowledge loaded as the traveller flies, follow-up questions in the answer window. The look is unchanged.
+- **The sky is the page of probe 015, version 3**, accepted by the author (§47), moved into the service and fed from the database: `http://127.0.0.1:5080/`. Added: a field for a question, the trail, a card by the AI on the first arrival at a star, knowledge loaded as the traveller flies, follow-up questions in the answer window. The look is unchanged.
 - **The AI** is the `claude -p` command on the subscription, model Sonnet (probe 001). It is not in PATH: the service finds the one inside the Claude application by itself; the author signed it in to the subscription. To test without it there is a `replay` mode: the answer is read from a file.
 - **Dry run.** The `dry=true` parameter of the writing addresses and `?dry` of the page: everything runs, the transaction is rolled back.
 - **Name reconciliation** is a cut of the rule of §41, without the author and without a model: the exact name in both layers; several matches or a disambiguation page — the one linked to the neighbours in the route or the card is chosen; not found — a knowledge "outside the registry" is created.
+- **The trail lives in the session, not in the database** (the author's decision, §52): the flights in order are kept in the ASP.NET Core session over `IDistributedCache`, in memory for now; Redis later is one line of configuration. The database keeps only the first opening of a star: which stars are lit must not depend on the sitting, a restart or the device. After a page reload the traveller stands where they stopped.
 - **The database from the host.** The database container publishes no port. A container `atlas-pg-port` runs next to it and serves the database on `127.0.0.1:5433`, to this PC only. The database container is untouched. The image was already on the disk; nothing was downloaded.
 - A backup of the author's layer was taken before the work: `data\backup\atlas_probe-author-20261208-0627.dump`.
 
@@ -53,7 +54,7 @@ Run: `bash prototype/service/tools/pg_port.sh` (once), then `dotnet run --projec
 ## What the probe did not show
 
 - **Stability of generation.** Three runs; the spread of time, the share of format failures and the share of the subscription limit were not measured.
-- **Writing to the database.** Every check, real generation included, was a dry run: the database still holds 6 questions, 10 descriptions, 76 links, 5 visits. Committing a transaction and writing the trail were not exercised for real.
+- **Writing to the database.** Every check, real generation included, was a dry run: the database still holds 6 questions, 10 descriptions, 76 links, 5 visits. Committing a transaction and writing the first opening of a star were not exercised for real.
 - **The second verification pass by the AI** is not written: a card stays at the step "created by AI".
 - **The full reconciliation rule:** there are no candidates by link text and by spelling, and no AI as the judge "same, close or new". A name that is not found exactly becomes a new knowledge at once — duplicates are possible.
 - **The kind of a knowledge** is empty in the registry: it lives only in the schema of probe 013 so far.
