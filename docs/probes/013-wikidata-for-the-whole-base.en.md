@@ -1,7 +1,7 @@
 # Probe 013 — Wikidata for the whole base: kind of a knowledge, names, links
 
 - **Date:** 8 December 2026
-- **Status:** done; the conclusions are the assistant's hypotheses
+- **Status:** done; the author approved conclusions 1–4 (discussion 2, §49), the rest are the assistant's hypotheses
 - **Question:** what does the short Wikidata dump give all 1.85 million articles of the draft, and what does it cost to parse it on the author's PC?
 - **Russian version:** [`013-wikidata-for-the-whole-base.ru.md`](013-wikidata-for-the-whole-base.ru.md)
 
@@ -146,7 +146,9 @@ The most frequent properties: "instance of" — 1.54 million, "country" — 0.78
 
 Links between concepts are few: "subclass of" — 104,934, "part of" — 80,165, "has part" — 82,331. Together 267 thousand, 2% of all.
 
-## Conclusions — the assistant's hypotheses
+## Conclusions
+
+The author approved items 1–4 on 8 December (§49). Items 5 and 6 are the assistant's hypotheses.
 
 1. **Wikidata is taken from the file as a whole.** An hour of machine time instead of 60 hours of queries. It can be repeated at every reload of the draft.
 2. **The kind of a knowledge comes from the classes of Wikidata with an order of precedence.** 91% of the articles get a named kind. The rule for concepts (an open item of the roadmap) can be built from the remainder: 164 thousand articles, of which 39 thousand "subclass only" are concepts almost certainly.
