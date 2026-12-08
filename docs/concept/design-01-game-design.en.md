@@ -1,7 +1,7 @@
 # The Atlas game: finding your way in it, and how it looks
 
 - **Date:** 8 December 2026
-- **Status:** the assistant's proposal. The author answered the three questions at the end on 8 December (§45); the document is corrected. Everything here is a hypothesis **[H]**, except what is marked **[D]** (the author's decision)
+- **Status:** the assistant's proposal. The author answered the three questions at the end on 8 December (§45); the document is corrected. **The author accepted the design of the concept for version 1** (§47): "UI/UX is all fine for now", the graphics have "room to grow". Everything here is a hypothesis **[H]**, except what is marked **[D]** (the author's decision)
 - **Basis:** the author's request (discussion 2, §43–44): analyse how a person finds their way in such a system; "I need a beautiful, convenient game"; "I am building a 3D game, I need game design"
 - **Try it:** a playable concept — https://claude.ai/artifact/1XqbS2E1BbyPH9n9nzva1Z (private), the record — [probe 015](../probes/015-game-concept.en.md)
 - **Russian version:** [design-01-game-design.ru.md](design-01-game-design.ru.md) (the author reads and approves the Russian one)

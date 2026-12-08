@@ -19,7 +19,7 @@ This document answers three questions: which stage we are at, what we are doing 
 | 3 | Data model | The database schema: knowledge items, synonyms, kind and areas, three layers of links, statuses | the basis was decided on 7 December; in the table schema the author approved the knowledge id and the question as a separate record (§31, §38), the rest is hypothesis: [`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md) |
 | 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | not started |
 | 5 | Verification and accuracy | A second AI pass, statuses, reconciliation with Wikidata | not started |
-| 6 | The sky in the product | The three-dimensional sky from the PoC moved into the application, works from a phone | not started |
+| 6 | The sky in the product | The design accepted by the author (probe 015, §47) moved into the application, works from a phone | not started |
 
 After stage 6 comes version 1: the author uses the application every day instead of the chat.
 
@@ -78,7 +78,9 @@ The author's request of 8 December (§43): design concepts — the assistant ana
 
 Done: a game design proposal ([`concept/design-01-game-design.en.md`](concept/design-01-game-design.en.md)) and probe 015 — a playable concept on real data ([`probes/015-game-concept.en.md`](probes/015-game-concept.en.md), https://claude.ai/artifact/1XqbS2E1BbyPH9n9nzva1Z, private): a sky of six expeditions, entering a star, ways on along the links.
 
-The author looked at version 1 (§45): the style is "Cosmos"; the card is a modal window on a double or a long press; going back is needed; there is too much choice — links are to be shown gradually, with the modes "explorer" and "atlas"; the graphics are not good enough; game mechanics are not coming back for now. Version 2 of the concept follows these remarks. The author gave two remarks on it (§46): the names of links only on hover, except for the current star; a cursor of its own is needed. Version 3 is made and published at the same link. **Awaits the author:** the impressions of version 3.
+The author looked at version 1 (§45): the style is "Cosmos"; the card is a modal window on a double or a long press; going back is needed; there is too much choice — links are to be shown gradually, with the modes "explorer" and "atlas"; the graphics are not good enough; game mechanics are not coming back for now. Version 2 of the concept follows these remarks. The author gave two remarks on it (§46): the names of links only on hover, except for the current star; a cursor of its own is needed. Version 3 is made and published at the same link.
+
+**The author accepted the design for version 1** (§47): "UI/UX is all fine for now", the graphics have "certainly room to grow". Probe 015 is closed. The probes of the look are over; the design moves into the application at stage 6.
 
 Next, in order:
 
@@ -90,7 +92,7 @@ Next, in order:
 - spec 001 — the data model; product code starts with it;
 - refine the rule for concepts and check it through the author's eyes;
 - close probe 004 with the chosen way of filling;
-- concept 0.4: the draft is written ([`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md), Russian), awaits the author's approval; the English version follows the approval.
+- concept 0.4: the draft is written and extended with the design decisions and probe 013 ([`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md), Russian), awaits the author's approval; the English version follows the approval.
 
 Everything about data is collected in [`data.en.md`](data.en.md).
 
@@ -139,5 +141,6 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author's remarks on the concept (§45): the "Cosmos" style, the card as a window, going back, less choice. Version 2 of the concept |
 | 08.12.2026 | The author's remarks on version 2 (§46): the names of links only on hover, a cursor of its own. Version 3 of the concept |
 | 08.12.2026 | Probe 013: Wikidata parsed and loaded for the whole base — the kind of a knowledge, names, links |
+| 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

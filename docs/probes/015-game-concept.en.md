@@ -1,7 +1,7 @@
 # Probe 015 — a playable concept: the sky, expeditions, the ways on from a star
 
 - **Date:** 8 December 2026
-- **Status:** open; version 3 awaits the author's impressions
+- **Status:** closed; the author accepted the design of version 3 for version 1 of the product (discussion 2, §47)
 - **Question:** how does a person find their way in the atlas, and how does it look if it is made as a game and not as a page?
 - **Russian version:** [015-game-concept.ru.md](015-game-concept.ru.md)
 
@@ -131,4 +131,9 @@ The look of the cursor is the assistant's choice, a hypothesis.
 
 ## What comes next
 
-It depends on the author's impressions of version 3: whether the names on hover and the cursor are right, whether the picture is good enough, whether the card window and the three ways are convenient.
+The author on version 3 (discussion 2, §47): "UI/UX is all fine for now. The graphics — there is certainly room to grow. For version 1 I okay the design."
+
+- The design of the concept is the basis of the look of version 1. The probe is closed.
+- The graphics do not hold version 1 back; the author did not name what to grow in them.
+- The next step for the look is moving the sky into the application, stage 6 of the roadmap.
+- The author's question stays open: which links to show first when they are shown three at a time (§45).
