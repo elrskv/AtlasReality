@@ -45,6 +45,7 @@ src/sky/
 **Data**
 
 - The client is thin: there is no data in it, everything comes from `/api`. Knowledge is loaded as the flight goes (a conclusion of probe 017).
+- **Stars are requested and drawn in batches [D, §77]:** a mode of walking the whole knowledge graph will come in the future. The scene never assumes all stars are known in advance: a batch arrives, is added to the instances and leaves when it is no longer needed.
 - The shapes of the service's responses are described by types in `api/` and match the types of the service's slices.
 - A writing call supports the dry run (`?dry`).
 
