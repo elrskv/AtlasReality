@@ -1,7 +1,7 @@
 # Probe 015 — a playable concept: the sky, expeditions, the ways on from a star
 
 - **Date:** 8 December 2026
-- **Status:** open; version 2 awaits the author's impressions
+- **Status:** open; version 3 awaits the author's impressions
 - **Question:** how does a person find their way in the atlas, and how does it look if it is made as a game and not as a page?
 - **Russian version:** [015-game-concept.ru.md](015-game-concept.ru.md)
 
@@ -23,7 +23,7 @@ then open `http://localhost:8765/design/index.html`.
 
 The code is one-off:
 
-- `prototype/design/index.html` — the page, 715 lines, three.js r128.
+- `prototype/design/index.html` — the page, 769 lines, three.js r128.
 - `prototype/design/seed.json` — the data, 557 KB. Built by `prototype/tools/probe_design/export_seed.py` from the database `atlas_probe` (read only).
 - `prototype/design/links.json` — cards and links written by the AI for the concept.
 
@@ -81,6 +81,28 @@ Which three ways come first is the assistant's choice for the concept: one from 
 
 No outside pictures, models or textures: everything is drawn by code.
 
+## Version 3
+
+The author's remarks on version 2 (discussion 2, §46): show the names of links only when the cursor is over them, except for the current star; the cursor has to be designed. The author said nothing about the picture and the convenience of version 2 as a whole.
+
+![Version 3: the reticle cursor closed on a way, a plate with the name and the kind of the link next to it](img/015-version-3.png)
+
+**Names on hover.** At a star only the star itself is labelled. The name of a way or of a neighbouring star appears when the cursor is over it: a plate with the name and the kind of the link in the colour of its family. On the sky and in a constellation the labels stay — the assistant's reading: there are few names there, and without them it is unclear where to fly.
+
+**Phone.** There is no cursor. The first tap on a way shows its name, the second one flies; a tap on empty space removes the name. This is the assistant's choice.
+
+**The cursor.** The system arrow is hidden; the game has a cursor of its own — a thin ring with a dot.
+
+| Where the cursor is | How it looks |
+|---|---|
+| over the empty sky | a small ring with a dot |
+| over a star or a way | the ring jumps to the target and opens around it as a reticle of four arcs; the colour follows the family of the link; it turns slowly |
+| over a button | the ring shrinks and turns warm, the button lights up |
+| while the sky is being turned | the ring shrinks into a filled dot |
+| on a press | the ring shrinks a little |
+
+The look of the cursor is the assistant's choice, a hypothesis.
+
 ## What is real and what was written for the concept
 
 | What | Where from |
@@ -96,6 +118,7 @@ No outside pictures, models or textures: everything is drawn by code.
 
 - A phone-size screen (390×780) and a wide screen, in Chrome on this PC.
 - Double tap, long press, right button, "Back", "Other ways", both modes, a flight off the route and the return.
+- Version 3: the cursor and the name plates with a mouse in both modes; two taps on a way — on a phone-size screen, with simulated touch events.
 - **Not checked on a real phone:** neither finger gestures nor speed. The glow and the sky load a phone's graphics chip more than version 1 did.
 
 ## What the probe does not show
@@ -108,4 +131,4 @@ No outside pictures, models or textures: everything is drawn by code.
 
 ## What comes next
 
-It depends on the author's impressions of version 2: whether the picture is good enough, whether the card window and the three ways are convenient.
+It depends on the author's impressions of version 3: whether the names on hover and the cursor are right, whether the picture is good enough, whether the card window and the three ways are convenient.

@@ -63,6 +63,8 @@ The controls are the same on every level: a finger turns, a pinch zooms, a tap f
 
 No text hangs on the screen **[D]** (§45). The card is a modal window: a double tap, a long press, the right mouse button or the "Read" button. A long press on another star shows its card without flying there.
 
+At a star the names of the ways and of neighbouring stars appear only when the cursor is over them; the name of the current star is always visible **[D]** (§46). The game has a cursor of its own **[D]** (§46). Its look is a hypothesis: a ring that closes on the target as a reticle in the colour of the link. A phone has no cursor: the first tap names a way, the second one flies — a hypothesis.
+
 ## 6. The compass of links
 
 The author called the question about the layout of the compass not relevant (§45). The compass stays only in the "atlas" mode; the "explorer" mode keeps the colour of the family.

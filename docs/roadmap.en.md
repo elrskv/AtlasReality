@@ -78,7 +78,7 @@ The author's request of 8 December (§43): design concepts — the assistant ana
 
 Done: a game design proposal ([`concept/design-01-game-design.en.md`](concept/design-01-game-design.en.md)) and probe 015 — a playable concept on real data ([`probes/015-game-concept.en.md`](probes/015-game-concept.en.md), https://claude.ai/artifact/1XqbS2E1BbyPH9n9nzva1Z, private): a sky of six expeditions, entering a star, ways on along the links.
 
-The author looked at version 1 (§45): the style is "Cosmos"; the card is a modal window on a double or a long press; going back is needed; there is too much choice — links are to be shown gradually, with the modes "explorer" and "atlas"; the graphics are not good enough; game mechanics are not coming back for now. Version 2 of the concept follows these remarks and is published at the same link. **Awaits the author:** the impressions of version 2.
+The author looked at version 1 (§45): the style is "Cosmos"; the card is a modal window on a double or a long press; going back is needed; there is too much choice — links are to be shown gradually, with the modes "explorer" and "atlas"; the graphics are not good enough; game mechanics are not coming back for now. Version 2 of the concept follows these remarks. The author gave two remarks on it (§46): the names of links only on hover, except for the current star; a cursor of its own is needed. Version 3 is made and published at the same link. **Awaits the author:** the impressions of version 3.
 
 Next, in order:
 
@@ -137,5 +137,6 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | Probe 014 on the author's request: a page to walk the graph from the real database |
 | 08.12.2026 | Probe 014 closed: the page suits the author. The author's words: the atlas is a 3D game and needs game design. A game design proposal and probe 015 — a playable concept |
 | 08.12.2026 | The author's remarks on the concept (§45): the "Cosmos" style, the card as a window, going back, less choice. Version 2 of the concept |
+| 08.12.2026 | The author's remarks on version 2 (§46): the names of links only on hover, a cursor of its own. Version 3 of the concept |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |
