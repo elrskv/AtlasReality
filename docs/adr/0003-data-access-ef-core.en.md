@@ -19,7 +19,7 @@ Hypotheses until the author approves them. The schema rules are in [`../db-desig
 
 - **EF Core 11 and the Npgsql 11 provider** are the main access path to the author's layer: entities, change tracking, the command's transaction.
 - **EF Core migrations own only the `atlas` schema.** The draft is owned by the reload scripts; in EF Core its tables are mapped as read-only and excluded from migrations.
-- **The first migration adopts the existing schema** rather than creating it: `atlas` already holds the author's data. Exactly how is a question for spec 001.
+- **The first migration adopts the existing schema** rather than creating it: `atlas` already holds the author's data. Exactly how is a question for spec B001.
 - **A migration is not applied at service startup.** It is applied by a separate command, after a backup of the author's layer, first on a copy restored from the backup.
 - **Names in the database are `snake_case`** through the `EFCore.NamingConventions` package (version 11.0.0 has been released).
 - **Reading:** a LINQ query projected straight into the response, without tracking. Where LINQ does not fit — parameterised SQL: graph traversal, recursive queries, calls to database functions, heavy joins with the draft. The SQL lives in the slice that uses it.
@@ -36,7 +36,7 @@ Hypotheses until the author approves them. The schema rules are in [`../db-desig
 
 - The product's `DbContext` knows nothing about the probe schemas (`probe_*`): the product does not depend on them.
 - Database functions and views are created by a migration as SQL — EF Core does not derive them itself.
-- The probe 010 schema names indexes and constraints differently from the EF Core defaults. Which names stay is decided by spec 001.
+- The probe 010 schema names indexes and constraints differently from the EF Core defaults. Which names stay is decided by spec B001.
 
 ## When to revisit
 

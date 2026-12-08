@@ -29,7 +29,7 @@ The standard writes down what has already taken shape in the probe 010 schema an
 - The primary key is `id`. A foreign key is `<table>_id`; if there are two keys to the same table, the name states the role: `from_id`, `to_id`, `merged_into_id`.
 - A point in time is `<what>_at`; a flag is `is_<what>`.
 - A column holding a code is named by its meaning, not `type` or `status`: `origin`, `kind`, `verification`.
-- Constraint and index names are the ones EF Core gives with `snake_case`: `pk_<table>`, `fk_<table>_<target>_<column>`, `ix_<table>_<columns>`, `ck_<table>_<meaning>`. In the probe 010 schema the names are different (`knowledge_wiki_page`, `link_active`); which names stay is decided by spec 001.
+- Constraint and index names are the ones EF Core gives with `snake_case`: `pk_<table>`, `fk_<table>_<target>_<column>`, `ix_<table>_<columns>`, `ck_<table>_<meaning>`. In the probe 010 schema the names are different (`knowledge_wiki_page`, `link_active`); which names stay is decided by spec B001.
 
 ## 3. Types
 

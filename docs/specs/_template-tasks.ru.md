@@ -1,6 +1,6 @@
-# Задачи спеки NNN — название
+# Задачи спеки XNNN — название
 
-- **Спека:** [`../NNN-short-name.ru.md`](../NNN-short-name.ru.md), версия X.Y
+- **Спека:** [`../XNNN-short-name.ru.md`](../XNNN-short-name.ru.md), версия X.Y
 - **План:** [`plan.ru.md`](plan.ru.md)
 - **Дата:** ДД месяц ГГГГ
 

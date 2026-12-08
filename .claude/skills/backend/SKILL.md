@@ -11,7 +11,7 @@ The source of truth is in `docs/`; this skill tells you what to read and what mu
 1. `docs/code-design/backend.ru.md` - the code standard (layout, slice anatomy, CQRS table, EF Core rules, anti-patterns, the checklist in section 14).
 2. `docs/adr/README.ru.md` and the ADRs it lists - why the service is built this way. The mediator library is MediatR 12.5.0, the last version under Apache 2.0 (ADR 0005, author's decision, section 67): pin it exactly as `[12.5.0]`, never upgrade to 13 or later - that is a commercial license.
 3. `docs/analysis/glossary.ru.md` - names. A type or column name that is not in the glossary goes into the glossary first.
-4. The spec you are implementing, in `docs/specs/`. No approved spec - no code in `src/` (the `spec_gate.py` hook blocks it; do not work around it).
+4. The spec you are implementing, in `docs/specs/backend/` (numbers `B001`…). No approved spec - no code in `src/` (the `spec_gate.py` hook blocks it; do not work around it).
 
 ## Invariants
 

@@ -6,15 +6,15 @@ argument-hint: "[spec number]"
 
 Write or update the tasks of a spec: $ARGUMENTS
 
-1. Read the spec and `docs/specs/NNN-short-name/plan.ru.md`. No plan - run `/spec-plan` first.
-2. Copy `docs/specs/_template-tasks.ru.md` to `docs/specs/NNN-short-name/tasks.ru.md` and fill it in:
+1. Read the spec and `docs/specs/<side>/XNNN-short-name/plan.ru.md`. No plan - run `/spec-plan` first.
+2. Copy `docs/specs/_template-tasks.ru.md` to `docs/specs/<side>/XNNN-short-name/tasks.ru.md` and fill it in:
    - one task is one verifiable step: it names the files and the check that closes it;
    - tasks are grouped by use case and each group names the acceptance criteria it covers; every criterion is covered;
    - order inside a use case: schema and migration, then the slice, then the test;
    - the first use case goes end to end before the second starts;
    - a backup of the author's layer is a task of its own before any task that changes the schema `atlas`.
 3. Check the three documents against each other before committing: every acceptance criterion has a change in the plan and a task; no task does something the spec does not ask for; nothing contradicts the constitution. Fix what is yours; a gap in the spec goes to the author.
-4. Commit: "Tasks for spec NNN". Push.
+4. Commit: "Tasks for spec XNNN". Push.
 
 During implementation:
 
