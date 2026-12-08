@@ -90,7 +90,7 @@ Next, in order:
 - translation into English of the documents valuable to investors and employers (§38): done — the face of the repository, the plan, the data, the model proposals, the analyses, probes 001, 004–013 and 015;
 - the way to build a route is **decided** (§37): the AI writes it itself, then reconciliation with the database. The author read the routes blind (§36): both ways give good, connected routes;
 - spec 001 — the data model; product code starts with it;
-- refine the rule for concepts and check it through the author's eyes;
+- **the rule for concepts** — probe 016 is done ([`probes/016-rule-for-concepts.en.md`](probes/016-rule-for-concepts.en.md)): the AI labels the 2,127 most frequent Wikidata classes once, and an article takes the kind of its nearest labelled class. There are 93.6 thousand concepts (5.1% of the base), 97.7% of the articles get a kind. The rule and the table of disputed borders await the author's decision;
 - close probe 004 with the chosen way of filling;
 - concept 0.4: the draft is written and extended with the design decisions and probe 013 ([`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md), Russian), awaits the author's approval; the English version follows the approval.
 
@@ -141,6 +141,7 @@ Not yet checked: a reload with a real second dump; how the schema will fit into 
 | 08.12.2026 | The author's remarks on the concept (§45): the "Cosmos" style, the card as a window, going back, less choice. Version 2 of the concept |
 | 08.12.2026 | The author's remarks on version 2 (§46): the names of links only on hover, a cursor of its own. Version 3 of the concept |
 | 08.12.2026 | Probe 013: Wikidata parsed and loaded for the whole base — the kind of a knowledge, names, links |
+| 08.12.2026 | The author approved four conclusions of probe 013 (§49). Probe 016: the rule for concepts — the kind of a knowledge from labelled Wikidata classes, 93.6 thousand concepts; awaits the author's decision |
 | 08.12.2026 | The author accepted the design of the concept for version 1 (§47). Probe 015 closed |
 | 08.12.2026 | The author allowed downloading Wikidata and `page_props` and entrusted the choice of the reconciliation rule to the assistant — the rule is adopted. A draft of concept 0.4 is written |
 | 08.12.2026 | Probe 012 on the author's question about data quality: the weak numbers of probe 011 come from the composition of the test set; the parsing dropped link texts and bold names, they are exact but add little to the search |

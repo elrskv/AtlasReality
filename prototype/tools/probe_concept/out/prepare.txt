@@ -1,0 +1,37 @@
+Timing is on.
+SET
+Time: 0.077 ms
+DROP TABLE
+Time: 0.225 ms
+psql:/tmp/c_prepare.sql:10: NOTICE:  table "c_art" does not exist, skipping
+psql:/tmp/c_prepare.sql:10: NOTICE:  table "c_root" does not exist, skipping
+CREATE TABLE
+Time: 4.557 ms
+INSERT 0 16
+Time: 0.853 ms
+SELECT 1849217
+Time: 41528.677 ms (00:41.529)
+CREATE INDEX
+Time: 283.971 ms
+CREATE INDEX
+Time: 286.971 ms
+ANALYZE
+Time: 125.526 ms
+=== kind by roots x "is a class itself"
+        kind        | articles | has_p279 | has_instances | has_subclasses | is_a_class 
+--------------------+----------+----------+---------------+----------------+------------
+ person             |   614928 |        7 |             0 |              0 |          7
+ place              |   567958 |     1641 |           204 |            394 |       1906
+ work               |   205735 |    21603 |           575 |           3985 |      22347
+ organization       |   104482 |     3031 |           353 |           1340 |       3646
+ event              |    90909 |     9202 |          1368 |           3176 |       9743
+ other, has P31     |    85165 |    49918 |          4900 |          20744 |      51191
+ taxon              |    66241 |     2180 |            48 |            686 |       2503
+ class: P279 only   |    39053 |    39053 |          6083 |          14759 |      39053
+ no P31 and no P279 |    26943 |        0 |            48 |            130 |        171
+ celestial body     |    16019 |       64 |             6 |             12 |         72
+ no item            |    12540 |        0 |             0 |              0 |          0
+ wikimedia page     |    12117 |      319 |           119 |            156 |        404
+ fictional          |     7127 |      384 |            87 |            126 |        416
+
+Time: 216.220 ms

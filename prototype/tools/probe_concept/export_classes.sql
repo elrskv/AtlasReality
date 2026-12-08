@@ -1,0 +1,3 @@
+-- Probe 016, step 4a: the picked classes as a file for labelling: class, label, weight, parents, examples of articles.
+\encoding UTF8
+\copy (select p.class, coalesce(l.label, '') as label, p.weight, coalesce((select string_agg(coalesce(pl.label, 'Q' || u.anc), '; ') from probe_wd.c_up u left join probe_wd.label pl on pl.item = u.anc where u.class = p.class and u.depth = 1), '') as parents, coalesce((select string_agg(title, '; ') from (select a.title from probe_wd.claim c join probe_wd.c_art a on a.item = c.item where c.value = p.class and c.prop in (31, 279) order by md5(a.title) limit 4) t), '') as examples from probe_wd.c_pick p left join probe_wd.label l on l.item = p.class order by md5(p.class::text)) to '/tmp/classes.tsv'

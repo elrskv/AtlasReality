@@ -1,0 +1,148 @@
+Timing is on.
+SET
+Time: 0.076 ms
+DROP TABLE
+Time: 37.389 ms
+CREATE TABLE
+Time: 2.562 ms
+COPY 2127
+Time: 3.039 ms
+CREATE TABLE
+Time: 1.411 ms
+COPY 10
+Time: 0.374 ms
+INSERT 0 10
+Time: 0.232 ms
+CREATE TABLE
+Time: 1.465 ms
+INSERT 0 11
+Time: 0.773 ms
+=== labels
+      kind      | classes 
+----------------+---------
+ concept        |     592
+ place          |     429
+ organization   |     202
+ natural_object |     191
+ artifact       |     181
+ too_general    |     169
+ event          |     136
+ work           |     101
+ overview       |      79
+ fictional      |      46
+ person         |       6
+ service        |       3
+
+Time: 0.565 ms
+SELECT 66794
+Time: 625.867 ms
+ALTER TABLE
+Time: 10.239 ms
+ANALYZE
+Time: 23.302 ms
+=== classes: how far the label was taken from
+ depth | classes |  marks  
+-------+---------+---------
+     0 |    1889 | 1819944
+     1 |   20290 |  167279
+     2 |   17731 |   97970
+     3 |   12093 |   50087
+     4 |    7515 |   25002
+     5 |    3796 |   11454
+     6 |    1929 |    6125
+     7 |     958 |    2271
+     8 |     327 |     728
+     9 |     137 |     243
+    10 |      68 |     110
+    11 |      39 |      82
+    12 |      22 |      44
+
+Time: 13.642 ms
+ classes_without_a_kind | marks 
+------------------------+-------
+                   3847 | 10969
+
+Time: 8.552 ms
+SELECT 1849217
+Time: 18496.453 ms (00:18.496)
+UPDATE 1849217
+Time: 1476.741 ms (00:01.477)
+CREATE INDEX
+Time: 485.820 ms
+ANALYZE
+Time: 138.273 ms
+=== kind of the articles
+      kind      | articles |  pct  | as_instance | class_itself | as_subclass 
+----------------+----------+-------+-------------+--------------+-------------
+ person         |   615642 | 33.29 |      615642 |            0 |           0
+ place          |   546788 | 29.57 |      546788 |            0 |           0
+ work           |   148608 |  8.04 |      148608 |            0 |           0
+ organization   |   108303 |  5.86 |      108303 |            0 |           0
+ natural_object |   105105 |  5.68 |      101703 |            0 |        3402
+ event          |    94698 |  5.12 |       94698 |            0 |           0
+ concept        |    93584 |  5.06 |       66088 |         1658 |       25838
+ artifact       |    58870 |  3.18 |       49243 |            0 |        9627
+ undefined      |    42023 |  2.27 |           0 |            0 |           0
+ overview       |    25713 |  1.39 |       25713 |            0 |           0
+ fictional      |     9254 |  0.50 |        8923 |            0 |         331
+ service        |      629 |  0.03 |         629 |            0 |           0
+
+Time: 131.020 ms
+=== undefined: why
+                 why                 | count 
+-------------------------------------+-------
+ no class at all                     | 26943
+ no Wikidata item                    | 12540
+ classes without a labelled ancestor |  2540
+
+Time: 23.683 ms
+=== against the roots of probe 013
+    probe_013     |      now       | count  
+------------------+----------------+--------
+ celestial body   | natural_object |  14856
+ celestial body   | artifact       |    876
+ class: P279 only | concept        |  25203
+ class: P279 only | artifact       |   9262
+ class: P279 only | natural_object |   3310
+ class: P279 only | undefined      |    952
+ class: P279 only | fictional      |    326
+ event            | event          |  77908
+ event            | concept        |   9567
+ event            | overview       |   1726
+ event            | artifact       |   1066
+ event            | natural_object |    403
+ fictional        | fictional      |   6844
+ no class         | undefined      |  39483
+ organization     | organization   |  91403
+ organization     | event          |   8185
+ organization     | concept        |   3164
+ organization     | work           |    969
+ organization     | overview       |    412
+ other, has P31   | concept        |  45002
+ other, has P31   | natural_object |  17905
+ other, has P31   | overview       |   8305
+ other, has P31   | artifact       |   8042
+ other, has P31   | fictional      |   1768
+ other, has P31   | organization   |   1683
+ other, has P31   | undefined      |   1358
+ other, has P31   | person         |    625
+ other, has P31   | work           |    371
+ person           | person         | 614926
+ place            | place          | 546379
+ place            | organization   |  15022
+ place            | natural_object |   2206
+ place            | concept        |   1504
+ place            | event          |   1270
+ place            | artifact       |    875
+ place            | overview       |    371
+ taxon            | natural_object |  66230
+ wikimedia page   | overview       |  10684
+ wikimedia page   | work           |    715
+ wikimedia page   | service        |    557
+ work             | work           | 146189
+ work             | artifact       |  38467
+ work             | concept        |   8928
+ work             | event          |   7250
+ work             | overview       |   4205
+
+Time: 430.711 ms

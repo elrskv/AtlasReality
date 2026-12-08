@@ -201,7 +201,7 @@ The texts of the Russian Wikipedia and the reader transitions were downloaded on
 | What | Size | What it gives |
 |---|---|---|
 | The `page_props` table of the Russian Wikipedia of 1 December | 59 MB | **Downloaded on 8 December.** The link "article — Wikidata identifier". The other six tables are not needed on the second PC: titles, synonyms, links and categories come from the texts (probe 006) |
-| The Wikidata dump, short, of 2 December 2026 | 43.8 GB (bz2); 67 GB (gz) | **Downloaded on 8 December** (bz2, 43,814,898,953 bytes, the SHA1 matches the official list) into `data\wikidata\`, parsed and loaded into the database — [probe 013](probes/013-wikidata-for-the-whole-base.en.md). The result of parsing is in `data\probe_wd\` (1.25 GB), its copy for loading in `data\probe_pg\wd\`, in the database — the schema `probe_wd` (4.4 GB) |
+| The Wikidata dump, short, of 2 December 2026 | 43.8 GB (bz2); 67 GB (gz) | **Downloaded on 8 December** (bz2, 43,814,898,953 bytes, the SHA1 matches the official list) into `data\wikidata\`, parsed and loaded into the database — [probe 013](probes/013-wikidata-for-the-whole-base.en.md). The result of parsing is in `data\probe_wd\` (1.25 GB), its copy for loading in `data\probe_pg\wd\`, in the database — the schema `probe_wd` (4.4 GB; 5.5 GB with the tables of probe 016) |
 | The Wikidata dump, full | 104 GB | The same with sources. Not recommended |
 | The search dump of the Russian Wikipedia | 11.5 GB | The lead paragraph, templates, popularity. The composition is not checked |
 
@@ -245,7 +245,7 @@ The ways do not exclude each other: the first works at once, the second can be a
 
 ## What is not checked
 
-- Wikidata: the accuracy of the kind of a knowledge on a sample, labels in other languages, the difference between two dumps. The time and the volume of parsing are checked by probe 013.
+- Wikidata: labels in other languages, the difference between two dumps. The accuracy of the kind of a knowledge was looked at by probe 016 on small samples. The time and the volume of parsing are checked by probe 013.
 - A route for a question is checked on six "school" questions (probe 009). A question at the junction of distant areas is not checked.
 - Search by part of a name and with typos: checked on hidden synonyms by probe 011, on typos — not.
 - A reload with a real second dump: in probe 010 another dump is imitated by editing the same one. To check, a dump of another month is needed, another 6 GB.
@@ -254,7 +254,7 @@ The ways do not exclude each other: the first works at once, the second can be a
 - Neighbours through the author's eyes: the author has not read the links of probe 007.
 - A name "outside the registry": it is decided to create a new knowledge item (discussion 2, §28). In probes 007 and 009, 7 names out of 106 did not match the database; for five of the six without an article in the database the same or a close knowledge item was found (probe 011). How the AI decides "the same, close or new" is not checked.
 - What to define areas by: Wikipedia categories or closeness in meaning. There are fewer categories from the text than in the tables.
-- The refined rule for concepts.
+- The rule for concepts: probe 016 ([`probes/016-rule-for-concepts.en.md`](probes/016-rule-for-concepts.en.md)) sets the kind of 97.7% of the articles from labelled Wikidata classes; there are 93.6 thousand concepts. Checked by the assistant reading 388 articles; the author has not read the borders. How many concepts hide in the other kinds is not measured. The tables of the probe are `probe_wd.c_*` (1.1 GB), the working files of the labelling are in `data\probe_concept\` (1 MB).
 - Synonyms from Wikidata are checked by probe 013: of the 149 synonyms not found by words Wikidata knows 56; it adds 2.3 points to word search with a model. There are 271 thousand new names, a third of them already a name of another knowledge. They are not added to the registry of names yet.
 - Which link texts to count as a name of a knowledge item: the frequency threshold and the share of the most frequent target are not chosen.
 

@@ -1,0 +1,32 @@
+Timing is on.
+SET
+Time: 0.071 ms
+psql:/tmp/c_classes.sql:10: NOTICE:  table "c_class" does not exist, skipping
+psql:/tmp/c_classes.sql:10: NOTICE:  table "c_up" does not exist, skipping
+DROP TABLE
+Time: 0.376 ms
+SELECT 70641
+Time: 1335.849 ms (00:01.336)
+ALTER TABLE
+Time: 13.125 ms
+ANALYZE
+Time: 14.730 ms
+SELECT 5109394
+Time: 18607.749 ms (00:18.608)
+CREATE INDEX
+Time: 1047.069 ms (00:01.047)
+CREATE INDEX
+Time: 936.254 ms
+ANALYZE
+Time: 85.699 ms
+=== classes and how many of them cover the class marks of the articles
+ classes |  marks  | for_90 | for_95 | for_97 | for_98 | for_99 | with_20_or_more | with_10_or_more 
+---------+---------+--------+--------+--------+--------+--------+-----------------+-----------------
+   70641 | 2192308 |   4627 |  13668 |  23590 |  32639 |  48718 |            5607 |           10076
+
+Time: 78.443 ms
+  pairs  | max_depth 
+---------+-----------
+ 5109394 |        12
+
+Time: 80.369 ms

@@ -1,0 +1,18 @@
+SET
+psql:/tmp/c_select.sql:10: NOTICE:  table "c_pick" does not exist, skipping
+DROP TABLE
+CREATE TABLE
+INSERT 0 1300
+DO
+=== picked classes and what they cover
+ round | classes | weight  
+-------+---------+---------
+     0 |    1300 | 1814026
+     1 |     500 |   31416
+     2 |     327 |     631
+
+  marks  | picked_itself | has_picked_ancestor 
+---------+---------------+---------------------
+ 2192308 |       1822599 |             2188096
+
+psql:/tmp/c_select.sql:36: error: /load/concept/classes.tsv: Read-only file system
