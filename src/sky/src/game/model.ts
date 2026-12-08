@@ -49,13 +49,58 @@ export const LINK_FAMILIES: readonly LinkFamily[] = [
   'cause',
 ];
 
+/**
+ * The 18 large areas (glossary: «большая область»), by the codes of `draft.large_area`. The list is the
+ * assistant's hypothesis of probe 020; the windows hold the Russian names.
+ */
+export type LargeArea =
+  | 'math'
+  | 'physics'
+  | 'chemistry'
+  | 'space'
+  | 'earth'
+  | 'life'
+  | 'medicine'
+  | 'mind'
+  | 'language'
+  | 'tech'
+  | 'society'
+  | 'history'
+  | 'military'
+  | 'religion'
+  | 'philosophy'
+  | 'art'
+  | 'sport'
+  | 'everyday';
+
+export const LARGE_AREAS: readonly LargeArea[] = [
+  'math',
+  'physics',
+  'chemistry',
+  'space',
+  'earth',
+  'life',
+  'medicine',
+  'mind',
+  'language',
+  'tech',
+  'society',
+  'history',
+  'military',
+  'religion',
+  'philosophy',
+  'art',
+  'sport',
+  'everyday',
+];
+
 /** What places and draws a knowledge on the sky. */
 export interface KnowledgeBasics {
   readonly id: KnowledgeId;
   readonly name: string;
   readonly kind: KnowledgeKind | null;
-  /** One of the 18 large areas, by name; `null` when the knowledge has none. */
-  readonly largeArea: string | null;
+  /** The main large area; `null` when the knowledge has none or the code is unknown. */
+  readonly largeArea: LargeArea | null;
   /** How general the knowledge is: the number of articles that link to it (game design, section 7). */
   readonly generality: number;
 }
@@ -103,7 +148,8 @@ export interface Card {
 /** A knowledge as the sky sees it on arrival (use cases 5 and 7). */
 export interface KnowledgeView {
   readonly star: KnowledgeBasics;
-  readonly largeAreas: readonly string[];
+  /** One or two large areas, main first; unknown codes are left out. */
+  readonly largeAreas: readonly LargeArea[];
   /** Areas that are knowledge themselves, at most four, in order (glossary: «область-знание»). */
   readonly areaNodes: readonly { readonly id: KnowledgeId; readonly name: string }[];
   /** The opening of the Wikipedia article; `null` for a knowledge outside the registry. */

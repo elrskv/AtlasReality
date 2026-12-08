@@ -42,7 +42,7 @@ describe('AtlasApi over the stand-in service', () => {
     const view = value(await apiOver().knowledge(5));
     expect(view.card?.links.length).toBeGreaterThan(view.ways.length);
     expect(view.ways.every((way) => way.family !== null)).toBe(true);
-    expect(view.largeAreas).toEqual(['Науки о Земле']);
+    expect(view.largeAreas).toEqual(['earth']);
   });
 
   it('reads a knowledge outside the registry: no article, no fog', async () => {

@@ -1,5 +1,7 @@
 // Every text the sky shows, in one place. The content of the atlas is Russian (constitution, article 15).
 
+import type { LargeArea } from '../game/model';
+
 export const STRINGS = {
   title: 'Атлас',
   starting: 'Небо собирается…',
@@ -15,3 +17,25 @@ export const STRINGS = {
   meterTier: { full: 'полный', simple: 'простой' },
   ms: 'мс',
 } as const;
+
+/** Names of the large areas as the author sees them (`draft.large_area.name`, probe 020). */
+export const LARGE_AREA_NAMES: Readonly<Record<LargeArea, string>> = {
+  math: 'Математика и логика',
+  physics: 'Физика',
+  chemistry: 'Химия и вещества',
+  space: 'Космос',
+  earth: 'Земля',
+  life: 'Живая природа',
+  medicine: 'Медицина и здоровье',
+  mind: 'Психика и поведение',
+  language: 'Язык и письменность',
+  tech: 'Техника',
+  society: 'Общество',
+  history: 'История',
+  military: 'Военное дело',
+  religion: 'Религия и мифология',
+  philosophy: 'Философия',
+  art: 'Искусство и развлечения',
+  sport: 'Спорт',
+  everyday: 'Культура и быт',
+};

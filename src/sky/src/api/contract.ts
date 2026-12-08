@@ -6,6 +6,7 @@
 
 import {
   KNOWLEDGE_KINDS,
+  LARGE_AREAS,
   LINK_FAMILIES,
   type AnsweredQuestion,
   type Arrival,
@@ -34,6 +35,7 @@ import {
 } from './decode';
 
 const kind = nullable(known(KNOWLEDGE_KINDS));
+const largeArea = nullable(known(LARGE_AREAS));
 
 const star: Decoder<StarInfo> = (value, path) => {
   const f = fields(value, path);
@@ -41,7 +43,7 @@ const star: Decoder<StarInfo> = (value, path) => {
     id: f.get('id', id),
     name: f.get('name', str),
     kind: f.get('kind', kind),
-    largeArea: f.get('largeArea', nullable(str)),
+    largeArea: f.get('largeArea', largeArea),
     generality: f.get('generality', count),
     visited: f.get('visited', bool),
   };
@@ -88,7 +90,7 @@ const areaNode: Decoder<{ readonly id: number; readonly name: string }> = (value
 
 export const decodeKnowledge: Decoder<KnowledgeView> = (value, path) => {
   const f = fields(value, path);
-  const largeAreas = f.get('largeAreas', array(str));
+  const largeAreas = f.get('largeAreas', array(known(LARGE_AREAS))).filter((area) => area !== null);
   return {
     star: {
       id: f.get('id', id),
