@@ -1,0 +1,375 @@
+Timing is on.
+SET
+Time: 0.059 ms
+CREATE SCHEMA
+Time: 0.555 ms
+psql:/tmp/a19_add.sql:25: NOTICE:  schema "probe_alias" already exists, skipping
+DROP TABLE
+Time: 37.743 ms
+SELECT 1386524
+Time: 3984.799 ms (00:03.985)
+CREATE INDEX
+Time: 1737.419 ms (00:01.737)
+ANALYZE
+Time: 132.566 ms
+SELECT 5022964
+Time: 2805.753 ms (00:02.806)
+CREATE INDEX
+Time: 16311.837 ms (00:16.312)
+ANALYZE
+Time: 147.731 ms
+UPDATE 1386524
+Time: 22313.835 ms (00:22.314)
+UPDATE 195444
+Time: 1327.894 ms (00:01.328)
+UPDATE 195444
+Time: 1122.969 ms (00:01.123)
+ANALYZE
+Time: 143.364 ms
+=== every alias and its verdict
+                    verdict                    | aliases | articles 
+-----------------------------------------------+---------+----------
+ 1 on a disambiguation page                    |   25693 |    19598
+ 2 no letters or shorter than three characters |    3955 |     3349
+ 3 already a name of the article               | 1085225 |   672114
+ 4 a name of a disambiguation page             |   61230 |    52129
+ 5 the title of another article                |   14977 |    14166
+ 6 carried by more than five articles          |     242 |      213
+ added                                         |  195202 |   126616
+                                               | 1386524 |   783589
+
+Time: 420.215 ms
+=== the added names: how sure they are
+                     added                     | names  
+-----------------------------------------------+--------
+ the only owner of the name                    | 179937
+ ambiguous: also a redirect to another article |  12762
+ ambiguous: an alias of several articles       |   2503
+
+Time: 50.281 ms
+=== the added names by shape and by the record kind of the article
+        shape        | names  
+---------------------+--------
+ Cyrillic            | 159975
+ no Cyrillic letters |  31383
+ Cyrillic and Latin  |   3844
+
+Time: 148.676 ms
+ record_kind | names  | articles 
+-------------+--------+----------
+           0 | 192407 |   124422
+           2 |    615 |      458
+           3 |     46 |       32
+           4 |   2134 |     1704
+
+Time: 121.208 ms
+PREPARE
+Time: 0.510 ms
+BEGIN
+Time: 0.063 ms
+DELETE 195202
+Time: 245.835 ms
+=== BEFORE: the registry and the lookup of the service
+ source |  count  
+--------+---------
+      1 | 2132569
+      2 | 2890395
+
+Time: 150.921 ms
+ size_of_draft_name 
+--------------------
+ 924 MB
+
+Time: 0.380 ms
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.047..0.048 rows=1.00 loops=1)
+   ->  Nested Loop (actual time=0.037..0.038 rows=1.00 loops=1)
+         ->  Nested Loop (actual time=0.035..0.036 rows=1.00 loops=1)
+               ->  Unique (actual time=0.029..0.030 rows=1.00 loops=1)
+                     ->  Sort (actual time=0.029..0.029 rows=1.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.018..0.024 rows=1.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.018..0.018 rows=1.00 loops=1)
+                                       Index Cond: (norm = 'энтропия'::text)
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.005..0.005 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = 'энтропия'::text)
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.002..0.002 rows=0.00 loops=1)
+                                             Index Cond: (norm = 'энтропия'::text)
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.004..0.004 rows=1.00 loops=1)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 1
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=1)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 1
+   ->  Index Scan using article_pkey on article a (actual time=0.004..0.004 rows=1.00 loops=1)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 1
+ Planning Time: 0.771 ms
+ Execution Time: 0.075 ms
+
+Time: 1.110 ms
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.040..0.041 rows=1.00 loops=1)
+   ->  Nested Loop (actual time=0.031..0.032 rows=1.00 loops=1)
+         ->  Nested Loop (actual time=0.029..0.030 rows=1.00 loops=1)
+               ->  Unique (actual time=0.024..0.024 rows=1.00 loops=1)
+                     ->  Sort (actual time=0.023..0.024 rows=1.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.013..0.021 rows=1.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.013..0.013 rows=1.00 loops=1)
+                                       Index Cond: (norm = 'борис бугаев'::text)
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.007..0.007 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = 'борис бугаев'::text)
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.005..0.005 rows=0.00 loops=1)
+                                             Index Cond: (norm = 'борис бугаев'::text)
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.004..0.004 rows=1.00 loops=1)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 1
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=1)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 1
+   ->  Index Scan using article_pkey on article a (actual time=0.005..0.005 rows=1.00 loops=1)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 1
+ Planning Time: 0.346 ms
+ Execution Time: 0.057 ms
+
+Time: 0.540 ms
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.016..0.017 rows=0.00 loops=1)
+   ->  Nested Loop (actual time=0.016..0.017 rows=0.00 loops=1)
+         ->  Nested Loop (actual time=0.016..0.017 rows=0.00 loops=1)
+               ->  Unique (actual time=0.016..0.017 rows=0.00 loops=1)
+                     ->  Sort (actual time=0.016..0.017 rows=0.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.014..0.015 rows=0.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.011..0.011 rows=0.00 loops=1)
+                                       Index Cond: (norm = 'метод герона'::text)
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.003..0.003 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = 'метод герона'::text)
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.001..0.001 rows=0.00 loops=1)
+                                             Index Cond: (norm = 'метод герона'::text)
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (never executed)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 0
+         ->  Index Scan using knowledge_pkey on knowledge k (never executed)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 0
+   ->  Index Scan using article_pkey on article a (never executed)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 0
+ Planning Time: 0.267 ms
+ Execution Time: 0.031 ms
+
+Time: 0.415 ms
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.036..0.037 rows=1.00 loops=1)
+   ->  Nested Loop (actual time=0.026..0.027 rows=1.00 loops=1)
+         ->  Nested Loop (actual time=0.024..0.025 rows=1.00 loops=1)
+               ->  Unique (actual time=0.019..0.020 rows=1.00 loops=1)
+                     ->  Sort (actual time=0.019..0.019 rows=2.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.011..0.017 rows=2.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.011..0.014 rows=2.00 loops=1)
+                                       Index Cond: (norm = 'семга'::text)
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.003..0.003 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = 'семга'::text)
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.001..0.001 rows=0.00 loops=1)
+                                             Index Cond: (norm = 'семга'::text)
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.003..0.003 rows=1.00 loops=1)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 1
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=1)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 1
+   ->  Index Scan using article_pkey on article a (actual time=0.005..0.005 rows=1.00 loops=1)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 1
+ Planning Time: 0.239 ms
+ Execution Time: 0.052 ms
+
+Time: 0.396 ms
+INSERT 0 195202
+Time: 1821.723 ms (00:01.822)
+COMMENT
+Time: 0.512 ms
+COMMIT
+Time: 0.987 ms
+ANALYZE
+Time: 154.310 ms
+=== AFTER: the registry and the lookup of the service
+ source |  count  
+--------+---------
+      1 | 2132569
+      2 | 2890395
+      3 |  195202
+
+Time: 154.434 ms
+ size_of_draft_name 
+--------------------
+ 958 MB
+
+Time: 0.217 ms
+                                                      QUERY PLAN                                                       
+-----------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.040..0.042 rows=1.00 loops=1)
+   ->  Nested Loop (actual time=0.032..0.033 rows=1.00 loops=1)
+         ->  Nested Loop (actual time=0.030..0.031 rows=1.00 loops=1)
+               ->  Unique (actual time=0.024..0.025 rows=1.00 loops=1)
+                     ->  Sort (actual time=0.024..0.024 rows=1.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.015..0.021 rows=1.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.014..0.015 rows=1.00 loops=1)
+                                       Index Cond: (norm = 'энтропия'::text)
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.005..0.005 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = 'энтропия'::text)
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.002..0.002 rows=0.00 loops=1)
+                                             Index Cond: (norm = 'энтропия'::text)
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.004..0.004 rows=1.00 loops=1)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 1
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=1)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 1
+   ->  Index Scan using article_pkey on article a (actual time=0.004..0.004 rows=1.00 loops=1)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 1
+ Planning Time: 0.527 ms
+ Execution Time: 0.063 ms
+
+Time: 0.783 ms
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.052..0.053 rows=1.00 loops=1)
+   ->  Nested Loop (actual time=0.043..0.044 rows=1.00 loops=1)
+         ->  Nested Loop (actual time=0.042..0.042 rows=1.00 loops=1)
+               ->  Unique (actual time=0.032..0.033 rows=1.00 loops=1)
+                     ->  Sort (actual time=0.032..0.032 rows=1.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.022..0.030 rows=1.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.022..0.022 rows=1.00 loops=1)
+                                       Index Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.006..0.006 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.003..0.003 rows=0.00 loops=1)
+                                             Index Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.009..0.009 rows=1.00 loops=1)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 1
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=1)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 1
+   ->  Index Scan using article_pkey on article a (actual time=0.005..0.005 rows=1.00 loops=1)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 1
+ Planning Time: 0.335 ms
+ Execution Time: 0.100 ms
+
+Time: 0.704 ms
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.047..0.048 rows=1.00 loops=1)
+   ->  Nested Loop (actual time=0.039..0.040 rows=1.00 loops=1)
+         ->  Nested Loop (actual time=0.037..0.038 rows=1.00 loops=1)
+               ->  Unique (actual time=0.032..0.033 rows=1.00 loops=1)
+                     ->  Sort (actual time=0.031..0.032 rows=1.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.023..0.030 rows=1.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.023..0.024 rows=1.00 loops=1)
+                                       Index Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.005..0.006 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.003..0.003 rows=0.00 loops=1)
+                                             Index Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.004..0.004 rows=1.00 loops=1)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 1
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=1)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 1
+   ->  Index Scan using article_pkey on article a (actual time=0.004..0.004 rows=1.00 loops=1)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 1
+ Planning Time: 0.005 ms
+ Execution Time: 0.069 ms
+
+Time: 0.204 ms
+                                                                             QUERY PLAN                                                                              
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Nested Loop Left Join (actual time=0.043..0.066 rows=2.00 loops=1)
+   ->  Nested Loop (actual time=0.034..0.051 rows=2.00 loops=1)
+         ->  Nested Loop (actual time=0.033..0.048 rows=2.00 loops=1)
+               ->  Unique (actual time=0.028..0.030 rows=2.00 loops=1)
+                     ->  Sort (actual time=0.028..0.028 rows=3.00 loops=1)
+                           Sort Key: name.knowledge_id
+                           Sort Method: quicksort  Memory: 25kB
+                           ->  Append (actual time=0.017..0.026 rows=3.00 loops=1)
+                                 ->  Index Scan using name_norm on name (actual time=0.017..0.022 rows=3.00 loops=1)
+                                       Index Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                       Index Searches: 1
+                                 ->  Bitmap Heap Scan on name name_1 (actual time=0.004..0.004 rows=0.00 loops=1)
+                                       Recheck Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                       ->  Bitmap Index Scan on name_norm (actual time=0.002..0.002 rows=0.00 loops=1)
+                                             Index Cond: (norm = replace(lower(regexp_replace(btrim($1), '\s+'::text, ' '::text, 'g'::text)), 'ё'::text, 'е'::text))
+                                             Index Searches: 1
+               ->  Index Scan using knowledge_pkey on knowledge k0 (actual time=0.009..0.009 rows=1.00 loops=2)
+                     Index Cond: (id = name.knowledge_id)
+                     Index Searches: 2
+         ->  Index Scan using knowledge_pkey on knowledge k (actual time=0.001..0.001 rows=1.00 loops=2)
+               Index Cond: (id = COALESCE(k0.merged_into_id, k0.id))
+               Index Searches: 2
+   ->  Index Scan using article_pkey on article a (actual time=0.004..0.004 rows=1.00 loops=2)
+         Index Cond: (knowledge_id = k.id)
+         Index Searches: 2
+ Planning Time: 0.004 ms
+ Execution Time: 0.084 ms
+
+Time: 0.194 ms
+=== what the lookup answers now (name | knowledge | source of the name)
+     said      |            title            | source 
+---------------+-----------------------------+--------
+ Англия        | Англия                      |      1
+ Борис Бугаев  | Бугаев, Борис               |      2
+ метод Герона  | Итерационная формула Герона |      3
+ Пьер Кроза    | Кроза (семья)               |      2
+ Пьер Кроза    | Кроза, Пьер                 |      3
+ Сёмга         | Атлантический лосось        |      2
+ Сёмга         | Атлантический лосось        |      2
+ Сёмга         | Семга (река)                |      3
+ Штаты         | Штат                        |      2
+ Штаты         | Соединённые Штаты Америки   |      3
+ Энтропия      | Энтропия                    |      1
+ Юрий Гриценко | Гриценко, Юрий              |      2
+
+Time: 0.434 ms
+=== no alias repeats a name the article already has
+ duplicates 
+------------
+          0
+
+Time: 2471.089 ms (00:02.471)

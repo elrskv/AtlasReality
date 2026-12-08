@@ -75,7 +75,7 @@ The files are loaded into PostgreSQL 18.7 in the Docker container `atlas-pg-prob
 
 | Schema | What is in it | Size |
 |---|---|---|
-| `draft` — the draft | articles 2,132,569, names 5,022,964, link candidates 45,416,821; since 8 December — the kind of a knowledge from Wikidata, `draft.kind`, 1,807,194 rows (probe 016) | 5.8 GB + 172 MB |
+| `draft` — the draft | articles 2,132,569, names 5,022,964 and 195,202 Wikidata aliases (probe 019, +28 MB), link candidates 45,416,821; since 8 December — the kind of a knowledge from Wikidata, `draft.kind`, 1,807,194 rows (probe 016) | 5.8 GB + 172 MB |
 | `atlas` — the author's layer | the knowledge registry 2,132,572 and the data of probes 007 and 009: 10 descriptions, 76 links, 6 questions | 0.3 GB |
 
 - A reload of the draft takes about two minutes; the plain load without the knowledge registry in probe 008 took 67 seconds.
@@ -261,7 +261,7 @@ The ways do not exclude each other: the first works at once, the second can be a
 - A name "outside the registry": it is decided to create a new knowledge item (discussion 2, §28). In probes 007 and 009, 7 names out of 106 did not match the database; for five of the six without an article in the database the same or a close knowledge item was found (probe 011). How the AI decides "the same, close or new" is not checked.
 - What to define areas by: Wikipedia categories or closeness in meaning. There are fewer categories from the text than in the tables.
 - The rule for concepts: probe 016 ([`probes/016-rule-for-concepts.en.md`](probes/016-rule-for-concepts.en.md)) sets the kind of 97.7% of the articles from labelled Wikidata classes; there are 93.6 thousand concepts. Checked by the assistant reading 388 articles; the author has not read the borders. How many concepts hide in the other kinds is not measured. The tables of the probe are `probe_wd.c_*` (1.1 GB), the working files of the labelling are in `data\probe_concept\` (1 MB).
-- Synonyms from Wikidata are checked by probe 013: of the 149 synonyms not found by words Wikidata knows 56; it adds 2.3 points to word search with a model. There are 271 thousand new names, a third of them already a name of another knowledge. They are not added to the registry of names yet.
+- Synonyms from Wikidata are checked by probe 013: of the 149 synonyms not found by words Wikidata knows 56; it adds 2.3 points to word search with a model. There are 271 thousand new names, a third of them already a name of another knowledge. Probe 019 ([`probes/019-wikidata-aliases-in-the-registry.en.md`](probes/019-wikidata-aliases-in-the-registry.en.md)) added 195,202 of them to the registry with a source mark; 61 thousand that coincide with the name of a disambiguation page are held back. The aliases alone, without the Wikidata labels, give +2.0 points. After a draft reload run `prototype/tools/probe_alias/add_aliases.sql`. The working table is `probe_alias.decided`, 0.5 GB, it can be dropped. Not checked: how the aliases work on names the AI writes; how many ambiguous names reconciliation settles correctly.
 - Which link texts to count as a name of a knowledge item: the frequency threshold and the share of the most frequent target are not chosen.
 
 ## What the author decided about data
