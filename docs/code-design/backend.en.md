@@ -117,13 +117,13 @@ public interface IQueryHandler<in TQuery, TResponse> : IRequestHandler<TQuery, T
 |---|---|---|
 | Way into the database | `AtlasDbContext` | `AtlasReadDbContext` |
 | Writes | yes | **never** |
-| Transaction | one per command, set up by the pipeline | none |
+| Transaction | one per command, around the write only | none |
 | Dry run | transaction rollback | does not apply |
 | Returns | what the page will show right after the write | the whole response, as a projection |
 
 - Slices depend only on these marker interfaces, not on the library directly. The library is visible in `Platform` and in `Program.cs`.
 - A handler does not call another handler through the mediator. Logic shared by two use cases is a function in `Domain` or a service at a seam.
-- Pipeline behaviors are cross-cutting only: logging, the command's transaction, the dry run. A pipeline behavior needed by one slice lives in the slice.
+- Pipeline behaviors are cross-cutting only: logging, the dry run. A pipeline behavior needed by one slice lives in the slice.
 - Mediator notifications (`INotification`) are not used until there is an event that two parties subscribe to.
 
 ## 5. Endpoints
@@ -161,7 +161,7 @@ The schema rules are in the database standard. Here — only code.
 - Hand-written SQL is `FromSql` or `SqlQuery<T>` with interpolation (it yields parameters). `FromSqlRaw` with string concatenation is forbidden.
 - No lazy loading. A query in a loop is an error.
 - `async` only; the `CancellationToken` reaches every database call.
-- The command's transaction is set up by the pipeline. The handler calls `SaveChangesAsync` once, at the end.
+- The command's transaction is one `SaveChangesAsync` call at the end of the handler: EF Core wraps it in a transaction itself. The pipeline does not open a transaction around the whole handler — it would be held while the AI answers (section 8). The dry run is a pipeline behavior that gives the handler a write that rolls back instead of committing.
 
 ## 8. The AI call
 
