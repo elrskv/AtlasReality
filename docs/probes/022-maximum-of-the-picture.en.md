@@ -1,7 +1,7 @@
 # Probe 022 — the maximum of the picture on the web
 
 - **Date:** 9 December 2026
-- **Status:** done; the author looked (§72) and barely saw a difference
+- **Status:** closed. The author looked (§72) and barely saw a difference; "let's move on already" (§73)
 - **Question:** what else does the web give when the task is not to bring the picture up to the bar but to squeeze everything out of it? What does each step cost?
 - **Russian version:** [`022-maximum-of-the-picture.ru.md`](022-maximum-of-the-picture.ru.md)
 
