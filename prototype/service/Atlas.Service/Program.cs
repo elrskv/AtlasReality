@@ -36,6 +36,10 @@ app.Use(async (ctx, next) =>
     }
 });
 
+// Atlas:ForceDry=true makes every writing address a dry run whatever the caller asks for:
+// an instance started for testing cannot write to the database.
+var forceDry = app.Configuration.GetValue("Atlas:ForceDry", false);
+
 var api = app.MapGroup("/api");
 static IResult Json(string? json) => json is null ? Results.NotFound(new { error = "not found" }) : Results.Text(json, "application/json");
 
@@ -43,7 +47,7 @@ api.MapGet("/health", async (Db db, Ai ai) =>
 {
     await using var c = await db.Open();
     var aiJson = System.Text.Json.JsonSerializer.Serialize(new { mode = ai.Mode, model = ai.Model });
-    return Results.Text("{\"db\": " + await Queries.Health(c) + ", \"ai\": " + aiJson + "}", "application/json");
+    return Results.Text("{\"db\": " + await Queries.Health(c) + ", \"ai\": " + aiJson + ", \"forceDry\": " + (forceDry ? "true" : "false") + "}", "application/json");
 });
 
 api.MapGet("/search", async (string q, Db db) =>
@@ -62,7 +66,7 @@ api.MapGet("/knowledge/{id:int}", async (int id, Db db) =>
 
 // writes the card: description, links, claims. dry=true stores nothing
 api.MapPost("/knowledge/{id:int}/card", async (int id, bool? dry, Flows flows, CancellationToken ct) =>
-    Json(await flows.Card(id, dry ?? false, ct)));
+    Json(await flows.Card(id, forceDry || (dry ?? false), ct)));
 
 api.MapGet("/questions", async (Db db) =>
 {
@@ -80,11 +84,11 @@ api.MapGet("/questions/{id:int}", async (int id, Db db) =>
 api.MapPost("/questions", async (AskRequest req, bool? dry, Flows flows, CancellationToken ct) =>
     string.IsNullOrWhiteSpace(req.Body)
         ? Results.BadRequest(new { error = "body is empty" })
-        : Json(await flows.Ask(req.Body, null, req.ParentId, dry ?? false, ct)));
+        : Json(await flows.Ask(req.Body, null, req.ParentId, forceDry || (dry ?? false), ct)));
 
 // a follow-up question suggested after an earlier answer
 api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows, CancellationToken ct) =>
-    Json(await flows.Ask(null, id, null, dry ?? false, ct)));
+    Json(await flows.Ask(null, id, null, forceDry || (dry ?? false), ct)));
 
 // A flight: {"knowledgeId": 1, "fromKnowledgeId": 2, "viaLinkId": 3, "questionId": 4}.
 // Every flight goes to the trail of the session. The database gets one row per star, on the first arrival only:
@@ -92,7 +96,7 @@ api.MapPost("/questions/{id:int}/ask", async (int id, bool? dry, Flows flows, Ca
 api.MapPost("/trail", async (Move move, bool? dry, HttpContext http, Db db) =>
 {
     var opened = false;
-    if (dry != true)
+    if (!forceDry && dry != true)
     {
         await using var c = await db.Open();
         opened = await Queries.OpenStar(c, move.KnowledgeId, move.FromKnowledgeId, move.ViaLinkId, move.QuestionId);
