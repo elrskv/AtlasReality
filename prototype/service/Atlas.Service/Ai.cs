@@ -18,7 +18,25 @@ public sealed class Ai(IConfiguration cfg, IHostEnvironment env, ILogger<Ai> log
 
     public string Mode => _s["Mode"] ?? "cli";
     public string Model => _s["Model"] ?? "sonnet";
-    public string Command => _s["Command"] ?? "claude";
+    public string Command => _command ??= Resolve(_s["Command"] ?? "claude");
+    private string? _command;
+
+    /// <summary>
+    /// "claude" is taken from PATH when it is there. On the author's PC it is not: then the newest Claude Code
+    /// that the Claude desktop application keeps under %LOCALAPPDATA%\Claude-Data is used.
+    /// </summary>
+    private static string Resolve(string command)
+    {
+        if (command != "claude") return command;
+        var names = OperatingSystem.IsWindows() ? new[] { "claude.exe", "claude.cmd" } : ["claude"];
+        foreach (var dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            foreach (var name in names)
+                if (File.Exists(Path.Combine(dir, name))) return Path.Combine(dir, name);
+        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
+        if (!Directory.Exists(data)) return command;
+        return Directory.EnumerateFiles(data, "claude.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 4, IgnoreInaccessible = true })
+            .Where(f => f.Contains("claude-code")).OrderByDescending(File.GetLastWriteTimeUtc).FirstOrDefault() ?? command;
+    }
 
     public async Task<AiAnswer> Run(string purpose, string system, string prompt, CancellationToken ct)
     {
@@ -67,7 +85,8 @@ public sealed class Ai(IConfiguration cfg, IHostEnvironment env, ILogger<Ai> log
                 var text = root.TryGetProperty("result", out var r) ? r.GetString() ?? "" : "";
                 if (root.TryGetProperty("is_error", out var err) && err.ValueKind == JsonValueKind.True) throw new AiException("Claude Code: " + text);
                 var model = root.TryGetProperty("modelUsage", out var mu) && mu.ValueKind == JsonValueKind.Object
-                    ? string.Join(",", mu.EnumerateObject().Select(x => x.Name)) : "";
+                    // the CLI also lists a small helper model; the one that was asked for wrote the answer
+                    ? mu.EnumerateObject().Select(x => x.Name).OrderByDescending(n => n.Contains(Model)).FirstOrDefault() ?? "" : "";
                 return new AiAnswer(model.Length > 0 ? model : Model, text, (int)sw.ElapsedMilliseconds, raw);
             }
         }

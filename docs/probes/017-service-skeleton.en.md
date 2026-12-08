@@ -1,7 +1,7 @@
 # Probe 017 — the service: question, route, knowledge, trail
 
 - **Date:** 8 December 2026
-- **Status:** open — waits for the `claude` command to be signed in to the subscription and for the author's look
+- **Status:** open — waits for the author's look
 - **Question:** does the table schema fit a .NET service, and does the accepted sky work on live data instead of a prepared file.
 - **Russian version:** [`017-service-skeleton.ru.md`](017-service-skeleton.ru.md)
 
@@ -23,7 +23,7 @@ A service on .NET 11 and PostgreSQL: `prototype/service/Atlas.Service/`. One pro
 | `GET /api/seed`, `/api/seed/node/{id}` | Data for the sky: everything at start and one knowledge on arrival |
 
 - **The sky is the page of probe 015, version 3**, accepted by the author (§47), moved into the service and fed from the database: `http://127.0.0.1:5080/`. Added: a field for a question, the trail written to the database, a card by the AI on the first arrival at a star, knowledge loaded as the traveller flies, follow-up questions in the answer window. The look is unchanged.
-- **The AI** is the `claude -p` command on the subscription, model Sonnet (probe 001). To test without it there is a `replay` mode: the answer is read from a file.
+- **The AI** is the `claude -p` command on the subscription, model Sonnet (probe 001). It is not in PATH: the service finds the one inside the Claude application by itself; the author signed it in to the subscription. To test without it there is a `replay` mode: the answer is read from a file.
 - **Dry run.** The `dry=true` parameter of the writing addresses and `?dry` of the page: everything runs, the transaction is rolled back.
 - **Name reconciliation** is a cut of the rule of §41, without the author and without a model: the exact name in both layers; several matches or a disambiguation page — the one linked to the neighbours in the route or the card is chosen; not found — a knowledge "outside the registry" is created.
 - **The database from the host.** The database container publishes no port. A container `atlas-pg-port` runs next to it and serves the database on `127.0.0.1:5433`, to this PC only. The database container is untouched. The image was already on the disk; nothing was downloaded.
@@ -42,15 +42,18 @@ Run: `bash prototype/service/tools/pg_port.sh` (once), then `dotnet run --projec
 | One knowledge on arrival | 0.02 s |
 | The card of a knowledge from the database | 0.01 s |
 | Search by the beginning of a name | 0.1–0.3 s |
+| A whole question, with the AI: the answer, a route of 7 steps, three follow-up questions (two runs) | 7.1 and 7.7 s |
+| A whole card, with the AI: the description and 8 links (one run) | 7.2 s |
 | Storing a question with a route of 7 steps, without the AI time | 0.1 s; 1.4 s when the route has an ambiguous name |
 | Storing a card with 7 links, without the AI time | 0.08 s |
 
+- **Real generation works.** The question "Почему бывают приливы?": of the 7 route steps 4 were found exactly, 2 by a synonym ("Закон всемирного тяготения" → "Классическая теория тяготения Ньютона"), 1 ambiguous name was settled by its neighbours. The card "Свет": all 7 mentions in the description and all 8 links were found; 7 links came from the article, one the AI added on its own ("Фотосинтез"). No new knowledge was created. This is three times faster than the 22 seconds of probe 001 — that included the second verification pass, which is absent here.
 - **Reconciliation on two recorded answers:** of the 7 route steps 5 were found exactly, 1 by a synonym ("Залив Фанди" → "Фанди"), 1 was ambiguous ("Сизигия") — "Сизигия (астрономия)" was chosen by its links to the neighbouring steps. Of the 7 links of the card 2 were found by a synonym ("Приливный захват" → "Синхронное вращение", "Тензор Римана" → "Тензор кривизны"). No new knowledge was created.
 
 ## What the probe did not show
 
-- **Real generation.** There is no `claude` command in PATH; the one inside the Claude application answers "Not logged in". Both flows were checked on answers recorded in a file. The author has to sign in to the subscription.
-- **Writing to the database.** Every check was a dry run: the database still holds 6 questions, 10 descriptions, 76 links, 5 visits. Committing a transaction and writing the trail were not exercised for real.
+- **Stability of generation.** Three runs; the spread of time, the share of format failures and the share of the subscription limit were not measured.
+- **Writing to the database.** Every check, real generation included, was a dry run: the database still holds 6 questions, 10 descriptions, 76 links, 5 visits. Committing a transaction and writing the trail were not exercised for real.
 - **The second verification pass by the AI** is not written: a card stays at the step "created by AI".
 - **The full reconciliation rule:** there are no candidates by link text and by spelling, and no AI as the judge "same, close or new". A name that is not found exactly becomes a new knowledge at once — duplicates are possible.
 - **The kind of a knowledge** is empty in the registry: it lives only in the schema of probe 013 so far.
