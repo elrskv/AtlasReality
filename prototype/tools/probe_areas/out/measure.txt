@@ -1,0 +1,262 @@
+
+=== all (570 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                      91%            82%            91%          78%
+F  W plus field statements                                                    92%            83%            90%          77%
+C  categories alone                                                           98%            89%            91%          84%
+L  links alone                                                               100%            78%            78%          71%
+V  vectors alone                                                              99%            90%            90%          84%
+F, where silent - C                                                          100%            89%            89%          82%
+F, where silent - V                                                          100%            88%            89%          82%
+F, where silent - L                                                          100%            88%            88%          82%
+F, where silent - C, then V                                                  100%            89%            89%          82%
+sum: F 2, C 1, V 1, L 1                                                      100%            92%            92%          85%
+sum: F 1, C 1, V 1, L 1                                                      100%            93%            93%          86%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            92%            92%          85%
+sum: F 2, C 1, V 1                                                           100%            91%            91%          84%
+sum: F 2, C 1                                                                100%            90%            90%          84%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            94%            94%          88%
+
+=== kind artifact (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                     100%            88%            88%          83%
+F  W plus field statements                                                   100%            88%            88%          83%
+C  categories alone                                                          100%            93%            93%          83%
+L  links alone                                                               100%            68%            68%          62%
+V  vectors alone                                                             100%            92%            92%          83%
+F, where silent - C                                                          100%            88%            88%          83%
+F, where silent - V                                                          100%            88%            88%          83%
+F, where silent - L                                                          100%            88%            88%          83%
+F, where silent - C, then V                                                  100%            88%            88%          83%
+sum: F 2, C 1, V 1, L 1                                                      100%            92%            92%          85%
+sum: F 1, C 1, V 1, L 1                                                      100%            93%            93%          85%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            93%            93%          87%
+sum: F 2, C 1, V 1                                                           100%            92%            92%          83%
+sum: F 2, C 1                                                                100%            92%            92%          87%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            95%            95%          85%
+
+=== kind concept (120 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                      91%            72%            79%          63%
+F  W plus field statements                                                    94%            72%            77%          64%
+C  categories alone                                                           98%            82%            85%          77%
+L  links alone                                                               100%            69%            69%          62%
+V  vectors alone                                                             100%            78%            78%          71%
+F, where silent - C                                                          100%            77%            77%          68%
+F, where silent - V                                                          100%            75%            75%          66%
+F, where silent - L                                                          100%            75%            75%          67%
+F, where silent - C, then V                                                  100%            77%            77%          68%
+sum: F 2, C 1, V 1, L 1                                                      100%            78%            78%          68%
+sum: F 1, C 1, V 1, L 1                                                      100%            82%            82%          72%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            81%            81%          72%
+sum: F 2, C 1, V 1                                                           100%            77%            77%          67%
+sum: F 2, C 1                                                                100%            78%            78%          69%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            86%            86%          79%
+
+=== kind event (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                      95%            88%            93%          85%
+F  W plus field statements                                                    98%            88%            90%          85%
+C  categories alone                                                           95%            88%            93%          83%
+L  links alone                                                               100%            73%            73%          67%
+V  vectors alone                                                             100%            88%            88%          85%
+F, where silent - C                                                          100%            90%            90%          87%
+F, where silent - V                                                          100%            88%            88%          85%
+F, where silent - L                                                          100%            90%            90%          87%
+F, where silent - C, then V                                                  100%            90%            90%          87%
+sum: F 2, C 1, V 1, L 1                                                      100%            92%            92%          88%
+sum: F 1, C 1, V 1, L 1                                                      100%            93%            93%          88%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            92%            92%          88%
+sum: F 2, C 1, V 1                                                           100%            92%            92%          88%
+sum: F 2, C 1                                                                100%            90%            90%          87%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            92%            92%          87%
+
+=== kind natural_object (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                     100%           100%           100%          98%
+F  W plus field statements                                                   100%           100%           100%          98%
+C  categories alone                                                           98%            98%           100%          97%
+L  links alone                                                               100%            85%            85%          82%
+V  vectors alone                                                             100%            98%            98%          97%
+F, where silent - C                                                          100%           100%           100%          98%
+F, where silent - V                                                          100%           100%           100%          98%
+F, where silent - L                                                          100%           100%           100%          98%
+F, where silent - C, then V                                                  100%           100%           100%          98%
+sum: F 2, C 1, V 1, L 1                                                      100%           100%           100%          98%
+sum: F 1, C 1, V 1, L 1                                                      100%           100%           100%          98%
+sum: F 1, C 1, L 1 (no vectors)                                              100%           100%           100%          98%
+sum: F 2, C 1, V 1                                                           100%           100%           100%          98%
+sum: F 2, C 1                                                                100%           100%           100%          98%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%           100%           100%          98%
+
+=== kind none (30 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                       3%             3%           100%           3%
+F  W plus field statements                                                     7%             7%           100%           3%
+C  categories alone                                                           97%            70%            72%          60%
+L  links alone                                                               100%            77%            77%          67%
+V  vectors alone                                                              97%            83%            86%          70%
+F, where silent - C                                                          100%            77%            77%          63%
+F, where silent - V                                                           97%            83%            86%          67%
+F, where silent - L                                                          100%            77%            77%          63%
+F, where silent - C, then V                                                  100%            77%            77%          63%
+sum: F 2, C 1, V 1, L 1                                                      100%            97%            97%          73%
+sum: F 1, C 1, V 1, L 1                                                      100%            97%            97%          77%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            93%            93%          70%
+sum: F 2, C 1, V 1                                                           100%            87%            87%          70%
+sum: F 2, C 1                                                                100%            77%            77%          63%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            97%            97%          77%
+
+=== kind organization (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                      97%            87%            90%          73%
+F  W plus field statements                                                    97%            87%            90%          72%
+C  categories alone                                                          100%            90%            90%          82%
+L  links alone                                                               100%            80%            80%          67%
+V  vectors alone                                                             100%            90%            90%          78%
+F, where silent - C                                                          100%            90%            90%          73%
+F, where silent - V                                                          100%            90%            90%          73%
+F, where silent - L                                                          100%            90%            90%          73%
+F, where silent - C, then V                                                  100%            90%            90%          73%
+sum: F 2, C 1, V 1, L 1                                                      100%            93%            93%          78%
+sum: F 1, C 1, V 1, L 1                                                      100%            93%            93%          82%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            93%            93%          78%
+sum: F 2, C 1, V 1                                                           100%            93%            93%          77%
+sum: F 2, C 1                                                                100%            92%            92%          75%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            93%            93%          83%
+
+=== kind person (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                      92%            85%            93%          83%
+F  W plus field statements                                                    92%            85%            93%          83%
+C  categories alone                                                           98%            90%            92%          88%
+L  links alone                                                               100%            78%            78%          77%
+V  vectors alone                                                              97%            95%            98%          92%
+F, where silent - C                                                          100%            92%            92%          90%
+F, where silent - V                                                           98%            90%            92%          88%
+F, where silent - L                                                          100%            87%            87%          85%
+F, where silent - C, then V                                                  100%            92%            92%          90%
+sum: F 2, C 1, V 1, L 1                                                      100%            93%            93%          92%
+sum: F 1, C 1, V 1, L 1                                                      100%            93%            93%          92%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            92%            92%          90%
+sum: F 2, C 1, V 1                                                           100%            92%            92%          90%
+sum: F 2, C 1                                                                100%            92%            92%          90%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            93%            93%          90%
+
+=== kind place (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                      98%            95%            97%          92%
+F  W plus field statements                                                    98%            95%            97%          90%
+C  categories alone                                                          100%            93%            93%          87%
+L  links alone                                                               100%            87%            87%          73%
+V  vectors alone                                                             100%            93%            93%          88%
+F, where silent - C                                                          100%            97%            97%          92%
+F, where silent - V                                                          100%            97%            97%          92%
+F, where silent - L                                                          100%            95%            95%          90%
+F, where silent - C, then V                                                  100%            97%            97%          92%
+sum: F 2, C 1, V 1, L 1                                                      100%            98%            98%          95%
+sum: F 1, C 1, V 1, L 1                                                      100%            97%            97%          93%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            98%            98%          93%
+sum: F 2, C 1, V 1                                                           100%            98%            98%          95%
+sum: F 2, C 1                                                                100%            97%            97%          92%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%            98%            98%          93%
+
+=== kind work (60 articles)
+way                                                                      has area   right of all right of given  main = main
+W  Wikidata: classes, occupations, sport                                     100%            95%            95%          95%
+F  W plus field statements                                                   100%            95%            95%          93%
+C  categories alone                                                           98%            95%            97%          95%
+L  links alone                                                               100%            95%            95%          95%
+V  vectors alone                                                             100%           100%           100%         100%
+F, where silent - C                                                          100%            95%            95%          93%
+F, where silent - V                                                          100%            95%            95%          93%
+F, where silent - L                                                          100%            95%            95%          93%
+F, where silent - C, then V                                                  100%            95%            95%          93%
+sum: F 2, C 1, V 1, L 1                                                      100%            98%            98%          98%
+sum: F 1, C 1, V 1, L 1                                                      100%           100%           100%         100%
+sum: F 1, C 1, L 1 (no vectors)                                              100%            98%            98%          98%
+sum: F 2, C 1, V 1                                                           100%            98%            98%          98%
+sum: F 2, C 1                                                                100%            98%            98%          98%
+sum: C 1, V 1, L 1 (no labelling of classes for the article itself)          100%           100%           100%         100%
+
+=== the reference by area, and how the sum of the four ways with equal weights does on each
+art           109  right  98%
+society        70  right  91%
+tech           54  right  91%
+sport          53  right  98%
+military       48  right  90%
+life           46  right 100%
+earth          45  right 100%
+everyday       32  right  84%
+history        30  right  90%
+religion       20  right  75%
+language       13  right  77%
+space          12  right 100%
+medicine        9  right 100%
+physics         9  right  78%
+chemistry       9  right 100%
+philosophy      4  right  75%
+math            4  right  75%
+mind            3  right  33%
+
+=== where the sum is wrong: reference -> given
+tech         -> society      3
+society      -> tech         3
+everyday     -> society      2
+tech         -> physics      2
+military     -> tech         2
+military     -> society      2
+society      -> everyday     2
+art          -> tech         2
+religion     -> art          2
+history      -> society      2
+religion     -> society      2
+mind         -> language     1
+everyday     -> math         1
+physics      -> society      1
+sport        -> everyday     1
+
+  [artifact] G-Shock: reference tech, given society
+  [artifact] Доктор философии: reference society, given everyday
+  [artifact] Сбруя: reference everyday, given tech
+  [artifact] Смелая (галера, 1739): reference military, given tech
+  [concept] Ó: reference language, given art
+  [concept] Август: reference everyday, given math
+  [concept] Англо-русская практическая транскрипция: reference language, given tech
+  [concept] Бизнес-процесс: reference society, given tech
+  [concept] Благоговение перед жизнью: reference philosophy, given language
+  [concept] Вывод (рассуждение): reference math, given tech
+  [concept] Выкресты: reference religion, given society
+  [concept] Газлайтинг: reference mind, given language
+  [concept] Гастхаус: reference everyday, given society
+  [concept] Духовно-рыцарский орден: reference religion+military, given society
+  [concept] Звезда Давида: reference religion, given art
+  [concept] Зиккурат: reference religion+art, given tech
+  [concept] Квартерон: reference society+history, given everyday
+  [concept] Одичавшие дети: reference mind, given art
+  [concept] Околоток: reference language, given society
+  [concept] Призма Волластона: reference physics, given society
+  [concept] Принцип Мопертюи: reference physics, given philosophy
+  [concept] Собор Всех Святых: reference religion, given art
+  [concept] Ходзан-рю: reference sport, given everyday
+  [concept] Частота обновления: reference tech, given physics
+  [concept] Электронная схема: reference tech, given physics
+  [concept] Этнометодология: reference society, given tech
+  [event] Гибель человечества: reference society+philosophy, given life
+  [event] Самоубийство Надежды Аллилуевой: reference history, given society
+  [event] Сражение под Мирополем: reference military, given history
+  [event] Убийство в Махмудии: reference military+history, given society
+  [none] Магформерс: reference everyday, given society
+  [organization] Fiat: reference tech, given society
+  [organization] Rockstar Leeds: reference art, given tech
+  [organization] Yanmar: reference tech, given society
+  [organization] Поклон кораблям Великой Победы: reference history+military, given society
+  [person] Бажанов, Николай Николаевич (комдив): reference military, given tech
+  [person] Лазимир, Павел Евгеньевич: reference military+history, given society
+  [person] Свинарёва, Наталья Ивановна: reference society, given tech
+  [person] Юсупова, Татьяна Николаевна: reference history, given art
+  [place] Маяк Лиерны (озеро Комо): reference art+earth, given tech
+  [place] Новое Донское кладбище: reference everyday+history, given religion
+
+=== the second area: when the reference has one, is it among the two strongest of the sum
+reference has a second area: 134, both among the two strongest: 71 (53%)

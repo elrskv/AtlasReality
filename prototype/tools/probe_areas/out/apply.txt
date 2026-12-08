@@ -1,0 +1,104 @@
+Timing is on.
+SET
+Time: 0.061 ms
+SET
+Time: 0.051 ms
+DROP TABLE
+Time: 32.665 ms
+CREATE TABLE
+Time: 2.523 ms
+COPY 2127
+Time: 4.236 ms
+CREATE TABLE
+Time: 1.311 ms
+COPY 600
+Time: 1.202 ms
+CREATE TABLE
+Time: 1.354 ms
+COPY 570
+Time: 1.285 ms
+UPDATE 1906
+Time: 4.066 ms
+UPDATE 526
+Time: 1.174 ms
+UPDATE 436
+Time: 0.909 ms
+SELECT 74860
+Time: 775.323 ms
+CREATE INDEX
+Time: 18.271 ms
+ANALYZE
+Time: 24.758 ms
+=== classes: how far the area was taken from
+ depth | classes 
+-------+---------
+     0 |    1823
+     1 |   19053
+     2 |   15771
+     3 |    9979
+     4 |    5832
+     5 |    2917
+     6 |    1519
+     7 |     777
+     8 |     253
+     9 |     116
+    10 |      63
+    11 |      37
+    12 |      22
+
+Time: 23.564 ms
+SELECT 1976702
+Time: 10915.356 ms (00:10.915)
+CREATE INDEX
+Time: 325.155 ms
+SELECT 1684381
+Time: 1409.425 ms (00:01.409)
+ALTER TABLE
+Time: 200.704 ms
+ANALYZE
+Time: 40.627 ms
+=== W: how many articles get an area, by kind
+      kind      | articles | with_area |  pct  
+----------------+----------+-----------+-------
+ person         |   615642 |    517561 |  84.1
+ place          |   546788 |    546551 | 100.0
+ work           |   148608 |    148228 |  99.7
+ organization   |   108303 |    103541 |  95.6
+ natural_object |   105105 |    105000 |  99.9
+ event          |    94698 |     92004 |  97.2
+ concept        |    93584 |     82615 |  88.3
+ artifact       |    58870 |     57994 |  98.5
+ none           |    42023 |      1183 |   2.8
+ overview       |    25713 |     20319 |  79.0
+ fictional      |     9254 |      9254 | 100.0
+ service        |      629 |       131 |  20.8
+
+Time: 1678.775 ms (00:01.679)
+ articles | with_area | pct  
+----------+-----------+------
+  1849217 |   1684381 | 91.1
+
+Time: 797.141 ms
+=== W: articles by area
+     a1     | articles | pct  | with_second 
+------------+----------+------+-------------
+ earth      |   481614 | 28.6 |       17765
+ art        |   341022 | 20.2 |       52357
+ sport      |   247619 | 14.7 |        5017
+ society    |   175191 | 10.4 |       24156
+ life       |    84016 |  5.0 |        4709
+ tech       |    80547 |  4.8 |        5703
+ military   |    71152 |  4.2 |       20465
+ history    |    48409 |  2.9 |       24614
+ religion   |    41671 |  2.5 |       10908
+ space      |    20384 |  1.2 |        1794
+ everyday   |    20195 |  1.2 |        3152
+ chemistry  |    18304 |  1.1 |        2778
+ language   |    16389 |  1.0 |        4190
+ math       |    12052 |  0.7 |        2741
+ medicine   |    11534 |  0.7 |        2500
+ physics    |     7590 |  0.5 |        1598
+ philosophy |     4793 |  0.3 |         875
+ mind       |     1899 |  0.1 |         789
+
+Time: 133.951 ms

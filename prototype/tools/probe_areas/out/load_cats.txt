@@ -1,0 +1,25 @@
+Timing is on.
+SET
+Time: 0.103 ms
+SET
+Time: 0.064 ms
+DROP TABLE
+Time: 1.210 ms
+psql:/tmp/load_cats.sql:8: NOTICE:  table "cat" does not exist, skipping
+CREATE TABLE
+Time: 2.878 ms
+COPY 6826409
+Time: 2051.755 ms (00:02.052)
+SELECT 6721699
+Time: 3430.451 ms (00:03.430)
+CREATE INDEX
+Time: 945.835 ms
+CREATE INDEX
+Time: 7766.925 ms (00:07.767)
+ANALYZE
+Time: 252.056 ms
+  marks  | articles | categories 
+---------+----------+------------
+ 6721699 |  1783928 |     516205
+
+Time: 17489.389 ms (00:17.489)

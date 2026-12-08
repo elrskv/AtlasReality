@@ -200,6 +200,15 @@ Probe 018 ([`probes/018-first-three-ways.en.md`](probes/018-first-three-ways.en.
 - The order by these signals with a correction for the kind of a knowledge is the function `draft.first_ways`: 1.7 ms for 366 candidates, 10 ms for 1,997.
 - In the database there is the schema `probe_ways`, 124 MB; working files are in `data\probe_ways\`.
 
+Probe 020 ([`probes/020-areas-of-knowledge.en.md`](probes/020-areas-of-knowledge.en.md)) — what the base knows about areas of knowledge:
+
+- **Wikidata itself names areas:** 6,491 concept articles are somebody's field of work, genre or sport; for 4,255 of them a parent among the other areas is named.
+- **Categories from the text of the articles:** 6.7 million marks, 516 thousand categories, 3.7 per article; a fifth of the marks are administrative and biographical. There is no category tree on this PC, and it is not needed: in a category with five or more articles the most frequent area takes 85% on average.
+- **Occupations:** 7,502 different ones, the first 600 cover 93% of the statements.
+- **Place and time:** 79% of the articles have a place (country, territory, coordinates), 58% have a date; for concepts, 21% and 12%.
+- **The large area, one of eighteen,** by the sum of the votes of Wikidata, the categories and the links is right for 92% of the articles of the sample (81% of the concepts); the whole base takes a minute and a half, the result is the table `probe_areas.area`.
+- In the database there is the schema `probe_areas`, 1.6 GB; working files are in `data\probe_areas\`.
+
 ## What can be downloaded
 
 The texts of the Russian Wikipedia and the reader transitions were downloaded on 7 December to the second PC (see above). On 8 December the author allowed the `page_props` table and the short Wikidata dump (discussion 2, §41). The rest is not downloaded. Each needs the author's permission.

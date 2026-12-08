@@ -1,0 +1,80 @@
+Timing is on.
+SET
+Time: 0.072 ms
+SET
+Time: 0.087 ms
+DROP TABLE
+Time: 0.249 ms
+psql:/tmp/whole.sql:13: NOTICE:  table "area" does not exist, skipping
+SELECT 502698
+Time: 541.749 ms
+CREATE INDEX
+Time: 1606.497 ms (00:01.606)
+ANALYZE
+Time: 89.396 ms
+SELECT 19189730
+Time: 43954.005 ms (00:43.954)
+SELECT 1849103
+Time: 30410.389 ms (00:30.410)
+ALTER TABLE
+Time: 234.008 ms
+ANALYZE
+Time: 49.289 ms
+=== how many articles get a large area, by kind
+      kind      | articles | with_area_pct | with_second_pct 
+----------------+----------+---------------+-----------------
+                |  1849217 |         100.0 |            13.0
+ person         |   615642 |         100.0 |            19.5
+ place          |   546788 |         100.0 |             5.6
+ work           |   148608 |         100.0 |             4.0
+ organization   |   108303 |         100.0 |            13.0
+ natural_object |   105105 |         100.0 |             2.5
+ event          |    94698 |         100.0 |             7.3
+ concept        |    93584 |         100.0 |            27.0
+ artifact       |    58870 |         100.0 |            17.2
+ none           |    42023 |          99.9 |            38.9
+ overview       |    25713 |          99.9 |            31.8
+ fictional      |     9254 |         100.0 |            10.6
+ service        |      629 |         100.0 |            42.0
+
+Time: 1626.131 ms (00:01.626)
+=== articles by area: the whole base and the concepts
+     a1     | articles | pct  | concepts | concepts_pct 
+------------+----------+------+----------+--------------
+ earth      |   500469 | 27.1 |     3730 |          4.0
+ art        |   357614 | 19.3 |    10432 |         11.1
+ sport      |   249342 | 13.5 |     2770 |          3.0
+ society    |   240123 | 13.0 |    18515 |         19.8
+ military   |    97633 |  5.3 |     1474 |          1.6
+ tech       |    91468 |  4.9 |    12191 |         13.0
+ life       |    88228 |  4.8 |     2459 |          2.6
+ history    |    50307 |  2.7 |     2309 |          2.5
+ religion   |    49168 |  2.7 |     2332 |          2.5
+ everyday   |    23945 |  1.3 |     6589 |          7.0
+ space      |    21430 |  1.2 |      264 |          0.3
+ chemistry  |    19864 |  1.1 |      741 |          0.8
+ language   |    15865 |  0.9 |     9920 |         10.6
+ math       |    14330 |  0.8 |     8686 |          9.3
+ medicine   |    13948 |  0.8 |     4506 |          4.8
+ physics    |     9878 |  0.5 |     3616 |          3.9
+ philosophy |     3433 |  0.2 |     2272 |          2.4
+ mind       |     2058 |  0.1 |      775 |          0.8
+
+Time: 730.586 ms
+=== against Wikidata alone (F): the same main area, another one, F was silent
+  same   | another | f_silent 
+---------+---------+----------
+ 1634798 |   60827 |   153478
+
+Time: 729.683 ms
+=== the check on the reference sample: must match the row "sum: F 1, C 1, L 1" of measure.py
+ articles | with_area | right_pct | main_is_main_pct 
+----------+-----------+-----------+------------------
+      570 |       570 |        92 |               85
+
+Time: 4.888 ms
+  rows   |  size  
+---------+--------
+ 1849103 | 123 MB
+
+Time: 39.524 ms

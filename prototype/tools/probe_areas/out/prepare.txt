@@ -1,0 +1,42 @@
+Timing is on.
+SET
+Time: 0.065 ms
+SET
+Time: 0.120 ms
+psql:/tmp/prepare.sql:13: NOTICE:  schema "probe_areas" already exists, skipping
+CREATE SCHEMA
+Time: 0.185 ms
+DROP TABLE
+Time: 0.297 ms
+psql:/tmp/prepare.sql:14: NOTICE:  table "ref" does not exist, skipping
+psql:/tmp/prepare.sql:14: NOTICE:  table "occ" does not exist, skipping
+SELECT 570
+Time: 32754.488 ms (00:32.754)
+ALTER TABLE
+Time: 3.008 ms
+=== the reference sample
+      kind      | known | random 
+----------------+-------+--------
+ artifact       |    30 |     30
+ concept        |    60 |     60
+ event          |    30 |     30
+ natural_object |    30 |     30
+ none           |    15 |     15
+ organization   |    30 |     30
+ person         |    30 |     30
+ place          |    30 |     30
+ work           |    30 |     30
+
+Time: 0.436 ms
+SELECT 600
+Time: 5589.667 ms (00:05.590)
+ALTER TABLE
+Time: 1.791 ms
+ occupations |  marks  | without_a_label 
+-------------+---------+-----------------
+         600 | 1098933 |               0
+
+Time: 1.163 ms
+Output format is unaligned.
+Time: 1.138 ms
+Time: 0.394 ms
