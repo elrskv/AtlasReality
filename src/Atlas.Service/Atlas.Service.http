@@ -1,0 +1,57 @@
+# The nine addresses of spec B001 (criterion 8). The author accepts the spec through these requests.
+# By default they go to the instance that cannot write (configuration product-test: port 5091, Atlas:ForceDry=true,
+# the AI from recorded answers). To write for real, point @host at the product (port 5090).
+@host = http://127.0.0.1:5091
+
+### Ask a question: the answer, the route of knowledge and three next questions
+# @name ask
+POST {{host}}/api/questions
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### The same as a dry run: answered as usual, nothing stays in the database
+POST {{host}}/api/questions?dry=true
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Ask the second of the three next questions of question 23 (on product-test a question asked above is rolled back,
+# so its number leads nowhere; on the product {{ask.response.body.$.id}} asks the next question of the one just asked)
+POST {{host}}/api/questions/23/next/2
+
+### Asked questions, newest first
+GET {{host}}/api/questions?page=1&size=20
+
+### A question by its number, with the answer, the route and the next questions
+GET {{host}}/api/questions/1
+
+### A knowledge without a card: kind, areas, the article start, the first ways and the fog ("Свет")
+GET {{host}}/api/knowledge/5376
+
+### A knowledge with a card: its links come first ("Энтропия")
+GET {{host}}/api/knowledge/6135
+
+### The whole sky: constellations of the questions, their stars and the visited ones, where the traveller stands
+GET {{host}}/api/sky
+
+### Where the traveller stands
+GET {{host}}/api/trail
+
+### Fly to a knowledge ("Свет"); the first entry writes the visit
+POST {{host}}/api/trail/flights
+Content-Type: application/json
+
+{ "to": 5376 }
+
+### Fly on ("Фотон")
+POST {{host}}/api/trail/flights
+Content-Type: application/json
+
+{ "to": 4805 }
+
+### Back to the star before; with nothing behind - 409 nothing-behind
+POST {{host}}/api/trail/back
+
+### The OpenAPI description (also in src/Atlas.Service/openapi/v1.json)
+GET {{host}}/openapi/v1.json

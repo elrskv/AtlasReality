@@ -19,7 +19,8 @@ public static class GetQuestion
                 await sender.Send(new Query(id), ct) is { } question
                     ? TypedResults.Ok(question)
                     : new Failure(ProblemCode.NotFound, $"Вопроса {id} нет.").ToProblem())
-            .WithName(nameof(GetQuestion));
+            .WithName(nameof(GetQuestion))
+            .ProducesProblems(StatusCodes.Status404NotFound);
     }
 
     internal sealed class Handler(AtlasReadDbContext db) : IQueryHandler<Query, QuestionView?>

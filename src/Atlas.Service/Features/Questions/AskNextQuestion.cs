@@ -31,7 +31,8 @@ public static class AskNextQuestion
                 var result = await sender.Send(new Command(id, n), lifetime.ApplicationStopping);
                 return result.IsOk ? TypedResults.Ok(result.Value) : result.Failure!.ToProblem();
             })
-            .WithName(nameof(AskNextQuestion));
+            .WithName(nameof(AskNextQuestion))
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
     }
 
     internal sealed class Handler(IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read, AtlasDbContext db, TimeProvider time)

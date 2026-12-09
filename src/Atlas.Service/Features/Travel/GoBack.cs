@@ -22,7 +22,8 @@ public static class GoBack
                 var result = await sender.Send(new Command(), ct);
                 return result.IsOk ? TypedResults.Ok(result.Value) : result.Failure!.ToProblem();
             })
-            .WithName(nameof(GoBack));
+            .WithName(nameof(GoBack))
+            .ProducesProblems(StatusCodes.Status409Conflict);
     }
 
     internal sealed class Handler(KnowledgeReader reader, TrailStore store) : ICommandHandler<Command, Result<Arrival>>

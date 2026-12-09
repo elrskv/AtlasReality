@@ -18,7 +18,8 @@ public static class GetKnowledge
                 await sender.Send(new Query(id), ct) is { } knowledge
                     ? TypedResults.Ok(knowledge)
                     : new Failure(ProblemCode.NotFound, $"Знания {id} нет.").ToProblem())
-            .WithName(nameof(GetKnowledge));
+            .WithName(nameof(GetKnowledge))
+            .ProducesProblems(StatusCodes.Status404NotFound);
     }
 
     internal sealed class Handler(KnowledgeReader reader) : IQueryHandler<Query, KnowledgeView?>

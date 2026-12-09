@@ -1,0 +1,58 @@
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using Atlas.Service.Tests.Infrastructure;
+
+namespace Atlas.Service.Tests.Features;
+
+/// <summary>Criterion 8: the description lists the nine addresses, the file in git is the one the service serves, the .http file asks each.</summary>
+public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
+{
+    private static readonly string[] Addresses =
+    [
+        "POST /api/questions",
+        "POST /api/questions/{id}/next/{n}",
+        "GET /api/questions",
+        "GET /api/questions/{id}",
+        "GET /api/knowledge/{id}",
+        "GET /api/sky",
+        "GET /api/trail",
+        "POST /api/trail/flights",
+        "POST /api/trail/back",
+    ];
+
+    [Fact]
+    public async Task The_description_has_the_nine_addresses_and_matches_the_file_in_git()
+    {
+        using var client = factory.CreateClient();
+        var served = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        var inGit = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "openapi", "v1.json"), TestContext.Current.CancellationToken);
+
+        Assert.Equal(Addresses.Order(), Operations(served).Order());
+        Assert.Equal(Operations(inGit).Order(), Operations(served).Order());
+        Assert.Equal(Schemas(inGit), Schemas(served));
+    }
+
+    [Fact]
+    public async Task The_http_file_asks_every_address()
+    {
+        var text = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "Atlas.Service.http"), TestContext.Current.CancellationToken);
+        var asked = RequestLine().Matches(text)
+            .Select(m => $"{m.Groups[1].Value} {Template().Replace(m.Groups[2].Value.Split('?')[0], "{x}")}")
+            .ToHashSet();
+
+        Assert.All(Addresses, a => Assert.Contains(Template().Replace(a, "{x}"), asked));
+    }
+
+    private static IEnumerable<string> Operations(string json) =>
+        JsonElement.Parse(json).GetProperty("paths").EnumerateObject()
+            .SelectMany(p => p.Value.EnumerateObject().Select(o => $"{o.Name.ToUpperInvariant()} {p.Name}"));
+
+    private static string Schemas(string json) => JsonElement.Parse(json).GetProperty("components").GetRawText();
+
+    [GeneratedRegex(@"^(GET|POST) \{\{host\}\}(\S+)", RegexOptions.Multiline)]
+    private static partial Regex RequestLine();
+
+    // A number, {id}, or a request variable stands for any segment.
+    [GeneratedRegex(@"(?<=/)(\d+|\{[^/]+\}|\{\{[^/]+\}\})(?=/|$)")]
+    private static partial Regex Template();
+}

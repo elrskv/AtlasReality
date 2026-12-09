@@ -29,7 +29,8 @@ public static class FlyTo
                 var result = await sender.Send(new Command(request.To), ct);
                 return result.IsOk ? TypedResults.Ok(result.Value) : result.Failure!.ToProblem();
             })
-            .WithName(nameof(FlyTo));
+            .WithName(nameof(FlyTo))
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
     }
 
     internal sealed class Handler(KnowledgeReader reader, TrailStore store, AtlasDbContext db) : ICommandHandler<Command, Result<Arrival>>

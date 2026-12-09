@@ -21,7 +21,8 @@ public static class ListQuestions
             .MapGet("/api/questions", async Task<Ok<IReadOnlyList<QuestionSummary>>> (
                 [Range(1, int.MaxValue)] int? page, [Range(1, 200)] int? size, ISender sender, CancellationToken ct) =>
                 TypedResults.Ok(await sender.Send(new Query(page ?? 1, size ?? DefaultSize), ct)))
-            .WithName(nameof(ListQuestions));
+            .WithName(nameof(ListQuestions))
+            .ProducesProblems(StatusCodes.Status400BadRequest);
     }
 
     internal sealed class Handler(AtlasReadDbContext db) : IQueryHandler<Query, IReadOnlyList<QuestionSummary>>
