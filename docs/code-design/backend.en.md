@@ -128,7 +128,8 @@ public interface IQueryHandler<in TQuery, TResponse> : IRequestHandler<TQuery, T
 - The markers are thin wrappers over MediatR 12.5.0: by the marker the pipeline tells a command from a query (dry run, entry into the database). This is also said in the comment to them in the code (TD-07).
 - The handlers and messages of slices depend only on these marker interfaces, not on the library directly. The library is visible in `Application/Common` and in `Program.cs` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
 - A handler does not call another handler through the mediator. Logic shared by two use cases is a rule in `Domain` or a service behind an interface.
-- Pipeline behaviors are cross-cutting only: logging, the dry run. A pipeline behavior needed by one slice lives in the slice.
+- Pipeline behaviors are cross-cutting only, in order: logging, input validation, the dry run. A pipeline behavior needed by one slice lives in the slice.
+- Input validation — FluentValidation **[D, §101]**: `Validator.cs` in the scenario folder, the rules of the command without the database and external systems; a rejection is `InvalidInputException`. Minimal API attributes stay at the boundary — they set the shape of the request and the OpenAPI schema (ADR 0008, addendum 1).
 - Mediator notifications (`INotification`) are not used until there is an event that two parties subscribe to.
 
 ## 5. Endpoints
