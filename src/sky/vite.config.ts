@@ -11,9 +11,20 @@ import { stubApiPlugin } from './dev/stubPlugin.ts';
  */
 const apiTarget = process.env['ATLAS_API'] ?? 'http://127.0.0.1:5091';
 
+/**
+ * The service refuses a write whose Origin is not its own (spec B002, clarification 8). The browser sends the
+ * dev server's origin, so the proxy presents the request as the service's own: Origin and Host of the target.
+ * The dev server listens on 127.0.0.1 only, so this lets in nothing from outside the PC.
+ */
+const apiProxy: ProxyOptions = {
+  target: apiTarget,
+  changeOrigin: true,
+  headers: { origin: new URL(apiTarget).origin },
+};
+
 export default defineConfig(({ mode }) => {
   const stub = mode === 'stub';
-  const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': { target: apiTarget } };
+  const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': apiProxy };
   return {
     plugins: stub ? [preact(), observeThreePlugin(), stubApiPlugin()] : [preact(), observeThreePlugin()],
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
