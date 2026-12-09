@@ -3,6 +3,7 @@ using System.Text.Json;
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Settings;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Ai;

@@ -60,9 +60,14 @@ public sealed partial class ArchitectureTests
     }
 
     [Fact]
-    public void Domain_and_application_do_not_know_aspnet_core()
+    public void Domain_application_and_infrastructure_do_not_know_aspnet_core()
     {
-        Assembly[] assemblies = [typeof(global::Atlas.Domain.Question).Assembly, typeof(ApplicationSetup).Assembly];
+        Assembly[] assemblies =
+        [
+            typeof(global::Atlas.Domain.Question).Assembly,
+            typeof(ApplicationSetup).Assembly,
+            typeof(global::Atlas.Infrastructure.InfrastructureSetup).Assembly,
+        ];
         foreach (Assembly assembly in assemblies)
         {
             string[] aspNet =

@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Ai;
 using Atlas.Infrastructure.Settings;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Ai;

@@ -1,6 +1,8 @@
 using Atlas.Infrastructure.Ai;
 using Atlas.Infrastructure.Persistence;
 using Atlas.Infrastructure.Settings;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure;

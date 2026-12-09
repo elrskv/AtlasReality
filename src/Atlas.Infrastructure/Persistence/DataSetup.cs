@@ -6,6 +6,8 @@ using Atlas.Application.Features.Stars;
 using Atlas.Infrastructure.Readers;
 using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Persistence;
