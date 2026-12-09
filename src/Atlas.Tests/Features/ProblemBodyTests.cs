@@ -11,16 +11,30 @@ namespace Atlas.Tests.Features;
 /// body - <c>type</c>, <c>title</c>, <c>status</c>, <c>detail</c> and the set of the other members. A client tells failures apart
 /// by these, so refactoring how errors are raised (exceptions instead of values) must not move a single character.
 /// </summary>
+/// <remarks>Every POST carries <c>?dry=true</c>: if a replay key stops matching and a call reaches its write, it is rolled back.</remarks>
 public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
 {
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    // A client that accepts no JSON must still get the status of the failure, not a bare 500.
+    [Fact]
+    public async Task A_client_that_accepts_only_html_still_gets_the_problem()
+    {
+        using var client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/knowledge/999999999");
+        request.Headers.Accept.ParseAdd("text/html");
+
+        var response = await client.SendAsync(request, Ct);
+
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 999999999 нет.", ["traceId"]);
+    }
 
     [Fact]
     public async Task Invalid_input_from_a_handler_question_empty_after_cleaning()
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions", new { question = "​​" }, Ct);
+        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "​​" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос пуст.", ["traceId"]);
     }
@@ -30,7 +44,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsync("/api/questions/1/next/4", null, Ct);
+        var response = await client.PostAsync("/api/questions/1/next/4?dry=true", null, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Следующих вопросов три: номер от 1 до 3.", ["traceId"]);
     }
@@ -40,7 +54,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions", new { question = new string('я', 1001) }, Ct);
+        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = new string('я', 1001) }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.", ["errors", "traceId"]);
     }
@@ -62,7 +76,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         using var client = factory.CreateClient();
         using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
 
-        var response = await client.PostAsync("/api/questions", content, Ct);
+        var response = await client.PostAsync("/api/questions?dry=true", content, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
     }
@@ -73,7 +87,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         using var client = factory.CreateClient();
         using var content = new StringContent("{\"to\":\"5\"}", Encoding.UTF8, "application/json");
 
-        var response = await client.PostAsync("/api/trail/flights", content, Ct);
+        var response = await client.PostAsync("/api/trail/flights?dry=true", content, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
     }
@@ -103,7 +117,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/trail/flights", new { to = 2000000000 }, Ct);
+        var response = await client.PostAsJsonAsync("/api/trail/flights?dry=true", new { to = 2000000000 }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 2000000000 нет.", ["traceId"]);
     }
@@ -113,7 +127,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsync("/api/questions/2000000000/next/1", null, Ct);
+        var response = await client.PostAsync("/api/questions/2000000000/next/1?dry=true", null, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Вопроса 2000000000 нет.", ["traceId"]);
     }
@@ -133,7 +147,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsync("/api/trail/back", null, Ct);
+        var response = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.Conflict, "nothing-behind", "Nothing behind", "Позади ничего нет.", ["traceId"]);
     }
@@ -143,7 +157,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     {
         using var client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
+        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-bad-answer", "The AI answered in a wrong form",
             "ИИ ответил не по форме: в нём нет объекта JSON.", ["traceId"]);
@@ -155,7 +169,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         using var unavailable = new FakeAiFactory(missingReplayDir: true);
         using var client = unavailable.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions", new { question = "Любой вопрос" }, Ct);
+        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-unavailable", "The AI is unavailable", Expect.Any, ["traceId"]);
         Assert.StartsWith("Нет папки записанных ответов ", await Expect.DetailAsync(response), StringComparison.Ordinal);
@@ -167,7 +181,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         using var slow = new FakeAiFactory(slowCommand: true);
         using var client = slow.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions", new { question = "Любой вопрос" }, Ct);
+        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.GatewayTimeout, "ai-timeout", "The AI did not answer in time", "ИИ не ответил за 10 с.", ["traceId"]);
     }
@@ -178,7 +192,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         using var broken = new FakeAiFactory(brokenReplayFile: true);
         using var client = broken.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions", new { question = "Любой вопрос" }, Ct);
+        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Internal Server Error",
             "Неожиданная ошибка сервиса. Подробности — в журнале.", ["traceId"]);

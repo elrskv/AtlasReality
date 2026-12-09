@@ -12,7 +12,8 @@ namespace Atlas.Infrastructure.Ai;
 /// <c>claude -p</c> with the model named explicitly, no tools, no session, JSON output (decision on generation by subscription;
 /// probe 001). Every call is a process on the author's subscription: at most two at a time, the rest wait.
 /// </summary>
-internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, IClaudeCommand claude, ILogger<ClaudeCliGateway> logger) : IAiGateway, IDisposable
+internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, IClaudeCommand claude, ILogger<ClaudeCliGateway> logger)
+    : IAiGateway, IDisposable
 {
     private readonly SemaphoreSlim _gate = new(2);
     private readonly AiOptions _ai = options.Value.Ai;
@@ -22,7 +23,8 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     {
         if (_command.Value is not { } command)
         {
-            throw new AiUnavailableException("Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.");
+            throw new AiUnavailableException(
+                "Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.");
         }
 
         await _gate.WaitAsync(ct);
@@ -56,7 +58,17 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         var raw = await stdout;
         var durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         LogCall(logger, request.Purpose, durationMs, process.ExitCode);
-        return Read(raw, await stderr, durationMs);
+        var errors = await stderr;
+        try
+        {
+            return Parse(raw, _ai.Model, durationMs);
+        }
+        catch (AiUnavailableException)
+        {
+            // What the process printed is for the log, not for the client.
+            LogRejected(logger, process.ExitCode, Cut(raw), Cut(errors));
+            throw;
+        }
     }
 
     private ProcessStartInfo StartInfo(string command, AiRequest request)
@@ -99,7 +111,8 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
     }
 
-    private AiReply Read(string raw, string stderr, int durationMs)
+    /// <summary>The envelope <c>claude -p --output-format json</c> prints, read into a reply. Pure: no process, no log.</summary>
+    internal static AiReply Parse(string raw, string model, int durationMs)
     {
         JsonDocument document;
         try
@@ -108,27 +121,40 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
         catch (JsonException)
         {
-            throw new AiUnavailableException("Команда claude ответила не JSON: " + Cut(raw + stderr));
+            throw new AiUnavailableException("ИИ не ответил: команда claude завершилась с ошибкой.");
         }
 
         using (document)
         {
             var root = document.RootElement;
-            var text = root.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.String ? result.GetString()! : "";
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new AiUnavailableException("ИИ не ответил: команда claude завершилась с ошибкой.");
+            }
+
+            var text = root.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.String
+                ? result.GetString()!
+                : "";
             if (root.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True)
             {
-                throw new AiUnavailableException("Claude Code сообщил об ошибке: " + Cut(text));
+                throw new AiUnavailableException("ИИ не ответил: Claude Code сообщил об ошибке.");
             }
 
             // The command also lists a small helper model; the one asked for wrote the answer.
-            var model = root.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object
-                ? usage.EnumerateObject().Select(p => p.Name).OrderByDescending(n => n.Contains(_ai.Model, StringComparison.OrdinalIgnoreCase)).FirstOrDefault()
+            var used = root.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object
+                ? usage.EnumerateObject()
+                    .Select(p => p.Name)
+                    .OrderByDescending(n => n.Contains(model, StringComparison.OrdinalIgnoreCase))
+                    .FirstOrDefault()
                 : null;
-            return new AiReply(model ?? _ai.Model, text, durationMs, raw);
+            return new AiReply(used ?? model, text, durationMs, raw);
         }
     }
 
-    private static string Cut(string text) => text.Length > 400 ? text[..400] + "…" : text;
+    private static string Cut(string text) => text.Length > 2000 ? text[..2000] + "…" : text;
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "claude exit {ExitCode} gave no answer. stdout: {Stdout} stderr: {Stderr}")]
+    private static partial void LogRejected(ILogger logger, int exitCode, string stdout, string stderr);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "AI {Purpose}: {DurationMs} ms, exit {ExitCode}")]
     private static partial void LogCall(ILogger logger, string purpose, int durationMs, int exitCode);

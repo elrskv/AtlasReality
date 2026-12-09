@@ -10,7 +10,9 @@ internal sealed class ClaudeCommand : IClaudeCommand
     public string? Find(string? configured)
     {
         if (!string.IsNullOrWhiteSpace(configured))
+        {
             return File.Exists(configured) ? configured : null;
+        }
 
         var names = OperatingSystem.IsWindows() ? new[] { "claude.exe", "claude.cmd" } : ["claude"];
         var fromPath = (Environment.GetEnvironmentVariable("PATH") ?? "")
@@ -18,13 +20,18 @@ internal sealed class ClaudeCommand : IClaudeCommand
             .SelectMany(dir => names.Select(name => Path.Combine(dir, name)))
             .FirstOrDefault(File.Exists);
         if (fromPath is not null)
+        {
             return fromPath;
+        }
 
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
         if (!Directory.Exists(data))
+        {
             return null;
+        }
         return Directory
-            .EnumerateFiles(data, "claude.exe", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true })
+            .EnumerateFiles(data, "claude.exe",
+                new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true })
             .Where(f => f.Contains("claude-code", StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();

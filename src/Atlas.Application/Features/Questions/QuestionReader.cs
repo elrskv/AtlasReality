@@ -15,7 +15,9 @@ internal sealed class QuestionReader(IAtlasReadDb db) : IQuestionReader
             .Select(q => new { q.Id, q.Body, q.Answer, AskedAt = q.AskedAt!.Value })
             .SingleOrDefaultAsync(ct);
         if (question is null)
+        {
             return null;
+        }
 
         // A step without a knowledge (left by the probe for an unresolved name) is not a star: it is not shown.
         var route = await db.RouteSteps

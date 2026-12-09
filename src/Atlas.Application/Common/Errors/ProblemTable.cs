@@ -1,6 +1,8 @@
 namespace Atlas.Application.Common.Errors;
 
-/// <summary>The one table "code - status, title, type" (ADR 0008). The exception handler of the API writes ProblemDetails from it.</summary>
+/// <summary>
+/// The one table "code - status, title, type" (ADR 0008). The exception handler of the API writes ProblemDetails from it.
+/// </summary>
 public static class ProblemTable
 {
     public static ProblemInfo Of(ProblemCode code) => code switch
