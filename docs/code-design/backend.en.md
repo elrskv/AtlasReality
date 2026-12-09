@@ -144,7 +144,7 @@ public interface IEndpoint
 - An endpoint is thin: accept the input, send it to the mediator, translate the response into HTTP. There is no logic in it.
 - All endpoints are under `/api`. Plural nouns, the id in the path: `/api/questions/{id}`, `/api/knowledge/{id}/card`.
 - JSON is in `camelCase`. Return types are `TypedResults` and `Results<…>`: the OpenAPI description is built from them.
-- An error is `ProblemDetails` (RFC 9457), one format for the whole service. The endpoints can be viewed and called on the Swagger UI page over the same `/openapi/v1.json` **[D, §96]**.
+- An error is `ProblemDetails` (RFC 9457), one format for the whole service. API documentation is kept through Swagger **[D, §102]**: the Swagger UI page over the same `/openapi/v1.json` (B001, version 1.1, clarification 1); each endpoint has a description, parameters, response codes and examples. The page appears after B001 1.1 is approved.
 
 ## 6. Errors and input validation
 
@@ -204,7 +204,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 ## 11a. Comments [D, §96]
 
-- An XML description (`/// <summary>`) — for every public type and member and every handler: what it does, which use case or spec item it serves. It also goes into the OpenAPI description. The compiler warning CS1591 (no description on a public member) is switched on in the comments commit (TD-05): until then descriptions are missing, after it the build does not let a gap pass.
+- An XML description (`/// <summary>`) — for every public type and member and every handler: what it does, which use case or spec item it serves. It also goes into the OpenAPI description. An endpoint also has `<param>` for each parameter, `<response code="…">` for each response code, and `<example>` on request and response types — Swagger builds the documentation from them (§102). The compiler warning CS1591 (no description on a public member) is switched on in the comments commit (TD-05): until then descriptions are missing, after it the build does not let a gap pass.
 - Inside a method a comment stands before every non-obvious step: why it is so, what breaks otherwise, a reference to a decision (ADR, journal paragraph, spec clarification). Locks, transactions, SQL, the cancellation token and workarounds of library quirks are always commented.
 - A comment does not retell the line of code ("increase the counter"). An outdated comment is worse than none: a code change must fix it too.
 
