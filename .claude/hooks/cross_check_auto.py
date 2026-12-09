@@ -231,7 +231,7 @@ def on_stop(data):
               "for a finding you reject, note one line why. Record the verdict: "
               "python -I .claude/skills/cross-check/cross_check.py verdict <answer file> --right N --wrong N --known N --note \"...\". "
               "A technical disagreement that stays goes to Fable as arbiter; only a rule-level question goes to the author, one line. "
-              "Commit the fixes (they are not checked again for 12 hours). Then report to the author in two or three lines.\n\n"
+              "Commit the fixes (a document is checked at most 3 times in 24 hours). Then report to the author in two or three lines.\n\n"
               + "\n\n".join(parts))
     print(json.dumps({"decision": "block", "reason": reason}))
 

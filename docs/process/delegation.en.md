@@ -62,6 +62,12 @@ The ChatGPT Plus subscription ($20) has small limits, so GPT reads and checks, a
 
 **Not given to GPT:** writing code and documents, long independent passes, and search across the whole repository. These eat the Plus limit and give two writing agents the same files. Every call is recorded (what was checked, how many tokens, what was found). From these records, probe 023 counts whether the check pays off.
 
+## How it is built into the work (§92)
+
+- Skill `orchestration`: which model does what, how to call Fable as arbiter, how the two sessions talk. The skills `/adr-new`, `/spec-new`, `/spec-clarify`, `/spec-plan`, `/spec-tasks` refer to it and name the model for their step: an ADR and the "how we build" part of a plan — an agent on Fable; spec, plan, tasks — Opus; implementing tasks — agents on Sonnet, one per task; a stuck task — Fable; clarify-check — Opus and GPT in parallel.
+- The arbiter's ruling is recorded with `cross_check.py arbiter` in `data/cross_check/arbiter.jsonl`.
+- The model of the main session is chosen by the author in the app; skills set the models of the agents the session spawns.
+
 ## What changed in the constitution
 
 Articles 18 and 20, version 0.6 (§88).
