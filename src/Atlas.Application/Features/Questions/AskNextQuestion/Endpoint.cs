@@ -11,7 +11,10 @@ internal sealed class Endpoint : IEndpoint
         .MapPost("/api/questions/{id:int}/next/{n:int}", AskAsync)
         .WithName(nameof(AskNextQuestion))
         .ProducesProblems(
-            StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
+            StatusCodes.Status400BadRequest,
+            StatusCodes.Status404NotFound,
+            StatusCodes.Status502BadGateway,
+            StatusCodes.Status504GatewayTimeout);
 
     private static async Task<Ok<QuestionView>> AskAsync(
         int id, int n, bool? dry, WriteMode mode, ISender sender, IHostApplicationLifetime lifetime)

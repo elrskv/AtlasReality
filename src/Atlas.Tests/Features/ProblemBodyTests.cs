@@ -55,27 +55,27 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.", ["errors", "traceId"]);
     }
 
-    // Pinned as served today: the framework raises BadHttpRequestException, so the body carries the type "unexpected" with status 400.
+    // The framework raises BadHttpRequestException when the body cannot be bound; it is invalid input (plan B001, "Ошибки"), not unexpected.
     [Fact]
-    public async Task Json_binding_of_a_broken_body_is_answered_as_unexpected_with_status_400()
+    public async Task Json_binding_of_a_broken_body_is_invalid_input()
     {
         using var client = factory.CreateClient();
         using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
 
         var response = await client.PostAsync("/api/questions", content, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "unexpected", "One or more validation errors occurred.", "Неожиданная ошибка сервиса. Подробности — в журнале.", ["errors", "traceId"]);
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
     }
 
     [Fact]
-    public async Task Json_binding_of_a_wrong_type_is_answered_as_unexpected_with_status_400()
+    public async Task Json_binding_of_a_wrong_type_is_invalid_input()
     {
         using var client = factory.CreateClient();
         using var content = new StringContent("{\"to\":\"5\"}", Encoding.UTF8, "application/json");
 
         var response = await client.PostAsync("/api/trail/flights", content, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "unexpected", "One or more validation errors occurred.", "Неожиданная ошибка сервиса. Подробности — в журнале.", ["errors", "traceId"]);
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
     }
 
     [Fact]

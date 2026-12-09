@@ -19,6 +19,17 @@ internal static class Problems
             return;
         }
 
+        if (context.Exception is BadHttpRequestException or System.Text.Json.JsonException
+            && problem.Status == StatusCodes.Status400BadRequest)
+        {
+            // The body or a parameter could not be bound (broken JSON, a string where a number is expected): invalid input, not a
+            // failure. The framework answers 400 with the binding exception (BadHttpRequestException, or JsonException from the
+            // body reader); a JsonException from a handler is a 500 and does not come here.
+            var info = ProblemTable.Of(ProblemCode.InvalidInput);
+            (problem.Type, problem.Title, problem.Detail) = (info.Type, info.Title, "Тело или параметр запроса не удаётся прочитать.");
+            return;
+        }
+
         var unexplained = problem.Status == StatusCodes.Status500InternalServerError && problem.Type is null or "" or "about:blank";
         if (context.Exception is not null || unexplained)
         {

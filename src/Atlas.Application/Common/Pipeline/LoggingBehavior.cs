@@ -7,8 +7,11 @@ namespace Atlas.Application.Common.Pipeline;
 internal sealed partial class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior<TRequest, TResponse>> logger)
     : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {
-    /// <summary>The scenario is the last segment of the namespace (<c>...Features.Questions.AskQuestion</c>): every folder names its types <c>Command</c> or <c>Query</c>.</summary>
-    private static readonly string Scenario = typeof(TRequest).Namespace?.Split('.')[^1] ?? typeof(TRequest).Name;
+    /// <summary>
+    /// The scenario folder of the request (<c>...Features.Questions.AskQuestion</c>): every folder names its types
+    /// <c>Command</c> or <c>Query</c>, so the type name alone says nothing.
+    /// </summary>
+    private static readonly string Scenario = ScenarioName.Of(typeof(TRequest)) ?? typeof(TRequest).Name;
 
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
@@ -27,6 +30,6 @@ internal sealed partial class LoggingBehavior<TRequest, TResponse>(ILogger<Loggi
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "{Request} handled in {ElapsedMs:F0} ms")]
-    private static partial void LogHandled(ILogger logger, string request, double elapsedMs);
+    [LoggerMessage(Level = LogLevel.Information, Message = "{Scenario} handled in {ElapsedMs:F0} ms")]
+    private static partial void LogHandled(ILogger logger, string scenario, double elapsedMs);
 }

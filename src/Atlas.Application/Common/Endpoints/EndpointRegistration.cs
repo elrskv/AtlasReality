@@ -13,8 +13,9 @@ public static class EndpointRegistration
         var endpoints = typeof(EndpointRegistration).Assembly.GetTypes()
             .Where(t => t is { IsAbstract: false, IsInterface: false } && t.IsAssignableTo(typeof(IEndpoint)))
             .OrderBy(t => t.FullName, StringComparer.Ordinal);
-        // The OpenAPI tag of a method group is the name of its declaring type ("Endpoint" in every folder); one group gives
-        // all addresses the tag a lambda gets by default, the name of the application (ADR 0008).
+        // The OpenAPI tag of a method group is the name of its declaring type ("Endpoint" in every folder); this group keeps
+        // the tag a lambda gets by default, the name of the application, so v1.json does not change (ADR 0008).
+        // Caveat: an endpoint that calls its own .WithTags gets two tags, its own and this one.
         var group = app.MapGroup("").WithTags(app.ServiceProvider.GetRequiredService<IHostEnvironment>().ApplicationName);
         foreach (var type in endpoints)
             MapOne.MakeGenericMethod(type).Invoke(null, [group]);

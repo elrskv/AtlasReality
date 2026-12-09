@@ -32,7 +32,10 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, IAtlas
         {
             var via = from is null
                 ? null
-                : await db.Links.Where(l => l.FromId == from && l.ToId == knowledge.Id && l.RetiredAt == null).Select(l => (int?)l.Id).FirstOrDefaultAsync(ct);
+                : await db.Links
+                    .Where(l => l.FromId == from && l.ToId == knowledge.Id && l.RetiredAt == null)
+                    .Select(l => (int?)l.Id)
+                    .FirstOrDefaultAsync(ct);
             db.Visits.Add(new Visit { KnowledgeId = knowledge.Id, FromKnowledgeId = from, ViaLinkId = via });
             await db.SaveChangesAsync(ct);
         }

@@ -1,4 +1,5 @@
 using Atlas.Application;
+using Atlas.Application.Common;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
@@ -12,7 +13,9 @@ namespace Atlas.Api.Platform;
 
 public static class Setup
 {
-    /// <summary>Everything every use case relies on: settings, mediator and its pipeline, errors, OpenAPI, the session that holds the trail.</summary>
+    /// <summary>
+    /// Everything every use case relies on: settings, mediator and its pipeline, errors, OpenAPI, the session that holds the trail.
+    /// </summary>
     public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
@@ -62,19 +65,23 @@ public static class Setup
         return builder;
     }
 
-    private static readonly string FeaturesNamespace = typeof(ApplicationSetup).Namespace + ".Features.";
+    private static readonly string[] BareIds = ["Request", "Response", "Command", "Query"];
 
-    /// <summary>The default schema name; for a type of a scenario folder (<c>Features.Questions.AskQuestion</c>) the folder name goes first.</summary>
+    /// <summary>
+    /// The default schema name; for a type of a scenario folder (<c>Features.Questions.AskQuestion</c>) the folder name goes first.
+    /// A bare <c>Request</c>, <c>Response</c>, <c>Command</c> or <c>Query</c> would be one schema for several folders: the document
+    /// is not built then.
+    /// </summary>
     private static string? SchemaReferenceId(JsonTypeInfo type)
     {
         var id = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
-        if (id is null || type.Type.Namespace is not { } ns || !ns.StartsWith(FeaturesNamespace, StringComparison.Ordinal))
+        if (id is not null && ScenarioName.Of(type.Type) is { } scenario)
         {
-            return id;
+            id = scenario + id;
         }
 
-        // Features.<Feature>.<Scenario>: two segments after the prefix. Types shared by a feature sit one level up.
-        var path = ns[FeaturesNamespace.Length..].Split('.');
-        return path.Length == 2 ? path[1] + id : id;
+        return id is not null && BareIds.Contains(id)
+            ? throw new InvalidOperationException($"The OpenAPI schema of {type.Type.FullName} would be named \"{id}\": put it in a scenario folder.")
+            : id;
     }
 }
