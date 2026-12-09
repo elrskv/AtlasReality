@@ -21,7 +21,7 @@ The author's decisions: discussion log §87-91, `docs/process/delegation.ru.md`,
 
 - The model of the main session is the author's choice in the app; skills never change it. The table decides the agents you spawn.
 - Claude models never check each other blind: they share habits. The blind check is GPT's.
-- **When GPT is out of its limit** (the author's rule, §99): Fable reviews instead; Fable out of its limit - Opus; Opus out too - wait for the reset. The result is marked "not checked by GPT" and GPT re-checks it after the reset. Details - skill `cross-check`.
+- **When our caps on GPT checks are reached** (the author's rule, §99-§100; the daily cap and the per-document cap, not the ChatGPT subscription limit and not the 3-rounds cap): Fable reviews instead; Fable out of its limit - Opus; Opus out too - wait for the reset. The result is marked "not checked by GPT" and GPT re-checks it after the reset. Details - skill `cross-check`.
 - **When Fable is out of its limit** (the author's rule, 9 December): Opus does Fable's work, and the result is marked `Fable review pending` in the document (status line or a note in the task list) - once the limit resets, Fable reviews it again and the mark is removed. Do not wait for the reset.
 - The Claude subscription is shared with the author's job: Fable only where the table says, Opus where judgement matters, the rest goes down to Sonnet and Haiku.
 - Cards in the product are written by Sonnet (§11); this table is about building the product, not about the product.
