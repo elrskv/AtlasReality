@@ -46,7 +46,7 @@ The author has not approved them.
 
 - **The version is pinned exactly:** `[12.5.0]` in `Directory.Packages.props`. The usual notation `12.5.0` lets update tools suggest 13 and above — and that is a different license.
 - **The package is added together with the service project** — by the first approved spec: code in `src/` is not written without a spec.
-- **The slices depend on their own interfaces** `ICommand<T>` and `IQuery<T>` ([ADR 0002](0002-mediator-and-cqrs.en.md)), not on the library. Swapping the library then means editing a few shared files.
+- **The slices depend on their own interfaces** `ICommand<T>` and `IQuery<T>` ([ADR 0002](0002-mediator-and-cqrs.en.md)), not on the library. Swapping the library then means editing a few shared files and the `ISender` parameter of each endpoint (one line per endpoint; code standard, §4).
 - **A vulnerability check** (`dotnet list package --vulnerable`) is part of the build: there will be no fixes for 12.5.0, so a problem has to be noticed at once.
 
 ## Consequences

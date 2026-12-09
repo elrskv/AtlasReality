@@ -51,7 +51,7 @@ src/
 ```
 
 - One runnable project ([ADR 0001](../adr/0001-backend-application-shape.en.md)). The name `Atlas.Service` is a working name.
-- A slice does not reference another slice. Shared things go to `Domain`, `Data`, `Ai` or `Platform`. The exception is a reader two slices use (in B001: `Stars/KnowledgeReader` for the knowledge and the flight, `Travel/TrailStore` for the trail and the sky): it lives in the owning slice, the other slice takes only the reader and its answer, and `Platform/Setup` registers it. Otherwise one read would be repeated or moved to `Domain` together with its SQL. A shared reader goes through `AtlasReadDbContext`; while there is no replica, both contexts lead to the same database. When a replica appears (ADR 0002), a check a command's write depends on (the knowledge before a flight) moves to `AtlasDbContext`: a lagging replica must not answer 404 for a knowledge that already exists.
+- A slice does not reference another slice. Shared things go to `Domain`, `Data`, `Ai` or `Platform`. The exception is a reader two slices use (in B001: `Stars/KnowledgeReader` for the knowledge and the flight, `Travel/TrailStore` for the trail and the sky): it lives in the owning slice, the other slice takes only the reader and its answer, and `Platform/Setup` registers it. Otherwise one read would be repeated or moved to `Domain` together with its SQL. A read that a command's write depends on goes through `AtlasDbContext` (a flight: whether a visit row already exists — under the star lock). A read that only builds the answer (the knowledge view for a flight) may go through `AtlasReadDbContext`. A knowledge a command looks up by number is never deleted, only merged, so replica lag can at worst give a 404 for a knowledge created a moment ago; when a replica appears, ADR 0002 settles it by changing the `KnowledgeReader` registration, not the slices.
 - `Platform` is not a dumping ground: only what every slice uses and what knows nothing about the domain goes there.
 - There are no `Helpers`, `Utils`, `Common`, `Services`, `Managers` folders.
 
@@ -78,7 +78,7 @@ public static class GetQuestion
                 async Task<Results<Ok<Response>, ProblemHttpResult>> (int id, ISender sender, CancellationToken ct) =>
                     await sender.Send(new Query(id), ct) is { } response
                         ? TypedResults.Ok(response)
-                        : new Failure(ProblemCode.NotFound, $"Вопроса {id} нет." /* the text is for the author, in Russian */).ToProblem())
+                        : new Failure(ProblemCode.NotFound, $"Вопроса {id} нет.").ToProblem())
             .WithName(nameof(GetQuestion))
             .ProducesProblems(StatusCodes.Status404NotFound);
     }
@@ -122,7 +122,7 @@ public interface IQueryHandler<in TQuery, TResponse> : IRequestHandler<TQuery, T
 | Dry run | transaction rollback | does not apply |
 | Returns | what the page will show right after the write | the whole response, as a projection |
 
-- Slices depend only on these marker interfaces, not on the library directly. The library is visible in `Platform` and in `Program.cs` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
+- The handlers and messages of slices depend only on these marker interfaces, not on the library directly. The library is visible in `Platform` and in `Program.cs` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
 - A handler does not call another handler through the mediator. Logic shared by two use cases is a function in `Domain` or a service at a seam.
 - Pipeline behaviors are cross-cutting only: logging, the dry run. A pipeline behavior needed by one slice lives in the slice.
 - Mediator notifications (`INotification`) are not used until there is an event that two parties subscribe to.
@@ -146,7 +146,7 @@ public interface IEndpoint
 
 - **An expected outcome is not an exception.** "Not found", "invalid input", "already exists" are returned as a value: `null` for a simple "not found", a small `Result<T>` of our own when there are more than two outcomes. Translation into HTTP happens in one place.
 - **An exception is for the unexpected.** It is caught by a single handler for the whole application, which writes it to the log and responds with `ProblemDetails`. A `catch (Exception)` that swallows the error is forbidden.
-- The AI is unavailable — 502; anything else unexpected — 500. That is how it was in probe 017.
+- AI errors (B001, clarification 5): unavailable — 502 `ai-unavailable`, answered in the wrong shape — 502 `ai-bad-answer`, no answer within 180 seconds — 504 `ai-timeout`; anything else unexpected — 500 `unexpected`.
 - The shape of the input (required, length, range) is validated on entry to the endpoint, by the built-in Minimal API validation. Domain rules are in the handler.
 - Text from a human is cleaned once, on input: control characters, truncation by length without splitting a surrogate pair (a finding of probe 017).
 
@@ -200,9 +200,9 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 ## 12. Tests
 
 - **Tests run on a copy of the reference database [D, §67].** Which database is the reference one, the author will decide when version 1 is released. Until then — a copy of the present database: the schemas `atlas` and `draft`, without the probe schemas.
-- **Tests do not go to the working database [D, §35].** The check is positive: tests run only on the database `atlas_test` and refuse any other, a renamed working database included. No separate PostgreSQL role for tests: the PC has one database user, and the name check comes before the first connection.
+- **Tests do not go to the working database [D, §35].** The check is positive, in two steps: before the first connection — the name `atlas_test`; before the first write — the copy mark, a database comment that only `New-Copy.ps1` sets. A working database renamed to `atlas_test` has no mark, and the tests do not run on it. No separate PostgreSQL role for tests: the PC has one database user.
 - **The main test is a whole use case:** an HTTP request to a running service (`WebApplicationFactory`), PostgreSQL with a copy of the database, the AI from `replay` files.
-- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests: a scenario that changes a row (a next question fills in a suggested one) creates that row itself first. A test waits for the answer to each of its commands before the cleanup — a command with the AI finishes writing even after the client leaves. Two runs never share a copy: a run holds the lock `pg_try_advisory_lock(2, 0)`. The copy is made from the PostgreSQL template database `atlas_seed` (`src/tools/New-Copy.ps1`).
+- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests: a scenario that changes a row (a next question fills in a suggested one) creates that row itself first. A test waits for the answer to each of its commands before the cleanup — a command with the AI finishes writing even after the client leaves. If an answer was not waited for (a timeout, a cancellation), the run on that copy counts as dirty: the final run goes only on a copy recreated by `New-Copy.ps1`. Two runs never share a copy: a run holds the lock `pg_try_advisory_lock(2, 0)`. The copy is made from the PostgreSQL template database `atlas_seed` (`src/tools/New-Copy.ps1`).
 - A unit test is for pure logic with many cases: name reconciliation, normalisation, parsing the AI's response.
 - There are no fakes (`mock`) for `DbContext`.
 - A test is named after the behaviour: `Asking_a_question_stores_the_route`.

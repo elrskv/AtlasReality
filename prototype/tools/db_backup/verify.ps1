@@ -23,25 +23,37 @@ function Invoke-Psql([string]$Db, [string]$Sql) {
 
 Invoke-Psql postgres 'drop database if exists atlas_backup_check' | Out-Null
 Invoke-Psql postgres 'create database atlas_backup_check' | Out-Null
-Invoke-Psql atlas_backup_check 'create schema atlas' | Out-Null
-Invoke-Psql atlas_backup_check 'create schema draft' | Out-Null
-Invoke-Psql atlas_backup_check 'create table draft.name (knowledge_id integer not null, name text not null, norm text not null, is_main boolean not null, source smallint not null)' | Out-Null
-# Windows PowerShell 5.1 turns stderr of a native command into an error record; with Stop it would abort here
-$ErrorActionPreference = 'Continue'
-$errors = & (Join-Path $PgBin 'pg_restore.exe') -d atlas_backup_check -w --no-owner -n atlas (Join-Path $BackupDir $Name) 2>&1 |
-    ForEach-Object { "$_" } | Where-Object { $_ -match 'error:' }
-$ErrorActionPreference = 'Stop'
-"restore errors: $(@($errors).Count)"
-$errors | ForEach-Object { $_.Substring(0, [Math]::Min(160, $_.Length)) }
+try {
+    Invoke-Psql atlas_backup_check 'create schema atlas' | Out-Null
+    Invoke-Psql atlas_backup_check 'create schema draft' | Out-Null
+    Invoke-Psql atlas_backup_check 'create table draft.name (knowledge_id integer not null, name text not null, norm text not null, is_main boolean not null, source smallint not null)' | Out-Null
+    # Windows PowerShell 5.1 turns stderr of a native command into an error record; with Stop it would abort here
+    $ErrorActionPreference = 'Continue'
+    $output = & (Join-Path $PgBin 'pg_restore.exe') -d atlas_backup_check -w --no-owner -n atlas (Join-Path $BackupDir $Name) 2>&1 | ForEach-Object { "$_" }
+    $restoreExit = $LASTEXITCODE
+    $ErrorActionPreference = 'Stop'
+    $errors = @($output | Where-Object { $_ -match 'error:' })
+    "restore exit code: $restoreExit, errors: $($errors.Count)"
+    $output | ForEach-Object { $_.Substring(0, [Math]::Min(160, $_.Length)) }
 
-$bad = $false
-foreach ($t in Invoke-Psql atlas_probe "select tablename from pg_tables where schemaname = 'atlas' order by 1") {
-    $live = Invoke-Psql atlas_probe "select count(*) from atlas.$t"
-    $copy = Invoke-Psql atlas_backup_check "select count(*) from atlas.$t"
-    $mark = if ($live -eq $copy) { 'ok' } else { $bad = $true; 'DIFFERENT' }
-    "$t live=$live copy=$copy $mark"
+    # Tables of the copy: a backup taken before the migrations has no atlas.ef_migrations_history.
+    $bad = $false
+    $copyTables = @(Invoke-Psql atlas_backup_check "select tablename from pg_tables where schemaname = 'atlas' order by 1")
+    foreach ($t in $copyTables) {
+        $live = Invoke-Psql atlas_probe "select count(*) from atlas.$t"
+        $copy = Invoke-Psql atlas_backup_check "select count(*) from atlas.$t"
+        $mark = if ($live -eq $copy) { 'ok' } else { $bad = $true; 'DIFFERENT' }
+        "$t live=$live copy=$copy $mark"
+    }
+    foreach ($t in Invoke-Psql atlas_probe "select tablename from pg_tables where schemaname = 'atlas' order by 1") {
+        if ($copyTables -notcontains $t) { "$t only in the live database (made after the backup)" }
+    }
 }
-Invoke-Psql postgres 'drop database atlas_backup_check' | Out-Null
-if (@($errors).Count -gt 0) { throw 'the restore had errors' }
+finally {
+    $ErrorActionPreference = 'Continue'
+    & $psql -d postgres -w -At -q -c 'drop database if exists atlas_backup_check' | Out-Null
+    $ErrorActionPreference = 'Stop'
+}
+if ($restoreExit -ne 0 -or $errors.Count -gt 0) { throw 'the restore failed' }
 if ($bad) { throw 'the copy differs from the live database' }
-'backup verified: every table of schema atlas has the same number of rows'
+"backup verified: all $($copyTables.Count) tables of schema atlas in it have the same number of rows as the live database"

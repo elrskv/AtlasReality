@@ -1,6 +1,6 @@
 # The nine addresses of spec B001 (criterion 8).
 # Requests 1-12: the author accepts criteria 9-11 on the product (5090): it writes to the author's layer and asks the real AI.
-# Requests 13-15: dry runs (criterion 14), never on the product: on product-test-write (5093), which writes to its own copy
+# Requests 13-18: dry runs (criterion 14), never on the product: on product-test-write (5093), which writes to its own copy
 # atlas_try (src/tools/New-Copy.ps1 -Name atlas_try) and answers from recorded files.
 # Testers and agents use product-test (5091): it cannot write at all.
 # Numbers from answers go into the variables below by hand, so the file works the same in Visual Studio, Rider and VS Code.
@@ -10,6 +10,8 @@
 @question = 1
 # The "knowledgeId" of the last step of "route" in the answer to request 3
 @star = 5376
+# The "id" from the answer to request 13 (a question on the copy)
+@tryQuestion = 1
 
 ### 1. Ask a question you have not asked yet: the answer, verification "ai_created", the route with knowledge numbers
 ###    and reconciliation outcomes, three next questions (criterion 9). Put its "id" into @question.
@@ -60,20 +62,29 @@ Content-Type: application/json
 ### 12. Back to the star before; with nothing behind - 409 nothing-behind
 POST {{host}}/api/trail/back
 
-### 13. A dry question on the copy: answered as usual, nothing stays in atlas_try
+### 13. A real question on the copy atlas_try (recorded AI answer): something for the dry next question. Put its "id" into @tryQuestion.
+POST {{tryHost}}/api/questions
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### 14. A dry next question on the copy: answered as usual
+POST {{tryHost}}/api/questions/{{tryQuestion}}/next/3?dry=true
+
+### 15. Asked questions on the copy: the question of request 13 is on top, its third next question is not in the list (not asked)
+GET {{tryHost}}/api/questions?size=5
+
+### 16. A dry question on the copy: answered as usual, its number does not appear in the list
 POST {{tryHost}}/api/questions?dry=true
 Content-Type: application/json
 
 { "question": "Отчего бывают приливы?" }
 
-### 14. A dry next question on the copy: answered as usual, the suggestion stays not asked (question 23 has three)
-POST {{tryHost}}/api/questions/23/next/3?dry=true
-
-### 15. A dry flight on the copy: the trail moves, the database does not
+### 17. A dry flight on the copy: the trail moves, the database does not
 POST {{tryHost}}/api/trail/flights?dry=true
 Content-Type: application/json
 
 { "to": 5376 }
 
-### 16. The OpenAPI description (also in src/Atlas.Service/openapi/v1.json)
+### 18. The OpenAPI description (also in src/Atlas.Service/openapi/v1.json)
 GET {{host}}/openapi/v1.json

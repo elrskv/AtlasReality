@@ -38,7 +38,7 @@ Hypotheses until the author approves them. Details are in [`../code-design/backe
 
 - To add a scenario, add a file. To remove one, delete the file.
 - Slices may repeat each other in small things. This is accepted: repetition is cheaper than a wrong shared abstraction.
-- Cross-cutting concerns (transaction, logging, dry run) live in the mediator pipeline — [ADR 0002](0002-mediator-and-cqrs.en.md).
+- Cross-cutting concerns (logging, dry run) live in the mediator pipeline — [ADR 0002](0002-mediator-and-cqrs.en.md). The write transaction is opened by EF Core on `SaveChangesAsync` or by the handler through `DryRunInterceptor.BeginAsync`; the pipeline owns only the dry-run rollback (code standard, §7): a transaction around the whole handler would be held while the AI answers.
 
 ## When to revisit
 

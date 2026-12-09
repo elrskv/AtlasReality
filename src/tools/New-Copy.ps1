@@ -25,6 +25,8 @@ if (Test-Database $Name) {
 
 $started = Get-Date
 Invoke-Sql postgres "create database $Name template atlas_seed" | Out-Null
+# The tests start only on a database with this mark (TestDatabase): a renamed working database has none.
+Invoke-Sql postgres "comment on database $Name is 'copy of atlas_seed made by New-Copy.ps1'" | Out-Null
 '{0} made from atlas_seed in {1:N0} s' -f $Name, ((Get-Date) - $started).TotalSeconds
 
 $copy = Get-AtlasRows $Name
