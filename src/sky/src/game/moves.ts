@@ -2,6 +2,7 @@
 // service answers the moves in the order they were made (one write at a time), but the author does not
 // wait: these rules say which late answer still stands. Split from the journey to keep it short.
 
+import type { Before } from './flightMemory';
 import type { Arrival, KnowledgeId } from './model';
 import { isRefusal, type Result } from './result';
 
@@ -23,6 +24,10 @@ export class Moves {
   private writing: Promise<unknown> = Promise.resolve();
   /** The trail or a «Назад» said nothing is behind, and no flight was made since. */
   private empty = false;
+  /** `empty` before the last flight: a refused flight wrote nothing. */
+  private emptyBefore = false;
+  /** Refused flights that were flown on from: where each began, by the star it went to. */
+  private readonly passedOver = new Map<KnowledgeId, Before>();
 
   /** Whether the author has moved at all since the sky was entered. */
   get made(): boolean {
@@ -47,11 +52,13 @@ export class Moves {
   }
 
   /** A flight begins and puts the author on its star; its move number. */
-  flight(): number {
+  flight(to: KnowledgeId): number {
     this.count += 1;
     this.lastFlight = this.count;
     this.standingBy = this.count;
+    this.emptyBefore = this.empty;
     this.empty = false;
+    this.passedOver.delete(to);
     return this.count;
   }
 
@@ -79,6 +86,23 @@ export class Moves {
   /** Flight `move` was refused by the service. */
   refuse(move: number): void {
     this.refused.add(move);
+    if (this.lastFlight === move) this.empty = this.emptyBefore;
+  }
+
+  /** Refused flight to `to` had been flown on from: a flight from `to` refused later begins at `before`. */
+  passOver(to: KnowledgeId, before: Before): void {
+    this.passedOver.set(to, before);
+  }
+
+  /** Where a refused flight really began: back over the refused flights it was flown on from. */
+  origin(before: Before): Before {
+    let at = before;
+    for (let next = this.passedOf(at); next !== undefined; next = this.passedOf(at)) at = next;
+    return at;
+  }
+
+  private passedOf(before: Before): Before | undefined {
+    return before.at === null ? undefined : this.passedOver.get(before.at);
   }
 
   /** «Назад» pressed on flight `on`: true, once, when that flight was refused — the sky has gone back already. */

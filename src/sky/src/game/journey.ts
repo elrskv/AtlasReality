@@ -7,7 +7,7 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { CameraRig, MutableVec } from './camera';
-import { placeStart, remember, returnTo, type Before, type Drawn } from './flightMemory';
+import { moveOn, placeStart, remember, returnTo, type Before, type Drawn } from './flightMemory';
 import { Framing } from './framing';
 import { Hint } from './hint';
 import type { PointerKind } from './input';
@@ -179,7 +179,7 @@ export class Journey {
       this.framing.star(star.position);
       return;
     }
-    const move = this.moves.flight();
+    const move = this.moves.flight(id);
     const before = remember(this.standing.value, this.came.value, this.spark, this.framing);
     const threaded = this.travel(star, familyTo(this.view.value, id));
     const result = await this.moves.write(() => this.api.fly(id));
@@ -200,7 +200,7 @@ export class Journey {
     // «Назад» queued behind goes on from the knowledge landed on.
     if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;
     if (!this.moves.isLatest(move)) return;
-    if (landed.id !== id) this.standOn(landed, star);
+    if (landed.id !== id) moveOn(landed, star, this.spark, this.store, this.framing);
     this.came.value = trail.cameFrom;
     this.show(knowledge);
   }
@@ -210,13 +210,15 @@ export class Journey {
    * the flight leaves the trail (a star made up for it is no star of the atlas).
    * @param drawn what the flight drew on the trail: a star made up for it, a thread of its own
    */
-  private undo(id: KnowledgeId, before: Before, move: number, drawn: Drawn): void {
+  private undo(id: KnowledgeId, began: Before, move: number, drawn: Drawn): void {
     const flownOn = this.moves.flownSince(move);
     this.moves.refuse(move);
+    if (flownOn) this.moves.passOver(id, began);
+    const before = this.moves.origin(began);
     // The author has come to this star again by a later flight: it is on the trail by that flight.
     if (flownOn && this.standing.value === id) return;
     if (drawn.created) this.marks.forget(id);
-    else if (drawn.threaded) this.marks.unpass(before.at, id);
+    else if (drawn.threaded) this.marks.unpass(began.at, id);
     // The author has flown elsewhere since: that stays.
     if (flownOn) return;
     // A «Назад» answered meanwhile may have moved the service from where the flight began. Where an
@@ -233,6 +235,7 @@ export class Journey {
     if (!result.ok || this.moves.flownSince(move)) return;
     this.moves.learned(result.value);
     if (result.value.standingAt !== this.standing.value) this.standAt(result.value, before);
+    else this.came.value = result.value.cameFrom;
   }
 
   /** Stand where the service has the author; `before` places the spark if the sky lacks that star. */
@@ -270,6 +273,9 @@ export class Journey {
           this.came.value = null;
           this.drawBack('star');
         } else this.problem.value = 'back-failed';
+        // A flight answered while this waited was not shown: it was not the latest move.
+        const at = this.standing.value;
+        if (this.view.value === null && at !== null) void this.look(at);
         return;
       }
       const { trail, knowledge } = result.value;
@@ -331,15 +337,6 @@ export class Journey {
     this.travel(star, null);
     this.came.value = cameFrom;
     this.show(view);
-  }
-
-  /** Stand at `landed` in place of `asked`; the spark and the camera move on if it stands elsewhere. */
-  private standOn(landed: Star, asked: Star): void {
-    this.standing.value = landed.id;
-    if (landed.position === asked.position) return;
-    this.spark.place(landed.position);
-    this.store.kindle(landed.id);
-    this.framing.star(landed.position);
   }
 
   /** Stand at knowledge `id`, which the sky does not show, once the service has told about it. */

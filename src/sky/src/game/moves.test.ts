@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import type { Before } from './flightMemory';
+import type { ViewMemory } from './framing';
 import { arrival } from './journeyTesting';
 import { Moves } from './moves';
 import type { Arrival } from './model';
@@ -12,7 +14,7 @@ describe('Moves', () => {
     const moves = new Moves();
     moves.learned({ standingAt: 1, cameFrom: null });
     expect(moves.nothingBehind).toBe(true);
-    moves.flight();
+    moves.flight(9);
     expect(moves.nothingBehind).toBe(false);
     moves.backAnswered(nothing, moves.back().move);
     expect(moves.nothingBehind).toBe(true);
@@ -21,7 +23,7 @@ describe('Moves', () => {
   it('takes an earlier «Назад» answered after a flight as the service has it then', () => {
     const moves = new Moves();
     const { move } = moves.back();
-    moves.flight();
+    moves.flight(9);
     moves.backAnswered(ok(arrival(1, null)), move);
     moves.flightAnswered(ok(arrival(3, 1)));
     expect(moves.nothingBehind).toBe(false);
@@ -48,10 +50,31 @@ describe('Moves', () => {
 
   it('lets a «Назад» stand in for a refused flight once', () => {
     const moves = new Moves();
-    const flight = moves.flight();
+    const flight = moves.flight(9);
     const { on } = moves.back();
     moves.refuse(flight);
     expect(moves.takeRefused(on)).toBe(true);
     expect(moves.takeRefused(on)).toBe(false);
+  });
+
+  it('keeps nothing behind through a refused flight', () => {
+    const moves = new Moves();
+    moves.learned({ standingAt: 1, cameFrom: null });
+    moves.refuse(moves.flight(9));
+    expect(moves.nothingBehind).toBe(true);
+  });
+
+  it('finds where a chain of refused flights began', () => {
+    const moves = new Moves();
+    const view: ViewMemory = {
+      orbit: { target: [0, 0, 0], distance: 1, yaw: 0, pitch: 0 },
+      aim: { level: 'star', distance: 1 },
+    };
+    const from = (at: number | null): Before => ({ at, came: null, spark: null, view });
+    moves.passOver(99, from(1));
+    moves.passOver(98, from(99));
+    expect(moves.origin(from(98)).at).toBe(1);
+    moves.flight(99);
+    expect(moves.origin(from(98)).at).toBe(99);
   });
 });

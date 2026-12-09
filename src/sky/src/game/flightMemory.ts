@@ -81,3 +81,11 @@ export function placeStart(
   if (last === undefined) framing.sky([]);
   else framing.constellation(positionsOf(store, last.steps));
 }
+
+/** The service landed on `landed` in place of `asked`: the spark and the camera move on if it stands elsewhere. */
+export function moveOn(landed: Star, asked: Star, spark: Spark, store: StarStore, framing: Framing): void {
+  if (landed.position === asked.position) return;
+  spark.place(landed.position);
+  store.kindle(landed.id);
+  framing.star(landed.position);
+}

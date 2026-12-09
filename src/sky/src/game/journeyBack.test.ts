@@ -3,7 +3,7 @@ import { arrival, Bench, flush, flyOk, land, sky } from './journeyTesting';
 import type { Journey } from './journey';
 import type { Arrival, KnowledgeId } from './model';
 import { fail, ok, type Result } from './result';
-import { stubApi } from './testing';
+import { knowledgeView, stubApi } from './testing';
 
 let bench: Bench;
 
@@ -37,6 +37,7 @@ function trailService(refused: readonly KnowledgeId[] = []): {
         const at = trail.at(-1) ?? 0;
         return Promise.resolve(ok(arrival(at, trail.at(-2) ?? null)));
       },
+      knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
       trail: () => Promise.resolve(ok({ standingAt: trail.at(-1) ?? null, cameFrom: trail.at(-2) ?? null })),
     }),
   );
@@ -187,11 +188,26 @@ describe('a refused flight among other moves', () => {
   it('twice in a row before the service said where it is: the trail tells', async () => {
     const { journey } = trailService([98, 99]);
     journey.enter(sky);
+    const start = { ...journey.traveller };
     void journey.flyTo(99, { id: 99, ...made });
     void journey.flyTo(98, { id: 98, ...made });
     await flush();
     expect(journey.standingAt.value).toBeNull();
+    expect({ ...journey.traveller }).toEqual(start);
     expect(bench.stars.get(98)).toBeUndefined();
     expect(bench.stars.get(99)).toBeUndefined();
+  });
+});
+
+describe('«Назад» pressed before a flight was answered', () => {
+  it('shows the star flown to when the service has nothing behind it', async () => {
+    const { journey } = trailService();
+    journey.enter(sky);
+    void journey.flyTo(1);
+    land(journey);
+    void journey.back();
+    await flush();
+    expect(journey.standingAt.value).toBe(1);
+    expect(journey.knowledge.value?.star.id).toBe(1);
   });
 });
