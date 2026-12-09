@@ -12,7 +12,7 @@ export type Rgb = readonly [number, number, number];
 export const SPACE_COLOUR = 0x02030a;
 
 /** Field of view of the camera, degrees, vertical. */
-export const FIELD_OF_VIEW_DEG = 55;
+export { FIELD_OF_VIEW_DEG } from '../game/views';
 
 /** Near and far clipping planes, world units. */
 export const NEAR_PLANE = 0.5;

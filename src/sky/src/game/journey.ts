@@ -6,7 +6,7 @@
 // the service keeps the trail as a stack in its session, and two writes at once could lose one.
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
-import type { CameraRig, MutableVec } from './camera';
+import type { CameraRig, MutableVec, Orbit } from './camera';
 import { Hint } from './hint';
 import type { PointerKind } from './input';
 import { skyBatch, waysBatch } from './layout';
@@ -29,6 +29,8 @@ import { nextOnRoute, waysShown, type WaysMode, type WaysShown } from './ways';
 
 const SKY_BATCH = 'sky';
 const WAYS_BATCH = 'ways';
+/** Stars the service landed the author on in place of the asked ones (merged knowledge). */
+const MERGED_BATCH = 'merged';
 
 /** What went wrong in a way the author should be told. */
 export type Notice = 'flight-not-written' | 'flight-refused' | 'back-failed';
@@ -46,6 +48,11 @@ export class Journey {
   private readonly marks: TrailMarks;
   private readonly hint: Hint;
   private writing: Promise<unknown> = Promise.resolve();
+  /** Moves the author made (flights and «Назад»), counted when made: a late answer to an older one is dropped. */
+  private moves = 0;
+  /** The distance the camera was last sent to, and at what level: a wide constellation is not the sky. */
+  private aim: { level: Level; distance: number } = { level: 'sky', distance: 0 };
+  private readonly merged: Star[] = [];
 
   /** Where the spark of the traveller is; read every frame. */
   readonly traveller: MutableVec = this.spark.at;
@@ -99,18 +106,19 @@ export class Journey {
     if (standing !== undefined) {
       this.standing.value = standing.id;
       this.spark.place(standing.position);
-      this.camera.flyTo(starOrbit(standing.position));
+      this.frame('star', this.starView(standing.position));
       void this.look(standing.id);
       return;
     }
     // No trail yet (clarifications 6, 7): the traveller at the first star of the first route, the camera
-    // at the last question's constellation, or over the whole sky when there are no questions.
-    const byAge = [...sky.constellations].sort((a, b) => a.questionId - b.questionId);
-    const first = byAge[0]?.steps[0];
+    // at the last question's constellation, or over the whole sky when there are no questions. The
+    // service gives the constellations in the order the questions were asked.
+    const first = sky.constellations[0]?.steps[0];
     const start = first === undefined ? undefined : this.store.get(first);
     if (start !== undefined) this.spark.place(start.position);
-    const last = byAge.at(-1);
-    this.camera.flyTo(last === undefined ? skyOrbit([]) : constellationOrbit(this.positions(last.steps)));
+    const last = sky.constellations.at(-1);
+    if (last === undefined) this.frame('sky', skyOrbit([]));
+    else this.frame('constellation', constellationOrbit(this.positions(last.steps)));
   }
 
   /** Fly to the star of `id` (use cases 4, 8) and write the flight to the trail. */
@@ -119,9 +127,10 @@ export class Journey {
     if (star === undefined) return;
     this.hint.name(null, null);
     if (id === this.standing.value) {
-      this.camera.flyTo(starOrbit(star.position));
+      this.frame('star', this.starView(star.position));
       return;
     }
+    this.moves += 1;
     this.travel(star, this.familyTo(id));
     const result = await this.write(() => this.api.fly(id));
     if (!result.ok) {
@@ -131,22 +140,27 @@ export class Journey {
       return;
     }
     if (this.standing.value !== id) return;
-    this.came.value = result.value.trail.cameFrom;
-    this.show(result.value.knowledge);
+    const { trail, knowledge } = result.value;
+    if (knowledge.star.id !== id) this.landOn(star, knowledge);
+    this.came.value = trail.cameFrom;
+    this.show(knowledge);
   }
 
   /** «Назад» (use case 9): the previous star, or one distance back when there is none. */
   async back(): Promise<void> {
-    const level = levelAt(this.camera.goalDistance);
+    const going = this.camera.goalDistance;
+    // Where the camera was sent tells the level, unless the hand has moved it nearer or farther since.
+    const level = Math.abs(going - this.aim.distance) < 1 ? this.aim.level : levelAt(going);
     if (level !== 'star' || this.standing.value === null) {
       this.drawBack(level);
       return;
     }
+    this.moves += 1;
+    const move = this.moves;
     await this.write(async () => {
-      // Read where the author stands only when it is this write's turn: earlier writes may have moved them.
-      const at = this.standing.value;
       const result = await this.api.back();
-      if (this.standing.value !== at) return;
+      // A move made after this one is the author's latest wish; the service has it queued behind.
+      if (this.moves !== move) return;
       if (!result.ok) {
         if (result.error.code === 'nothing-behind') this.drawBack('star');
         else this.problem.value = 'back-failed';
@@ -224,6 +238,21 @@ export class Journey {
     this.show(view);
   }
 
+  /**
+   * The service landed the author on another knowledge than `asked` (it was merged into that one, B001):
+   * stand there — at its star when the sky has it, else at a star put where `asked` stands.
+   */
+  private landOn(asked: Star, view: KnowledgeView): void {
+    const known = this.store.get(view.star.id);
+    if (known !== undefined) {
+      this.travel(known, null);
+      return;
+    }
+    this.merged.push({ ...asked, ...view.star, visited: true });
+    this.store.put(MERGED_BATCH, { stars: [...this.merged], threads: [] });
+    this.standing.value = view.star.id;
+  }
+
   /** A star for `basics` beside the current star, as a way would stand. */
   private placeNear(basics: KnowledgeBasics): Star | undefined {
     const at = this.standing.value;
@@ -248,7 +277,17 @@ export class Journey {
     this.problem.value = null;
     this.marks.pass(fromId, star, family);
     this.store.remove(WAYS_BATCH);
-    this.camera.flyTo(starOrbit(star.position));
+    this.frame('star', this.starView(star.position));
+  }
+
+  private starView(position: Vec3): Orbit {
+    return starOrbit(position, this.camera.aspect);
+  }
+
+  /** Send the camera to `orbit`, remembering it is a view of `level`. */
+  private frame(level: Level, orbit: Orbit): void {
+    this.aim = { level, distance: orbit.distance };
+    this.camera.flyTo(orbit);
   }
 
   private async look(id: KnowledgeId): Promise<void> {
@@ -289,9 +328,9 @@ export class Journey {
       const route = this.routes.value.find((c) => at !== null && c.steps.includes(at));
       const around =
         route === undefined ? this.store.all().map((s) => s.position) : this.positions(route.steps);
-      this.camera.flyTo(constellationOrbit(around));
+      this.frame('constellation', constellationOrbit(around));
     } else {
-      this.camera.flyTo(skyOrbit(this.store.all().map((s) => s.position)));
+      this.frame('sky', skyOrbit(this.store.all().map((s) => s.position)));
     }
   }
 

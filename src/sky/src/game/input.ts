@@ -198,6 +198,8 @@ export class Gestures {
     const last = this.lastTap;
     const double =
       last !== null &&
+      // On the phone two taps are naming and flying (spec F001, criterion 10); the card is a long press.
+      e.kind === 'mouse' &&
       last.kind === e.kind &&
       e.time - last.time <= DOUBLE_TAP_MS &&
       Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS;

@@ -68,6 +68,9 @@ export class CameraRig {
   readonly eye: MutableVec = { x: 0, y: 0, z: 0 };
   readonly target: MutableVec = { x: 0, y: 0, z: 0 };
 
+  /** The screen's width over its height, kept by the page: the view of a star steps back on a narrow one. */
+  aspect = 1;
+
   /** The view was moved away from the star by hand: «⌖» brings it back. */
   readonly moved: ReadonlySignal<boolean> = this.shifted;
 

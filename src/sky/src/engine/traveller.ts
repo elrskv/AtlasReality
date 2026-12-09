@@ -4,7 +4,7 @@
 import { exp, float, sin, uniform, uv, vec4 } from 'three/tsl';
 import { AdditiveBlending, Sprite, SpriteNodeMaterial, type Object3D } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
-import { TRAVELLER } from './look';
+import { KNOWLEDGE_STAR, TRAVELLER } from './look';
 
 /** How sharply the spark's light falls off from its centre. */
 const SPARK_FALLOFF = 9;
@@ -43,11 +43,18 @@ export class Traveller {
     return this.sprite;
   }
 
-  /** Stand at `at` and pulse on; hidden when `shown` is false. Runs every frame: nothing is created. */
-  update(seconds: number, at: MutableVec, shown: boolean): void {
+  /**
+   * Stand at `at` and pulse on; hidden when `shown` is false. The spark stands out of the star towards
+   * `eye`, so the sphere of the largest star does not hide it. Runs every frame: nothing is created.
+   */
+  update(seconds: number, at: MutableVec, shown: boolean, eye: MutableVec): void {
     this.elapsed.value += seconds;
     this.sprite.visible = shown;
-    this.sprite.position.set(at.x, at.y, at.z);
+    const dx = eye.x - at.x;
+    const dy = eye.y - at.y;
+    const dz = eye.z - at.z;
+    const out = KNOWLEDGE_STAR.maxRadius / Math.max(Math.hypot(dx, dy, dz), KNOWLEDGE_STAR.maxRadius);
+    this.sprite.position.set(at.x + dx * out, at.y + dy * out, at.z + dz * out);
   }
 
   dispose(): void {

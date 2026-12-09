@@ -45,11 +45,12 @@ export function nextOnRoute(
   current: KnowledgeId,
   cameFrom: KnowledgeId | null,
 ): KnowledgeId | null {
-  const candidates = constellations.flatMap((c) =>
-    c.steps.flatMap((id, i) => (id === current && i + 1 < c.steps.length ? [{ c, i }] : [])),
+  const places = constellations.flatMap((c) =>
+    c.steps.flatMap((id, i) => (id === current ? [{ c, i }] : [])),
   );
-  const followed = candidates.find(({ c, i }) => cameFrom !== null && c.steps[i - 1] === cameFrom);
-  const chosen = followed ?? candidates.at(-1);
+  // The route the author came along decides, even when it ends here; only then a route going on.
+  const followed = cameFrom === null ? undefined : places.find(({ c, i }) => c.steps[i - 1] === cameFrom);
+  const chosen = followed ?? places.filter(({ c, i }) => i + 1 < c.steps.length).at(-1);
   return chosen === undefined ? null : (chosen.c.steps[chosen.i + 1] ?? null);
 }
 

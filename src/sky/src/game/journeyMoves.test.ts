@@ -7,7 +7,7 @@ import type { AtlasApi } from './ports';
 import { fail, ok } from './result';
 import type { StarStore } from './stars';
 import { knowledgeView, stubApi, way } from './testing';
-import { levelAt } from './views';
+import { levelAt, STAR_DISTANCE } from './views';
 
 let bench: Bench;
 let stars: StarStore;
@@ -174,6 +174,45 @@ describe('«Назад»', () => {
     answer(ok(arrival(1, null)));
     await back;
     expect(journey.standingAt.value).toBe(3);
+  });
+
+  it('drops a «Назад» that waited behind a flight when the author flew on', async () => {
+    let finish: () => void = () => undefined;
+    const journey = make(
+      stubApi({
+        fly: (to) =>
+          to === 2
+            ? new Promise((resolve) => {
+                finish = () => {
+                  resolve(ok(arrival(2, 1)));
+                };
+              })
+            : flyOk(to),
+        back: () => Promise.resolve(ok(arrival(1, null))),
+      }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(1);
+    const toTwo = journey.flyTo(2);
+    const back = journey.back();
+    const toThree = journey.flyTo(3);
+    await flush();
+    finish();
+    await Promise.all([toTwo, back, toThree]);
+    expect(journey.standingAt.value).toBe(3);
+    expect(journey.knowledge.value?.star.id).toBe(3);
+  });
+
+  it('knows it is at a star on a narrow screen, where the camera stands farther back', async () => {
+    camera.aspect = 0.5;
+    const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(ok(arrival(1, null))) }));
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    land(journey);
+    expect(camera.distance).toBeGreaterThan(STAR_DISTANCE);
+    await journey.back();
+    expect(journey.standingAt.value).toBe(1);
   });
 
   it('judges the distance by where the camera is going', async () => {

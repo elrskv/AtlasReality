@@ -40,6 +40,23 @@ describe('entering the sky', () => {
     );
   });
 
+  it('takes the last constellation in the order the service gives, not by number', () => {
+    const journey = make(stubApi());
+    journey.enter({
+      ...sky,
+      constellations: [
+        { questionId: 5, question: 'asked first', steps: [1] },
+        { questionId: 2, question: 'asked last', steps: [3, 4] },
+      ],
+    });
+    land(journey);
+    const [a, b] = [stars.get(3)?.position ?? [0, 0, 0], stars.get(4)?.position ?? [0, 0, 0]];
+    camera.lookingAt().forEach((v, i) => {
+      expect(v).toBeCloseTo(((a[i] ?? 0) + (b[i] ?? 0)) / 2);
+    });
+    expect(journey.traveller.x).toBe(stars.get(1)?.position[0]);
+  });
+
   it('stands at the star of the trail and shows its ways', async () => {
     const journey = make(
       stubApi({ knowledge: (id) => Promise.resolve(ok(knowledgeView(id, [way(10, 'cause')]))) }),
@@ -129,6 +146,21 @@ describe('flights', () => {
     expect(order).toEqual([1, 2]);
     expect(journey.knowledge.value?.star.id).toBe(2);
     expect(journey.cameFrom.value).toBe(1);
+  });
+
+  it('stands where the service landed when the knowledge was merged into another', async () => {
+    const journey = make(stubApi({ fly: (to) => Promise.resolve(ok(arrival(to === 2 ? 70 : 3, null))) }));
+    journey.enter(sky);
+    await journey.flyTo(2);
+    // Not on the sky: a star for it where the asked one stands, with its ways around.
+    expect(journey.standingAt.value).toBe(70);
+    expect(stars.get(70)?.position).toEqual(stars.get(2)?.position);
+    expect(stars.get(10)).toBeDefined();
+    // On the sky: the author is taken to it.
+    await journey.flyTo(1);
+    expect(journey.standingAt.value).toBe(3);
+    land(journey);
+    expect(camera.lookingAt()).toEqual(stars.get(3)?.position);
   });
 
   it('tells when the atlas refused the flight, and still shows the star', async () => {

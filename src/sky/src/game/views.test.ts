@@ -10,6 +10,11 @@ describe('views', () => {
     expect(levelAt(orbit.distance)).toBe('star');
   });
 
+  it('steps back from a star on a narrow screen, so the ways fit across it', () => {
+    expect(starOrbit([0, 0, 400], 9 / 16).distance).toBeGreaterThan(STAR_DISTANCE);
+    expect(starOrbit([0, 0, 400], 2).distance).toBe(STAR_DISTANCE);
+  });
+
   it('frames a constellation by its spread', () => {
     const small = constellationOrbit([
       [0, 0, 300],

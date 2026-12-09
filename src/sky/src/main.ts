@@ -100,9 +100,7 @@ async function main(): Promise<void> {
     },
     problem: boot.problem,
     notice: game.journey.notice,
-    dismissNotice: () => {
-      game.journey.dismissNotice();
-    },
+    dismissNotice: game.journey.dismissNotice.bind(game.journey),
     showMeter: query.has('meter'),
   });
 
@@ -113,6 +111,7 @@ async function main(): Promise<void> {
     return;
   }
   engine = await startEngine(choice.tier, meter, query.has('meter'), (seconds) => {
+    if (engine !== null) game.camera.aspect = engine.aspect;
     game.journey.update(seconds);
     gestures.tick(performance.now());
   });

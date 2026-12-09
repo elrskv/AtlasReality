@@ -7,6 +7,9 @@ import { add, distance, length, normalize, scale, UP, ZERO, type Vec3 } from './
 
 export type Level = 'star' | 'constellation' | 'sky';
 
+/** The camera's vertical field of view, degrees. */
+export const FIELD_OF_VIEW_DEG = 55;
+
 /** How far the eye stands from a star (its ways in view); the least it stands from a constellation's middle. */
 export const STAR_DISTANCE = 190;
 const CONSTELLATION_MIN_DISTANCE = 260;
@@ -19,11 +22,18 @@ const SKY_SIDE: Vec3 = [0, 0.35, 1];
 const LIFT = 0.3;
 /** The whole sky is never seen from nearer than this: farther than any constellation is framed from. */
 const SKY_MIN_DISTANCE = 700;
+/** How far the ways reach from their star to any side, with room for a finger: all of it is in view. */
+const WAYS_REACH = 95;
+const HALF_VIEW = Math.tan((FIELD_OF_VIEW_DEG * Math.PI) / 360);
 
-/** Looking at the star at `position` from the side of the centre. */
-export function starOrbit(position: Vec3): Orbit {
+/**
+ * Looking at the star at `position` from the side of the centre, on a screen `aspect` wide (width over
+ * height): a narrow screen steps back until the ways fit across it.
+ */
+export function starOrbit(position: Vec3, aspect = 1): Orbit {
   const inward = normalize(scale(position, -1), [0, 0, -1]);
-  return orbitFrom(position, add(inward, scale(UP, LIFT)), STAR_DISTANCE);
+  const fit = WAYS_REACH / (HALF_VIEW * Math.min(aspect, 1));
+  return orbitFrom(position, add(inward, scale(UP, LIFT)), Math.max(STAR_DISTANCE, fit));
 }
 
 /** Looking at the stars at `positions` as one constellation. */

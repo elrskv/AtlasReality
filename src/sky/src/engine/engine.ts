@@ -214,6 +214,11 @@ export class Engine {
     this.clock.cost(startedAt, performance.now() - before);
   }
 
+  /** The screen's width over its height. */
+  get aspect(): number {
+    return this.camera.aspect;
+  }
+
   /** Take the camera, the traveller and — when the sky changed — the stars and threads from the world. */
   private follow(seconds: number): void {
     const world = this.world;
@@ -221,7 +226,7 @@ export class Engine {
     this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
     this.camera.lookAt(world.target.x, world.target.y, world.target.z);
     this.camera.updateMatrixWorld();
-    this.traveller.update(seconds, world.traveller, world.travellerShown());
+    this.traveller.update(seconds, world.traveller, world.travellerShown(), this.camera.position);
     const revision = world.stars.revision.peek();
     if (revision === this.drawnRevision) return;
     this.drawnRevision = revision;

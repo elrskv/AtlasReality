@@ -49,6 +49,15 @@ describe('nextOnRoute', () => {
     expect(nextOnRoute(routes, 2, 99)).toBe(6);
   });
 
+  it('ends with the route the author came along, even where another route goes on', () => {
+    const shared = [
+      { questionId: 1, question: 'a', steps: [1, 2] },
+      { questionId: 2, question: 'b', steps: [3, 2, 4] },
+    ];
+    expect(nextOnRoute(shared, 2, 1)).toBeNull();
+    expect(nextOnRoute(shared, 2, 3)).toBe(4);
+  });
+
   it('has no next step at the end of a route or off routes', () => {
     expect(nextOnRoute(routes, 3, 2)).toBeNull();
     expect(nextOnRoute(routes, 42, null)).toBeNull();
