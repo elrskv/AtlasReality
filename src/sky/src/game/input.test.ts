@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { Gestures, LONG_PRESS_MS, type Controls, type PointerSample } from './input';
+import { DOUBLE_TAP_MS, Gestures, LONG_PRESS_MS, type Controls, type PointerSample } from './input';
 
 class Recorder implements Controls {
   readonly calls: string[] = [];
@@ -63,10 +63,13 @@ beforeEach(() => {
 });
 
 describe('mouse', () => {
-  it('a click taps and holds the sky meanwhile', () => {
+  it('a click holds the sky meanwhile and taps once no second click can follow', () => {
     gestures.down(mouse(10, 10));
     gestures.up(mouse(11, 10, 100, 0));
-    expect(controls.calls).toEqual(['hold true', 'tap 11 10 mouse', 'hold false']);
+    gestures.tick(100 + DOUBLE_TAP_MS);
+    expect(controls.calls).toEqual(['hold true', 'hold false']);
+    gestures.tick(101 + DOUBLE_TAP_MS);
+    expect(controls.calls).toEqual(['hold true', 'hold false', 'tap 11 10 mouse']);
   });
 
   it('a left drag turns the sky and does not tap', () => {
@@ -91,12 +94,23 @@ describe('mouse', () => {
     expect(controls.actions).toEqual(['card 10 10']);
   });
 
-  it('a double click taps, then opens the card', () => {
+  it('a double click opens the card where it began and does not tap', () => {
     gestures.down(mouse(10, 10, 0));
     gestures.up(mouse(10, 10, 50, 0));
     gestures.down(mouse(12, 10, 150));
     gestures.up(mouse(12, 10, 200, 0));
-    expect(controls.actions).toEqual(['tap 10 10 mouse', 'double 12 10']);
+    gestures.tick(2_000);
+    expect(controls.actions).toEqual(['double 10 10']);
+  });
+
+  it('a click elsewhere soon after lets the first click tap', () => {
+    gestures.down(mouse(10, 10, 0));
+    gestures.up(mouse(10, 10, 50, 0));
+    gestures.down(mouse(200, 10, 150));
+    gestures.up(mouse(200, 10, 200, 0));
+    gestures.cancelAll();
+    gestures.tick(2_000);
+    expect(controls.actions).toEqual(['tap 10 10 mouse']);
   });
 
   it('two slow clicks are two taps', () => {
@@ -104,6 +118,7 @@ describe('mouse', () => {
     gestures.up(mouse(10, 10, 50, 0));
     gestures.down(mouse(10, 10, 1_000));
     gestures.up(mouse(10, 10, 1_050, 0));
+    gestures.tick(2_000);
     expect(controls.actions).toEqual(['tap 10 10 mouse', 'tap 10 10 mouse']);
   });
 

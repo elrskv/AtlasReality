@@ -111,7 +111,7 @@ async function main(): Promise<void> {
     return;
   }
   engine = await startEngine(choice.tier, meter, query.has('meter'), (seconds) => {
-    if (engine !== null) game.camera.aspect = engine.aspect;
+    if (engine !== null) game.journey.fit(engine.aspect);
     game.journey.update(seconds);
     gestures.tick(performance.now());
   });
@@ -126,6 +126,7 @@ async function main(): Promise<void> {
   started.start();
   await skyLoaded;
   const sky = boot.sky.value;
+  game.journey.fit(started.aspect);
   if (sky !== null) game.journey.enter(sky);
 }
 

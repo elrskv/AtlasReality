@@ -12,9 +12,6 @@ export interface Picker {
 }
 
 export function gameControls(journey: Journey, camera: CameraRig, picker: Picker): Controls {
-  // The star the last tap was on: the camera flies after it, so a second tap at the same pixel may
-  // already be over another star — the double tap opens the card of the first.
-  let tapped: KnowledgeId | null = null;
   return {
     hold: (held) => {
       camera.hold(held);
@@ -29,11 +26,11 @@ export function gameControls(journey: Journey, camera: CameraRig, picker: Picker
       camera.dolly(amount);
     },
     tap: (x: number, y: number, kind: PointerKind) => {
-      tapped = picker.pick(x, y);
-      journey.tap(tapped, kind);
+      journey.tap(picker.pick(x, y), kind);
     },
+    // Nothing flew on the first click of a double click: the star under it is still there.
     doubleTap: (x, y) => {
-      const id = tapped ?? picker.pick(x, y);
+      const id = picker.pick(x, y);
       if (id !== null) journey.openCard(id);
     },
     hover: (x, y) => {

@@ -27,33 +27,39 @@ const WAYS_REACH = 95;
 const HALF_VIEW = Math.tan((FIELD_OF_VIEW_DEG * Math.PI) / 360);
 
 /**
- * Looking at the star at `position` from the side of the centre, on a screen `aspect` wide (width over
- * height): a narrow screen steps back until the ways fit across it.
+ * How much farther than on a wide screen every view stands on a screen `aspect` wide (width over height):
+ * a narrow screen steps back until the ways of a star fit across it. 1 on a wide screen.
  */
+function narrowness(aspect: number): number {
+  return Math.max(1, WAYS_REACH / (HALF_VIEW * Math.min(aspect, 1)) / STAR_DISTANCE);
+}
+
+/** Looking at the star at `position` from the side of the centre, on a screen `aspect` wide. */
 export function starOrbit(position: Vec3, aspect = 1): Orbit {
   const inward = normalize(scale(position, -1), [0, 0, -1]);
-  const fit = WAYS_REACH / (HALF_VIEW * Math.min(aspect, 1));
-  return orbitFrom(position, add(inward, scale(UP, LIFT)), Math.max(STAR_DISTANCE, fit));
+  return orbitFrom(position, add(inward, scale(UP, LIFT)), STAR_DISTANCE * narrowness(aspect));
 }
 
 /** Looking at the stars at `positions` as one constellation. */
-export function constellationOrbit(positions: readonly Vec3[]): Orbit {
-  if (positions.length === 0) return skyOrbit([]);
+export function constellationOrbit(positions: readonly Vec3[], aspect = 1): Orbit {
+  if (positions.length === 0) return skyOrbit([], aspect);
   const middle = scale(positions.reduce(add, ZERO), 1 / positions.length);
   const spread = positions.reduce((top, p) => Math.max(top, distance(p, middle)), 0);
   const inward = normalize(scale(middle, -1), [0, 0, -1]);
-  const reach = Math.max(CONSTELLATION_MIN_DISTANCE, spread * CONSTELLATION_FRAME);
+  const reach = Math.max(CONSTELLATION_MIN_DISTANCE, spread * CONSTELLATION_FRAME) * narrowness(aspect);
   return orbitFrom(middle, add(inward, scale(UP, LIFT)), reach);
 }
 
 /** The whole sky from outside, every star in view. */
-export function skyOrbit(positions: readonly Vec3[]): Orbit {
+export function skyOrbit(positions: readonly Vec3[], aspect = 1): Orbit {
   const radius = positions.reduce((top, p) => Math.max(top, length(p)), 0);
-  return orbitFrom(ZERO, SKY_SIDE, Math.max(radius * SKY_FRAME, SKY_MIN_DISTANCE));
+  const reach = Math.max(radius * SKY_FRAME, SKY_MIN_DISTANCE) * narrowness(aspect);
+  return orbitFrom(ZERO, SKY_SIDE, reach);
 }
 
-/** Which of the three distances the eye is at. */
-export function levelAt(eyeDistance: number): Level {
-  if (eyeDistance < (STAR_DISTANCE + CONSTELLATION_MIN_DISTANCE) / 2) return 'star';
-  return eyeDistance < CONSTELLATION_MIN_DISTANCE * CONSTELLATION_FRAME ? 'constellation' : 'sky';
+/** Which of the three distances the eye is at, on a screen `aspect` wide. */
+export function levelAt(eyeDistance: number, aspect = 1): Level {
+  const d = eyeDistance / narrowness(aspect);
+  if (d < (STAR_DISTANCE + CONSTELLATION_MIN_DISTANCE) / 2) return 'star';
+  return d < CONSTELLATION_MIN_DISTANCE * CONSTELLATION_FRAME ? 'constellation' : 'sky';
 }

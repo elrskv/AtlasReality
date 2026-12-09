@@ -44,10 +44,8 @@ describe('gameControls', () => {
     controls.tap(100, 0, 'mouse');
     expect(journey.standingAt.value).toBe(1);
     journey.closeCard();
-    // The camera moved after the first tap: the second opens the card of the star tapped first.
-    controls.doubleTap(0, 0);
+    controls.doubleTap(100, 0);
     expect(journey.card.value).toBe(1);
-    controls.tap(0, 0, 'mouse');
     journey.closeCard();
     controls.doubleTap(0, 0);
     expect(journey.card.value).toBeNull();

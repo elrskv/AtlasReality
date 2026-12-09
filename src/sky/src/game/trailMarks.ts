@@ -20,6 +20,22 @@ export class TrailMarks {
       this.threads.some((t) => (t.from === a && t.to === b) || (t.from === b && t.to === a));
     if (from !== null && from !== to.id && !known(from, to.id))
       this.threads.push({ from, to: to.id, family });
+    this.put(to);
+  }
+
+  /** The star `from` turned out to be `to` (a merged knowledge): the trail passes `to` instead. */
+  rename(from: KnowledgeId, to: Star): void {
+    this.ids.delete(from);
+    this.ids.add(to.id);
+    const swap = (id: KnowledgeId): KnowledgeId => (id === from ? to.id : id);
+    const renamed = this.threads
+      .map((t) => ({ ...t, from: swap(t.from), to: swap(t.to) }))
+      .filter((t) => t.from !== t.to);
+    this.threads.splice(0, this.threads.length, ...renamed);
+    this.put(to);
+  }
+
+  private put(to: Star): void {
     const stars = [...this.ids].flatMap((id) => {
       const star = id === to.id ? (this.store.get(id) ?? to) : this.store.get(id);
       return star === undefined ? [] : [star];

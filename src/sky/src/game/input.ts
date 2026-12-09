@@ -2,6 +2,8 @@
 // so the rules never know what was pressed. Left drag or one finger turns the sky; right drag, alone or
 // with left, or two fingers move it (§61); wheel, pinch, W and S go nearer and farther; a click or a tap
 // acts on what is under it; a double click, a long press or a right click without moving opens the card.
+// A mouse click acts only when no second click follows: a double click on another star opens its card
+// without flying there (spec F001, «Что входит», 6). On the phone two taps name and fly (criterion 10).
 
 export type PointerKind = 'mouse' | 'touch' | 'pen';
 
@@ -43,8 +45,8 @@ const MOUSE_SLOP = 5;
 const TOUCH_SLOP = 10;
 /** A press held this long without moving opens the card (probe 015). */
 export const LONG_PRESS_MS = 500;
-/** Two taps this close in time and place are a double tap. */
-const DOUBLE_TAP_MS = 320;
+/** Two clicks this close in time and place are a double click; a single click waits this long to act. */
+export const DOUBLE_TAP_MS = 280;
 const DOUBLE_TAP_PIXELS = 24;
 /** Pixels of wheel per unit of dolly; one wheel event moves at most this many units. */
 const WHEEL_PIXELS = 100;
@@ -76,12 +78,14 @@ export class Gestures {
   private readonly contacts = new Map<number, Contact>();
   private mode: Mode = 'idle';
   private longPressDone = false;
-  private lastTap: { x: number; y: number; time: number; kind: PointerKind } | null = null;
+  /** A click that waits to see whether a second one follows. */
+  private pendingClick: { x: number; y: number; time: number } | null = null;
   private pinchSpan = 0;
 
   constructor(private readonly controls: Controls) {}
 
   down(e: PointerSample): void {
+    this.flushClick(e.time);
     this.contacts.set(e.id, { kind: e.kind, startX: e.x, startY: e.y, startTime: e.time, x: e.x, y: e.y });
     if (this.contacts.size === 1) {
       this.mode = 'press';
@@ -136,11 +140,13 @@ export class Gestures {
 
   /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
   cancelAll(): void {
+    this.pendingClick = null;
     for (const id of [...this.contacts.keys()]) this.cancel(id);
   }
 
   /** Called every frame: a press held long enough opens the card. */
   tick(now: number): void {
+    this.flushClick(now);
     if (this.mode !== 'press' || this.longPressDone || this.contacts.size !== 1) return;
     const contact = this.contacts.values().next().value;
     if (contact === undefined || now - contact.startTime < LONG_PRESS_MS) return;
@@ -195,21 +201,31 @@ export class Gestures {
     }
     // The middle button and the side buttons do nothing on a click.
     if (e.kind === 'mouse' && e.button !== LEFT_BUTTON) return;
-    const last = this.lastTap;
-    const double =
-      last !== null &&
-      // On the phone two taps are naming and flying (spec F001, criterion 10); the card is a long press.
-      e.kind === 'mouse' &&
-      last.kind === e.kind &&
-      e.time - last.time <= DOUBLE_TAP_MS &&
-      Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS;
-    if (double) {
-      this.lastTap = null;
-      this.controls.doubleTap(e.x, e.y);
+    if (e.kind !== 'mouse') {
+      this.flushClick(Infinity);
+      this.controls.tap(e.x, e.y, e.kind);
       return;
     }
-    this.lastTap = { x: e.x, y: e.y, time: e.time, kind: e.kind };
-    this.controls.tap(e.x, e.y, e.kind);
+    const last = this.pendingClick;
+    if (
+      last !== null &&
+      e.time - last.time <= DOUBLE_TAP_MS &&
+      Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS
+    ) {
+      this.pendingClick = null;
+      this.controls.doubleTap(last.x, last.y);
+      return;
+    }
+    this.flushClick(Infinity);
+    this.pendingClick = { x: e.x, y: e.y, time: e.time };
+  }
+
+  /** The waiting click acts, once no second click can follow it by `now`. */
+  private flushClick(now: number): void {
+    const click = this.pendingClick;
+    if (click === null || now - click.time <= DOUBLE_TAP_MS) return;
+    this.pendingClick = null;
+    this.controls.tap(click.x, click.y, 'mouse');
   }
 
   /** After a finger lifts: the hand lets go, or the one finger left goes on turning without a jump. */

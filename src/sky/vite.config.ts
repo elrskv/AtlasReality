@@ -4,10 +4,11 @@ import { defineConfig } from 'vitest/config';
 import { stubApiPlugin } from './dev/stubPlugin.ts';
 
 /**
- * The product service the dev server forwards `/api` to. 5090 is the working instance; checks use 5091,
- * which cannot write (plan of spec F001). Mode `stub` answers from the made-up universe instead (task T06).
+ * The product service the dev server forwards `/api` to: by default 5091, over the test copy of the base,
+ * which cannot write (plan of spec F001, article 25). The working 5090 only when named in `ATLAS_API`.
+ * Mode `stub` answers from the made-up universe instead (task T06).
  */
-const apiTarget = process.env['ATLAS_API'] ?? 'http://127.0.0.1:5090';
+const apiTarget = process.env['ATLAS_API'] ?? 'http://127.0.0.1:5091';
 
 export default defineConfig(({ mode }) => {
   const stub = mode === 'stub';
