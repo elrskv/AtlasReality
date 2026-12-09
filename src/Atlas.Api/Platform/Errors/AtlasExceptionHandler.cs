@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Text.Json;
 using Atlas.Application.Common.Errors;
 using Microsoft.AspNetCore.Diagnostics;
@@ -30,7 +29,7 @@ internal sealed partial class AtlasExceptionHandler(IProblemDetailsService probl
         LogHandled(logger, info.Type, failure.Message);
         httpContext.Response.StatusCode = info.Status;
         var problem = new ProblemDetails { Status = info.Status, Title = info.Title, Type = info.Type, Detail = failure.Message };
-        // Through IProblemDetailsService, not written by hand: its writers add traceId and run CustomizeProblemDetails (Problems.cs),
+        // Through IProblemDetailsService, not written by hand: its writers run CustomizeProblemDetails (Problems.cs),
         // so every failure in the service has the same shape.
         var context = new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = failure };
         if (await problems.TryWriteAsync(context))
@@ -39,7 +38,6 @@ internal sealed partial class AtlasExceptionHandler(IProblemDetailsService probl
         }
 
         // No writer accepted the request (an Accept header without JSON): the status must not be lost, so write it as JSON anyway.
-        problem.Extensions["traceId"] = Activity.Current?.Id ?? httpContext.TraceIdentifier;
         await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
         return true;
     }

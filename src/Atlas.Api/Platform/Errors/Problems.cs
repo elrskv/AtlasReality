@@ -18,7 +18,26 @@ internal static class Problems
     public static IServiceCollection AddAtlasProblems(this IServiceCollection services)
         => services.AddProblemDetails(o => o.CustomizeProblemDetails = Customize);
 
+    // The body has exactly four fields: type, title, status, detail (spec B001, clarification 4). The framework adds traceId, and a
+    // validation failure is an HttpValidationProblemDetails with an errors member: both go.
     private static void Customize(ProblemDetailsContext context)
+    {
+        Fill(context);
+        context.ProblemDetails.Extensions.Remove("traceId");
+        if (context.ProblemDetails is HttpValidationProblemDetails validation)
+        {
+            // The serializer writes the runtime type of what the context holds, so a plain ProblemDetails has no errors member.
+            context.ProblemDetails = new ProblemDetails
+            {
+                Status = validation.Status,
+                Title = validation.Title,
+                Type = validation.Type,
+                Detail = validation.Detail,
+            };
+        }
+    }
+
+    private static void Fill(ProblemDetailsContext context)
     {
         ProblemDetails problem = context.ProblemDetails;
         // The exception handler already filled the problem from ProblemTable; do not overwrite it.
