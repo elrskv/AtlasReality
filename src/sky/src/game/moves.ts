@@ -116,8 +116,11 @@ export class Moves {
 
   /** The service answered a flight: written, refused (it stays where it was), or unknown. */
   flightAnswered(result: Result<Arrival>): void {
-    if (result.ok) this.service = result.value.trail;
-    else if (!isRefusal(result.error)) this.service = null;
+    if (result.ok) {
+      this.service = result.value.trail;
+      // Written: a later flight refused does not give back what was behind before this one.
+      this.emptyBefore = false;
+    } else if (!isRefusal(result.error)) this.service = null;
   }
 
   /** The service answered «Назад» `move`; an answer the sky drops still says where the service is. */

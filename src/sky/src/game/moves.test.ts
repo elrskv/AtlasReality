@@ -57,6 +57,17 @@ describe('Moves', () => {
     expect(moves.takeRefused(on)).toBe(false);
   });
 
+  it('does not give nothing behind back past a written flight', () => {
+    const moves = new Moves();
+    const { move } = moves.back();
+    moves.flight();
+    const refused = moves.flight();
+    moves.backAnswered(nothing, move);
+    moves.flightAnswered(ok(arrival(2, 1)));
+    moves.refuse(refused);
+    expect(moves.nothingBehind).toBe(false);
+  });
+
   it('keeps nothing behind through a refused flight', () => {
     const moves = new Moves();
     moves.learned({ standingAt: 1, cameFrom: null });
