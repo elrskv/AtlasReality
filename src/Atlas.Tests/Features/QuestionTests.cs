@@ -58,6 +58,29 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
         Assert.Equal(before, await AtlasRowsAsync());
     }
 
+    [Fact]
+    public async Task A_question_longer_than_the_limit_is_refused_by_the_input_check()
+    {
+        // The attribute check of Minimal API, not the handler: it guards that validation still runs after the endpoints
+        // moved into Atlas.Application (ADR 0008).
+        var response = await Client.PostAsJsonAsync("/api/questions", new { question = new string('я', 1001) }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+    }
+
+    [Theory]
+    [InlineData("size=0")]
+    [InlineData("size=201")]
+    [InlineData("page=0")]
+    public async Task A_list_page_out_of_range_is_refused_by_the_input_check(string query)
+    {
+        var response = await Client.GetAsync($"/api/questions?{query}", Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" \t ")]

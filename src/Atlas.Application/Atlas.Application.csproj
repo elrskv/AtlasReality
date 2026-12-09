@@ -3,6 +3,8 @@
     <!-- The XML comments of the answers become the descriptions in OpenAPI; not every member needs one. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <!-- What Microsoft.NET.Sdk.Web turns on: the generated input checks of Minimal API intercept the Map calls here. -->
+    <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.Http.Generated;Microsoft.Extensions.Validation.Generated</InterceptorsNamespaces>
   </PropertyGroup>
   <ItemGroup>
     <!-- An address lives next to its handler (ADR 0008), so Application knows ASP.NET Core as part of the platform. -->

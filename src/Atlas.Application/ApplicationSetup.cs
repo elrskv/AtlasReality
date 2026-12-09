@@ -18,6 +18,9 @@ public static class ApplicationSetup
         services.AddScoped<TrailStore>();
         services.AddHttpContextAccessor();
         services.AddAtlasProblems();
+        // Here, not in Atlas.Api: the validation source generator describes the input types of the endpoints
+        // in the assembly that calls AddValidation, and the endpoints live in this one (ADR 0008).
+        services.AddValidation();
         return services;
     }
 }
