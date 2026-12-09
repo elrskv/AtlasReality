@@ -6,7 +6,7 @@ using Microsoft.Extensions.Configuration;
 namespace Atlas.Service.Tests.Infrastructure;
 
 /// <summary>The service under test, on the test database with the AI from replay files (TestSettings).</summary>
-public sealed class AtlasFactory : WebApplicationFactory<Program>
+public class AtlasFactory : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -17,6 +17,10 @@ public sealed class AtlasFactory : WebApplicationFactory<Program>
             .AddInMemoryCollection(TestSettings.Overrides)
             // The test server reports the address from appsettings.json without listening on it; keep the log quiet
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Logging:LogLevel:Default"] = "Warning" })
-            .AddEnvironmentVariables());
+            .AddEnvironmentVariables()
+            .AddInMemoryCollection(Extra));
     }
+
+    /// <summary>Settings a derived factory adds on top of everything.</summary>
+    protected virtual IReadOnlyDictionary<string, string?> Extra => new Dictionary<string, string?>();
 }
