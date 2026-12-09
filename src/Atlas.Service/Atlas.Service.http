@@ -1,32 +1,36 @@
-# The nine addresses of spec B001 (criterion 8). The author accepts criteria 9-11 with these requests on the product.
-# @host = the product (5090): it writes to the author's layer and asks the real AI.
-# Testers and agents use product-test (5091): it cannot write, runs on the test copy atlas_test and answers from
-# recorded files; there the chain below breaks after the first request - the question asked is rolled back, and its
-# number leads to 404.
+# The nine addresses of spec B001 (criterion 8).
+# Requests 1-12: the author accepts criteria 9-11 on the product (5090): it writes to the author's layer and asks the real AI.
+# Requests 13-15: dry runs (criterion 14), never on the product: on product-test-write (5093), which writes to its own copy
+# atlas_try (src/tools/New-Copy.ps1 -Name atlas_try) and answers from recorded files.
+# Testers and agents use product-test (5091): it cannot write at all.
+# Numbers from answers go into the variables below by hand, so the file works the same in Visual Studio, Rider and VS Code.
 @host = http://127.0.0.1:5090
+@tryHost = http://127.0.0.1:5093
+# The "id" from the answer to request 1
+@question = 1
+# The "knowledgeId" of the last step of "route" in the answer to request 3
+@star = 5376
 
 ### 1. Ask a question you have not asked yet: the answer, verification "ai_created", the route with knowledge numbers
-###    and reconciliation outcomes, three next questions (criterion 9)
-# @name ask
+###    and reconciliation outcomes, three next questions (criterion 9). Put its "id" into @question.
 POST {{host}}/api/questions
 Content-Type: application/json
 
 { "question": "Отчего бывают приливы?" }
 
 ### 2. The same question read back by its number
-GET {{host}}/api/questions/{{ask.response.body.$.id}}
+GET {{host}}/api/questions/{{question}}
 
-### 3. Ask the second of its three next questions: a constellation of its own
-# @name next
-POST {{host}}/api/questions/{{ask.response.body.$.id}}/next/2
+### 3. Ask the second of its three next questions: a constellation of its own. Put the last "knowledgeId" of "route" into @star.
+POST {{host}}/api/questions/{{question}}/next/2
 
 ### 4. Asked questions, newest first: both are on top
 GET {{host}}/api/questions?page=1&size=20
 
-### 5. The sky: constellations of both questions, their stars, where the traveller stands
+### 5. The sky: constellations of both questions (oldest first), their stars, where the traveller stands
 GET {{host}}/api/sky
 
-### 6. A knowledge without a card: kind, areas, the article start, the first ways and the fog ("Свет")
+### 6. A knowledge without a card: origin, kind, areas, the article start, the first ways and the fog ("Свет")
 GET {{host}}/api/knowledge/5376
 
 ### 7. A knowledge with a card: verification of the description, its links come first ("Энтропия") (criterion 10)
@@ -35,18 +39,17 @@ GET {{host}}/api/knowledge/6135
 ### 8. Where the traveller stands
 GET {{host}}/api/trail
 
-### 9. Fly to the last star of the next question's route. firstVisit is true if you have never been there, and one row
-###    appears in atlas.visit (criterion 11)
+### 9. Fly to @star. firstVisit is true if you have never been there, and one row appears in atlas.visit (criterion 11)
 POST {{host}}/api/trail/flights
 Content-Type: application/json
 
-{ "to": {{next.response.body.$.route[-1:].knowledgeId}} }
+{ "to": {{star}} }
 
 ### 10. Fly to the same star again: firstVisit is false, no new row
 POST {{host}}/api/trail/flights
 Content-Type: application/json
 
-{ "to": {{next.response.body.$.route[-1:].knowledgeId}} }
+{ "to": {{star}} }
 
 ### 11. Fly on ("Фотон")
 POST {{host}}/api/trail/flights
@@ -57,17 +60,17 @@ Content-Type: application/json
 ### 12. Back to the star before; with nothing behind - 409 nothing-behind
 POST {{host}}/api/trail/back
 
-### 13. Dry runs: answered as usual, nothing stays in the database (criterion 14)
-POST {{host}}/api/questions?dry=true
+### 13. A dry question on the copy: answered as usual, nothing stays in atlas_try
+POST {{tryHost}}/api/questions?dry=true
 Content-Type: application/json
 
 { "question": "Отчего бывают приливы?" }
 
-### 14. A dry next question: answered as usual, the suggestion stays not asked
-POST {{host}}/api/questions/{{ask.response.body.$.id}}/next/3?dry=true
+### 14. A dry next question on the copy: answered as usual, the suggestion stays not asked (question 23 has three)
+POST {{tryHost}}/api/questions/23/next/3?dry=true
 
-### 15. A dry flight: the trail moves, the database does not
-POST {{host}}/api/trail/flights?dry=true
+### 15. A dry flight on the copy: the trail moves, the database does not
+POST {{tryHost}}/api/trail/flights?dry=true
 Content-Type: application/json
 
 { "to": 5376 }

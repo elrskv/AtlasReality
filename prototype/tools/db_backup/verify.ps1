@@ -4,8 +4,9 @@ row counts of every table in schema atlas with the live database. Only schema at
 also from a full backup: restoring the draft would take half an hour, and it can be recreated.
 The temporary database atlas_backup_check is dropped at the end; the live database is only read.
 
-Two errors are expected during the restore: the view atlas.name_lookup and its comment need the
-draft, which an author-scope backup does not contain.
+The view atlas.name_lookup reads draft.name, which an author-scope backup does not contain: an empty
+draft.name of the same columns is made first, so the view is restored too. Any restore error fails
+the check.
 
 Usage: powershell -File prototype\tools\db_backup\verify.ps1 -Name atlas_probe-author-YYYYMMDD-HHMM.dump
 #>
@@ -23,6 +24,8 @@ function Invoke-Psql([string]$Db, [string]$Sql) {
 Invoke-Psql postgres 'drop database if exists atlas_backup_check' | Out-Null
 Invoke-Psql postgres 'create database atlas_backup_check' | Out-Null
 Invoke-Psql atlas_backup_check 'create schema atlas' | Out-Null
+Invoke-Psql atlas_backup_check 'create schema draft' | Out-Null
+Invoke-Psql atlas_backup_check 'create table draft.name (knowledge_id integer not null, name text not null, norm text not null, is_main boolean not null, source smallint not null)' | Out-Null
 # Windows PowerShell 5.1 turns stderr of a native command into an error record; with Stop it would abort here
 $ErrorActionPreference = 'Continue'
 $errors = & (Join-Path $PgBin 'pg_restore.exe') -d atlas_backup_check -w --no-owner -n atlas (Join-Path $BackupDir $Name) 2>&1 |
@@ -39,5 +42,6 @@ foreach ($t in Invoke-Psql atlas_probe "select tablename from pg_tables where sc
     "$t live=$live copy=$copy $mark"
 }
 Invoke-Psql postgres 'drop database atlas_backup_check' | Out-Null
+if (@($errors).Count -gt 0) { throw 'the restore had errors' }
 if ($bad) { throw 'the copy differs from the live database' }
 'backup verified: every table of schema atlas has the same number of rows'

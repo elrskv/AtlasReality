@@ -5,13 +5,14 @@ create database ... template atlas_seed copies the files, no dump and no restore
   atlas_proto      the probe service's database (spec B001, criterion 4)
   atlas_test       the tests' database, made anew before a test run
   atlas_rehearsal  a rehearsal of a migration, dropped afterwards
+  atlas_try        hand checks that write (configuration product-test-write); never the tests' database
 
 Prints the row counts of schema atlas in the copy next to the working database.
 
 Usage: powershell -File src\tools\New-Copy.ps1 -Name atlas_test [-Force]   (-Force replaces an existing copy)
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('atlas_proto', 'atlas_test', 'atlas_rehearsal')][string]$Name,
+    [Parameter(Mandatory)][ValidateSet('atlas_proto', 'atlas_test', 'atlas_rehearsal', 'atlas_try')][string]$Name,
     [switch]$Force)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Pg.ps1')

@@ -6,6 +6,10 @@ namespace Atlas.Service.Tests.Infrastructure;
 public sealed class DatabaseTests(TestDatabase database)
 {
     [Fact]
+    public void Any_database_but_the_test_copy_is_refused() =>
+        Assert.Contains("atlas_test", Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_renamed")).Message, StringComparison.Ordinal);
+
+    [Fact]
     public void The_working_database_is_refused_before_connecting()
     {
         var error = Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_probe"));

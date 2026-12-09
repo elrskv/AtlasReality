@@ -1,7 +1,7 @@
 # Code design of the service
 
 - **Version:** 0.2
-- **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]** with a reference to the discussion paragraph; the rest are hypotheses
+- **Status:** accepted by the assistant after the blind GPT cross-check (constitution article 18, §88); in force until the author cancels it. Disagreements of substance go to the author in one line. The author's decisions are marked **[D]** with a reference to the discussion paragraph; the rest are hypotheses
 - **Date:** 8 December 2026
 - **Russian version:** [`backend.ru.md`](backend.ru.md)
 
@@ -51,7 +51,7 @@ src/
 ```
 
 - One runnable project ([ADR 0001](../adr/0001-backend-application-shape.en.md)). The name `Atlas.Service` is a working name.
-- A slice does not reference another slice. Shared things go to `Domain`, `Data`, `Ai` or `Platform`. The exception is a reader two slices use (in B001: `Stars/KnowledgeReader` for the knowledge and the flight, `Travel/TrailStore` for the trail and the sky): it lives in the owning slice, the other slice takes only the reader and its answer, and `Platform/Setup` registers it. Otherwise one read would be repeated or moved to `Domain` together with its SQL.
+- A slice does not reference another slice. Shared things go to `Domain`, `Data`, `Ai` or `Platform`. The exception is a reader two slices use (in B001: `Stars/KnowledgeReader` for the knowledge and the flight, `Travel/TrailStore` for the trail and the sky): it lives in the owning slice, the other slice takes only the reader and its answer, and `Platform/Setup` registers it. Otherwise one read would be repeated or moved to `Domain` together with its SQL. A shared reader goes through `AtlasReadDbContext`; while there is no replica, both contexts lead to the same database. When a replica appears (ADR 0002), a check a command's write depends on (the knowledge before a flight) moves to `AtlasDbContext`: a lagging replica must not answer 404 for a knowledge that already exists.
 - `Platform` is not a dumping ground: only what every slice uses and what knows nothing about the domain goes there.
 - There are no `Helpers`, `Utils`, `Common`, `Services`, `Managers` folders.
 
@@ -75,11 +75,12 @@ public static class GetQuestion
     {
         public static void Map(IEndpointRouteBuilder app) => app
             .MapGet("/api/questions/{id:int}",
-                async Task<Results<Ok<Response>, NotFound>> (int id, ISender sender, CancellationToken ct) =>
+                async Task<Results<Ok<Response>, ProblemHttpResult>> (int id, ISender sender, CancellationToken ct) =>
                     await sender.Send(new Query(id), ct) is { } response
                         ? TypedResults.Ok(response)
-                        : TypedResults.NotFound())
-            .WithName(nameof(GetQuestion));
+                        : new Failure(ProblemCode.NotFound, $"Вопроса {id} нет." /* the text is for the author, in Russian */).ToProblem())
+            .WithName(nameof(GetQuestion))
+            .ProducesProblems(StatusCodes.Status404NotFound);
     }
 
     internal sealed class Handler(AtlasReadDbContext db) : IQueryHandler<Query, Response?>
@@ -115,13 +116,13 @@ public interface IQueryHandler<in TQuery, TResponse> : IRequestHandler<TQuery, T
 
 | | Command | Query |
 |---|---|---|
-| Way into the database | `AtlasDbContext` | `AtlasReadDbContext` |
+| Way into the database | `AtlasDbContext` (a shared reader — `AtlasReadDbContext`, see below) | `AtlasReadDbContext` |
 | Writes | yes | **never** |
 | Transaction | one per command, around the write only | none |
 | Dry run | transaction rollback | does not apply |
 | Returns | what the page will show right after the write | the whole response, as a projection |
 
-- Slices depend only on these marker interfaces, not on the library directly. The library is visible in `Platform` and in `Program.cs`.
+- Slices depend only on these marker interfaces, not on the library directly. The library is visible in `Platform` and in `Program.cs` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
 - A handler does not call another handler through the mediator. Logic shared by two use cases is a function in `Domain` or a service at a seam.
 - Pipeline behaviors are cross-cutting only: logging, the dry run. A pipeline behavior needed by one slice lives in the slice.
 - Mediator notifications (`INotification`) are not used until there is an event that two parties subscribe to.
@@ -157,7 +158,7 @@ The schema rules are in the database standard. Here — only code.
 - Reading is a `Select` projection straight into the response. `Include` is not used in read queries.
 - The reading context is without tracking as a whole (`UseQueryTrackingBehavior(NoTracking)`); `SaveChanges` is forbidden in it.
 - Entity configuration is in `IEntityTypeConfiguration<T>`, one file per entity. There are no data annotation attributes on entities.
-- Codes are stored as text: an `enum` in C#, `HasConversion<string>` and a `check` constraint in the database.
+- Codes are stored as snake_case text: an `enum` in C#, `HasConversion<SnakeCaseEnumConverter<TEnum>>` and a `check` constraint built from the same codes (`CheckSql`). A bare `HasConversion<string>` writes the member name (`AiCreated`), and the constraint rejects it.
 - Hand-written SQL is `FromSql` or `SqlQuery<T>` with interpolation (it yields parameters). `FromSqlRaw` with string concatenation is forbidden.
 - No lazy loading. A query in a loop is an error.
 - `async` only; the `CancellationToken` reaches every database call.
@@ -169,7 +170,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 - **The AI is called outside the database transaction.** First the AI's response (7–8 seconds), then one short write transaction. A use case is one AI call and one transaction (a conclusion of probe 017).
 - **The AI's answer is not tied to the connection [D, §60].** A command that calls the AI runs not under the request's cancellation token but under the application-stopping token: the phone has disconnected — the answer is still completed and written.
-- Every AI call is written to `atlas.generation`: model, prompt version, time, raw response.
+- An AI call is written to `atlas.generation` (model, prompt version, time, raw response) in the same transaction as its result. A timeout, an unavailable AI and an answer of the wrong shape are not written to the database (B001, clarification 5) — only to the service log; a dry run rolls the `generation` row back with everything else.
 - The AI prompt texts are in `Ai/`, with a version number. The model is set explicitly.
 - The AI's response is untrusted input: it is parsed strictly; a wrong shape is a clear error, not a crash.
 
@@ -184,7 +185,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 - Settings are typed (`IOptions<T>`) and validated at startup: a service with an invalid setting does not start.
 - The repository is public: it contains no passwords, keys or home-network addresses. The database password is read from a file outside git, as now; the licence key — from an environment variable or the developer's secret store.
-- A service that must not write (`ForceDry`) does not write, whatever the caller asks for (a finding of probe 017, §55).
+- A service that must not write (`ForceDry`) does not write, whatever the caller asks for (a finding of probe 017, §55). The guarantee rests on the rollback transaction: it opens on the first `SaveChangesAsync` or in `DryRunInterceptor.BeginAsync`. So any write that bypasses `SaveChangesAsync` (`ExecuteUpdateAsync`, `ExecuteDeleteAsync`, `ExecuteSqlAsync`), even a single statement, runs only inside a transaction from `BeginAsync`. Identity numbers handed out in a rolled-back transaction are not given back — which is why a dry run does not go to the working database either (article 25).
 
 ## 11. Small things we agree on once
 
@@ -199,9 +200,9 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 ## 12. Tests
 
 - **Tests run on a copy of the reference database [D, §67].** Which database is the reference one, the author will decide when version 1 is released. Until then — a copy of the present database: the schemas `atlas` and `draft`, without the probe schemas.
-- **Tests do not go to the working database [D, §35].** A test that sees the working database in its connection string does not start.
+- **Tests do not go to the working database [D, §35].** The check is positive: tests run only on the database `atlas_test` and refuse any other, a renamed working database included. No separate PostgreSQL role for tests: the PC has one database user, and the name check comes before the first connection.
 - **The main test is a whole use case:** an HTTP request to a running service (`WebApplicationFactory`), PostgreSQL with a copy of the database, the AI from `replay` files.
-- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests. The copy is made from the pattern `atlas_seed` (`src/tools/New-Copy.ps1`).
+- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests: a scenario that changes a row (a next question fills in a suggested one) creates that row itself first. A test waits for the answer to each of its commands before the cleanup — a command with the AI finishes writing even after the client leaves. Two runs never share a copy: a run holds the lock `pg_try_advisory_lock(2, 0)`. The copy is made from the PostgreSQL template database `atlas_seed` (`src/tools/New-Copy.ps1`).
 - A unit test is for pure logic with many cases: name reconciliation, normalisation, parsing the AI's response.
 - There are no fakes (`mock`) for `DbContext`.
 - A test is named after the behaviour: `Asking_a_question_stores_the_route`.
@@ -241,7 +242,7 @@ SOLID as needed **[D, §63]** — as the assistant reads it:
 - [ ] A query does not write; a command returns what the page needs.
 - [ ] Slice types go outside, not entities.
 - [ ] Reading is by projection, without `Include` and without queries in a loop.
-- [ ] The AI is called outside the transaction; the write is a single transaction; the AI call is recorded in `generation`.
+- [ ] The AI is called outside the transaction; the write is a single transaction together with the `generation` row; a write that bypasses `SaveChangesAsync` runs in a `BeginAsync` transaction.
 - [ ] Expected outcomes are values; errors are `ProblemDetails`.
 - [ ] No secrets and no home-network addresses.
 - [ ] There is a test of the use case; tests run on a copy of the database, not on the working one.

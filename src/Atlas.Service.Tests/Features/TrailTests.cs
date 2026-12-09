@@ -45,9 +45,11 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
         var star = await UnvisitedAsync();
         using var other = Factory.CreateClient();
 
-        var arrivals = await Task.WhenAll(
-            ReadAsync<Arrival>(await Client.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct)),
-            ReadAsync<Arrival>(await other.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct)));
+        // Both requests leave before either answer is awaited.
+        var first = Client.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct);
+        var second = other.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct);
+        await Task.WhenAll(first, second);
+        var arrivals = new[] { await ReadAsync<Arrival>(await first), await ReadAsync<Arrival>(await second) };
 
         Assert.Single(arrivals, a => a.FirstVisit);
         Assert.Equal(1, await VisitsOfAsync(star));

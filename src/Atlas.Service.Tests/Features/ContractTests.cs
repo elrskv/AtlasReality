@@ -55,7 +55,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         return node;
     }
 
-    [GeneratedRegex(@"^(GET|POST) \{\{host\}\}(\S+)", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^(GET|POST) \{\{\w+\}\}(\S+)", RegexOptions.Multiline)]
     private static partial Regex RequestLine();
 
     // A number, {id}, or a request variable stands for any segment.
