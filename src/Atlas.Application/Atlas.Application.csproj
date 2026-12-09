@@ -3,25 +3,7 @@
     <!-- The XML comments of the answers become the descriptions in OpenAPI; CS1591 (missing comment on a public member) is an error, TD-05. CS1591 sees public members only; internal handlers and endpoints are checked by review. CS1573 stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1573</NoWarn>
-    <!-- What Microsoft.NET.Sdk.Web turns on: the generated input checks of Minimal API intercept the Map calls here. -->
-    <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.Http.Generated;Microsoft.Extensions.Validation.Generated</InterceptorsNamespaces>
   </PropertyGroup>
-  <ItemGroup>
-    <!-- An address lives next to its handler (ADR 0008), so Application knows ASP.NET Core as part of the platform. -->
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-  <ItemGroup>
-    <!-- What the SDK Microsoft.NET.Sdk.Web adds as implicit usings. -->
-    <Using Include="Microsoft.AspNetCore.Builder" />
-    <Using Include="Microsoft.AspNetCore.Hosting" />
-    <Using Include="Microsoft.AspNetCore.Http" />
-    <Using Include="Microsoft.AspNetCore.Routing" />
-    <Using Include="Microsoft.Extensions.Configuration" />
-    <Using Include="Microsoft.Extensions.DependencyInjection" />
-    <Using Include="Microsoft.Extensions.Hosting" />
-    <Using Include="Microsoft.Extensions.Logging" />
-    <Using Include="System.Net.Http.Json" />
-  </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Atlas.Tests" />
   </ItemGroup>

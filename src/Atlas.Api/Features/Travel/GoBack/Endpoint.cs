@@ -1,8 +1,10 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
+using Atlas.Application.Features.Travel;
+using Atlas.Application.Features.Travel.GoBack;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Travel.GoBack;
+namespace Atlas.Api.Features.Travel.GoBack;
 
 /// <summary>Address <c>POST /api/trail/back</c>: a step back along the trail (spec B001, "Адреса").</summary>
 internal sealed class Endpoint : IEndpoint

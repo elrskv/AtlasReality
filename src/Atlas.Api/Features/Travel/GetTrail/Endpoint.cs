@@ -1,8 +1,10 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
+using Atlas.Application.Features.Travel;
+using Atlas.Application.Features.Travel.GetTrail;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Travel.GetTrail;
+namespace Atlas.Api.Features.Travel.GetTrail;
 
 /// <summary>Address <c>GET /api/trail</c>: where the traveller stands (spec B001, "Адреса").</summary>
 internal sealed class Endpoint : IEndpoint

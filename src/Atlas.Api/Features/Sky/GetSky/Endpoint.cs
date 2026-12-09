@@ -1,8 +1,10 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
+using Atlas.Application.Features.Sky;
+using Atlas.Application.Features.Sky.GetSky;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Sky.GetSky;
+namespace Atlas.Api.Features.Sky.GetSky;
 
 /// <summary>Address <c>GET /api/sky</c>: the whole sky at once (spec B001, scenario 5).</summary>
 internal sealed class Endpoint : IEndpoint

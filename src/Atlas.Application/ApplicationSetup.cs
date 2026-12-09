@@ -1,6 +1,7 @@
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atlas.Application;
 
@@ -32,9 +33,6 @@ public static class ApplicationSetup
         services.AddValidatorsFromAssembly(typeof(ApplicationSetup).Assembly, includeInternalTypes: true);
         // Scoped: it shares the request's DbContext.
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
-        // Here, not in Atlas.Api: the validation source generator describes the input types of the endpoints
-        // in the assembly that calls AddValidation, and the endpoints live in this one (ADR 0008).
-        services.AddValidation();
         return services;
     }
 }

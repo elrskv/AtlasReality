@@ -1,4 +1,4 @@
-namespace Atlas.Application.Common.Endpoints;
+namespace Atlas.Api.Platform.Endpoints;
 
 /// <summary>Declares the failures of an address in the OpenAPI description: every one is a <c>ProblemDetails</c>.</summary>
 internal static class ProblemResponses

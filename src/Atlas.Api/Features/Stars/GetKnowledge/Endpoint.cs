@@ -1,8 +1,10 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
+using Atlas.Application.Features.Stars;
+using Atlas.Application.Features.Stars.GetKnowledge;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Stars.GetKnowledge;
+namespace Atlas.Api.Features.Stars.GetKnowledge;
 
 /// <summary>Address <c>GET /api/knowledge/{id}</c>: a knowledge as the sky shows it (spec B001, scenario 3).</summary>
 internal sealed class Endpoint : IEndpoint

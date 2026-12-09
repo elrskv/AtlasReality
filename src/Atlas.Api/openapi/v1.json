@@ -775,9 +775,11 @@
         "type": "object",
         "properties": {
           "question": {
-            "type": "string"
+            "type": "string",
+            "description": "What the author asks; up to 1000 characters."
           }
-        }
+        },
+        "description": "Body of `POST /api/questions`."
       },
       "CardView": {
         "required": [
@@ -841,9 +843,11 @@
         "properties": {
           "to": {
             "type": "integer",
+            "description": "The knowledge number to fly to.",
             "format": "int32"
           }
-        }
+        },
+        "description": "Body of `POST /api/trail/flights`."
       },
       "KnowledgeKind": {
         "enum": [

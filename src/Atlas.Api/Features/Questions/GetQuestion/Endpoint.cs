@@ -1,8 +1,10 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.GetQuestion;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Questions.GetQuestion;
+namespace Atlas.Api.Features.Questions.GetQuestion;
 
 /// <summary>
 /// Address <c>GET /api/questions/{id}</c>: an asked question read back (spec B001, "Адреса").

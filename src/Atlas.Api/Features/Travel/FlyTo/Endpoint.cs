@@ -1,9 +1,11 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Travel;
+using Atlas.Application.Features.Travel.FlyTo;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Travel.FlyTo;
+namespace Atlas.Api.Features.Travel.FlyTo;
 
 /// <summary>Address <c>POST /api/trail/flights</c>: a flight to a star (spec B001, scenario 4).</summary>
 internal sealed class Endpoint : IEndpoint

@@ -1,4 +1,6 @@
-namespace Atlas.Application.Common.Pipeline;
+using Atlas.Application.Common.Pipeline;
+
+namespace Atlas.Api.Platform.Endpoints;
 
 /// <summary>How an address asks for a dry run.</summary>
 internal static class WriteModeExtensions

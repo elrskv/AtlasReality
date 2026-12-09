@@ -11,8 +11,8 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using AskRequest = Atlas.Application.Features.Questions.AskQuestion.Request;
-using FlyRequest = Atlas.Application.Features.Travel.FlyTo.Request;
+using AskRequest = Atlas.Api.Features.Questions.AskQuestion.Request;
+using FlyRequest = Atlas.Api.Features.Travel.FlyTo.Request;
 
 namespace Atlas.Tests.Features;
 

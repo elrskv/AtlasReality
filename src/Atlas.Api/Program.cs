@@ -1,5 +1,5 @@
 using Atlas.Api.Platform;
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
 using Atlas.Infrastructure.Persistence.Migrating;
 
 // Two modes of one program (plan B001): "migrate --database <name>" runs the migration command and exits; anything else is the service.
@@ -47,7 +47,7 @@ app.UseSwaggerUI(o =>
     o.RoutePrefix = "swagger";
     o.SwaggerEndpoint("/openapi/v1.json", "Atlas API v1");
 });
-// Maps every IEndpoint of the Application assembly (the sender.Send(...) calls inside them are MediatR, see EndpointRegistration).
+// Maps every IEndpoint of this assembly (the sender.Send(...) calls inside them are MediatR, see EndpointRegistration).
 app.MapEndpoints();
 await app.RunAsync();
 return 0;

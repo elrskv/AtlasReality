@@ -27,6 +27,9 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
+        // Here, not in Application: the validation source generator describes the input types of the endpoints in the assembly that
+        // calls AddValidation, and the endpoints live in this one (ADR 0008, addendum 2).
+        services.AddValidation();
 
         // Scoped: one mode per request. ForceDry makes an instance that cannot write (section 55), whatever the caller asks.
         services.AddScoped(sp => new WriteMode { IsDry = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.ForceDry });

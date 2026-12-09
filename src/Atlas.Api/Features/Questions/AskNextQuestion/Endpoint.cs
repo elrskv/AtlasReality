@@ -1,9 +1,11 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.AskNextQuestion;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Questions.AskNextQuestion;
+namespace Atlas.Api.Features.Questions.AskNextQuestion;
 
 /// <summary>
 /// Address <c>POST /api/questions/{id}/next/{n}</c>: asks one of the three questions suggested after an answer (spec B001, "Адреса").

@@ -1,9 +1,11 @@
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.AskQuestion;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Questions.AskQuestion;
+namespace Atlas.Api.Features.Questions.AskQuestion;
 
 /// <summary>Address <c>POST /api/questions</c>: the author asks a question (spec B001, scenarios 1 and 2).</summary>
 internal sealed class Endpoint : IEndpoint

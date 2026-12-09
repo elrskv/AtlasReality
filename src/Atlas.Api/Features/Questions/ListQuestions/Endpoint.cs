@@ -1,9 +1,11 @@
 using System.ComponentModel.DataAnnotations;
-using Atlas.Application.Common.Endpoints;
+using Atlas.Api.Platform.Endpoints;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.ListQuestions;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Application.Features.Questions.ListQuestions;
+namespace Atlas.Api.Features.Questions.ListQuestions;
 
 /// <summary>
 /// Address <c>GET /api/questions</c>: the asked questions, newest first (spec B001, "Адреса").

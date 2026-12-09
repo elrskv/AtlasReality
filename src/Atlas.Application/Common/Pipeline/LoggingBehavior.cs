@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using MediatR;
+using Microsoft.Extensions.Logging;
 
 namespace Atlas.Application.Common.Pipeline;
 

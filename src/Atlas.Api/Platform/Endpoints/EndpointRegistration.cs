@@ -1,13 +1,13 @@
 using System.Reflection;
 
-namespace Atlas.Application.Common.Endpoints;
+namespace Atlas.Api.Platform.Endpoints;
 
 /// <summary>
 /// Finds and maps every <see cref="IEndpoint"/>. Convention for all endpoints (ADR 0002, ADR 0008): an address lives in
 /// <c>Endpoint.cs</c> next to its handler, and the <c>sender.Send(...)</c> call inside it is MediatR 12.5.0 (<c>ISender</c>):
 /// it runs the request through the pipeline (logging, validation, dry run) into the handler. See <c>ICommand&lt;T&gt;</c>.
 /// </summary>
-public static class EndpointRegistration
+internal static class EndpointRegistration
 {
     // The generic Map<T> below, found by reflection: IEndpoint.Map is a static abstract member and can be called only through a type
     // argument.
