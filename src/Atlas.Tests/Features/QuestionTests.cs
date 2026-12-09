@@ -112,8 +112,7 @@ public sealed class QuestionTests(
     {
         HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions", new { question }, Ct);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос пуст.");
     }
 
     [Fact]

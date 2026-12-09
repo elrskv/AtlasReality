@@ -14,7 +14,12 @@ namespace Atlas.Api.Features.Questions.AskQuestion;
 /// <param name="options">The settings of questions.</param>
 internal sealed class MaxLengthSchemaTransformer(IOptions<QuestionOptions> options) : IOpenApiSchemaTransformer
 {
-    /// <summary>Name of the entry assembly of the build-time generator (Microsoft.Extensions.ApiDescription.Server).</summary>
+    /// <summary>
+    /// Name of the entry assembly of the build-time generator (Microsoft.Extensions.ApiDescription.Server). If the generator renamed it,
+    /// the build would write the setting's value into the file instead of 1000; then
+    /// <c>ContractTests.The_description_has_the_nine_addresses_and_matches_the_file</c> and
+    /// <c>QuestionLimitTests.The_committed_description_says_1000</c> would fail.
+    /// </summary>
     private const string BuildTimeGenerator = "GetDocument.Insider";
 
     /// <inheritdoc />

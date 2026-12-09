@@ -61,6 +61,13 @@ public sealed class ValidatorTests
         Assert.False(Questions(5).Validate(new Ask.Command("😀😀😀")).IsValid);
     }
 
+    [Fact]
+    public void Without_any_configuration_the_question_limit_is_1000()
+    {
+        Assert.Equal(1000, QuestionOptions.DefaultMaxLength);
+        Assert.Equal(QuestionOptions.DefaultMaxLength, new QuestionOptions().MaxLength);
+    }
+
     [Theory]
     [InlineData("Почему небо голубое?")]
     [InlineData("  a  ")]

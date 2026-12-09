@@ -9,7 +9,7 @@ public sealed class NoReplayFactory : AtlasFactory
         {
             return new Dictionary<string, string?>
             {
-                ["Atlas:Ai:ReplayDir"] = Path.Combine(Path.GetTempPath(), "atlas-no-replay-" + Guid.NewGuid().ToString("N")),
+                ["Atlas:Ai:ReplayDir"] = MissingReplay.NewPath(),
             };
         }
     }
