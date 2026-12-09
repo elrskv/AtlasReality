@@ -1,0 +1,36 @@
+using Atlas.Service.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Atlas.Service.Features.Questions;
+
+/// <summary>Reads an asked question back, for <see cref="GetQuestion"/>.</summary>
+internal static class QuestionReader
+{
+    public static async Task<QuestionView?> ReadAsync(AtlasReadDbContext db, int id, CancellationToken ct)
+    {
+        var question = await db.Questions
+            .Where(q => q.Id == id && q.AskedAt != null)
+            .Select(q => new { q.Id, q.Body, q.Answer, AskedAt = q.AskedAt!.Value })
+            .SingleOrDefaultAsync(ct);
+        if (question is null)
+            return null;
+
+        // A step without a knowledge (left by the probe for an unresolved name) is not a star: it is not shown.
+        var route = await db.RouteSteps
+            .Where(s => s.QuestionId == id && s.KnowledgeId != null)
+            .OrderBy(s => s.Position)
+            .Select(s => new RouteStepView(s.KnowledgeId!.Value, s.Knowledge!.Title, s.Reconciliation!.Said, s.Why ?? "", s.Reconciliation.Outcome))
+            .ToListAsync(ct);
+
+        // The suggestions are written together with the answer, so they are the first three children; a suggestion asked
+        // again later is a new child with a larger id (clarification 6).
+        var next = await db.Questions
+            .Where(q => q.ParentId == id)
+            .OrderBy(q => q.Id)
+            .Take(3)
+            .Select(q => q.Body)
+            .ToListAsync(ct);
+
+        return new QuestionView(question.Id, question.Body, question.Answer ?? "", route, next, question.AskedAt);
+    }
+}

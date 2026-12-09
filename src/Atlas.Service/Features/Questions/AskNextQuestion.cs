@@ -1,0 +1,70 @@
+using Atlas.Service.Ai;
+using Atlas.Service.Data;
+using Atlas.Service.Domain;
+using Atlas.Service.Domain.Reconciling;
+using Atlas.Service.Platform;
+using Atlas.Service.Platform.Endpoints;
+using Atlas.Service.Platform.Errors;
+using Atlas.Service.Platform.Messaging;
+using Atlas.Service.Platform.Pipeline;
+using MediatR;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Atlas.Service.Features.Questions;
+
+/// <summary>
+/// Asking one of the three questions suggested after an answer. Not asked yet - the answer and the route go into the same
+/// row; asked already - a new question with the same text (clarification 6).
+/// </summary>
+public static class AskNextQuestion
+{
+    public sealed record Command(int QuestionId, int N) : ICommand<Result<QuestionView>>;
+
+    public sealed class Endpoint : IEndpoint
+    {
+        public static void Map(IEndpointRouteBuilder app) => app
+            .MapPost("/api/questions/{id:int}/next/{n:int}", async Task<Results<Ok<QuestionView>, ProblemHttpResult>> (
+                int id, int n, bool? dry, WriteMode mode, ISender sender, IHostApplicationLifetime lifetime) =>
+            {
+                mode.Request(dry);
+                var result = await sender.Send(new Command(id, n), lifetime.ApplicationStopping);
+                return result.IsOk ? TypedResults.Ok(result.Value) : result.Failure!.ToProblem();
+            })
+            .WithName(nameof(AskNextQuestion));
+    }
+
+    internal sealed class Handler(IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read, AtlasDbContext db, TimeProvider time)
+        : ICommandHandler<Command, Result<QuestionView>>
+    {
+        public async Task<Result<QuestionView>> Handle(Command command, CancellationToken ct)
+        {
+            if (command.N is < 1 or > 3)
+                return new Failure(ProblemCode.InvalidInput, "Следующих вопросов три: номер от 1 до 3.");
+            if (!await db.Questions.AnyAsync(q => q.Id == command.QuestionId && q.AskedAt != null, ct))
+                return new Failure(ProblemCode.NotFound, $"Вопроса {command.QuestionId} нет.");
+
+            var suggested = await db.Questions
+                .Where(q => q.ParentId == command.QuestionId)
+                .OrderBy(q => q.Id)
+                .Skip(command.N - 1)
+                .FirstOrDefaultAsync(ct);
+            if (suggested is null)
+                return new Failure(ProblemCode.NotFound, $"У вопроса {command.QuestionId} нет следующего вопроса {command.N}.");
+
+            var answered = await new QuestionAnswering(ai, reconciler, read).AnswerAsync(suggested.Body, ct);
+            if (!answered.IsOk)
+                return answered.Failure!;
+
+            var question = suggested;
+            if (suggested.AskedAt is not null)
+            {
+                question = new Question { Body = suggested.Body, ParentId = command.QuestionId };
+                db.Questions.Add(question);
+            }
+            var steps = QuestionAnswering.Attach(db, question, answered.Value, time.GetUtcNow());
+            await db.SaveChangesAsync(ct);
+            return QuestionAnswering.View(question, answered.Value, steps);
+        }
+    }
+}

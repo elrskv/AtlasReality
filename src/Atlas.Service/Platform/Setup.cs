@@ -3,6 +3,8 @@ using Atlas.Service.Data;
 using Atlas.Service.Platform.Errors;
 using Atlas.Service.Platform.Pipeline;
 using Atlas.Service.Platform.Settings;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
 
 namespace Atlas.Service.Platform;
@@ -29,6 +31,9 @@ public static class Setup
         services.AddAtlasAi();
         services.AddSingleton(TimeProvider.System);
         services.AddAtlasProblems();
+        services.AddValidation();
+        // Codes go out as in the schema: natural_object, kinship_dispute (plan B001, codes and dates in answers).
+        services.ConfigureHttpJsonOptions(o => o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
         services.AddOpenApi("v1");
 
         // The trail lives in the session on top of IDistributedCache: memory now, Redis later (ADR 0004, section 52).

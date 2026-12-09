@@ -1,0 +1,125 @@
+using System.Net;
+using System.Net.Http.Json;
+using Atlas.Service.Domain.Codes;
+using Atlas.Service.Features.Questions;
+using Atlas.Service.Tests.Infrastructure;
+
+namespace Atlas.Service.Tests.Features;
+
+/// <summary>Scenarios 1 and 2 (criteria 9, 12, 13): asking, next questions, the list, a question by its number.</summary>
+public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory)
+{
+    private const string Tides = "Отчего бывают приливы?";
+
+    [Fact]
+    public async Task Asking_a_question_stores_the_answer_route_reconciliation_and_three_next()
+    {
+        var before = await AtlasRowsAsync();
+
+        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = "  Отчего\tбывают   приливы? " }, Ct));
+
+        Assert.Equal(Tides, asked.Question);
+        Assert.Equal(["Прилив и отлив", "Гравитация", "Приливные силы", "Луна", "Сизигия"], asked.Route.Select(s => s.Said));
+        Assert.All(asked.Route, s => Assert.True(s.KnowledgeId > 0));
+        Assert.Equal(3, asked.Next.Count);
+
+        var after = await AtlasRowsAsync();
+        Assert.Equal(before["generation"] + 1, after["generation"]);
+        Assert.Equal(before["question"] + 4, after["question"]);
+        Assert.Equal(before["route_step"] + 5, after["route_step"]);
+        Assert.Equal(before["reconciliation"] + 5, after["reconciliation"]);
+
+        Assert.Equivalent(asked, await ReadAsync<QuestionView>(await Client.GetAsync($"/api/questions/{asked.Id}", Ct)));
+        var list = await ReadAsync<List<QuestionSummary>>(await Client.GetAsync("/api/questions?size=5", Ct));
+        Assert.Equal(asked.Id, list[0].Id);
+    }
+
+    [Fact]
+    public async Task An_unknown_name_becomes_a_knowledge_outside_the_registry()
+    {
+        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос с выдуманным знанием" }, Ct));
+
+        var created = Assert.Single(asked.Route, s => s.Outcome == ReconciliationOutcome.Created);
+        Assert.Equal("Квазикристаллический бублик Эльдорадо", created.Name);
+        Assert.True(created.KnowledgeId > 0);
+    }
+
+    [Fact]
+    public async Task An_answer_off_the_form_is_an_error_and_writes_nothing()
+    {
+        var before = await AtlasRowsAsync();
+
+        var response = await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.Equal("ai-bad-answer", await ProblemTypeAsync(response));
+        Assert.Equal(before, await AtlasRowsAsync());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" \t ")]
+    public async Task An_empty_question_is_invalid_input(string question)
+    {
+        var response = await Client.PostAsJsonAsync("/api/questions", new { question }, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+    }
+
+    [Fact]
+    public async Task A_client_that_leaves_while_the_ai_answers_still_gets_its_question_written()
+    {
+        using (var leave = CancellationTokenSource.CreateLinkedTokenSource(Ct))
+        {
+            leave.CancelAfter(TimeSpan.FromMilliseconds(300));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос, на который ИИ отвечает долго" }, leave.Token));
+        }
+
+        for (var attempt = 0; attempt < 50; attempt++)
+        {
+            var list = await ReadAsync<List<QuestionSummary>>(await Client.GetAsync("/api/questions?size=3", Ct));
+            if (list.Exists(q => q.Question == "Вопрос, на который ИИ отвечает долго"))
+                return;
+            await Task.Delay(200, Ct);
+        }
+        Assert.Fail("the question was not written after the client left");
+    }
+
+    [Fact]
+    public async Task A_next_question_gets_its_own_constellation_and_asked_again_is_a_new_question()
+    {
+        var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
+
+        var next = await ReadAsync<QuestionView>(await Client.PostAsync($"/api/questions/{first.Id}/next/2", null, Ct));
+        var again = await ReadAsync<QuestionView>(await Client.PostAsync($"/api/questions/{first.Id}/next/2", null, Ct));
+
+        Assert.Equal(first.Next[1], next.Question);
+        Assert.NotEmpty(next.Route);
+        Assert.Equal(next.Question, again.Question);
+        Assert.NotEqual(next.Id, again.Id);
+        Assert.Equal(first.Next, (await ReadAsync<QuestionView>(await Client.GetAsync($"/api/questions/{first.Id}", Ct))).Next);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public async Task There_are_three_next_questions(int n)
+    {
+        var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
+
+        var response = await Client.PostAsync($"/api/questions/{first.Id}/next/{n}", null, Ct);
+
+        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+    }
+
+    [Fact]
+    public async Task An_unknown_question_is_not_found()
+    {
+        var response = await Client.GetAsync("/api/questions/2000000000", Ct);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("not-found", await ProblemTypeAsync(response));
+    }
+}

@@ -38,8 +38,15 @@ public sealed class NameReconciler(AtlasReadDbContext db)
         foreach (var (said, name, look) in open)
             byName[name] = await SettleAsync(said, name, look, neighbours, ct);
 
+        foreach (var (name, created) in byName.Where(p => p.Value.Outcome == ReconciliationOutcome.Created).ToList())
+            byName[name] = created with { Norm = await NormAsync(name, ct) };
+
         return [.. names.Select(said => byName[ReconciliationRule.Clean(said)] with { Said = said })];
     }
+
+    // The same function the schema uses for every norm column, so the new name is found next time.
+    private async Task<string> NormAsync(string name, CancellationToken ct) =>
+        await db.Database.SqlQuery<string>($"SELECT atlas.norm({name}) AS \"Value\"").SingleAsync(ct);
 
     private async Task<Resolution> SettleAsync(string said, string name, FirstLook look, HashSet<int> neighbours, CancellationToken ct)
     {

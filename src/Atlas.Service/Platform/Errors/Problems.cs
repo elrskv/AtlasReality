@@ -20,6 +20,9 @@ public static class Problems
         return TypedResults.Problem(detail: failure.Detail, statusCode: status, title: title, type: type);
     }
 
+    private static bool IsDefaultType(string? type) =>
+        type is null or "" or "about:blank" || type.StartsWith("https://tools.ietf.org/", StringComparison.Ordinal);
+
     /// <summary>Unexpected errors: one handler for the whole app answers with ProblemDetails, the exception goes to the log.</summary>
     public static IServiceCollection AddAtlasProblems(this IServiceCollection services) => services.AddProblemDetails(o =>
         o.CustomizeProblemDetails = context =>
@@ -30,6 +33,16 @@ public static class Problems
             {
                 context.ProblemDetails.Type = Unexpected;
                 context.ProblemDetails.Detail = "Неожиданная ошибка сервиса. Подробности — в журнале.";
+            }
+            else if (IsDefaultType(context.ProblemDetails.Type))
+            {
+                // Answers made by the framework itself: input validation, an unknown address.
+                (context.ProblemDetails.Type, context.ProblemDetails.Detail) = context.ProblemDetails.Status switch
+                {
+                    StatusCodes.Status400BadRequest => ("invalid-input", context.ProblemDetails.Detail ?? "Неверный запрос."),
+                    StatusCodes.Status404NotFound => ("not-found", context.ProblemDetails.Detail ?? "Такого адреса нет."),
+                    _ => (context.ProblemDetails.Type, context.ProblemDetails.Detail),
+                };
             }
         });
 }
