@@ -14,17 +14,21 @@ namespace Atlas.Tests.Platform;
 /// </summary>
 public sealed partial class ArchitectureTests
 {
-        [Fact]
-    public void A_query_handler_takes_neither_the_write_entrance_nor_transactions()
+    // Not only the constructor of the handler: what the handler takes may take the write entrance itself (IQuestionAnswering does).
+    // An interface is followed into every implementation in Application and Infrastructure; what lies outside them is a leaf.
+    [Fact]
+    public void A_query_handler_cannot_reach_the_write_entrance_or_transactions()
     {
         Type[] forbidden = [typeof(IAtlasDb), typeof(IWriteTransactions)];
+        Assembly[] own = [typeof(ApplicationSetup).Assembly, typeof(global::Atlas.Infrastructure.InfrastructureSetup).Assembly];
+        Type[] concrete = [.. own.SelectMany(a => a.GetTypes()).Where(t => t is { IsClass: true, IsAbstract: false })];
         List<string> found = [];
-        foreach (Type type in typeof(ApplicationSetup).Assembly.GetTypes().Where(IsQueryHandler))
+        foreach (Type handler in typeof(ApplicationSetup).Assembly.GetTypes().Where(IsQueryHandler))
         {
-            bool takes = type.GetConstructors().SelectMany(c => c.GetParameters()).Any(p => forbidden.Contains(p.ParameterType));
-            if (takes)
+            string? path = ReachesForbidden(handler, forbidden, concrete, [], handler.Name);
+            if (path is not null)
             {
-                found.Add(type.FullName ?? type.Name);
+                found.Add($"{handler.FullName}: {path}");
             }
         }
 
@@ -79,7 +83,8 @@ public sealed partial class ArchitectureTests
             Assert.True(aspNet.Length == 0, $"{assembly.GetName().Name} references {string.Join(", ", aspNet)}");
             string project = assembly.GetName().Name ?? "";
             string csproj = File.ReadAllText(Path.Combine(SourceRoot(), project, $"{project}.csproj"));
-            Assert.DoesNotContain("Microsoft.AspNetCore.App", csproj, StringComparison.Ordinal);
+            Assert.DoesNotContain("Sdk.Web", csproj, StringComparison.Ordinal);
+            Assert.DoesNotContain("AspNetCore", csproj, StringComparison.Ordinal);
         }
     }
 
@@ -113,6 +118,40 @@ public sealed partial class ArchitectureTests
                 yield return named;
             }
         }
+
+        // A relative reference to a sibling scenario of the same feature ("AskQuestion.Command" from AskNextQuestion) has no namespace.
+        string text = File.ReadAllText(file);
+        string[] parts = own.Split('/');
+        foreach (string sibling in scenarios.Where(s => s.StartsWith(parts[0] + "/", StringComparison.Ordinal) && s != own))
+        {
+            string name = sibling[(parts[0].Length + 1)..];
+            if (Regex.IsMatch(text, $@"\b{name}\."))
+            {
+                yield return $"{sibling} (relative)";
+            }
+        }
+    }
+
+    private static string? ReachesForbidden(Type type, Type[] forbidden, Type[] concrete, HashSet<Type> seen, string path)
+    {
+        if (forbidden.Contains(type))
+        {
+            return path;
+        }
+
+        bool ours = concrete.Any(c => c.Assembly == type.Assembly);
+        if (!ours || !seen.Add(type))
+        {
+            return null;
+        }
+
+        IEnumerable<Type> implementations = type.IsInterface ? concrete.Where(c => c.IsAssignableTo(type)) : [type];
+        IEnumerable<Type> dependencies = implementations
+            .SelectMany(i => i.GetConstructors().SelectMany(c => c.GetParameters()))
+            .Select(p => p.ParameterType);
+        return dependencies
+            .Select(d => ReachesForbidden(d, forbidden, concrete, seen, $"{path} -> {d.Name}"))
+            .FirstOrDefault(p => p is not null);
     }
 
     private static bool IsQueryHandler(Type type)

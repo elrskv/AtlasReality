@@ -10,7 +10,7 @@ public sealed class ScenarioNameTests
 
     [Fact]
     public void The_scenario_of_an_api_type_is_the_fifth_segment()
-        => Assert.Equal("AskQuestion", ScenarioName.Of(typeof(Api.Features.Questions.AskQuestion.ScenarioNameApiMarker)));
+        => Assert.Equal("AskQuestion", ScenarioName.Of(typeof(Api.Features.Questions.AskQuestion.Request)));
 
     [Fact]
     public void A_type_shared_by_a_feature_or_outside_the_features_has_no_scenario()

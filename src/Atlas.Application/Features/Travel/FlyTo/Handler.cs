@@ -59,6 +59,7 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, IAtlas
             trail.Add(knowledge.Id);
         }
 
+        TrailView.Trim(trail);
         await store.SaveAsync(trail, ct);
         return new Arrival(TrailView.Of(trail), knowledge, first);
     }

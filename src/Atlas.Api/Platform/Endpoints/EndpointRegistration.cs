@@ -4,7 +4,8 @@ namespace Atlas.Api.Platform.Endpoints;
 
 /// <summary>
 /// Finds and maps every <see cref="IEndpoint"/>. Convention for all endpoints (ADR 0002, ADR 0008): an address lives in
-/// <c>Endpoint.cs</c> next to its handler, and the <c>sender.Send(...)</c> call inside it is MediatR 12.5.0 (<c>ISender</c>):
+/// <c>Endpoint.cs</c> of the scenario folder in Atlas.Api that mirrors the scenario of Application, and the
+/// <c>sender.Send(...)</c> call inside it is MediatR 12.5.0 (<c>ISender</c>):
 /// it runs the request through the pipeline (logging, validation, dry run) into the handler. See <c>ICommand&lt;T&gt;</c>.
 /// </summary>
 internal static class EndpointRegistration

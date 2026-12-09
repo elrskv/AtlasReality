@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- XML comments are required on every public member (CS1591 is an error, TD-05). CS1591 sees public members only; internal handlers and endpoints are checked by review. -->
+    <!-- XML comments are required on every public member (CS1591 is an error, TD-05). CS1591 sees public members only; internal types are checked by review. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
   <ItemGroup>

@@ -8,6 +8,18 @@ namespace Atlas.Application.Features.Travel;
 /// </example>
 public sealed record TrailView(int? StandingAt, int? CameFrom)
 {
+    /// <summary>
+    /// Pure: drops the oldest steps beyond <see cref="ITrailStore.MaxLength"/>; the top, where the traveller stands, stays.
+    /// </summary>
+    /// <param name="trail">The trail, oldest first; changed in place.</param>
+    public static void Trim(List<int> trail)
+    {
+        if (trail.Count > ITrailStore.MaxLength)
+        {
+            trail.RemoveRange(0, trail.Count - ITrailStore.MaxLength);
+        }
+    }
+
     /// <summary>Pure: the two top steps of a trail as the client sees them.</summary>
     /// <param name="trail">The trail, oldest first.</param>
     public static TrailView Of(IReadOnlyList<int> trail)

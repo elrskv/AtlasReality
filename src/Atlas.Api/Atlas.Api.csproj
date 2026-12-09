@@ -5,7 +5,7 @@
     <!-- The OpenAPI description is written at build time and kept in git: the contract of spec B001 for the sky. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name v1</OpenApiGenerateDocumentsOptions>
-    <!-- The XML comments of the answers become the descriptions in OpenAPI; CS1591 (missing comment on a public member) is an error, TD-05. CS1591 sees public members only; internal handlers and endpoints are checked by review. CS1573 stays off. -->
+    <!-- The XML comments of the endpoints and request bodies of this assembly become the descriptions in OpenAPI (those of the answers come from Atlas.Application); CS1591 (missing comment on a public member) is an error, TD-05. CS1591 sees public members only; internal endpoints are checked by review. CS1573 stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1573</NoWarn>
   </PropertyGroup>

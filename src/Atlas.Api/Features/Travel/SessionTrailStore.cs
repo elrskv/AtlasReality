@@ -33,11 +33,6 @@ internal sealed class SessionTrailStore(IHttpContextAccessor http) : ITrailStore
     /// <inheritdoc />
     public async Task SaveAsync(List<int> trail, CancellationToken ct)
     {
-        // The oldest steps go first: the stack's top, where the traveller stands, is never touched.
-        if (trail.Count > ITrailStore.MaxLength)
-        {
-            trail.RemoveRange(0, trail.Count - ITrailStore.MaxLength);
-        }
         // Committed here, not left to the session middleware: the store does not rely on anything that runs after the handler.
         Session.Set(Key, JsonSerializer.SerializeToUtf8Bytes(trail));
         await Session.CommitAsync(ct);

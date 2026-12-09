@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- The XML comments of the answers become the descriptions in OpenAPI; CS1591 (missing comment on a public member) is an error, TD-05. CS1591 sees public members only; internal handlers and endpoints are checked by review. CS1573 stays off. -->
+    <!-- The XML comments of the answers become the descriptions in OpenAPI; CS1591 (missing comment on a public member) is an error, TD-05. CS1591 sees public members only; internal handlers and validators are checked by review. CS1573 stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <NoWarn>$(NoWarn);CS1573</NoWarn>
   </PropertyGroup>
