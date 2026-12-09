@@ -90,6 +90,22 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     }
 
     [Fact]
+    public async Task The_same_next_question_asked_twice_at_once_is_two_questions()
+    {
+        var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
+
+        // Both requests leave before either answer is awaited, so both read the suggestion as not asked.
+        var one = Client.PostAsync($"/api/questions/{first.Id}/next/3", null, Ct);
+        var two = Client.PostAsync($"/api/questions/{first.Id}/next/3", null, Ct);
+        await Task.WhenAll(one, two);
+        var answers = new[] { await ReadAsync<QuestionView>(await one), await ReadAsync<QuestionView>(await two) };
+
+        Assert.NotEqual(answers[0].Id, answers[1].Id);
+        Assert.All(answers, a => Assert.Equal(first.Next[2], a.Question));
+        Assert.All(answers, a => Assert.NotEmpty(a.Route));
+    }
+
+    [Fact]
     public async Task A_next_question_gets_its_own_constellation_and_asked_again_is_a_new_question()
     {
         var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));

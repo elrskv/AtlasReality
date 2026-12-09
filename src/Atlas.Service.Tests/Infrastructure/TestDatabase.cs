@@ -47,7 +47,7 @@ public sealed class TestDatabase : IAsyncLifetime
             "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()", _lock);
         if (await mark.ExecuteScalarAsync() as string != CopyMark)
             throw new InvalidOperationException(
-                $"{Name} is not marked as a copy made by src/tools/New-Copy.ps1. The tests refuse to run: recreate it with New-Copy.ps1 -Name {Name} -Force.");
+                $"{Name} is not marked as a copy made by src/tools/New-Copy.ps1. The tests refuse to run. It may be a renamed working database: look at it by hand, do not drop it.");
     }
 
     public async ValueTask DisposeAsync()

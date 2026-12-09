@@ -36,9 +36,13 @@ try {
     "restore exit code: $restoreExit, errors: $($errors.Count)"
     $output | ForEach-Object { $_.Substring(0, [Math]::Min(160, $_.Length)) }
 
-    # Tables of the copy: a backup taken before the migrations has no atlas.ef_migrations_history.
+    # The thirteen tables of the author's layer must all be in a backup; only atlas.ef_migrations_history may be
+    # missing (a backup taken before the migrations of spec B001).
+    $required = 'claim','description','draft_load','generation','knowledge','link','link_family','link_kind','name','question','reconciliation','route_step','visit'
+    $optional = @('ef_migrations_history')
     $bad = $false
     $copyTables = @(Invoke-Psql atlas_backup_check "select tablename from pg_tables where schemaname = 'atlas' order by 1")
+    foreach ($t in $required) { if ($copyTables -notcontains $t) { $bad = $true; "$t MISSING from the backup" } }
     foreach ($t in $copyTables) {
         $live = Invoke-Psql atlas_probe "select count(*) from atlas.$t"
         $copy = Invoke-Psql atlas_backup_check "select count(*) from atlas.$t"
@@ -46,7 +50,10 @@ try {
         "$t live=$live copy=$copy $mark"
     }
     foreach ($t in Invoke-Psql atlas_probe "select tablename from pg_tables where schemaname = 'atlas' order by 1") {
-        if ($copyTables -notcontains $t) { "$t only in the live database (made after the backup)" }
+        if ($copyTables -notcontains $t -and $required -notcontains $t) {
+            if ($optional -contains $t) { "$t only in the live database (made after the backup)" }
+            else { $bad = $true; "$t MISSING from the backup" }
+        }
     }
 }
 finally {

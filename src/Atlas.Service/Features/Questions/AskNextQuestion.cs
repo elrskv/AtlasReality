@@ -35,9 +35,13 @@ public static class AskNextQuestion
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
     }
 
-    internal sealed class Handler(IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read, AtlasDbContext db, TimeProvider time)
+    internal sealed class Handler(
+        IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read, AtlasDbContext db, DryRunInterceptor transactions, TimeProvider time)
         : ICommandHandler<Command, Result<QuestionView>>
     {
+        /// <summary>First key of the advisory lock on one suggested question (the second is its number); visits use 1, test runs 2.</summary>
+        private const int SuggestionLock = 3;
+
         public async Task<Result<QuestionView>> Handle(Command command, CancellationToken ct)
         {
             if (command.N is < 1 or > 3)
@@ -57,6 +61,12 @@ public static class AskNextQuestion
             if (!answered.IsOk)
                 return answered.Failure!;
 
+            // What was read before the AI answered may be stale: two requests for the same suggestion can both find it
+            // not asked. Under a lock of the suggestion it is read again, and the second request becomes a separate question.
+            await using var transaction = await transactions.BeginAsync(db, ct);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({SuggestionLock}, {suggested.Id})", ct);
+            await db.Entry(suggested).ReloadAsync(ct);
+
             var question = suggested;
             if (suggested.AskedAt is not null)
             {
@@ -65,6 +75,8 @@ public static class AskNextQuestion
             }
             var steps = QuestionAnswering.Attach(db, question, answered.Value, time.GetUtcNow());
             await db.SaveChangesAsync(ct);
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
             return QuestionAnswering.View(question, answered.Value, steps);
         }
     }
