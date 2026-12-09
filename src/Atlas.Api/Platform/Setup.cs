@@ -3,8 +3,10 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Atlas.Application;
 using Atlas.Application.Common;
+using Atlas.Api.Features.Travel;
 using Atlas.Api.Platform.Errors;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Travel;
 using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
 using Microsoft.AspNetCore.OpenApi;
@@ -78,6 +80,9 @@ public static class Setup
         // cache is in memory, so a trail does not survive a restart (spec B001, Behaviour). Secure is not set: the product listens on
         // 127.0.0.1:5090 and the sky reaches it through the same origin or the Vite proxy (plan B001, Trail).
         services.AddDistributedMemoryCache();
+        // Scoped like the DbContext it is used with; it reaches the session of the current request through the accessor.
+        services.AddScoped<ITrailStore, SessionTrailStore>();
+        services.AddHttpContextAccessor();
         services.AddSession(o =>
         {
             o.Cookie.Name = ".atlas.session";

@@ -1,6 +1,5 @@
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
-using Atlas.Application.Features.Travel;
 using FluentValidation;
 
 namespace Atlas.Application;
@@ -31,11 +30,8 @@ public static class ApplicationSetup
         });
         // Validators sit next to their commands and are internal, so internal types are included (TD-09).
         services.AddValidatorsFromAssembly(typeof(ApplicationSetup).Assembly, includeInternalTypes: true);
-        // Scoped: they share the request's DbContext and the session (the trail lives in the session, section 52).
-        services.AddScoped<ITrailStore, TrailStore>();
+        // Scoped: it shares the request's DbContext.
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
-        // The trail store reaches the session of the current request through it.
-        services.AddHttpContextAccessor();
         // Here, not in Atlas.Api: the validation source generator describes the input types of the endpoints
         // in the assembly that calls AddValidation, and the endpoints live in this one (ADR 0008).
         services.AddValidation();

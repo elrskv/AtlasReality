@@ -1,12 +1,13 @@
 using System.Text.Json;
+using Atlas.Application.Features.Travel;
 
-namespace Atlas.Application.Features.Travel;
+namespace Atlas.Api.Features.Travel;
 
 /// <summary>
 /// The trail in the ASP.NET Core session (decision §52): a stack of knowledge ids, the top is where the traveller stands.
 /// A dry run does not touch it: only the database transaction is rolled back (plan B001, "След").
 /// </summary>
-internal sealed class TrailStore(IHttpContextAccessor http) : ITrailStore
+internal sealed class SessionTrailStore(IHttpContextAccessor http) : ITrailStore
 {
     // Session key; the session itself sits on IDistributedCache (memory, later Redis; ADR 0004).
     private const string Key = "trail";
