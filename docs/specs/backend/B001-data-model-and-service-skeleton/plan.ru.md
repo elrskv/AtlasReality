@@ -11,7 +11,7 @@
 - [ADR 0001](../../../adr/0001-backend-application-shape.ru.md)–[0005](../../../adr/0005-mediator-library-license.ru.md), [стандарт кода сервиса](../../../code-design/backend.ru.md), [стандарт базы](../../../db-design/standards.ru.md).
 - Конституция: статьи 13–14 (данные, два слоя), 20, 25 (тесты на копии), 27 (код пробы не переносится).
 - Новых ADR план не требовал: всё ниже укладывалось в принятые решения и стандарты.
-- **После реализации сервис переложен по [ADR 0008](../../../adr/0008-backend-assemblies-and-style.ru.md) (рефакторинг 9 декабря, §96–97, §101):** вместо одного проекта `src/Atlas.Service` — `src/Atlas.Domain`, `Atlas.Application`, `Atlas.Infrastructure`, `Atlas.Api` и `Atlas.Tests`; запускаемый проект и `migrate` — `src/Atlas.Api`, описание OpenAPI — `src/Atlas.Api/openapi/v1.json`; проверка входа — ещё и FluentValidation 12.2.0 (дополнение 1 к ADR 0008). Пути `src/Atlas.Service/...` ниже и в задачах — история реализации; где что лежит теперь — таблица сборок ADR 0008. Поведение и контракт не менялись.
+- **После реализации сервис переложен по [ADR 0008](../../../adr/0008-backend-assemblies-and-style.ru.md) (рефакторинг 9 декабря, §96–97, §101, §104):** вместо одного проекта `src/Atlas.Service` — `src/Atlas.Domain`, `Atlas.Application`, `Atlas.Infrastructure`, `Atlas.Api` и `Atlas.Tests`; запускаемый проект и `migrate` — `src/Atlas.Api`, описание OpenAPI — `src/Atlas.Api/openapi/v1.json`; проверка входа — ещё и FluentValidation 12.2.0 (дополнение 1 к ADR 0008). Пути `src/Atlas.Service/...` ниже и в задачах — история реализации; где что лежит теперь — таблица сборок ADR 0008. Поведение и контракт не менялись.
 
 ## Что меняется
 

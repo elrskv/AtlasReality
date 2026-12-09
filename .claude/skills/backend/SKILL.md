@@ -15,13 +15,13 @@ The source of truth is in `docs/`; this skill tells you what to read and what mu
 
 ## Invariants
 
-- One use case = one file in `Features/<Feature>/`, holding request, handler, endpoint. A new slice edits no shared file.
+- Four assemblies (ADR 0008, author's decisions §97 and §104): `Atlas.Domain`, `Atlas.Application` (commands, queries, handlers, validators; no ASP.NET Core), `Atlas.Infrastructure` (EF Core, SQL readers, AI; no ASP.NET Core), `Atlas.Api` (host, endpoints, request bodies, error mapping, session trail). A use case is a folder `Features/<Feature>/<Scenario>/` with one type per file; its endpoint lives in the mirror folder of `Atlas.Api`. A new slice edits no shared file. `ArchitectureTests` guard the boundaries.
 - A query handler never writes. A command returns exactly what the page shows after the write, never an entity.
 - Slices depend on the project's own `ICommand<T>` / `IQuery<T>`, not on the mediator library.
-- Handlers use `DbContext` directly: no generic repository, no pass-through services, no AutoMapper.
+- Handlers use `IAtlasDb` (commands) or `IAtlasReadDb` / a reader (queries): no generic repository, no pass-through services, no AutoMapper. Own services sit behind interfaces and come through the constructor; no `new` of services (§97).
 - Reads are `Select` projections on the read context; no `Include`, no query in a loop.
 - The AI is called outside the database transaction; the write that follows is one transaction; every call is stored in `atlas.generation`. A command that calls the AI is not cancelled by the HTTP connection (author's decision, section 60).
-- Expected outcomes are values; unexpected ones are exceptions handled in one place; errors go out as `ProblemDetails`.
+- Failures are exceptions from `Application/Common/Errors` (one per problem code), mapped in one place in `Atlas.Api/Platform/Errors` to `ProblemDetails` with exactly `type`, `title`, `status`, `detail`; no `Result<T>` (§97). Input checks: Minimal API attributes for shape, FluentValidation `[12.2.0]` validators for command rules (ADR 0008, addendum 1).
 - Async only. English code and comments. No secrets, passwords or home-network addresses: the repository is public.
 - Tests run on a copy of the reference database (author's decision, section 67; until version 1 is released - a copy of the present database) and never on the working one. A use case is tested through HTTP, with the AI in `replay` mode.
 

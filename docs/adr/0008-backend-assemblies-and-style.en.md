@@ -1,6 +1,6 @@
 # ADR 0008 — the service is split into four assemblies; a scenario is a folder, a type is a file; own services behind interfaces; errors are exceptions
 
-- **Status:** the direction is the author's decision (§97); the structure is the assistant's proposal, in force under §98. Written by Opus instead of Fable (Fable's limit ran out); check under §99 — Opus review on 9 December, 12 findings worked through. Fable's review on 9 December, after the limit reset — 11 findings (TD-12): documents corrected at once, code — after TD-06. **GPT has not checked** — it will check after the daily limit resets.
+- **Status:** the direction is the author's decision (§97); the structure is the assistant's proposal, in force under §98. Written by Opus instead of Fable (Fable's limit ran out); check under §99 — Opus review on 9 December, 12 findings worked through. Fable's review on 9 December, after the limit reset — 11 findings (TD-12): documents corrected at once, code — after TD-06. **GPT has not checked** — it will check after the daily limit resets. Where the endpoints live, the author decided in §104: addendum 2 (written by Fable on 9 December), the main text corrected to match it.
 - **Date:** 9 December 2026
 - **Basis:** discussion 2, §96–97; technical debt register [`../tech-debt.ru.md`](../tech-debt.ru.md), items TD-01–TD-08
 - **Russian version:** [`0008-backend-assemblies-and-style.ru.md`](0008-backend-assemblies-and-style.ru.md)
@@ -15,6 +15,7 @@ After reviewing the code of service B001 (3.5 thousand lines, one project `Atlas
 **[D, §97]**
 - Four assemblies: `Atlas.Domain` (entities, rules), `Atlas.Application` (scenarios by feature, MediatR), `Atlas.Infrastructure` (EF Core, migrations, AI), `Atlas.Api` (endpoints, host). Tests separately.
 - A scenario is a folder, with one type per file: `Features/Questions/AskQuestion/` — `Command.cs`, `Handler.cs`, `Endpoint.cs`, `Request.cs`. A new class is added only when it cannot be avoided, and it lives in the folder for its responsibility.
+- **[D, §104]** refines the example: the API endpoints live in `Atlas.Api`, the folders repeat the `Atlas.Application` scenarios (`Api/Features/Questions/AskQuestion/Endpoint.cs`); `Atlas.Application` does not depend on ASP.NET Core. The structure — addendum 2.
 - Own services have interfaces, and everything arrives through the constructor. There is no `new` of services in the code. `static` only for pure utilities with no dependencies.
 - Errors are exceptions and one shared handler that turns them into ProblemDetails. This replaces `Result<T>` and `Failure`.
 
@@ -29,19 +30,19 @@ After reviewing the code of service B001 (3.5 thousand lines, one project `Atlas
 | Assembly | References | What is inside |
 |---|---|---|
 | `Atlas.Domain` | nothing of its own, no packages | entities of the author's layer, codes (`Codes/`), pure reconciliation rules (`ReconciliationRule`, `NameScore`, `FirstLook`, `Resolution`) |
-| `Atlas.Application` | Domain; `MediatR [12.5.0]`, `Microsoft.EntityFrameworkCore` (without a provider); `FrameworkReference Microsoft.AspNetCore.App` | `Features/<Feature>/<Scenario>/`; what is shared by a feature — in its folder; `Common/` — command and query markers, pipeline steps, errors, `IEndpoint`, text cleaning, the request text to the AI and parsing of its answer; interfaces of what Infrastructure implements |
-| `Atlas.Infrastructure` | Application, Domain; EF Core Relational, Npgsql | `Persistence/` — two `DbContext`s, draft entities, configurations, migrations, the `migrate` command, dry run, write transactions; `Readers/` — reading in hand-written PostgreSQL SQL; `Ai/` — `claude -p` and `replay`; `Settings/` |
-| `Atlas.Api` | Application, Infrastructure | `Program.cs`, service registration, exception handler, `wwwroot`, `openapi/v1.json`, `Atlas.Api.http`, `appsettings*.json` |
+| `Atlas.Application` | Domain; `MediatR [12.5.0]`, `FluentValidation [12.2.0]`, `Microsoft.EntityFrameworkCore` (without a provider); no ASP.NET Core **[D, §104]** | `Features/<Feature>/<Scenario>/` — the command or query, the handler, the validator; what is shared by a feature — in its folder; `Common/` — command and query markers, pipeline, exceptions, text cleaning, the request text to the AI and parsing of its answer; interfaces of what Infrastructure and Api implement |
+| `Atlas.Infrastructure` | Application, Domain; EF Core Relational, Npgsql; no ASP.NET Core (addendum 2) | `Persistence/` — two `DbContext`s, draft entities, configurations, migrations, the `migrate` command, dry run, write transactions; `Readers/` — reading on SQL PostgreSQL; `Ai/` — `claude -p` and `replay`; `Settings/` |
+| `Atlas.Api` | Application, Infrastructure; ASP.NET Core | `Features/<Feature>/<Scenario>/` — `Endpoint.cs`, `Request.cs` **[D, §104]**; `Platform/` — service wiring, `IEndpoint`, request shape validation, errors in ProblemDetails, Swagger; the session trail; `Program.cs`, `wwwroot`, `openapi/v1.json`, `Atlas.Api.http`, `appsettings*.json` |
 | `Atlas.Tests` | all four | scenarios through `WebApplicationFactory<Program>`, unit tests |
 
 - **The runnable project is `Atlas.Api`.** The name `Atlas.Service` stays with probe 017 (`prototype/service/Atlas.Service`). Settings sections (`Atlas:Db`, `Atlas:Ai`, `Atlas__…`) do not change.
-- **Visibility and registration.** The contract between assemblies (an interface that one declares and another implements; exceptions; `IDryRunScope`) is `public`. Implementations are `internal`. Each assembly registers itself: `AddAtlasApplication()` scans the Application assembly (MediatR handlers, `IEndpoint` endpoints, input validation), `AddAtlasInfrastructure()` — contexts, readers, AI. `Atlas.Api` only calls them.
-- **The endpoint lives next to its handler** — in `Atlas.Application`, as in the author's example. **The assistant's reading, awaiting the author's word:** in §97 the author named `Atlas.Api` "addresses, the host", and in the example put `Endpoint.cs` in the scenario folder next to the handler; the two do not match, and the assistant chose the example (found by Fable's review; Fable also favours the example — a whole scenario in one folder costs more than Application without ASP.NET Core). If the author chooses endpoints in `Atlas.Api`, `Endpoint.cs` moves there; the rest does not change. Application references ASP.NET Core as part of the platform. Otherwise a scenario would be split across two assemblies. Minimal API input validation is a code generator; it describes the endpoints of the assembly where `AddValidation()` is called. Therefore `AddValidation()` and the interceptor namespaces are included in `Atlas.Application` (found by review: after the move a question that was too long went through with status 200; fixed in 14f5ca3, covered by tests).
-- **The database is reached from Application.** Handlers see the interfaces `IAtlasDb` (the writing entry point: the `DbSet`s of the author's layer, `SaveChangesAsync`) and `IAtlasReadDb` (the reading one: the same `DbSet`s and the draft). They are implemented by `AtlasDbContext` and `AtlasReadDbContext` from Infrastructure. A LINQ query over a `DbSet` stays in the handler. There are no repositories per entity: EF Core is already a repository. **The draft is not visible in Application:** its entities (`DraftName`, `DraftArea`, `NameLookup`…) lie in `Infrastructure/Persistence` and are read only in `Infrastructure/Readers`. The layer that is reloaded does not get into Domain.
-- **SQL for PostgreSQL — only in Infrastructure.** Name reconciliation, reading of knowledge and sky, `draft.first_ways`, `pg_advisory_xact_lock` locks — all go to `Infrastructure/Readers` behind the interfaces `INameReconciler`, `IKnowledgeReader`, `ISkyReader`.
+- **Visibility and registration.** The contract between assemblies (an interface that one declares and another implements; exceptions; `IDryRunScope`) is `public`. Implementations are `internal`. Commands, queries and their responses are a contract too: `Atlas.Api` sends them (addendum 2). Each assembly registers itself: `AddAtlasApplication()` scans the Application assembly (MediatR handlers, validators), `AddAtlasInfrastructure()` — contexts, readers, AI; `AddAtlasPlatform()` in `Atlas.Api` calls them and adds its own: endpoints, request shape validation, errors, session.
+- **Endpoints live in `Atlas.Api`, the folders repeat the scenarios [D, §104].** `Atlas.Api/Features/Questions/AskQuestion/Endpoint.cs` — the endpoint of the scenario `Atlas.Application/Features/Questions/AskQuestion/`. `Atlas.Application` does not reference ASP.NET Core. Until §104 the endpoints lay in Application, by the assistant's reading (the example in §97); the author chose otherwise. Minimal API input validation is a code generator; it describes the endpoints of the assembly where `AddValidation()` is called, so `AddValidation()` moves together with the endpoints (after the first move a question that was too long went through with status 200 — 14f5ca3; tests hold this). What exactly moves — addendum 2.
+- **The database is reached from Application.** Handlers see `IAtlasDb` (the writing entry point: the `DbSet`s of the author's layer, `SaveChangesAsync`) and `IAtlasReadDb` (the reading one: knowledge, questions, route steps). They are implemented by `AtlasDbContext` and `AtlasReadDbContext`. A LINQ query over a `DbSet` stays in the handler; there are no repositories per entity. **The draft is not visible in Application:** its entities (`DraftName`, `DraftArea`, `NameLookup`…) lie in `Infrastructure/Persistence` and are read only in `Infrastructure/Readers`. The layer that is reloaded does not get into Domain.
+- **SQL for PostgreSQL — only in Infrastructure.** Name reconciliation, reading of knowledge and sky, `draft.first_ways` go to `Infrastructure/Readers` behind the interfaces `INameReconciler`, `IKnowledgeReader`, `ISkyReader`.
 - **Write transaction** — `IWriteTransactions.BeginAsync()` from Application, implemented in Infrastructure. It returns `IWriteTransaction` (`IAsyncDisposable`) with `LockAsync(kind, number)` (`pg_advisory_xact_lock`) and `CommitAsync()`. Rules: in a dry run `CommitAsync` does nothing, the rollback is done by the pipeline step; a transaction closed without `CommitAsync` (including because of an exception) is rolled back; any write that bypasses `SaveChangesAsync` goes only inside it.
-- **Interfaces get** (TD-03): `IAiGateway`, `IQuestionAnswering` (now `new QuestionAnswering(...)` and `static` helpers), `IQuestionReader` (reading a question — LINQ over `IAtlasReadDb`, there is no SQL in it, so the implementation lies in `Application/Features/Questions`, code standard, §2), `ITrailStore` (session through `IHttpContextAccessor`; the implementation stays in `Application/Features/Travel` — it is not SQL and not an external system). Pure utilities stay `static`: `HumanText.Clean`, `RoutePrompt`, `RouteAnswerParser`, `ReconciliationRule`. Time — `TimeProvider`.
-- **Exceptions** (TD-04) — in `Application/Common/Errors`: the base `AtlasException` and one per code. One table "exception → `status`, `title`, `type`" moves from the current `Problems.ToProblem`; the same `status`, `title`, `type`, `detail` go outward:
+- **Interfaces get** (TD-03): `IAiGateway`, `IQuestionAnswering` (now `new QuestionAnswering(...)` and `static` helpers), `ITrailStore` (the interface — in `Application/Features/Travel`; the session implementation through `IHttpContextAccessor` — in `Atlas.Api`, addendum 2). `IQuestionReader` from TD-03 is removed: it has one consumer, it is a shim (addendum 2). Pure utilities stay `static`: `HumanText.Clean`, `RoutePrompt`, `RouteAnswerParser`, `ReconciliationRule`. Time — `TimeProvider`.
+- **Exceptions** (TD-04) — in `Application/Common/Errors`: the base `AtlasException`, the code `ProblemCode` and one exception per code. The table "code → `status`, `title`, `type`" and everything else about ProblemDetails is in `Atlas.Api/Platform/Errors` (addendum 2): Application does not know HTTP codes. The same `status`, `title`, `type`, `detail` go outward:
 
   | Exception | status | type |
   |---|---|---|
@@ -53,7 +54,7 @@ After reviewing the code of service B001 (3.5 thousand lines, one project `Atlas
   | `AiTimeoutException` | 504 | `ai-timeout` |
 
   Thrown by whoever knows the cause: a handler or the AI gateway. In `Atlas.Api` one `IExceptionHandler` writes ProblemDetails from the table. The rule "500 `unexpected` without details" applies only to exceptions that are not `AtlasException`; at present `CustomizeProblemDetails` rewrites any response with an exception into `unexpected` — this is fixed together with TD-04. The 400 and 404 responses that the framework itself builds are still matched. A contract test compares the whole ProblemDetails body for each code.
-- **Names in the log and in OpenAPI.** Scenario types are named the same way in each folder (`Command`, `Handler`, `Request`). Therefore the OpenAPI schema name is built as the scenario folder name plus the type name (`AskQuestion` + `Request` = `AskQuestionRequest`, as now), and the log and diagnostics write the scenario name from the namespace, not `typeof(T).Name`.
+- **Names in the log and in OpenAPI.** Scenario types are named the same way in each folder (`Command`, `Handler`, `Request`). Therefore the OpenAPI schema name is built as the scenario folder name plus the type name (`AskQuestion` + `Request` = `AskQuestionRequest`, as now), and the log and diagnostics write the scenario name from the namespace, not `typeof(T).Name`. The scenario folder is recognised in both assemblies: `Atlas.Application.Features.…` and `Atlas.Api.Features.…` (addendum 2).
 - **What does not break.** A dry run rolls back the write in the `finally` of the pipeline step, so an exception does not prevent the rollback. Endpoints that call the AI pass `ApplicationStopping`, not the request token (§60). One thing changed (TD-04): expected errors go through ExceptionHandlerMiddleware, and it clears the response headers already set and adds Cache-Control: no-cache,no-store, Pragma: no-cache, Expires: -1. The body, status and content type stay as they were; the headers of an error response are not part of the contract.
 - **OpenAPI is unchanged.** Paths, `operationId`, response codes, schemas and their names do not change in any commit. The document title and tags come from the assembly name: in TD-01 they became `Atlas.Api` instead of `Atlas.Service` (this is not the contract). Descriptions (`description`, `summary`) and examples (`example`) change only in the comment commits (TD-05) and the Swagger documentation commits (TD-06, after B001 version 1.1 is approved); their diff is reviewed by eye.
 - **Order of commits** — each one builds without warnings and passes all tests (except the commits from 3867bdd to 00aec7e, see "Assemblies and references"):
@@ -78,9 +79,96 @@ Assistant's proposals:
 - **Two layers, each with its own role.** Minimal API attributes (`[Required]`, `[StringLength]`, `[Range]`) stay at the boundary: they check the shape of the request and give the OpenAPI schema constraints (`maxLength`, `minimum`); without them the contract would change. Validators hold the rules of the command: the question is not empty after text cleaning, the number of the next question is from 1 to 3. Rules that need the database (the knowledge does not exist, nothing comes before it) stay in the handlers.
 - **A validator does not go to the database or to external systems:** the check is a pure function of the command.
 
+## Addendum 2 — endpoints in `Atlas.Api`, Application without ASP.NET Core (§104)
+
+**[D, §104]** The endpoints of the API live in `Atlas.Api`; the folders repeat the `Atlas.Application` scenarios (`Api/Features/Questions/AskQuestion/Endpoint.cs`); `Atlas.Application` does not depend on ASP.NET Core.
+
+The rest is the assistant's proposal (Fable, 9 December); in force under §98, the author may cancel it. The API contract does not change: `openapi/v1.json` — paths, `operationId`, codes, schemas and their names — is the same in every commit.
+
+**1. What moves to `Atlas.Api`.** The rule: everything that knows HTTP lives in `Atlas.Api`.
+
+| What | From (Application) | To (Api) | Why |
+|---|---|---|---|
+| `Endpoint.cs`, nine | `Features/<Feature>/<Scenario>/` | `Features/<Feature>/<Scenario>/` | the author's decision |
+| `Request.cs`, two | the same | next to the endpoint | it is the body of the HTTP request; its attributes are read by the validation generator, which sees only its own assembly |
+| `IEndpoint`, `EndpointRegistration`, `ProblemResponses` | `Common/Endpoints` | `Platform/Endpoints`, all `internal` | only the endpoints need them |
+| `WriteModeExtensions` (`mode.Request(dry)`) | `Common/Pipeline` | `Platform/Endpoints` | so the endpoint asks for a dry run; `WriteMode` itself stays in Application |
+| `AddValidation()`, interceptor namespaces | `ApplicationSetup`, `.csproj` | `Platform/Setup.cs`; the interceptors come from `Microsoft.NET.Sdk.Web` | the generator describes the endpoints of its own assembly |
+| `Problems` (`CustomizeProblemDetails`), `ProblemTable`, `ProblemInfo` | `Common/Errors` | `Platform/Errors`, all `internal`; `AtlasExceptionHandler` goes there too | point 4 |
+| Implementation of `ITrailStore` on the session, `AddHttpContextAccessor()` | `Features/Travel/TrailStore.cs` | `Features/Travel/SessionTrailStore.cs` | the session is ASP.NET Core; what is shared by a feature lies in the feature's folder |
+
+Stays in Application: `Command.cs`, `Query.cs`, `Handler.cs`, `Validator.cs`; responses (`QuestionView`, `Arrival`…); `ITrailStore` and what is pure about the trail — the length limit `ITrailStore.MaxLength` and `TrailView.Of(trail)` instead of `TrailStore.View`; `WriteMode`; exceptions and `ProblemCode`; the pipeline; `ScenarioName`. The question length limit moves from `QuestionAnswering.MaxQuestion` to `AskQuestion.Command.MaxQuestionLength`: the validator, the handler and the `Request` attribute in Api use it.
+
+Layout of `Atlas.Api`:
+
+```
+Atlas.Api/
+  Program.cs
+  Features/
+    Questions/
+      AskQuestion/        Endpoint.cs, Request.cs
+      AskNextQuestion/    Endpoint.cs
+      GetQuestion/        Endpoint.cs
+      ListQuestions/      Endpoint.cs
+    Sky/GetSky/           Endpoint.cs
+    Stars/GetKnowledge/   Endpoint.cs
+    Travel/
+      FlyTo/              Endpoint.cs, Request.cs
+      GetTrail/  GoBack/  Endpoint.cs
+      SessionTrailStore.cs
+  Platform/
+    Setup.cs              AddAtlasPlatform
+    Endpoints/            IEndpoint, EndpointRegistration, ProblemResponses, WriteModeExtensions
+    Errors/               AtlasExceptionHandler, Problems, ProblemTable, ProblemInfo
+    IXmlDocs.cs, XmlDocs.cs, XmlDocsOperationTransformer.cs   (not touched)
+```
+
+The namespace of an endpoint is `Atlas.Api.Features.<Feature>.<Scenario>`; it takes the command with `using Atlas.Application.Features.<Feature>.<Scenario>;`. The scenario folder in Api holds only `Endpoint.cs` and `Request.cs`. The `.csproj` of Application loses `FrameworkReference Microsoft.AspNetCore.App`, the implicit web `using`s and `InterceptorsNamespaces`; the `Microsoft.Extensions.*` packages that used to come with the platform (logging with its generator, DI) are named explicitly.
+
+**2. Visibility: `public`, not `InternalsVisibleTo`.** The `Command` and `Query` of each scenario and the types they return are `public`. `ITrailStore` too: Application declares it, Api implements it. Handlers, validators, `IQuestionAnswering` and pipeline steps stay `internal`. The basis is the standard's rule (§2): `public` is the contract between assemblies; the command and the query are now sent by another assembly, and that is the contract. `InternalsVisibleTo("Atlas.Api")` would open all internals of Application to the host, and the boundary would stop being checked by the assembly. As a side effect CS1591 starts requiring a description for commands and queries — until now only review checked it. `InternalsVisibleTo` remains only for `Atlas.Tests`.
+
+**3. Schema names and `operationId`s do not change.**
+- `operationId` is `.WithName(nameof(AskQuestion))`: `nameof` takes the name of the scenario's namespace. In Api the folder is named the same way; the value is the same.
+- The schema name is `ScenarioName.Of(type)` + the type name (`Setup.SchemaReferenceId`). Now `ScenarioName` knows only the root `Atlas.Application.Features.`; `Request` in `Atlas.Api.Features.Questions.AskQuestion` would get the bare name `Request`, and the document would not build. New rule: a scenario is the fifth segment of a namespace of the form `Atlas.<Assembly>.Features.<Feature>.<Scenario>`, in any assembly of the service. `ScenarioName` stays in `Application/Common` (the pipeline log uses it too). Responses lie in the feature's folder, not the scenario's, and their names do not change.
+- The order of paths in `v1.json` is by the full name of the endpoint's type; all nine change the same prefix, the order is kept. The tag of operations is set by the group (`ApplicationName`); it does not depend on where the type sits.
+- Descriptions: `XmlDocsOperationTransformer` reads the comments file of the assembly where the endpoint method and the body type lie — now `Atlas.Api.xml`. If Microsoft's generator itself starts to substitute texts for the endpoints of its own assembly, the difference in `description` and `summary` is reviewed by eye and named in the commit message; the structure is checked by the procedure (point 6).
+
+**4. Errors — in one assembly.** Application knows *what* happened: `AtlasException`, six exceptions, `ProblemCode`. Api knows *how it looks in HTTP*: `ProblemTable` (code → `status`, `title`, `type`), `ProblemInfo`, `AtlasExceptionHandler`, `Problems.Customize` (errors of parsing the body and the framework's responses → `invalid-input`, `not-found`, `unexpected`). Previously the table and the ProblemDetails setup lay in Application, and the exception handler in Api; now a change of the error format touches one folder, `Atlas.Api/Platform/Errors`. `ProblemCode` stays in Application: the exception carries a code, not an HTTP status.
+
+**5. Findings of Fable's review (TD-12): what goes with this change.**
+
+| Finding | Decision |
+|---|---|
+| Errors in two assemblies | now, point 4 |
+| `IQuestionReader` — a shim with one consumer | now: the LINQ goes to the `GetQuestion` handler, the interface and the class are deleted (standard, §13) |
+| `IQuestionAnswering.Attach(IAtlasDb db, …)` | now: `QuestionAnswering` gets `IAtlasDb` through the constructor, the parameter is removed; the context per request is one, the dry run does not change |
+| `Atlas.Infrastructure` references ASP.NET Core and does not use it | now: the reference is removed, the `Microsoft.Extensions.*` packages are named explicitly |
+| No architecture tests | now, `Atlas.Tests/Platform/ArchitectureTests.cs`: Domain, Application and Infrastructure do not reference `Microsoft.AspNetCore.*`; a request handler does not take `IAtlasDb` and `IWriteTransactions`; a scenario file does not name another feature's scenario folder (another feature — only the types of its folder); each endpoint in Api has a scenario folder in Application with the same path. No library is installed for this: reflection and reading of sources, as in `StyleTests` |
+| The error body has `errors` and `traceId`, and B001 (clarification 4) says "without additional fields" | now, as the last separate commit: this is the only change of behaviour. `v1.json` does not change — the `ProblemDetails` schema has no such fields. The sky does not read them (checked in `src/sky/src`). A separate commit is easy to cancel |
+| `StyleTests` skips a multi-line expression body | waits, together with TD-15: a reliable check is by the syntax tree, and that is a new package in the tests and a separate decision. The two known skips (`QuestionAnswering.View`, `Problems.AddAtlasProblems`) are fixed by hand now — these files are open anyway |
+
+Still waiting as before: TD-11 (long methods), TD-13 (`migrate` behind interfaces), TD-14 (queries in a loop), TD-15 (framework headers and error codes).
+
+**6. Order of commits.** Each builds without warnings, passes all tests on a freshly re-created `atlas_test`, and leaves `v1.json` unchanged.
+
+1. A clean-up inside Application: without `IQuestionReader`; `QuestionAnswering` with `IAtlasDb` in the constructor; two expression bodies — as blocks; architecture tests that are already true (the request entry into the database, other features' scenario folders).
+2. Preparing the contract: `Command` and `Query` — `public`; `ITrailStore` — `public` with `MaxLength`; `TrailView.Of`; `Command.MaxQuestionLength`; `ScenarioName` recognises both assemblies (with a unit test).
+3. Errors — into `Atlas.Api/Platform/Errors`.
+4. The session trail — `Atlas.Api/Features/Travel/SessionTrailStore.cs`.
+5. Endpoints, `Request.cs`, `IEndpoint`, `AddValidation()` — into `Atlas.Api`; Application without `FrameworkReference`; architecture tests about ASP.NET Core and about the mirror of folders. In one commit: the validation generator must see the endpoints and `AddValidation()` together.
+6. Infrastructure without ASP.NET Core.
+7. The error body without `errors` and `traceId`; `ProblemBodyTests` expect exactly four fields.
+8. Documents: the debt register, the B001 plan ("Deviations"), the `backend` skill, `CLAUDE.md`, the English versions of this ADR and of the standard.
+
+Check after each: `dotnet build src/Atlas.slnx` — 0 warnings; all tests; `git diff --exit-code src/Atlas.Api/openapi/v1.json` — empty (in commit 5 only a difference in descriptions is allowed, if it appears); `migrate --compare` — no differences. Review — under article 18 and §99.
+
+**What does not break.** The dry run and `ForceDry`: `WriteMode` and `DryRunBehavior` stay in Application; the endpoint still writes `dry` into `WriteMode` before the command is sent. Endpoints that call the AI still pass `ApplicationStopping` (§60). The order of pipeline steps and the two layers of input validation (addendum 1) are as before: the attributes — on `Request` and the endpoint parameters in Api, the validators — next to the command in Application.
+
 ## Rejected
 
-- Endpoints in `Atlas.Api`, handlers in `Atlas.Application`: one scenario in two assemblies, and the author keeps the endpoint next to its handler.
+- ~~Endpoints in `Atlas.Api`, handlers in `Atlas.Application`~~ — rejection lifted: the author chose exactly this (§104, addendum 2).
+- `InternalsVisibleTo("Atlas.Api")` instead of `public` for commands and queries: it would open the handlers, validators and slice services to the host, and the assembly boundary would stop checking anything (addendum 2).
+- The session trail in `Atlas.Infrastructure`: then Infrastructure would pull in ASP.NET Core for one class.
 - Application without EF Core, only its own repositories: a repository per entity for one developer is ceremony. LINQ over a `DbSet` behind a context interface gives the same boundary.
 - Draft entities in Domain: the reloaded layer and the service representation `name_lookup` are not the author's domain.
 - A separate `Atlas.Contracts` assembly for response types: responses belong to slices (code standard, §3), and there is no second .NET client.
@@ -90,11 +178,10 @@ Assistant's proposals:
 
 - A new rule is visible in the assemblies: Domain cannot reference EF Core, Application — Npgsql and Infrastructure.
 - More files: a scenario of one file becomes a folder of three to five. This is the price the author chose.
-- `Atlas.Application` knows ASP.NET Core — a departure from the "clean" scheme for the sake of a whole slice — and includes the input-validation generator itself.
+- `Atlas.Application` and `Atlas.Infrastructure` do not know ASP.NET Core **[D, §104]**; the assembly and the architecture test hold this. The cost: a scenario lies in two assemblies — in folders with the same path.
 - Together with TD-01 the following are corrected: `.claude/launch.json` (the `product*` configurations point to `src/Atlas.Api`, the recorded answers — `src/Atlas.Tests/replay`), `src/sky/package.json` (the path to the OpenAPI description — the sky session), `CLAUDE.md` and the `db-design` skill (running `migrate`), the service code standard (version 0.3).
 
 ## When to revisit
 
-- A second .NET client or a second host appears — then a separate contracts assembly, or endpoints in the host.
-- Application is needed without the web (background processing, console) — then the endpoints move to `Atlas.Api`.
+- A second .NET client or a second host appears — then a separate contracts assembly.
 - Fable or GPT finds a flaw in the structure during a check — this ADR is revised.

@@ -1,11 +1,11 @@
 # Code design of the service
 
-- **Version:** 0.3
-- **Status:** version 0.2 was accepted by the assistant after the blind GPT cross-check (constitution article 18, §88). Version 0.3 (layout by ADR 0008, comments, style) — check under §99: Opus review on 9 December; **GPT has not checked, Fable has not checked**. In force until the author cancels it. Disagreements of substance go to the author in one line. The author's decisions are marked **[D]** with a reference to the discussion paragraph; the rest are hypotheses
-- **Date:** 8 December 2026; version 0.3 — 9 December 2026
+- **Version:** 0.4
+- **Status:** version 0.2 was accepted by the assistant after the blind GPT cross-check (constitution article 18, §88). Version 0.3 (layout by ADR 0008, comments, style) — check under §99: Opus review on 9 December; **GPT has not checked**; Fable checked (TD-12). Version 0.4 — endpoints in `Atlas.Api` by the author's decision (§104; ADR 0008, addendum 2), written by Fable, GPT has not checked. In force until the author cancels it. Disagreements of substance go to the author in one line. The author's decisions are marked **[D]** with a reference to the discussion paragraph; the rest are hypotheses
+- **Date:** 8 December 2026; versions 0.3 and 0.4 — 9 December 2026
 - **Russian version:** [`backend.ru.md`](backend.ru.md)
 
-How the service code is written in .NET. Why it is built this way is in [ADR 0001–0005](../adr/README.md). The schema rules are in [`../db-design/standards.en.md`](../db-design/standards.en.md).
+How the service code is written in .NET. Why it is built this way is in [ADR 0001–0005 and 0008](../adr/README.md). The schema rules are in [`../db-design/standards.en.md`](../db-design/standards.en.md).
 
 The document is written for a developer: common knowledge is not explained; only what was chosen in this project is written down.
 
@@ -15,7 +15,7 @@ Named by the author **[D, §63]**: .NET 11, Feature Slice, MediatR, EF Core, CQR
 
 Three rules from which the rest follows:
 
-1. **A use case is the unit of code.** Everything one use case needs lives in one folder: the command or query, the handler, the endpoint, the input — one type per file **[D, §97]**. To understand a use case you do not have to walk through the assemblies.
+1. **A use case is the unit of code.** A use case is a folder, a type is a file **[D, §97]**. The command or query, the handler and the validator lie in `Atlas.Application`; the endpoint and the request body — in `Atlas.Api`, in the folder with the same path **[D, §104]**. To understand a use case, two folders with one name are enough.
 2. **Our own services go behind interfaces and through the constructor [D, §97].** There is no `new` of a service in the code; `static` — only a pure utility without dependencies (text cleaning, parsing the AI's answer, the reconciliation rule). A new class is created only when one cannot do without it.
 3. **Repetition is cheaper than a wrong shared abstraction.** Shared code appears after the second repetition, when it is clear what exactly is shared.
 
@@ -32,75 +32,108 @@ src/
   Directory.Packages.props      package versions in one place
   .editorconfig
   Atlas.Domain/                 entities, codes, pure rules; not a single package
-  Atlas.Application/
+  Atlas.Application/            no ASP.NET Core [D, §104]
     Features/
       Questions/
-        AskQuestion/            Command.cs, Handler.cs, Endpoint.cs, Request.cs
-        GetQuestion/            Query.cs, Handler.cs, Endpoint.cs
+        AskQuestion/            Command.cs, Handler.cs, Validator.cs
+        GetQuestion/            Query.cs, Handler.cs
         QuestionView.cs         shared within the feature
       Stars/  Sky/  Travel/
-    Common/                     command and query markers, pipeline, exceptions, IEndpoint, text cleaning
+    Common/                     command and query markers, pipeline, exceptions, text cleaning
   Atlas.Infrastructure/
     Persistence/                two DbContexts, configurations, migrations, the migrate command, dry run
     Readers/                    reading on SQL PostgreSQL behind the Application interfaces
     Ai/                         claude -p and replay
-  Atlas.Api/                    Program.cs, service wiring, exception handler, Swagger, wwwroot, openapi/
+  Atlas.Api/
+    Program.cs
+    Features/                   the same folders as in Application [D, §104]
+      Questions/
+        AskQuestion/            Endpoint.cs, Request.cs
+        GetQuestion/            Endpoint.cs
+      Travel/
+        SessionTrailStore.cs    the session trail — shared within the feature, which needs HTTP
+    Platform/
+      Setup.cs                  service wiring
+      Endpoints/                IEndpoint, endpoint registration
+      Errors/                   exception handler, error table, ProblemDetails
+      XmlDocs*.cs               descriptions and examples for Swagger from XML comments
+    wwwroot/  openapi/
   Atlas.Tests/
 ```
 
 - References: Domain depends on nothing of ours; Application → Domain; Infrastructure → Application, Domain; Api → Application, Infrastructure. A violation does not compile.
+- `Atlas.Api` is the only assembly that knows ASP.NET Core **[D, §104]**. Everything that knows HTTP lives there: endpoints, request bodies and their attributes, `AddValidation()`, ProblemDetails and status codes, the session. Domain, Application and Infrastructure do not reference `Microsoft.AspNetCore.*` — the architecture test checks this (§12).
+- The scenario folder in `Atlas.Api/Features` is named and laid out as in `Atlas.Application/Features`; it holds only `Endpoint.cs` and `Request.cs`. An endpoint without a scenario folder in Application is not created — a test checks this.
 - Application does not know PostgreSQL SQL or Npgsql: LINQ over `DbSet` goes through `IAtlasDb` and `IAtlasReadDb`; everything that writes SQL by hand goes into `Infrastructure/Readers`.
-- A slice does not reference another slice. Shared code of a feature lies in the feature's folder (`Features/Questions/QuestionView.cs`); code shared by all features goes to `Application/Common`. A reader two slices use (`IKnowledgeReader` — knowledge and the flight) is an interface in Application; its implementation with SQL is in `Infrastructure/Readers`. The trail (`ITrailStore` — the flight and the sky) is a session, not SQL: its interface and implementation are in `Application/Features/Travel`.
-- `public` is the contract between assemblies (an interface that one declares and another implements; exceptions) and what the host and tools need: types that a public interface returns (`QuestionView`, `SkySnapshot`), the registration of an assembly (`DataSetup`, `AiSetup`), the EF Core contexts (the `migrate` command and the migration tool take them). The rest is `internal`; tests see `internal` through `InternalsVisibleTo`, `public` is not added for the tests' sake. Each assembly registers itself: `AddAtlasApplication()` (handlers, endpoints, input validation — `AddValidation()` is here, because the validation generator sees only the endpoints of its own assembly), `AddAtlasInfrastructure()` (contexts, readers, AI); `Atlas.Api` only calls them.
+- A slice does not reference another slice: a scenario file does not name another scenario's folder, and takes from another feature only the types of its folder (a test checks this, §12). Shared code of a feature lies in the feature's folder (`Features/Questions/QuestionView.cs`); code shared by all features goes to `Application/Common`. A reader two slices use (`IKnowledgeReader` — knowledge and the flight) is an interface in Application; its implementation with SQL is in `Infrastructure/Readers`. The trail (`ITrailStore` — the flight and the sky) is a session of ASP.NET Core: its interface, length limit and the pure view of the trail (`TrailView.Of`) are in `Application/Features/Travel`; the implementation is `Atlas.Api/Features/Travel/SessionTrailStore.cs`.
+- `public` is the contract between assemblies: an interface that one declares and another implements; exceptions; a scenario's command and query (`Command`, `Query`) and their responses (`QuestionView`, `SkySnapshot`) — `Atlas.Api` sends them; and what the host and tools need: the registration of an assembly (`DataSetup`, `AiSetup`), the EF Core contexts (the `migrate` command and the migration tool take them). The rest is `internal`: handlers, validators, slice services, pipeline steps, and in `Atlas.Api` — the endpoints and request bodies. `InternalsVisibleTo` is only for `Atlas.Tests`: `public` is not added for the tests' sake, and internals are not opened to another working assembly (ADR 0008, addendum 2). Each assembly registers itself: `AddAtlasApplication()` (handlers, validators, slice services), `AddAtlasInfrastructure()` (contexts, readers, AI), `AddAtlasPlatform()` in `Atlas.Api` calls both and adds its own — endpoints, `AddValidation()` (the validation generator sees only the endpoints of its own assembly), errors, the session.
 - A read that a command's write depends on goes through the writing entry point (a flight: whether a visit row already exists — under the star lock). The shared readers (`KnowledgeReader`, `NameReconciler`) go through `AtlasReadDbContext` today, which leads to the main database. A write depends on them: `KnowledgeReader` resolves merges and gives the knowledge number the flight locks and writes the visit for, and reconciliation decides whether to make a new knowledge. So before a replica is connected they move to the writing entry point (ADR 0002, Consequences); only the answer's fields may be read from a replica, after the number for the write is settled.
 - `Application/Common` is not a dumping ground: only what every slice uses and what knows nothing about the domain goes there.
 - There are no `Helpers`, `Utils`, `Services`, `Managers` folders.
 
 ## 3. A slice
 
-A use case is a folder, a type is a file **[D, §97]**. The folder name is a verb and a noun: `AskQuestion`, `GetKnowledge`, `WriteCard`. In the folder — `Command.cs` or `Query.cs`, `Handler.cs`, `Endpoint.cs`, `Request.cs` (if the endpoint has a body), `Validator.cs` (if the command has input rules, §6) and a response, if it is needed only by this use case.
+A use case is a folder, a type is a file **[D, §97]**. The folder name is a verb and a noun: `AskQuestion`, `GetKnowledge`, `WriteCard`. In the folder in Application — `Command.cs` or `Query.cs`, `Handler.cs`, `Validator.cs` (if the command has input rules, §6) and a response, if it is needed only by this use case. In the folder with the same path in Api **[D, §104]** — `Endpoint.cs` and `Request.cs` (if the endpoint has a body).
 
 A sketch of a query:
 
 ```csharp
-// Features/Questions/GetQuestion/Query.cs
+// Atlas.Application/Features/Questions/GetQuestion/Query.cs
 namespace Atlas.Application.Features.Questions.GetQuestion;
 
-/// <summary>Reads an asked question with its route and next questions.</summary>
-internal sealed record Query(int Id) : IQuery<QuestionView>;
+/// <summary>An asked question with its answer, route and next questions.</summary>
+/// <param name="Id">The question id.</param>
+public sealed record Query(int Id) : IQuery<QuestionView>;
 
-// Features/Questions/GetQuestion/Handler.cs
-/// <summary>Reads the question through the shared reader; a missing one is 404 not-found.</summary>
-internal sealed class Handler(IQuestionReader questions) : IQueryHandler<Query, QuestionView>
+// Atlas.Application/Features/Questions/GetQuestion/Handler.cs
+/// <summary>Reads the question from the read context; a missing one is 404 not-found.</summary>
+internal sealed class Handler(IAtlasReadDb db) : IQueryHandler<Query, QuestionView>
 {
     public async Task<QuestionView> Handle(Query query, CancellationToken ct)
     {
-        var question = await questions.ReadAsync(query.Id, ct);
-        return question ?? throw new NotFoundException($"Вопроса {query.Id} нет.");
+        var question = await db.Questions
+            .Where(q => q.Id == query.Id && q.AskedAt != null)
+            .Select(q => new { q.Id, q.Body, q.Answer, AskedAt = q.AskedAt!.Value })
+            .SingleOrDefaultAsync(ct);
+        if (question is null)
+        {
+            throw new NotFoundException($"Вопроса {query.Id} нет.");
+        }
+
+        // ... the route and the next questions, each a projection
     }
 }
 
-// Features/Questions/GetQuestion/Endpoint.cs
-/// <summary>GET /api/questions/{id}: the question as it was answered.</summary>
+// Atlas.Api/Features/Questions/GetQuestion/Endpoint.cs
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.GetQuestion;
+
+namespace Atlas.Api.Features.Questions.GetQuestion;
+
+/// <summary>Address <c>GET /api/questions/{id}</c>: an asked question read back.</summary>
 internal sealed class Endpoint : IEndpoint
 {
     public static void Map(IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/questions/{id:int}", GetAsync)
-            .WithName("GetQuestion")
+        app
+            .MapGet("/api/questions/{id:int}", GetAsync)
+            .WithName(nameof(GetQuestion))
             .ProducesProblems(StatusCodes.Status404NotFound);
     }
 
-    private static async Task<Ok<QuestionView>> GetAsync(int id, ISender sender, CancellationToken ct)
-    {
-        var question = await sender.Send(new Query(id), ct);
-        return TypedResults.Ok(question);
-    }
+    /// <summary>Returns an asked question with its answer, route and next questions.</summary>
+    /// <param name="id">The question id.</param>
+    /// <response code="200">The question with its answer, route and next questions.</response>
+    /// <response code="404">There is no such asked question.</response>
+    private static async Task<Ok<QuestionView>> GetAsync(int id, ISender sender, CancellationToken ct) =>
+        TypedResults.Ok(await sender.Send(new Query(id), ct));
 }
 ```
 
 - The request and response types belong to the slice or the feature. Entities are not exposed outside.
-- The handler is `internal sealed`. Dependencies come through the primary constructor, as interfaces.
+- The command and the query are `public sealed record`: this is the contract that `Atlas.Api` sends (§2). The handler and the validator are `internal sealed`. Dependencies come through the primary constructor, as interfaces.
+- The endpoint and the request body are `internal sealed` in `Atlas.Api`. The operation name is `nameof(<scenario folder>)`: `operationId` and the schema name are built from it and from the folder name (§11), so the folders in the two assemblies are named the same.
+- A number shared by the body attribute and the validator (the question length limit) is a constant on the command: `Command.MaxQuestionLength`.
 - The endpoint is a named method, not a long lambda: so it reads well and is described in OpenAPI.
 
 ## 4. Commands and queries
@@ -126,35 +159,38 @@ public interface IQueryHandler<in TQuery, TResponse> : IRequestHandler<TQuery, T
 | Dry run | transaction rollback | does not apply |
 | Returns | what the page will show right after the write | the whole response, as a projection |
 
-- The markers are thin wrappers over MediatR 12.5.0: by the marker the pipeline tells a command from a query, and the dry run depends on that (ADR 0002). The database entrance is a convention: a command handler takes `IAtlasDb`, a query handler `IAtlasReadDb` or a reader; the types do not check it, review does. This is also said in the comment to them in the code (TD-07).
-- The handlers and messages of slices depend only on these marker interfaces, not on the library directly. The library is visible in `Application/Common` and in `Program.cs` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
+- The markers are thin wrappers over MediatR 12.5.0: by the marker the pipeline tells a command from a query, and the dry run depends on that (ADR 0002). The database entrance is a convention: a command handler takes `IAtlasDb`, a query handler `IAtlasReadDb` or a reader; the types do not check it, review does. That a query handler does not take the writing entry point is checked by the architecture test (§12). This is also said in the comment to them in the code (TD-07).
+- The handlers and messages of slices depend only on these marker interfaces, not on the library directly. The library is visible in `Application/Common` and in `ApplicationSetup` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
 - A handler does not call another handler through the mediator. Logic shared by two use cases is a rule in `Domain` or a service behind an interface.
 - Pipeline behaviors are cross-cutting only, in order: logging, input validation, the dry run. A pipeline behavior needed by one slice lives in the slice.
-- Input validation — FluentValidation **[D, §101]**: `Validator.cs` in the scenario folder, the rules of the command without the database and external systems; a rejection is `InvalidInputException`. Minimal API attributes stay at the boundary — they set the shape of the request and the OpenAPI schema (ADR 0008, addendum 1).
+- Input validation — FluentValidation **[D, §101]**: `Validator.cs` in the scenario folder, the rules of the command without the database and external systems; a rejection is `InvalidInputException`. Minimal API attributes stay at the boundary, in `Atlas.Api` — they set the shape of the request and the OpenAPI schema (ADR 0008, addenda 1 and 2).
 - Mediator notifications (`INotification`) are not used until there is an event that two parties subscribe to.
 
 ## 5. Endpoints
 
+Endpoints live in `Atlas.Api/Features/<Feature>/<Scenario>/Endpoint.cs` **[D, §104]**; `IEndpoint` and the registration — in `Atlas.Api/Platform/Endpoints`.
+
 ```csharp
-public interface IEndpoint
+internal interface IEndpoint
 {
     static abstract void Map(IEndpointRouteBuilder app);
 }
 ```
 
-- `Program.cs` wires up all endpoints in one line: `app.MapEndpoints()` finds the `IEndpoint` implementations in the assembly. A new slice does not edit shared files **[D, §63: convenient registration]**.
-- An endpoint is thin: accept the input, send it to the mediator, translate the response into HTTP. There is no logic in it.
+- `Program.cs` wires up all endpoints in one line: `app.MapEndpoints()` finds the `IEndpoint` implementations in the assembly `Atlas.Api`. A new slice does not edit shared files **[D, §63: convenient registration]**.
+- An endpoint is thin: accept the input, send it to the mediator, translate the response into HTTP. There is no logic in it. The other way round is the same: Application does not know HTTP — neither `HttpContext`, nor status codes, nor the session.
 - All endpoints are under `/api`. Plural nouns, the id in the path: `/api/questions/{id}`, `/api/knowledge/{id}/card`.
 - JSON is in `camelCase`. Return types are `TypedResults` and `Results<…>`: the OpenAPI description is built from them.
-- An error is `ProblemDetails` (RFC 9457), one format for the whole service. API documentation is kept through Swagger **[D, §102]**: the Swagger UI page over the same `/openapi/v1.json` (B001, version 1.1, clarification 1); each endpoint has a description, parameters, response codes and examples. The page is `/swagger`, package `Swashbuckle.AspNetCore.SwaggerUI` `[11.0.1]` (MIT; the interface only, the Swashbuckle generator is not installed), open in every environment (TD-06). The assistant's choice: the XML-comment generator of Microsoft.AspNetCore.OpenApi does not see the `internal` endpoint methods in `Atlas.Application`, so an operation transformer `XmlDocsOperationTransformer` in `Atlas.Api/Platform` carries the texts into the description; it reads the `.xml` files next to the assemblies. `.WithSummary` and `[Description]` are not used: the text lives in one place, the comment. B001 criterion 8a is checked by `DocumentationTests`.
+- An error is `ProblemDetails` (RFC 9457), one format for the whole service. API documentation is kept through Swagger **[D, §102]**: the Swagger UI page over the same `/openapi/v1.json` (B001, version 1.1, clarification 1); each endpoint has a description, parameters, response codes and examples. The page is `/swagger`, package `Swashbuckle.AspNetCore.SwaggerUI` `[11.0.1]` (MIT; the interface only, the Swashbuckle generator is not installed), open in every environment (TD-06). The assistant's choice: an operation transformer `XmlDocsOperationTransformer` in `Atlas.Api/Platform` carries the texts from the XML comments into the description; it reads the `.xml` files next to the assemblies: the comments of the endpoints and request bodies — from `Atlas.Api.xml`, the responses — from `Atlas.Application.xml` (set up in TD-06, when the endpoints lay in Application and Microsoft's generator did not see them; after §104 it stays — one source of texts and examples). `.WithSummary` and `[Description]` are not used: the text lives in one place, the comment. B001 criterion 8a is checked by `DocumentationTests`.
 
 ## 6. Errors and input validation
 
-- **An error is an exception [D, §97].** "Not found", "invalid input", "nothing behind" and AI errors are exceptions from `Application/Common/Errors`, one per ProblemDetails code (ADR 0008). The handler returns a response, not a `Result<T>`.
-- **One exception handler** in `Atlas.Api` (`IExceptionHandler`) turns them into `ProblemDetails` with the same `type` and `detail`; an unknown exception becomes 500 `unexpected`, goes to the log in full, and outward without details. A `catch (Exception)` that swallows the error is forbidden.
+- **An error is an exception [D, §97].** "Not found", "invalid input", "nothing behind" and AI errors are exceptions from `Application/Common/Errors`, one per `ProblemCode` (ADR 0008). The handler returns a response, not a `Result<T>`. The exception carries the error code, not the HTTP status.
+- **Which HTTP form an error takes is decided by one folder**, `Atlas.Api/Platform/Errors` (ADR 0008, addendum 2): the table "code → `status`, `title`, `type`", the exception handler (`IExceptionHandler`) and the ProblemDetails setup for the framework's own responses. An unknown exception becomes 500 `unexpected`, goes to the log in full, and outward without details. A `catch (Exception)` that swallows the error is forbidden.
+- **The error body has four fields:** `type`, `title`, `status`, `detail` (B001, clarification 4). The `errors` and `traceId` that the framework adds are removed; the trace number stays in the log.
 - An outcome that is not an error (the first entry into a star or not) is a value in the response.
 - AI errors (B001, clarification 5): unavailable — 502 `ai-unavailable`, answered in the wrong shape — 502 `ai-bad-answer`, no answer within 180 seconds — 504 `ai-timeout`; anything else unexpected — 500 `unexpected`.
-- Input is checked in three layers, each with its own job. Shape (required, length, range) — attributes on entry to the endpoint, the built-in Minimal API validation; they also shape the OpenAPI schema. Rules of the command that need no database (the question is not empty after cleaning, the number is in range) — `Validator.cs` on FluentValidation **[D, §101]**; a validator sees only what the attributes let through. Rules that need the database (no such knowledge, nothing behind) — in the handler. A body that cannot be read is 400 `invalid-input` too, in every environment.
+- Input is checked in three layers, each with its own job. Shape (required, length, range) — attributes on `Request` and the endpoint parameters in `Atlas.Api`, the built-in Minimal API validation; they also give the OpenAPI schema. Rules of the command that need no database (the question is not empty after cleaning, the number is in range) — `Validator.cs` on FluentValidation **[D, §101]**; a validator sees only what the attributes let through. Rules that need the database (no such knowledge, nothing behind) — in the handler. A body that cannot be read is 400 `invalid-input` too, in every environment.
 - Text from a human is cleaned once, on input: control characters, truncation by length without splitting a surrogate pair (a finding of probe 017).
 
 ## 7. EF Core
@@ -184,7 +220,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 ## 9. Cache
 
 - Only through `IDistributedCache` **[D, §52, §63]** ([ADR 0004](../adr/0004-distributed-cache.en.md)).
-- Keys are built in one place (`Infrastructure/Cache/CacheKeys`), with a prefix and a version: `atlas:v1:<what>:<whose>` — when the code writes to the cache itself. The trail lives in the ASP.NET Core session, and the session stores itself in `IDistributedCache` under its own keys; the key inside the session is `trail`.
+- Keys are built in one place (`Infrastructure/Cache/CacheKeys`), with a prefix and a version: `atlas:v1:<what>:<whose>` — when the code writes to the cache itself. The trail lives in the ASP.NET Core session (`Atlas.Api`, `SessionTrailStore`), and the session stores itself in `IDistributedCache` under its own keys; the key inside the session is `trail`.
 - Every entry has a lifetime. The cache can be lost at any second without harm to the data.
 - Query responses are not cached in advance: measure first.
 
@@ -198,7 +234,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 - **One type per file [D, §85, §97].** There are no exceptions, not even for a use case. In tests, next to a test, its stand-in types may lie.
 - The namespace follows the folder and is file-scoped; `sealed` and `internal` by default (the contract between assemblies is `public`, §2), `record` for messages.
-- Scenario types are named the same way in every folder (`Command`, `Handler`, `Request`), so the log and diagnostics write the scenario name from the namespace, and the OpenAPI schema name is the scenario folder name plus the type name (`AskQuestionRequest`).
+- Scenario types are named the same way in every folder (`Command`, `Handler`, `Request`), so the log and diagnostics write the scenario name from the namespace, and the OpenAPI schema name is the scenario folder name plus the type name (`AskQuestionRequest`). A scenario is the fifth segment of a namespace `Atlas.<Assembly>.Features.<Feature>.<Scenario>`, the same in Application and in Api (`ScenarioName`).
 - `Nullable` is enabled, warnings are errors.
 - Time goes through `TimeProvider`, not `DateTime.Now`. A point in time written to the database is set by the database itself. The exception is a moment the answer returns right after the write (`atlas.question.asked_at`): it is set through `TimeProvider` to the microsecond, as PostgreSQL stores it, so the answer matches what was written without reading it again.
 - The log is structured: a template and parameters, no string interpolation.
@@ -206,7 +242,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 ## 11a. Comments [D, §96]
 
-- An XML description (`/// <summary>`) — for every public type and member and every handler: what it does, which use case or spec item it serves. It also goes into the OpenAPI description. An endpoint method also has `<param>` for each path and query parameter, `<response code="…">` for each response code, and the request-body and 200-response types have an `<example>` with JSON (atlas content in an example is in Russian); the Swagger documentation is built from them (§102, §5). The example of a list is the example of its item. The compiler warning CS1591 (no description on a public member) is a build error from the comments commit (TD-05) on, except migrations. It sees only `public`; handlers, endpoints, commands and validators are `internal`, and their descriptions are checked by review, not by the build.
+- An XML description (`/// <summary>`) — for every public type and member and every handler: what it does, which use case or spec item it serves. It also goes into the OpenAPI description. An endpoint method also has `<param>` for each path and query parameter, `<response code="…">` for each response code, and the request-body and 200-response types have an `<example>` with JSON (atlas content in an example is in Russian); the Swagger documentation is built from them (§102, §5). The example of a list is the example of its item. The compiler warning CS1591 (no description on a public member) is a build error from the comments commit (TD-05) on, except migrations. It sees only `public`: commands and queries now fall under it; handlers, validators, endpoints and request bodies are `internal`, and their descriptions are checked by review, and for endpoints and bodies also by `DocumentationTests`. The comments of the endpoint and of `Request` lie in `Atlas.Api` — next to the code they describe.
 - Inside a method a comment stands before every non-obvious step: why it is so, what breaks otherwise, a reference to a decision (ADR, journal paragraph, spec clarification). Locks, transactions, SQL, the cancellation token and workarounds of library quirks are always commented.
 - A comment does not retell the line of code ("increase the counter"). An outdated comment is worse than none: a code change must fix it too.
 
@@ -228,11 +264,12 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 - **Tests run on a copy of the reference database [D, §67].** Which database is the reference one, the author will decide when version 1 is released. Until then — a copy of the present database: the schemas `atlas` and `draft`, without the probe schemas.
 - **Tests do not go to the working database [D, §35].** The check is positive, in two steps: before the first connection — the name `atlas_test`; before the first write — the copy mark, a database comment that only `New-Copy.ps1` sets. A working database renamed to `atlas_test` has no mark, and the tests do not run on it. No separate PostgreSQL role for tests: the PC has one database user.
 - **The main test is a whole use case:** an HTTP request to a running service (`WebApplicationFactory`), PostgreSQL with a copy of the database, the AI from `replay` files.
-- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests: a scenario that changes a row (a next question fills in a suggested one) creates that row itself first. A test waits for the answer to each of its commands before the cleanup — a command with the AI finishes writing even after the client leaves. If an answer was not waited for (a timeout, a cancellation), the run on that copy counts as dirty: the final run goes only on a copy recreated by `New-Copy.ps1`. Two runs never share a copy: a run holds the lock `pg_try_advisory_lock(2, 0)`. The copy is made from the PostgreSQL template database `atlas_seed` (`src/tools/New-Copy.ps1`).
+- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests: a scenario that changes a row (a next question fills in a suggested one) creates that row itself first. A test waits for the answer to each of its commands before the cleanup — a command with the AI finishes writing even after the client leaves. If an answer was not waited for (a timeout, a cancellation), the run on that copy counts as dirty: the final run goes only on a copy recreated by `New-Copy.ps1`. Two runs never share a copy: a run holds the lock `pg_try_advisory_lock(2, 0)`. The copy is made from the reference `atlas_seed` (`src/tools/New-Copy.ps1`).
 - A unit test is for pure logic with many cases: name reconciliation, normalisation, parsing the AI's response.
 - There are no fakes (`mock`) for `DbContext`.
 - A test is named after the behaviour: `Asking_a_question_stores_the_route`.
 - A spec acceptance criterion that can be checked automatically gets a test.
+- **Architecture tests** (`Atlas.Tests/Platform/ArchitectureTests.cs`; ADR 0008, addendum 2) hold what the assembly references do not: Domain, Application and Infrastructure do not reference `Microsoft.AspNetCore.*`; a request handler does not take `IAtlasDb` and `IWriteTransactions` (§4); a scenario file does not name another feature's scenario folder (§2); each endpoint in Api has a scenario folder in Application with the same path. No library is installed for this: reflection and reading of sources, as in `StyleTests`.
 
 ## 13. Anti-patterns
 
@@ -252,6 +289,8 @@ Excluded **[D, §63]**. The list is the assistant's proposal.
 | An entity in an endpoint's response | The slice's response type |
 | `Include` and a query in a loop when reading | A projection, one query |
 | Logic in `Program.cs` or in an endpoint | A handler |
+| `HttpContext`, status code, session, binding attribute in Application or Infrastructure | An interface in Application, the implementation in `Atlas.Api` [D, §104] |
+| An endpoint in `Atlas.Api` without a scenario folder in Application, or with another folder name | The same `Features/<Feature>/<Scenario>` in both assemblies [D, §104] |
 | A setting, flag or extension point "for the future" | Add it when it is needed |
 | Building SQL by concatenating strings | Parameters |
 
@@ -264,12 +303,13 @@ SOLID as needed **[D, §63]** — as the assistant reads it:
 
 ## 14. What to check before handing over code
 
-- [ ] The use case is a folder in `Features/<Feature>/`, one type per file; the change did not touch shared files; assembly references are not broken.
+- [ ] The use case is a folder in `Features/<Feature>/`, one type per file; the endpoint and the request body are in the folder with the same path in `Atlas.Api`; the change did not touch shared files; assembly references are not broken, and Application has nothing from HTTP.
 - [ ] A query does not write; a command returns what the page needs.
 - [ ] Slice types go outside, not entities.
 - [ ] Reading is by projection, without `Include` and without queries in a loop.
 - [ ] The AI is called outside the transaction; the write is a single transaction together with the `generation` row; a write that bypasses `SaveChangesAsync` runs in a `IWriteTransactions.BeginAsync()` transaction.
-- [ ] Errors are exceptions from `Common/Errors`; outward — `ProblemDetails`; services are interfaces, passed through the constructor.
+- [ ] Errors are exceptions from `Common/Errors`; outward — `ProblemDetails` of four fields; a new error code is a line in the table in `Atlas.Api/Platform/Errors`; services are interfaces, passed through the constructor.
+- [ ] `openapi/v1.json` changed only where it was meant to.
 - [ ] Comments per §11a; style per §11b.
 - [ ] No secrets and no home-network addresses.
 - [ ] There is a test of the use case; tests run on a copy of the database, not on the working one.
@@ -281,4 +321,5 @@ SOLID as needed **[D, §63]** — as the assistant reads it:
 - When the database becomes the reference one — the author will decide when version 1 is released (§67).
 - ~~Our own `Result<T>` or a ready-made library~~ — decided: exceptions (§97, ADR 0008).
 - Finding the `IEndpoint` implementations: reflection at startup or a code generator.
-- Whether architecture tests are needed (forbidding slice-to-slice references), or review is enough.
+- ~~Whether architecture tests are needed~~ — decided: they are needed, without a library (§12; ADR 0008, addendum 2).
+- The check "expression body — on one line" in `StyleTests` is a heuristic by lines and skips cases; an exact one is by the syntax tree, together with TD-15.
