@@ -1,8 +1,8 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.6
+- **Version:** 0.7
 - **Date:** 9 December 2026
-- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74, §78 and §88. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
+- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74, §78, §88 and §93. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
 
 ## What this is
@@ -38,7 +38,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 ### II. Knowledge
 
 9. **The base unit is a Knowledge.** It is an identifiable node, not necessarily a true statement. The structure of knowledge is stored, not ready-made articles; an AI explains (context v0.1).
-10. **The content is made by an AI, and that is visible.** Scientific accuracy matters: the reader trusts the content and understands that it was made by an AI and may need checking (§6). Perfect accuracy is not the goal; the mark "made by an AI and checked by it" stays in the product (§25).
+10. **The content is made by an AI, and that is visible.** Scientific accuracy matters: the reader trusts the content and understands that it was made by an AI and may need checking (§6). Perfect accuracy is not the goal; the mark "made by an AI and checked by it" stays in the product (§25). While there is no second AI pass, the mark is "made by an AI" (§93).
 11. **Wikidata is the passport, the AI builds the graph.** Wikidata gives a knowledge its passport and a check of facts; the links for moving on are built by the AI (§13). After every generation the text is reconciled with the database (§27). The AI writes the route for a question on its own, then the knowledge it named is reconciled with the database (§37).
 12. **The author is not asked constantly.** "that way I will never build the Atlas" (§39).
 
@@ -109,6 +109,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.7 | 09.12.2026 | Article 10: while there is no second AI pass, the mark is "made by an AI" | §93 |
 | 0.6 | 09.12.2026 | Articles 18 and 20: the author decides goals, the constitution and the scope of a spec and accepts by result; standards, technical ADRs, plans and tasks are accepted by the assistant after a blind check by another model; what is unread stands until the author cancels it | §88 |
 | 0.5 | 09.12.2026 | Article 27: the front is from scratch too, the prototype is referenced for its graphics, not its code. Article 23: the front is written with an emphasis on code quality | §82 |
 | 0.4 | 09.12.2026 | Article 20: backend and frontend specs are separate | §78 |
