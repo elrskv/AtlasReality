@@ -23,8 +23,8 @@ export interface AtlasApi {
   ask(question: string): Promise<Result<AnsweredQuestion>>;
   /** Ask suggested question `n` (1–3) from the answer to `id`. Writes. */
   askNext(id: QuestionId, n: 1 | 2 | 3): Promise<Result<AnsweredQuestion>>;
-  /** Asked questions, newest first: to find an answer after a lost connection. */
-  questions(): Promise<Result<readonly QuestionSummary[]>>;
+  /** One page of asked questions, newest first by the time asked: to find an answer after a lost connection. */
+  questions(page: number, size: number): Promise<Result<readonly QuestionSummary[]>>;
   /** A question with its answer. */
   question(id: QuestionId): Promise<Result<AnsweredQuestion>>;
   /** Where the author stands in this session. */

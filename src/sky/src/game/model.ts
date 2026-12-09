@@ -94,6 +94,24 @@ export const LARGE_AREAS: readonly LargeArea[] = [
   'everyday',
 ];
 
+/** Where a knowledge came from (B001 `KnowledgeOrigin`): an article, the AI, the author. */
+export type KnowledgeOrigin = 'wikipedia' | 'ai' | 'author';
+
+export const KNOWLEDGE_ORIGINS: readonly KnowledgeOrigin[] = ['wikipedia', 'ai', 'author'];
+
+/**
+ * How far a text is checked (glossary: «ступень проверки»): created by the AI, checked by the AI again,
+ * has a source, checked by a person. The mark the author sees follows it (section 93).
+ */
+export type Verification = 'ai_created' | 'ai_verified' | 'has_source' | 'human_verified';
+
+export const VERIFICATIONS: readonly Verification[] = [
+  'ai_created',
+  'ai_verified',
+  'has_source',
+  'human_verified',
+];
+
 /** What places and draws a knowledge on the sky. */
 export interface KnowledgeBasics {
   readonly id: KnowledgeId;
@@ -141,6 +159,7 @@ export interface Way {
 /** A card the AI has written about a knowledge (glossary: «карточка»). */
 export interface Card {
   readonly description: string;
+  readonly verification: Verification;
   /** All links of the card: the «atlas» mode shows them at once. */
   readonly links: readonly Way[];
 }
@@ -148,6 +167,8 @@ export interface Card {
 /** A knowledge as the sky sees it on arrival (use cases 5 and 7). */
 export interface KnowledgeView {
   readonly star: KnowledgeBasics;
+  /** `ai` and `author`: no Wikipedia article behind it. */
+  readonly origin: KnowledgeOrigin;
   /** One or two large areas, main first; unknown codes are left out. */
   readonly largeAreas: readonly LargeArea[];
   /** Areas that are knowledge themselves, at most four, in order (glossary: «область-знание»). */
@@ -173,6 +194,7 @@ export interface AnsweredQuestion {
   readonly id: QuestionId;
   readonly question: string;
   readonly answer: string;
+  readonly verification: Verification;
   readonly route: readonly RouteStep[];
   /**
    * Three suggested next questions; none for the questions asked by the probes before the product,

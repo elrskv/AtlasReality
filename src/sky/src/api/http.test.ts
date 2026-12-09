@@ -27,8 +27,10 @@ const star = (kind: unknown): unknown => ({
 const knowledge = {
   id: 1,
   name: 'Свет',
+  origin: 'wikipedia',
   kind: 'natural_object',
-  largeAreas: ['Физика'],
+  largeAreas: ['physics'],
+  generality: 1,
   areaNodes: [],
   articleStart: null,
   ways: [],
@@ -99,6 +101,11 @@ describe('call', () => {
       get(decodeKnowledge),
     );
     expect(result.ok ? null : result.error.message).toBe(API_TEXT.malformed);
+    const whole = await call(
+      { dryRun: false, fetch: answering(200, JSON.stringify(knowledge)) },
+      get(decodeKnowledge),
+    );
+    expect(whole.ok).toBe(true);
   });
 
   it('refuses a date-time without a zone', async () => {

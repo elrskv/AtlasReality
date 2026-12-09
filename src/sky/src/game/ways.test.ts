@@ -24,7 +24,7 @@ describe('waysShown', () => {
 
   it('shows every link of the card in the atlas mode', () => {
     const links = [way(9, 'cause'), way(10, 'history'), way(11, 'structure'), way(12, 'application')];
-    const carded = knowledgeView(1, view.ways, { description: 'd', links });
+    const carded = knowledgeView(1, view.ways, { description: 'd', verification: 'ai_created', links });
     expect(waysShown(carded, 'atlas', 0)).toEqual({ ways: links, remaining: 0, canPage: false });
   });
 

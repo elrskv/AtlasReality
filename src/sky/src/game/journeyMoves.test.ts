@@ -81,7 +81,10 @@ describe('ways', () => {
       stubApi({
         fly: (to) =>
           Promise.resolve(
-            ok({ ...arrival(to, null), knowledge: knowledgeView(to, many, { description: 'd', links }) }),
+            ok({
+              ...arrival(to, null),
+              knowledge: knowledgeView(to, many, { description: 'd', verification: 'ai_created', links }),
+            }),
           ),
       }),
     );

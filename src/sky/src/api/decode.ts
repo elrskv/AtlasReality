@@ -113,19 +113,22 @@ export const oneOf =
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The fields of a JSON object, read one by one with their decoders. Extra fields are ignored. */
-export class Fields {
+/**
+ * The fields of a JSON object, read one by one with their decoders. Extra fields are ignored.
+ * `Wire` is the object's schema from the service's description: a field it does not have does not compile.
+ */
+export class Fields<Wire> {
   constructor(
     private readonly value: Record<string, unknown>,
     private readonly path: string,
   ) {}
 
-  get<T>(key: string, decoder: Decoder<T>): T {
+  get<T>(key: keyof Wire & string, decoder: Decoder<T>): T {
     return decoder(this.value[key], `${this.path}.${key}`);
   }
 }
 
-export const fields = (value: unknown, path: string): Fields => {
+export const fields = <Wire>(value: unknown, path: string): Fields<Wire> => {
   if (!isRecord(value)) throw new DecodeError(path, 'an object');
-  return new Fields(value, path);
+  return new Fields<Wire>(value, path);
 };

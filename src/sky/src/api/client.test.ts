@@ -58,12 +58,21 @@ describe('AtlasApi over the stand-in service', () => {
     const answer = value(await api.ask('Откуда берутся звёзды?'));
     expect(answer.route.length).toBeGreaterThan(0);
     expect(answer.next).toHaveLength(3);
-    const list = value(await api.questions());
+    const list = value(await api.questions(1, 20));
     expect(list[0]?.question).toBe('Откуда берутся звёзды?');
+    expect(answer.verification).toBe('ai_created');
   });
 
   it('reads a question asked before the product: no next questions', () => {
-    const old = { id: 1, question: 'q', answer: 'a', route: [], next: [], askedAt: '2026-12-01T10:00:00Z' };
+    const old = {
+      id: 1,
+      question: 'q',
+      answer: 'a',
+      verification: 'ai_created',
+      route: [],
+      next: [],
+      askedAt: '2026-12-01T10:00:00Z',
+    };
     expect(decodeAnswer(old, 'answer').next).toEqual([]);
     expect(() => decodeAnswer({ ...old, next: ['one'] }, 'answer')).toThrow();
   });
@@ -72,7 +81,7 @@ describe('AtlasApi over the stand-in service', () => {
     const service = new StubService();
     value(await apiOver(service, true).ask('Пробный вопрос'));
     expect(value(await apiOver(service, true).fly(29)).firstVisit).toBe(true);
-    const list = value(await apiOver(service).questions());
+    const list = value(await apiOver(service).questions(1, 20));
     expect(list.some((q) => q.question === 'Пробный вопрос')).toBe(false);
     expect(value(await apiOver(service).trail()).standingAt).toBe(29);
     expect(value(await apiOver(service).fly(29)).firstVisit).toBe(true);
@@ -86,6 +95,34 @@ describe('AtlasApi over the stand-in service', () => {
     const back = value(await api.back());
     expect(back.trail.standingAt).toBe(28);
     expect(back.knowledge.star.id).toBe(28);
+  });
+
+  it('reads the list of questions page by page, newest first', async () => {
+    const api = apiOver();
+    value(await api.ask('Первый'));
+    value(await api.ask('Второй'));
+    expect(value(await api.questions(1, 1)).map((q) => q.question)).toEqual(['Второй']);
+    expect(value(await api.questions(2, 1)).map((q) => q.question)).toEqual(['Первый']);
+  });
+
+  it('reads where a knowledge came from and how its card is checked', async () => {
+    const carded = value(await apiOver().knowledge(5));
+    expect(carded.origin).toBe('wikipedia');
+    expect(carded.card?.verification).toBe('ai_created');
+    expect(value(await apiOver().knowledge(30)).origin).toBe('ai');
+  });
+
+  it('refuses a level of checking the game does not know', () => {
+    const answer = {
+      id: 1,
+      question: 'q',
+      answer: 'a',
+      verification: 'checked_somehow',
+      route: [],
+      next: [],
+      askedAt: '2026-12-01T10:00:00Z',
+    };
+    expect(() => decodeAnswer(answer, 'answer')).toThrow(/verification/);
   });
 
   it("passes the service's own text when the AI fails", async () => {

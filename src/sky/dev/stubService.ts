@@ -66,7 +66,10 @@ export class StubService {
       case 'GET /knowledge/#':
         return this.knowledge(numberAt(parts, 2));
       case 'GET /questions':
-        return this.questionList();
+        return this.questionList(
+          Number(url.searchParams.get('page') ?? '1'),
+          Number(url.searchParams.get('size') ?? '20'),
+        );
       case 'GET /questions/#':
         return this.question(numberAt(parts, 2));
       case 'POST /questions':
@@ -101,11 +104,13 @@ export class StubService {
       : found(this.view(knowledge));
   }
 
-  questionList(): StubReply {
+  /** A bare array, newest first by the time asked, one page — as B001 `ListQuestions`. */
+  questionList(page: number, size: number): StubReply {
     const items = [...this.questions]
-      .reverse()
+      .sort((a, b) => b.askedAt.localeCompare(a.askedAt) || b.id - a.id)
+      .slice((page - 1) * size, page * size)
       .map((q) => ({ id: q.id, question: q.question, askedAt: q.askedAt }));
-    return found({ items });
+    return found(items);
   }
 
   question(id: number): StubReply {
@@ -204,6 +209,7 @@ export class StubService {
     return {
       id: knowledge.id,
       name: knowledge.name,
+      origin: knowledge.kind === null ? 'ai' : 'wikipedia',
       kind: knowledge.kind,
       generality: knowledge.generality,
       largeAreas: knowledge.largeAreas,
@@ -212,7 +218,11 @@ export class StubService {
       ways,
       fogCount: Math.max(0, links.length - ways.length) + (knowledge.kind === null ? 0 : EXTRA_FOG),
       card: hasCard
-        ? { description: `${knowledge.name}: выдуманное описание для разработки неба.`, links }
+        ? {
+            description: `${knowledge.name}: выдуманное описание для разработки неба.`,
+            verification: 'ai_created',
+            links,
+          }
         : null,
     };
   }
@@ -222,6 +232,7 @@ export class StubService {
       id: question.id,
       question: question.question,
       answer: question.answer,
+      verification: 'ai_created',
       route: question.route.map((id) => ({
         knowledgeId: id,
         name: this.knowledgeOf(id).name,

@@ -9,6 +9,9 @@
 
 import { fail, ok, type Result } from '../game/result';
 import { DecodeError, fields, type Decoder } from './decode';
+import type { components } from './types.gen';
+
+type Wire = components['schemas'];
 import { API_TEXT } from './text';
 
 export interface HttpOptions {
@@ -40,7 +43,7 @@ const readProblem = (text: string): Problem => {
   const optionalString = (value: unknown): string | null => (typeof value === 'string' ? value : null);
   try {
     const parsed: unknown = JSON.parse(text);
-    const problem = fields(parsed, 'problem');
+    const problem = fields<Wire['ProblemDetails']>(parsed, 'problem');
     return { code: problem.get('type', optionalString), detail: problem.get('detail', optionalString) };
   } catch {
     return { code: null, detail: null };

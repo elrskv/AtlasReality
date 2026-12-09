@@ -11,6 +11,8 @@ import {
   decodeSky,
   decodeTrail,
 } from './contract';
+import type { Result } from '../game/result';
+import type { Decoder } from './decode';
 import { call, type HttpOptions } from './http';
 
 /** How long a call without the AI may take before the atlas counts as silent, ms. */
@@ -20,49 +22,21 @@ export const AI_CALL_TIMEOUT_MS = 200_000;
 
 export function createAtlasApi(options: HttpOptions): AtlasApi {
   const at = (n: number): string => encodeURIComponent(String(n));
-  const timeoutMs = CALL_TIMEOUT_MS;
+  const get = <T>(path: string, decode: Decoder<T>): Promise<Result<T>> =>
+    call(options, { method: 'GET', path, decode, timeoutMs: CALL_TIMEOUT_MS });
+  const post = <T>(path: string, decode: Decoder<T>, body?: unknown, timeoutMs = CALL_TIMEOUT_MS) =>
+    call(options, { method: 'POST', path, decode, body, timeoutMs });
   return {
-    sky: () => call(options, { method: 'GET', path: '/api/sky', decode: decodeSky, timeoutMs }),
-    knowledge: (knowledge: KnowledgeId) =>
-      call(options, {
-        method: 'GET',
-        path: `/api/knowledge/${at(knowledge)}`,
-        decode: decodeKnowledge,
-        timeoutMs,
-      }),
-    ask: (question: string) =>
-      call(options, {
-        method: 'POST',
-        path: '/api/questions',
-        decode: decodeAnswer,
-        body: { question },
-        timeoutMs: AI_CALL_TIMEOUT_MS,
-      }),
+    sky: () => get('/api/sky', decodeSky),
+    knowledge: (knowledge: KnowledgeId) => get(`/api/knowledge/${at(knowledge)}`, decodeKnowledge),
+    ask: (question: string) => post('/api/questions', decodeAnswer, { question }, AI_CALL_TIMEOUT_MS),
     askNext: (question: QuestionId, n: 1 | 2 | 3) =>
-      call(options, {
-        method: 'POST',
-        path: `/api/questions/${at(question)}/next/${at(n)}`,
-        decode: decodeAnswer,
-        timeoutMs: AI_CALL_TIMEOUT_MS,
-      }),
-    questions: () =>
-      call(options, { method: 'GET', path: '/api/questions', decode: decodeQuestions, timeoutMs }),
-    question: (question: QuestionId) =>
-      call(options, {
-        method: 'GET',
-        path: `/api/questions/${at(question)}`,
-        decode: decodeAnswer,
-        timeoutMs,
-      }),
-    trail: () => call(options, { method: 'GET', path: '/api/trail', decode: decodeTrail, timeoutMs }),
-    fly: (to: KnowledgeId) =>
-      call(options, {
-        method: 'POST',
-        path: '/api/trail/flights',
-        decode: decodeArrival,
-        body: { to },
-        timeoutMs,
-      }),
-    back: () => call(options, { method: 'POST', path: '/api/trail/back', decode: decodeArrival, timeoutMs }),
+      post(`/api/questions/${at(question)}/next/${at(n)}`, decodeAnswer, undefined, AI_CALL_TIMEOUT_MS),
+    questions: (page: number, size: number) =>
+      get(`/api/questions?page=${at(page)}&size=${at(size)}`, decodeQuestions),
+    question: (question: QuestionId) => get(`/api/questions/${at(question)}`, decodeAnswer),
+    trail: () => get('/api/trail', decodeTrail),
+    fly: (to: KnowledgeId) => post('/api/trail/flights', decodeArrival, { to }),
+    back: () => post('/api/trail/back', decodeArrival),
   };
 }

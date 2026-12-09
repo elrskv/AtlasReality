@@ -1,13 +1,16 @@
 // The shapes of the service's answers (spec B001, section «Поведение»), checked and turned into the game's
-// words. Until the service publishes src/Atlas.Service/openapi/v1.json, the field names here are written
-// by hand from the table of addresses in B001; task T27 checks them against the generated description.
+// words. Field names are checked against types.gen.ts, generated from src/Atlas.Service/openapi/v1.json
+// by `npm run api`: a field the description lacks does not compile. The values are still checked at run
+// time — the description is a promise, the answer is the fact.
 // Codes of kinds and families are those of the schema (`atlas.knowledge.kind`, `atlas.link_family.code`);
 // an unknown code is drawn as unknown rather than failing the whole answer.
 
 import {
   KNOWLEDGE_KINDS,
+  KNOWLEDGE_ORIGINS,
   LARGE_AREAS,
   LINK_FAMILIES,
+  VERIFICATIONS,
   type AnsweredQuestion,
   type Arrival,
   type Card,
@@ -19,6 +22,9 @@ import {
   type StarInfo,
   type Trail,
   type Way,
+  type KnowledgeKind,
+  type KnowledgeOrigin,
+  type Verification,
 } from '../game/model';
 import {
   array,
@@ -31,14 +37,26 @@ import {
   nullable,
   str,
   noneOrThree,
+  oneOf,
   type Decoder,
 } from './decode';
+import type { components } from './types.gen';
+
+type Wire = components['schemas'];
+
+/** `true` only when two sets of codes are the same, both ways. */
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+type Holds<T extends true> = T;
+/** The game's codes are the service's codes: a code added on either side does not compile. */
+export type KindsAgree = Holds<Same<KnowledgeKind, Wire['KnowledgeKind']>>;
+export type OriginsAgree = Holds<Same<KnowledgeOrigin, Wire['KnowledgeOrigin']>>;
+export type VerificationsAgree = Holds<Same<Verification, Wire['Verification']>>;
 
 const kind = nullable(known(KNOWLEDGE_KINDS));
 const largeArea = nullable(known(LARGE_AREAS));
 
 const star: Decoder<StarInfo> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['StarInfo']>(value, path);
   return {
     id: f.get('id', id),
     name: f.get('name', str),
@@ -50,7 +68,7 @@ const star: Decoder<StarInfo> = (value, path) => {
 };
 
 const constellation: Decoder<ConstellationInfo> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['ConstellationInfo']>(value, path);
   return {
     questionId: f.get('questionId', id),
     question: f.get('question', str),
@@ -59,7 +77,7 @@ const constellation: Decoder<ConstellationInfo> = (value, path) => {
 };
 
 export const decodeSky: Decoder<SkySnapshot> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['SkySnapshot']>(value, path);
   return {
     constellations: f.get('constellations', array(constellation)),
     stars: f.get('stars', array(star)),
@@ -68,7 +86,7 @@ export const decodeSky: Decoder<SkySnapshot> = (value, path) => {
 };
 
 const way: Decoder<Way> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['Way']>(value, path);
   return {
     to: f.get('to', id),
     name: f.get('name', str),
@@ -79,17 +97,21 @@ const way: Decoder<Way> = (value, path) => {
 };
 
 const card: Decoder<Card> = (value, path) => {
-  const f = fields(value, path);
-  return { description: f.get('description', str), links: f.get('links', array(way)) };
+  const f = fields<Wire['CardView']>(value, path);
+  return {
+    description: f.get('description', str),
+    verification: f.get('verification', oneOf(VERIFICATIONS)),
+    links: f.get('links', array(way)),
+  };
 };
 
 const areaNode: Decoder<{ readonly id: number; readonly name: string }> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['AreaNodeView']>(value, path);
   return { id: f.get('id', id), name: f.get('name', str) };
 };
 
 export const decodeKnowledge: Decoder<KnowledgeView> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['KnowledgeView']>(value, path);
   const largeAreas = f.get('largeAreas', array(known(LARGE_AREAS))).filter((area) => area !== null);
   return {
     star: {
@@ -99,6 +121,7 @@ export const decodeKnowledge: Decoder<KnowledgeView> = (value, path) => {
       largeArea: largeAreas[0] ?? null,
       generality: f.get('generality', count),
     },
+    origin: f.get('origin', oneOf(KNOWLEDGE_ORIGINS)),
     largeAreas,
     areaNodes: f.get('areaNodes', array(areaNode)),
     articleStart: f.get('articleStart', nullable(str)),
@@ -109,16 +132,17 @@ export const decodeKnowledge: Decoder<KnowledgeView> = (value, path) => {
 };
 
 const routeStep: Decoder<RouteStep> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['RouteStepView']>(value, path);
   return { knowledge: f.get('knowledgeId', id), name: f.get('name', str), why: f.get('why', str) };
 };
 
 export const decodeAnswer: Decoder<AnsweredQuestion> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['QuestionView']>(value, path);
   return {
     id: f.get('id', id),
     question: f.get('question', str),
     answer: f.get('answer', str),
+    verification: f.get('verification', oneOf(VERIFICATIONS)),
     route: f.get('route', array(routeStep)),
     next: f.get('next', noneOrThree(str)),
     askedAt: f.get('askedAt', instant),
@@ -126,20 +150,20 @@ export const decodeAnswer: Decoder<AnsweredQuestion> = (value, path) => {
 };
 
 const questionSummary: Decoder<QuestionSummary> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['QuestionSummary']>(value, path);
   return { id: f.get('id', id), question: f.get('question', str), askedAt: f.get('askedAt', instant) };
 };
 
-export const decodeQuestions: Decoder<readonly QuestionSummary[]> = (value, path) =>
-  fields(value, path).get('items', array(questionSummary));
+/** The list of asked questions: a bare array, newest first by the time asked (B001, `ListQuestions`). */
+export const decodeQuestions: Decoder<readonly QuestionSummary[]> = array(questionSummary);
 
 export const decodeTrail: Decoder<Trail> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['TrailView']>(value, path);
   return { standingAt: f.get('standingAt', nullable(id)), cameFrom: f.get('cameFrom', nullable(id)) };
 };
 
 export const decodeArrival: Decoder<Arrival> = (value, path) => {
-  const f = fields(value, path);
+  const f = fields<Wire['Arrival']>(value, path);
   return {
     trail: f.get('trail', decodeTrail),
     knowledge: f.get('knowledge', decodeKnowledge),

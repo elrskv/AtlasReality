@@ -67,6 +67,7 @@ export const knowledgeView = (
   card: Card | null = null,
 ): KnowledgeView => ({
   star: { id, name: `star ${String(id)}`, kind: null, largeArea: null, generality: id },
+  origin: 'wikipedia',
   largeAreas: [],
   areaNodes: [],
   articleStart: null,
