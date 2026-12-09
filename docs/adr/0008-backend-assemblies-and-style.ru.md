@@ -1,14 +1,14 @@
 # ADR 0008 — сервис делится на четыре сборки; сценарий — папка, тип — файл; свои службы за интерфейсами; ошибки — исключения
 
-- **Статус:** принят. Направление — решение автора (§96, §97). Устройство написал Opus вместо Fable: у Fable кончился лимит. **Ждёт ревью Fable** и слепой проверки GPT (статья 18): дневной лимит проверок исчерпан, проверка отложена.
+- **Статус:** направление — решение автора (§97); устройство — предложение ассистента, действует по §98. Написал Opus вместо Fable (у Fable кончился лимит); проверка по §99 — ревью Opus 9 декабря, 12 находок разобраны. **GPT не проверял, Fable не проверял** — проверят после сброса лимитов.
 - **Дата:** 9 декабря 2026
 - **Основание:** обсуждение 2, §96–97; реестр технического долга [`../tech-debt.ru.md`](../tech-debt.ru.md), пункты TD-01–TD-08
 - **Английская версия:** [`0008-backend-assemblies-and-style.en.md`](0008-backend-assemblies-and-style.en.md)
-- **Заменяет:** предложения ассистента в [ADR 0001](0001-backend-application-shape.ru.md) «один запускаемый проект» и «Clean Architecture с четырьмя проектами — отклонено»
+- **Заменяет:** предложения ассистента в [ADR 0001](0001-backend-application-shape.ru.md) «один запускаемый проект» и «Clean Architecture с четырьмя проектами — отклонено»; в [ADR 0003](0003-data-access-ef-core.ru.md) — «обработчик берёт `DbContext` напрямую» (теперь через интерфейсы `IAtlasDb` и `IAtlasReadDb`)
 
 ## Контекст
 
-Посмотрев код сервиса B001 (3,5 тысячи строк, один проект `Atlas.Service`), автор написал: всё в одной сборке плохо при расширении, комментариев мало, использования DI не видно, Swagger нет (§96). Затем автор решил делать структурный и стилистический рефакторинг (§97). Поведение сервиса и контракт API не меняются, поэтому новая спека не пишется.
+Посмотрев код сервиса B001 (3,5 тысячи строк, один проект `Atlas.Service`), автор написал: всё в одной сборке плохо при расширении, комментариев мало, использования DI не видно, есть ли Swagger (§96). Затем автор решил делать структурный и стилистический рефакторинг (§97). Поведение сервиса и контракт API не меняются, поэтому новая спека не пишется.
 
 ## Решение
 
@@ -18,52 +18,69 @@
 - У своих служб есть интерфейсы, всё приходит через конструктор. `new` служб в коде нет. `static` — только для чистых утилит без зависимостей.
 - Ошибки — исключения и один общий обработчик, который превращает их в ProblemDetails. Это заменяет `Result<T>` и `Failure`.
 
-**[Р, §96]** Комментариев больше. Есть страница Swagger. Использование MediatR видно из кода.
+**[Р, §96]** В коде больше комментариев.
 
 **Остаются:** срезы по фичам (§63) — внутри `Atlas.Application`; MediatR `[12.5.0]` ([ADR 0005](0005-mediator-library-license.ru.md)); EF Core ([ADR 0003](0003-data-access-ef-core.ru.md)); два входа в базу ([ADR 0002](0002-mediator-and-cqrs.ru.md)).
 
 ## Предложения ассистента
 
-**Сборки и ссылки.** Папки `src/Atlas.Domain`, `src/Atlas.Application`, `src/Atlas.Infrastructure`, `src/Atlas.Api`, `src/Atlas.Tests`.
+**Сборки и ссылки** (так сделано в TD-01, коммит 00aec7e).
 
 | Сборка | Ссылается на | Что внутри |
 |---|---|---|
-| `Atlas.Domain` | ни на что своё, без пакетов | сущности, коды (`Codes/`), чистые правила: `Reconciling/ReconciliationRule`, `NameScore` и подобные |
-| `Atlas.Application` | Domain; пакеты `MediatR [12.5.0]`, `Microsoft.EntityFrameworkCore` (без поставщика); `FrameworkReference Microsoft.AspNetCore.App` | `Features/<Фича>/<Сценарий>/`; общее фичи — в её папке (`Features/Questions/QuestionView.cs`); `Common/` — метки команд и запросов, шаги конвейера, исключения, `IEndpoint`, очистка текста; интерфейсы того, что реализует Infrastructure |
-| `Atlas.Infrastructure` | Application, Domain; EF Core с Npgsql | `Persistence/` — два `DbContext`, конфигурации, миграции, команда `migrate`, пробный прогон; `Readers/` — чтение на SQL PostgreSQL; `Ai/` — `claude -p` и `replay` |
-| `Atlas.Api` | Application, Infrastructure | `Program.cs`, сборка служб, обработчик исключений, Swagger, `wwwroot`, `openapi/v1.json`, `Atlas.Api.http`, `appsettings*.json` |
+| `Atlas.Domain` | ни на что своё, без пакетов | сущности слоя автора, коды (`Codes/`), чистые правила сверки (`ReconciliationRule`, `NameScore`, `FirstLook`, `Resolution`) |
+| `Atlas.Application` | Domain; `MediatR [12.5.0]`, `Microsoft.EntityFrameworkCore` (без поставщика); `FrameworkReference Microsoft.AspNetCore.App` | `Features/<Фича>/<Сценарий>/`; общее фичи — в её папке; `Common/` — метки команд и запросов, конвейер, ошибки, `IEndpoint`, очистка текста, текст запроса к ИИ и разбор ответа; интерфейсы того, что реализует Infrastructure |
+| `Atlas.Infrastructure` | Application, Domain; EF Core Relational, Npgsql | `Persistence/` — два `DbContext`, сущности черновика, конфигурации, миграции, команда `migrate`, пробный прогон, транзакции записи; `Readers/` — чтение на SQL PostgreSQL; `Ai/` — `claude -p` и `replay`; `Settings/` |
+| `Atlas.Api` | Application, Infrastructure | `Program.cs`, сборка служб, обработчик исключений, `wwwroot`, `openapi/v1.json`, `Atlas.Api.http`, `appsettings*.json` |
 | `Atlas.Tests` | все четыре | сценарии через `WebApplicationFactory<Program>`, модульные тесты |
 
-- **Запускаемый проект называется `Atlas.Api`.** Имя `Atlas.Service` остаётся у пробы 017 (`prototype/service/Atlas.Service`), путаницы двух проектов с одним именем больше нет. Разделы настроек (`Atlas:Db`, `Atlas:Ai`, `Atlas__…`) не меняются. В `.claude/launch.json` меняется только папка запуска.
-- **Адрес лежит рядом с обработчиком** — в `Atlas.Application`, как в примере автора. За это Application ссылается на ASP.NET Core как на часть платформы. Иначе сценарий разъехался бы по двум сборкам, а это то, от чего защищает срез. `Atlas.Api` адресов не пишет: только хост и сквозные вещи.
-- **База из Application.** Обработчики видят интерфейсы `IAtlasDb` (пишущий вход: `DbSet` слоя автора, `SaveChangesAsync`) и `IAtlasReadDb` (читающий: те же `DbSet` и черновик). Их реализуют `AtlasDbContext` и `AtlasReadDbContext` из Infrastructure. Запрос LINQ по `DbSet` остаётся в обработчике. Репозиториев на каждую сущность нет: EF Core и так репозиторий.
-- **SQL PostgreSQL — только в Infrastructure.** Всё, что пишет SQL руками (сверка имён, чтение знания и неба, `draft.first_ways`, замки `pg_advisory_xact_lock`), уходит в `Infrastructure/Readers` за интерфейсами из Application: `INameMatcher`, `IKnowledgeReader`, `IQuestionReader`, `ISkyReader`. Замок и транзакция записи — `IWriteTransactions.BeginAsync()`, он возвращает транзакцию с `LockAsync(вид, номер)` и `CommitAsync()`. В пробном прогоне фиксации нет, как сейчас (стандарт кода, §7).
-- **Интерфейсы получают:** `IAiGateway`, `IQuestionAnswering` (ответ ИИ, сверка, запись маршрута — сейчас `new QuestionAnswering(...)` и `static`-помощники), `INameReconciler`, читатели выше, `ITrailStore`, `IWriteTransactions`. Чистые утилиты остаются `static`: `HumanText.Clean`, `RoutePrompt`, `RouteAnswerParser`, `ReconciliationRule`. Время — `TimeProvider`.
-- **Исключения** лежат в `Application/Common/Errors`. Базовое `AtlasException(ProblemCode, detail)` и по одному на код: `InvalidInputException` (400 `invalid-input`), `NotFoundException` (404 `not-found`), `NothingBehindException` (409 `nothing-behind`), `AiBadAnswerException` (502 `ai-bad-answer`), `AiUnavailableException` (502 `ai-unavailable`), `AiTimeoutException` (504 `ai-timeout`). Бросает их тот, кто знает причину: обработчик или шлюз ИИ. В `Atlas.Api` один `IExceptionHandler` превращает их в ProblemDetails с тем же `type` и `detail`; любое другое исключение — 500 `unexpected` без подробностей наружу. Обработчики возвращают ответ, а не `Result<T>`. Ожидаемый исход, который не ошибка (например, `firstVisit = false`), остаётся значением в ответе.
-- **Что не ломается.** Пробный прогон откатывает запись в `finally` шага конвейера, поэтому исключение откату не мешает. Адреса, которые зовут ИИ, по-прежнему передают `ApplicationStopping`, а не токен запроса: ответ пишется, даже если клиент ушёл (§60). Описание OpenAPI собирается при сборке из `Atlas.Api`, и файл `openapi/v1.json` должен совпасть с нынешним.
-- **Порядок коммитов** — каждый собирается без предупреждений и проходит все тесты:
-  1. TD-01: четыре сборки, файлы разнесены, логика не тронута (временно остаются `Result<T>` и вложенные типы);
-  2. TD-02: папка на сценарий, тип на файл;
-  3. TD-03: интерфейсы и DI, SQL уходит в `Infrastructure/Readers`;
-  4. TD-04: исключения вместо `Result<T>`;
-  5. TD-05 и TD-07: комментарии, пояснение к меткам MediatR; TD-06: страница Swagger UI над тем же `/openapi/v1.json`.
+- **Запускаемый проект — `Atlas.Api`.** Имя `Atlas.Service` остаётся у пробы 017 (`prototype/service/Atlas.Service`). Разделы настроек (`Atlas:Db`, `Atlas:Ai`, `Atlas__…`) не меняются.
+- **Видимость и регистрация.** Контракт между сборками (интерфейс, который одна объявляет, а другая реализует; исключения; `IDryRunScope`) — `public`. Реализации — `internal`. Каждая сборка регистрирует себя сама: `AddAtlasApplication()` сканирует сборку Application (обработчики MediatR, адреса `IEndpoint`, проверку входа), `AddAtlasInfrastructure()` — контексты, читатели, ИИ. `Atlas.Api` только зовёт их.
+- **Адрес лежит рядом с обработчиком** — в `Atlas.Application`, как в примере автора. Application ссылается на ASP.NET Core как на часть платформы, иначе сценарий разъехался бы по двум сборкам. Проверка входа Minimal API — генератор кода; он описывает адреса той сборки, где вызван `AddValidation()`. Поэтому `AddValidation()` и пространства перехватчиков включены в `Atlas.Application` (найдено ревью: после переноса слишком длинный вопрос проходил со статусом 200, исправлено в 14f5ca3, закреплено тестами).
+- **База из Application.** Обработчики видят `IAtlasDb` (пишущий вход: `DbSet` слоя автора, `SaveChangesAsync`) и `IAtlasReadDb` (читающий: знания, вопросы, шаги маршрута). Их реализуют `AtlasDbContext` и `AtlasReadDbContext`. LINQ по `DbSet` остаётся в обработчике; репозиториев на каждую сущность нет. **Черновик в Application не виден:** его сущности (`DraftName`, `DraftArea`, `NameLookup`…) лежат в `Infrastructure/Persistence`, читаются только в `Infrastructure/Readers`. Перезаливаемый слой не попадает в Domain.
+- **SQL PostgreSQL — только в Infrastructure.** Сверка имён, чтение знания и неба, `draft.first_ways` — в `Infrastructure/Readers` за интерфейсами `INameReconciler`, `IKnowledgeReader`, `ISkyReader` (и `IQuestionReader` в TD-03).
+- **Транзакция записи** — `IWriteTransactions.BeginAsync()` из Application, реализация в Infrastructure. Она возвращает `IWriteTransaction` (`IAsyncDisposable`) с `LockAsync(вид, номер)` (`pg_advisory_xact_lock`) и `CommitAsync()`. Правила: в пробном прогоне `CommitAsync` ничего не делает, откат — за шагом конвейера; транзакция, закрытая без `CommitAsync` (в том числе из-за исключения), откатывается; любая запись мимо `SaveChangesAsync` идёт только внутри неё.
+- **Интерфейсы получают** (TD-03): `IAiGateway`, `IQuestionAnswering` (сейчас `new QuestionAnswering(...)` и `static`-помощники), `IQuestionReader`, `ITrailStore` (сессия через `IHttpContextAccessor`; реализация остаётся в `Application/Features/Travel` — это не SQL и не внешняя система). Чистые утилиты остаются `static`: `HumanText.Clean`, `RoutePrompt`, `RouteAnswerParser`, `ReconciliationRule`. Время — `TimeProvider`.
+- **Исключения** (TD-04) — в `Application/Common/Errors`: базовое `AtlasException` и по одному на код. Одна таблица «исключение → `status`, `title`, `type`» переезжает из нынешнего `Problems.ToProblem`, наружу идут те же `status`, `title`, `type`, `detail`:
 
-  После каждого: `dotnet build` без предупреждений; все тесты на пересозданной `atlas_test`; `openapi/v1.json` не изменился (`git diff` пуст); `migrate --compare` — различий нет. Ответы `.http` сверяет тест контракта. Слепая проверка GPT по каждому коммиту — когда вернётся лимит.
-- **Миграции** переезжают в `Infrastructure/Persistence/Migrations`. Номера миграций не меняются, история в базе их узнаёт. `src/tools/add-migration.cs` указывает `--project Atlas.Infrastructure --startup-project Atlas.Api`. Команда `migrate` запускается так же — из папки `Atlas.Api`.
+  | Исключение | status | type |
+  |---|---|---|
+  | `InvalidInputException` | 400 | `invalid-input` |
+  | `NotFoundException` | 404 | `not-found` |
+  | `NothingBehindException` | 409 | `nothing-behind` |
+  | `AiBadAnswerException` | 502 | `ai-bad-answer` |
+  | `AiUnavailableException` | 502 | `ai-unavailable` |
+  | `AiTimeoutException` | 504 | `ai-timeout` |
+
+  Бросает тот, кто знает причину: обработчик или шлюз ИИ. В `Atlas.Api` один `IExceptionHandler` пишет ProblemDetails по таблице. Правило «500 `unexpected` без подробностей» применяется только к исключениям, которые не `AtlasException`; сейчас `CustomizeProblemDetails` переписывает в `unexpected` любой ответ с исключением — это правится вместе с TD-04. Ответы 400 и 404, которые строит сам фреймворк, сопоставляются по-прежнему. Тест контракта сравнивает тело ProblemDetails целиком для каждого кода.
+- **Имена в журнале и в OpenAPI.** Типы сценария называются одинаково в каждой папке (`Command`, `Handler`, `Request`). Поэтому имя схемы OpenAPI строится как имя папки сценария плюс имя типа (`AskQuestion` + `Request` = `AskQuestionRequest`, как сейчас), а журнал и диагностика пишут имя сценария из пространства имён, не `typeof(T).Name`.
+- **Что не ломается.** Пробный прогон откатывает запись в `finally` шага конвейера, поэтому исключение откату не мешает. Адреса, которые зовут ИИ, передают `ApplicationStopping`, а не токен запроса (§60).
+- **Неизменность OpenAPI.** Пути, `operationId`, коды ответов, схемы и их имена не меняются ни в одном коммите. Заголовок документа и теги — от имени сборки: в TD-01 они стали `Atlas.Api` вместо `Atlas.Service` (это не контракт). Описания (`description`, `summary`) меняются только в коммите комментариев (TD-05), его разница просматривается глазами.
+- **Порядок коммитов** — каждый собирается без предупреждений и проходит все тесты:
+  1. TD-01 (сделано): четыре сборки; интерфейсы входа в базу, транзакций и читателей; SQL — в `Infrastructure/Readers`. Логика не тронута; временно остаются `Result<T>`, вложенные типы, `new QuestionAnswering`.
+  2. TD-02: папка на сценарий, тип на файл.
+  3. TD-03: `IQuestionAnswering`, `IQuestionReader`, `ITrailStore`; уход от `new` и `static`-помощников.
+  4. TD-04: исключения вместо `Result<T>`.
+  5. TD-05 и TD-07: комментарии, пояснение к меткам MediatR.
+
+  После каждого: `dotnet build` без предупреждений; все тесты на пересозданной `atlas_test`; OpenAPI — как сказано выше; `migrate --compare` — различий нет. Ревью каждого коммита — по статье 18 и §99.
+- **Swagger UI (TD-06) — не в этом порядке.** Автор спросил «сваггер есть?» (§96); страницу предложил ассистент. Утверждённая спека B001 (уточнение 1) говорит, что интерфейс для чтения описания не ставится. Страница — изменение спеки, нужна её новая версия или слово автора.
+- **Миграции** — в `Infrastructure/Persistence/Migrations`; номера не меняются, история в базе их узнаёт; в снимке модели сменились только имена типов. `src/tools/add-migration.cs` — приложение-файл, а не `dotnet ef`: оно подключает `Atlas.Infrastructure` и пишет миграцию в её папку. Команда `migrate` запускается из папки `src/Atlas.Api`.
 
 ## От чего отказались
 
 - Адреса в `Atlas.Api`, обработчики в `Atlas.Application`: один сценарий в двух сборках, а автор держит адрес рядом с обработчиком.
 - Application без EF Core, только свои репозитории: репозиторий на каждую сущность ради одного разработчика — церемония. LINQ по `DbSet` за интерфейсом контекста даёт ту же границу.
+- Сущности черновика в Domain: перезаливаемый слой и служебное представление `name_lookup` — не предметная область автора.
 - Отдельная сборка `Atlas.Contracts` для типов ответа: ответы принадлежат срезам (стандарт кода, §3), а второго клиента на .NET нет.
-- Перенос проекта пробы 017 под новое имя: проба одноразовая и не трогается.
+- Закрепить в OpenAPI старое имя `Atlas.Service`: оно уже принадлежит пробе, а заголовок и теги — не контракт.
 
 ## Следствия
 
-- Новое правило видно на сборке: Domain не может сослаться на EF Core, Application — на Npgsql.
+- Новое правило видно на сборке: Domain не может сослаться на EF Core, Application — на Npgsql и на Infrastructure.
 - Файлов больше: сценарий из одного файла становится папкой из трёх–пяти. Это цена, которую выбрал автор.
-- `Atlas.Application` знает ASP.NET Core — отступление от «чистой» схемы ради целого среза. Оно записано здесь, а не сделано молча.
-- Стандарт кода сервиса меняется под эту раскладку (версия 0.3): разделы 2–6, правило комментариев (TD-05) и стиль (TD-08).
+- `Atlas.Application` знает ASP.NET Core — отступление от «чистой» схемы ради целого среза — и сам включает генератор проверки входа.
+- Вместе с TD-01 правятся: `.claude/launch.json` (конфигурации `product*` смотрят в `src/Atlas.Api`, записанные ответы — `src/Atlas.Tests/replay`), `src/sky/package.json` (путь к описанию OpenAPI — сессия неба), `CLAUDE.md` и навык `db-design` (запуск `migrate`), стандарт кода сервиса (версия 0.3).
 
 ## Когда пересматривать
 
