@@ -50,7 +50,7 @@ def block(tag, path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--kind", required=True, choices=KINDS)
-    ap.add_argument("--doc", action="append", required=True, help="document under review (repeatable)")
+    ap.add_argument("--doc", action="append", default=[], help="document under review (repeatable)")
     ap.add_argument("--context", action="append", default=[], help="reference document (repeatable)")
     ap.add_argument("--diff", help="git revision range; adds `git diff <range>` as a document")
     ap.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh"])
@@ -60,6 +60,8 @@ def main():
     ap.add_argument("--exclude", action="append", default=[], help="session id that must not receive it")
     ap.add_argument("--pending", help="pending marker to remove when done")
     a = ap.parse_args()
+    if not a.doc and not a.diff:
+        ap.error("give --doc or --diff")
     try:
         run_check(a)
     finally:

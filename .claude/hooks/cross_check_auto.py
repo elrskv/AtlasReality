@@ -9,8 +9,11 @@ Two entry points, both called by Claude Code hooks with the hook JSON on stdin:
           the findings that are addressed to it (decision "block" with the findings as reason),
           so the session verifies and fixes them without the author writing a prompt.
 
-Limits protect the ChatGPT Plus subscription: a document is checked automatically at most once
-in COOLDOWN_HOURS, and no more than DAILY_CAP automatic runs a day. Commit message containing
+What is checked: specs, plans, tasks, ADRs, standards, migrations (as documents); code under src/
+(as the commit diff); English versions of documents (against the Russian original).
+Limits protect the ChatGPT Plus subscription: a document is checked automatically at most
+PER_DOC_PER_DAY times in 24 hours (a round of fixes gets re-checked, an endless loop does not),
+and no more than DAILY_CAP automatic runs a day. Commit message containing
 "[no-cross-check]" skips the check.
 """
 import datetime
@@ -27,8 +30,8 @@ OUT = ROOT / "data" / "cross_check"
 INBOX = OUT / "inbox"
 PENDING = OUT / "pending"
 SCRIPT = ROOT / ".claude" / "skills" / "cross-check" / "cross_check.py"
-COOLDOWN_HOURS = 12
-DAILY_CAP = 6
+PER_DOC_PER_DAY = 3
+DAILY_CAP = 25
 WAIT_SECONDS = 540
 CONSTITUTION = "docs/constitution.ru.md"
 DB_STANDARD = "docs/db-design/standards.ru.md"
@@ -38,6 +41,9 @@ PLAN = re.compile(r"^docs/specs/(backend|frontend)/([BF]\d{3}-[^/]+)/(plan|tasks
 ADR = re.compile(r"^docs/adr/\d{4}-[^/]+\.ru\.md$")
 STANDARD = re.compile(r"^docs/(code-design|db-design)/[^/]+\.ru\.md$")
 COMMIT = re.compile(r"(^|[;&|(]\s*)git\s+(-C\s+\S+\s+)?commit(?![\w-])")
+TRANSLATION = re.compile(r"^docs/.+\.en\.md$")
+CODE = re.compile(r"^src/.+\.(cs|ts|tsx|css|json|csproj|props|targets|http)$")
+GENERATED = re.compile(r"(Designer|ModelSnapshot)\.cs$|/openapi/|package-lock\.json$")
 MIGRATION = re.compile(r"^src/.+/Migrations/(?!.*(Designer|ModelSnapshot)\.cs$)[^/]+\.cs$")
 
 
@@ -45,9 +51,13 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, encoding="utf-8").stdout
 
 
-def classify(files):
-    """Group changed files into checks: kind -> (docs, context, effort)."""
+def classify(files, sha=None):
+    """Group changed files into checks: kind -> (docs, context, effort[, diff])."""
     groups = {}
+    code = [f for f in files if CODE.match(f) and not GENERATED.search(f) and not MIGRATION.match(f)]
+    if code and sha:
+        side = "frontend" if all(f.startswith("src/sky/") for f in code) else "backend"
+        groups["diff"] = {"docs": [], "context": {CONSTITUTION}, "effort": "medium", "diff": f"{sha}~1..{sha}", "side": side}
 
     def add(kind, doc, context, effort):
         g = groups.setdefault(kind, {"docs": [], "context": set(), "effort": effort})
@@ -69,6 +79,8 @@ def classify(files):
             add("standard", f, [CONSTITUTION], "medium")
         elif MIGRATION.match(f):
             add("sql", f, [DB_STANDARD], "high")
+        elif TRANSLATION.match(f) and (ROOT / f.replace(".en.md", ".ru.md")).exists():
+            add("translation", f, [f.replace(".en.md", ".ru.md")], "low")
     # a plan and its tasks changed together: one call
     if "plan" in groups and "tasks" in groups:
         t = groups.pop("tasks")
@@ -121,23 +133,27 @@ def on_commit(data):
     if sha == was or time.time() - int(ct) > 120:
         return
     files = [f for f in git("diff-tree", "--no-commit-id", "--name-only", "-r", sha).splitlines() if f]
-    groups = classify(files)
+    groups = classify(files, sha)
     if not groups:
         return
 
     now = datetime.datetime.now()
     runs = recent_runs()
     auto_today = sum(1 for r in runs if r.get("note", "").startswith("auto") and r.get("at", "")[:10] == now.date().isoformat())
-    since = (now - datetime.timedelta(hours=COOLDOWN_HOURS)).isoformat(timespec="seconds")
-    recent_docs = {d for r in runs if r.get("at", "") >= since for d in r.get("docs", [])}
+    since = (now - datetime.timedelta(hours=24)).isoformat(timespec="seconds")
+    checks = {}
+    for r in runs:
+        if r.get("at", "") >= since:
+            for d in r.get("docs", []):
+                checks[d] = checks.get(d, 0) + 1
 
     session = data.get("session_id") or "*"
     PENDING.mkdir(parents=True, exist_ok=True)
     started, skipped = [], []
     for kind, g in groups.items():
-        docs = [d for d in g["docs"] if d not in recent_docs]
-        if not docs:
-            skipped.append(f"{kind}: checked in the last {COOLDOWN_HOURS} h")
+        docs = [d for d in g["docs"] if checks.get(d, 0) < PER_DOC_PER_DAY]
+        if not docs and not g.get("diff"):
+            skipped.append(f"{kind}: already checked {PER_DOC_PER_DAY} times in 24 h")
             continue
         if auto_today >= DAILY_CAP:
             skipped.append(f"{kind}: daily cap {DAILY_CAP} reached")
@@ -149,6 +165,8 @@ def on_commit(data):
                 "--pending", str(marker), "--note", f"auto: commit {sha[:7]}"]
         for d in docs:
             args += ["--doc", d]
+        if g.get("diff"):
+            args += ["--diff", g["diff"]]
         for c in sorted(g["context"]):
             args += ["--context", c]
         flags = 0
@@ -156,7 +174,7 @@ def on_commit(data):
             flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.CREATE_NO_WINDOW
         with open(OUT / "auto.log", "a", encoding="utf-8") as logf:
             subprocess.Popen(args, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=logf, stderr=logf, creationflags=flags, close_fds=True)
-        started.append(f"{kind}: {', '.join(docs)}")
+        started.append(f"{kind}: {', '.join(docs) or g.get('diff')}")
 
     msg = []
     if started:
