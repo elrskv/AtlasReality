@@ -1,7 +1,7 @@
-using Atlas.Service.Data.Migrating;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Infrastructure.Persistence.Migrating;
+using Atlas.Tests.Infrastructure;
 
-namespace Atlas.Service.Tests.Data.Migrating;
+namespace Atlas.Tests.Data.Migrating;
 
 /// <summary>The test database is migrated and matches what the migrations create (criterion 7).</summary>
 public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory) : IClassFixture<AtlasFactory>

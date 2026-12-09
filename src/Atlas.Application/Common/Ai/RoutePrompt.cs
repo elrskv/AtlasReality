@@ -1,4 +1,4 @@
-namespace Atlas.Service.Ai;
+namespace Atlas.Application.Common.Ai;
 
 /// <summary>
 /// The request for an answer and a route to a question (plan B001, the AI). Written anew for the product: English

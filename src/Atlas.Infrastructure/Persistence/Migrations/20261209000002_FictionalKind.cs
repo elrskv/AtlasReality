@@ -2,7 +2,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace Atlas.Service.Data.Migrations;
+namespace Atlas.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
 /// <summary>The tenth kind of knowledge, fictional (probe 016, rule accepted in section 51).</summary>

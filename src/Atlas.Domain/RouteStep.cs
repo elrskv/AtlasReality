@@ -1,4 +1,4 @@
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>A step of the route that answers a question. No knowledge until an ambiguous name is resolved. Table <c>atlas.route_step</c>.</summary>
 public sealed class RouteStep

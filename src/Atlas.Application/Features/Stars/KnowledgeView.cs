@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Features.Stars;
+namespace Atlas.Application.Features.Stars;
 
 /// <summary>A knowledge as the sky shows it when the traveller stands on it (plan B001, "Знание").</summary>
 /// <param name="Origin">

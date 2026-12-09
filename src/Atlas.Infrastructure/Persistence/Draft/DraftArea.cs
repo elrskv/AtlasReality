@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Draft;
+namespace Atlas.Infrastructure.Persistence.Draft;
 
 /// <summary>Large area of a knowledge, main and second (probe 020). Table <c>draft.area</c>, read only.</summary>
 public sealed class DraftArea

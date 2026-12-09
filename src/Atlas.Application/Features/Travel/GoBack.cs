@@ -1,11 +1,11 @@
-using Atlas.Service.Features.Stars;
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Messaging;
+using Atlas.Application.Features.Stars;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Features.Travel;
+namespace Atlas.Application.Features.Travel;
 
 /// <summary>A step back along the trail. Nothing behind - 409 <c>nothing-behind</c>. Writes nothing to the database.</summary>
 public static class GoBack
@@ -26,7 +26,7 @@ public static class GoBack
             .ProducesProblems(StatusCodes.Status409Conflict);
     }
 
-    internal sealed class Handler(KnowledgeReader reader, TrailStore store) : ICommandHandler<Command, Result<Arrival>>
+    internal sealed class Handler(IKnowledgeReader reader, TrailStore store) : ICommandHandler<Command, Result<Arrival>>
     {
         public async Task<Result<Arrival>> Handle(Command command, CancellationToken ct)
         {

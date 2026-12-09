@@ -1,7 +1,7 @@
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Domain.Reconciling;
+using Atlas.Domain.Codes;
+using Atlas.Domain.Reconciling;
 
-namespace Atlas.Service.Tests.Domain;
+namespace Atlas.Tests.Domain;
 
 public sealed class ReconciliationRuleTests
 {

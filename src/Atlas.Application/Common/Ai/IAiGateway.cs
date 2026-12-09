@@ -1,6 +1,6 @@
-using Atlas.Service.Platform.Errors;
+using Atlas.Application.Common.Errors;
 
-namespace Atlas.Service.Ai;
+namespace Atlas.Application.Common.Ai;
 
 /// <summary>
 /// The seam to the AI (backend standard, section 8): the command <c>claude -p</c> on the author's subscription, or answers

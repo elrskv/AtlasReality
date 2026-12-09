@@ -1,4 +1,4 @@
-namespace Atlas.Service.Domain.Reconciling;
+namespace Atlas.Domain.Reconciling;
 
 /// <summary>A knowledge that has the name, after merged knowledge was replaced by the one it went into.</summary>
 /// <param name="RecordKind">Of its article: 0 knowledge, 1 disambiguation page, 2 list, 3 year or date, 4 short stub; 0 when there is no article.</param>

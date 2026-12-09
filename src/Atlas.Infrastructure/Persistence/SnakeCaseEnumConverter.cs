@@ -2,7 +2,7 @@ using System.Collections.Frozen;
 using System.Text;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
-namespace Atlas.Service.Data;
+namespace Atlas.Infrastructure.Persistence;
 
 /// <summary>
 /// Stores a code as text in snake_case (<c>NaturalObject</c> - <c>natural_object</c>), the form the schema and the

@@ -1,18 +1,19 @@
-using Atlas.Service.Data;
-using Atlas.Service.Domain.Codes;
+using Atlas.Application.Features.Stars;
+using Atlas.Domain.Codes;
+using Atlas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Features.Stars;
+namespace Atlas.Infrastructure.Readers;
 
 /// <summary>Reads a knowledge for <see cref="GetKnowledge"/> and for the arrival of a flight.</summary>
-internal sealed class KnowledgeReader(AtlasReadDbContext db)
+internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
 {
     /// <summary>Ways shown before the fog (plan B001: <c>draft.first_ways(knowledge, 12)</c>).</summary>
     public const int FirstWays = 12;
 
     private const int MaxMergeHops = 8;
 
-    /// <summary>The knowledge, or the one it was merged into; null when there is none.</summary>
+    /// <inheritdoc />
     public async Task<KnowledgeView?> ReadAsync(int id, CancellationToken ct)
     {
         var knowledge = await db.Knowledge.Where(k => k.Id == id).Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId }).SingleOrDefaultAsync(ct);

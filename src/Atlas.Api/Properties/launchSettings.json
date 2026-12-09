@@ -17,7 +17,7 @@
         "Atlas__Db__Database": "atlas_test",
         "Atlas__ForceDry": "true",
         "Atlas__Ai__Mode": "replay",
-        "Atlas__Ai__ReplayDir": "../Atlas.Service.Tests/replay"
+        "Atlas__Ai__ReplayDir": "../Atlas.Tests/replay"
       }
     }
   }

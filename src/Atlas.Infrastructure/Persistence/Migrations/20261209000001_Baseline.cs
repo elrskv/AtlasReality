@@ -6,7 +6,7 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 
 #pragma warning disable CA1814 // Prefer jagged arrays over multidimensional
 
-namespace Atlas.Service.Data.Migrations;
+namespace Atlas.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
 public partial class Baseline : Migration

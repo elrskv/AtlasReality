@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Draft;
+namespace Atlas.Infrastructure.Persistence.Draft;
 
 /// <summary>Wikipedia article: what the dump says about a knowledge. Table <c>draft.article</c>, read only.</summary>
 public sealed class DraftArticle

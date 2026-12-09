@@ -1,10 +1,10 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Atlas.Service.Data.Migrating;
+using Atlas.Infrastructure.Persistence.Migrating;
 using Npgsql;
 
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>
 /// A scenario through HTTP on the test copy (backend standard, section 12). Rows the test adds are removed afterwards by

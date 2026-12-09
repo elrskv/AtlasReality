@@ -1,18 +1,17 @@
 using System.ComponentModel.DataAnnotations;
-using Atlas.Service.Ai;
-using Atlas.Service.Data;
-using Atlas.Service.Domain;
-using Atlas.Service.Domain.Reconciling;
-using Atlas.Service.Platform;
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Input;
-using Atlas.Service.Platform.Messaging;
-using Atlas.Service.Platform.Pipeline;
+using Atlas.Application.Common.Ai;
+using Atlas.Application.Common.Persistence;
+using Atlas.Domain;
+using Atlas.Domain.Reconciling;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Input;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Pipeline;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>Scenarios 1 and 2: the author asks; the answer, the route and three next questions come back and are written.</summary>
 public static class AskQuestion
@@ -36,7 +35,7 @@ public static class AskQuestion
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
     }
 
-    internal sealed class Handler(IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read, AtlasDbContext db, TimeProvider time)
+    internal sealed class Handler(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read, IAtlasDb db, TimeProvider time)
         : ICommandHandler<Command, Result<QuestionView>>
     {
         public async Task<Result<QuestionView>> Handle(Command command, CancellationToken ct)

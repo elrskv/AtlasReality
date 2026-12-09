@@ -1,8 +1,8 @@
-using Atlas.Service.Data.Draft;
+using Atlas.Infrastructure.Persistence.Draft;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Atlas.Service.Data.Configurations.Draft;
+namespace Atlas.Infrastructure.Persistence.Configurations.Draft;
 
 internal sealed class DraftAreaConfiguration : IEntityTypeConfiguration<DraftArea>
 {

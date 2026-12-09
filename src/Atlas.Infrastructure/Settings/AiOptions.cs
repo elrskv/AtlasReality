@@ -1,6 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 
-namespace Atlas.Service.Platform.Settings;
+namespace Atlas.Infrastructure.Settings;
 
 public sealed class AiOptions
 {

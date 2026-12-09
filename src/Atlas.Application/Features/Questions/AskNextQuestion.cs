@@ -1,17 +1,16 @@
-using Atlas.Service.Ai;
-using Atlas.Service.Data;
-using Atlas.Service.Domain;
-using Atlas.Service.Domain.Reconciling;
-using Atlas.Service.Platform;
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Messaging;
-using Atlas.Service.Platform.Pipeline;
+using Atlas.Application.Common.Ai;
+using Atlas.Application.Common.Persistence;
+using Atlas.Domain;
+using Atlas.Domain.Reconciling;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Pipeline;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>
 /// Asking one of the three questions suggested after an answer. Not asked yet - the answer and the route go into the same
@@ -36,7 +35,7 @@ public static class AskNextQuestion
     }
 
     internal sealed class Handler(
-        IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read, AtlasDbContext db, DryRunInterceptor transactions, TimeProvider time)
+        IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
         : ICommandHandler<Command, Result<QuestionView>>
     {
         /// <summary>First key of the advisory lock on one suggested question (the second is its number); visits use 1, test runs 2.</summary>
@@ -63,8 +62,8 @@ public static class AskNextQuestion
 
             // What was read before the AI answered may be stale: two requests for the same suggestion can both find it
             // not asked. Under a lock of the suggestion it is read again, and the second request becomes a separate question.
-            await using var transaction = await transactions.BeginAsync(db, ct);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({SuggestionLock}, {suggested.Id})", ct);
+            await using var transaction = await transactions.BeginAsync(ct);
+            await transaction.LockAsync(SuggestionLock, suggested.Id, ct);
             await db.Entry(suggested).ReloadAsync(ct);
 
             var question = suggested;
@@ -75,8 +74,7 @@ public static class AskNextQuestion
             }
             var steps = QuestionAnswering.Attach(db, question, answered.Value, time.GetUtcNow());
             await db.SaveChangesAsync(ct);
-            if (transaction is not null)
-                await transaction.CommitAsync(ct);
+            await transaction.CommitAsync(ct);
             return QuestionAnswering.View(question, answered.Value, steps);
         }
     }

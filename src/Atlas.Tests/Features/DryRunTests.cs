@@ -1,9 +1,9 @@
 using System.Net.Http.Json;
-using Atlas.Service.Features.Questions;
-using Atlas.Service.Features.Travel;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Travel;
+using Atlas.Tests.Infrastructure;
 
-namespace Atlas.Service.Tests.Features;
+namespace Atlas.Tests.Features;
 
 /// <summary>
 /// Criterion 14: a dry run answers as usual and leaves no rows - neither new ones nor changed ones; the trail still moves.

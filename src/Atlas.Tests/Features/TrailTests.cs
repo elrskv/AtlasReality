@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
-using Atlas.Service.Features.Questions;
-using Atlas.Service.Features.Sky;
-using Atlas.Service.Features.Travel;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Sky;
+using Atlas.Application.Features.Travel;
+using Atlas.Tests.Infrastructure;
 
-namespace Atlas.Service.Tests.Features;
+namespace Atlas.Tests.Features;
 
 /// <summary>Scenarios 4 and 5 (criterion 11): flights, the step back, the visit row and the sky.</summary>
 public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>

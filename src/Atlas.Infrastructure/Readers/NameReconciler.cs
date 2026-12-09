@@ -1,17 +1,19 @@
-using Atlas.Service.Data;
-using Atlas.Service.Domain.Codes;
+using Atlas.Application.Features.Questions;
+using Atlas.Domain.Codes;
+using Atlas.Domain.Reconciling;
+using Atlas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Domain.Reconciling;
+namespace Atlas.Infrastructure.Readers;
 
 /// <summary>
 /// Reconciliation of the names of one generated text with the base (rule in <see cref="ReconciliationRule"/>). Only reads:
 /// a knowledge to be created comes back without an id, and the command that writes makes it in its own transaction.
 /// Names are compared by <c>atlas.norm</c> over the names of both layers.
 /// </summary>
-public sealed class NameReconciler(AtlasReadDbContext db)
+public sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
 {
-    /// <returns>One resolution per name, in the order given. The same name twice resolves the same way.</returns>
+    /// <inheritdoc />
     public async Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, CancellationToken ct)
     {
         var byName = new Dictionary<string, Resolution>(StringComparer.Ordinal);

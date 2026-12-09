@@ -1,10 +1,11 @@
-using Atlas.Service.Domain;
+using Atlas.Application.Common.Persistence;
+using Atlas.Domain;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Data;
+namespace Atlas.Infrastructure.Persistence;
 
 /// <summary>Writes to the author's layer, schema atlas. Migrations belong to it (ADR 0003).</summary>
-public sealed class AtlasDbContext(DbContextOptions<AtlasDbContext> options) : DbContext(options)
+public sealed class AtlasDbContext(DbContextOptions<AtlasDbContext> options) : DbContext(options), IAtlasDb
 {
     public DbSet<Knowledge> Knowledge => Set<Knowledge>();
 

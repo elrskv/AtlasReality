@@ -1,14 +1,15 @@
-using Atlas.Service.Data.Draft;
-using Atlas.Service.Domain;
+using Atlas.Application.Common.Persistence;
+using Atlas.Domain;
+using Atlas.Infrastructure.Persistence.Draft;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Data;
+namespace Atlas.Infrastructure.Persistence;
 
 /// <summary>
 /// Reads: the author's layer and the tables of the draft the product reads. No tracking, no saving (backend
 /// standard, section 7). The draft is made by the loading scripts, not by migrations.
 /// </summary>
-public sealed class AtlasReadDbContext(DbContextOptions<AtlasReadDbContext> options) : DbContext(options)
+public sealed class AtlasReadDbContext(DbContextOptions<AtlasReadDbContext> options) : DbContext(options), IAtlasReadDb
 {
     public IQueryable<Knowledge> Knowledge => Set<Knowledge>();
 

@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
 /// <summary>One object of schema atlas as the catalog describes it: a table, column, constraint, index, view or function.</summary>
 /// <param name="Definition">Everything except the name, so that the same object under another name has the same key.</param>

@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>Knowledge: one row per thing that can be named. The id is issued once and never changes on a draft reload. Table <c>atlas.knowledge</c>.</summary>
 public sealed class Knowledge

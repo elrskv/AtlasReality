@@ -1,4 +1,4 @@
-namespace Atlas.Service.Platform.Settings;
+namespace Atlas.Infrastructure.Settings;
 
 public enum AiMode
 {

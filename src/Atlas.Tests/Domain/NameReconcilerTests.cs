@@ -1,18 +1,19 @@
-using Atlas.Service.Data;
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Domain.Reconciling;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Application.Features.Questions;
+using Atlas.Infrastructure.Persistence;
+using Atlas.Domain.Codes;
+using Atlas.Domain.Reconciling;
+using Atlas.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Atlas.Service.Tests.Domain;
+namespace Atlas.Tests.Domain;
 
 /// <summary>Criterion 15: every point of the rule on names from the real draft of the test copy.</summary>
 public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<AtlasFactory>, IAsyncLifetime
 {
     private AsyncServiceScope _scope;
 
-    private NameReconciler Reconciler => _scope.ServiceProvider.GetRequiredService<NameReconciler>();
+    private INameReconciler Reconciler => _scope.ServiceProvider.GetRequiredService<INameReconciler>();
 
     public ValueTask InitializeAsync()
     {

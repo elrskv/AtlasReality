@@ -1,11 +1,12 @@
+using Atlas.Application.Common.Ai;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Settings;
+using Atlas.Application.Common.Errors;
+using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Service.Ai;
+namespace Atlas.Infrastructure.Ai;
 
 /// <summary>
 /// <c>claude -p</c> with the model named explicitly, no tools, no session, JSON output (decision on generation by subscription;

@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>
 /// Returns schema atlas to the state before a test: remembers the largest row number of every table,

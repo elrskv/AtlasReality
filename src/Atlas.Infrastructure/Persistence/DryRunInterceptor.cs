@@ -1,13 +1,13 @@
-using Atlas.Service.Platform.Pipeline;
+using Atlas.Application.Common.Pipeline;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Storage;
 
-namespace Atlas.Service.Data;
+namespace Atlas.Infrastructure.Persistence;
 
 /// <summary>
 /// Dry run of the write context (plan B001, "Пробный прогон"): right before the first write of a dry request it opens a
-/// transaction, and <see cref="DryRunBehavior{TRequest,TResponse}"/> rolls it back after the handler. The transaction
+/// transaction, and <c>DryRunBehavior</c> rolls it back after the handler. The transaction
 /// starts after the AI has answered, so it is never held while the AI thinks (backend standard, section 7).
 /// </summary>
 internal sealed class DryRunInterceptor(WriteMode mode) : SaveChangesInterceptor, IDryRunScope

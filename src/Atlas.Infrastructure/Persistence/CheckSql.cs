@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data;
+namespace Atlas.Infrastructure.Persistence;
 
 /// <summary>SQL of check constraints built from the codes, so the list lives in one place: the enum.</summary>
 internal static class CheckSql

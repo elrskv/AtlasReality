@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Features.Stars;
+namespace Atlas.Application.Features.Stars;
 
 /// <summary>A way from a knowledge to another: a link of its card or a candidate from the article.</summary>
 /// <param name="To">The knowledge the way leads to.</param>

@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
 /// <summary>
 /// Adoption of a schema made before migrations (plan B001, the migrate command, step 2): constraints and indexes get the

@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
 /// <summary>
 /// Schema atlas read from the catalog, to compare two databases (criterion 7). Not-null constraints are compared

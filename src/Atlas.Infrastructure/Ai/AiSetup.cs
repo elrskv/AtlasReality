@@ -1,7 +1,8 @@
-using Atlas.Service.Platform.Settings;
+using Atlas.Application.Common.Ai;
+using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Service.Ai;
+namespace Atlas.Infrastructure.Ai;
 
 public static class AiSetup
 {

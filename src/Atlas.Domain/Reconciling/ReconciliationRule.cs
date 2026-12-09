@@ -1,11 +1,11 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Domain.Reconciling;
+namespace Atlas.Domain.Reconciling;
 
 /// <summary>
 /// The rule that turns names written by the AI into knowledge (spec B001, "Правило сверки"; chosen by the assistant under
 /// section 41 with the author's addition on Wikidata aliases, section 58; the author may cancel it). The pure part: what
-/// the base holds is read by <see cref="NameReconciler"/>.
+/// the base holds is read by <c>NameReconciler</c> in Infrastructure.
 /// </summary>
 public static class ReconciliationRule
 {

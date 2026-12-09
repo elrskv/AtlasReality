@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Atlas.Service.Platform.Input;
+namespace Atlas.Application.Common.Input;
 
 /// <summary>Text typed by a person, cleaned once at the entrance (backend standard, section 6).</summary>
 public static class HumanText

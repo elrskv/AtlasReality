@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>An asked question: the answer, the route and the next questions. The same form for asking and for reading it back.</summary>
 /// <param name="Verification">

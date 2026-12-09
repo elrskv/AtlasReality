@@ -2,7 +2,7 @@ using Npgsql;
 using Xunit.Sdk;
 using Xunit.v3;
 
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>
 /// The database of the test run, one per assembly. Refuses the working database before connecting

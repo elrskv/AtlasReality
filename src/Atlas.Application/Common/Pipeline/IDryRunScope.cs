@@ -1,7 +1,7 @@
-namespace Atlas.Service.Platform.Pipeline;
+namespace Atlas.Application.Common.Pipeline;
 
 /// <summary>Something that holds a write transaction which a dry run must roll back: the write DbContext.</summary>
-internal interface IDryRunScope
+public interface IDryRunScope
 {
     Task RollBackAsync(CancellationToken ct);
 }

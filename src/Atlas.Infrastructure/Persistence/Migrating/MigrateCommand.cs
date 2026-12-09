@@ -3,10 +3,10 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Npgsql;
 
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
 /// <summary>
-/// <c>Atlas.Service migrate --database &lt;name&gt;</c>: a mode of the service, not a start-up step (plan B001).
+/// <c>Atlas.Api migrate --database &lt;name&gt;</c>: a mode of the service, not a start-up step (plan B001).
 /// Prints the rows before, what it is going to do, adopts a schema made before migrations, applies the rest and prints
 /// the rows after. <c>--compare</c> only compares the named database with what the migrations create (criterion 7).
 /// </summary>

@@ -1,16 +1,15 @@
-using Atlas.Service.Data;
-using Atlas.Service.Domain;
-using Atlas.Service.Features.Stars;
-using Atlas.Service.Platform;
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Messaging;
-using Atlas.Service.Platform.Pipeline;
+using Atlas.Application.Common.Persistence;
+using Atlas.Domain;
+using Atlas.Application.Features.Stars;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Pipeline;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Features.Travel;
+namespace Atlas.Application.Features.Travel;
 
 /// <summary>Scenario 4: a flight to a knowledge. The first entry writes one visit row (decision §52); the flight goes into the trail.</summary>
 public static class FlyTo
@@ -33,7 +32,7 @@ public static class FlyTo
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
     }
 
-    internal sealed class Handler(KnowledgeReader reader, TrailStore store, AtlasDbContext db, DryRunInterceptor transactions)
+    internal sealed class Handler(IKnowledgeReader reader, TrailStore store, IAtlasDb db, IWriteTransactions transactions)
         : ICommandHandler<Command, Result<Arrival>>
     {
         /// <summary>First key of the advisory lock on the visit of one knowledge (the second is the knowledge).</summary>
@@ -49,8 +48,8 @@ public static class FlyTo
             int? from = trail.Count > 0 ? trail[^1] : null;
             // One row per star (decision §52) without a unique index in the schema: two flights at once wait for each other
             // on a lock of this knowledge, and the second sees the row of the first.
-            await using var transaction = await transactions.BeginAsync(db, ct);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({VisitLock}, {knowledge.Id})", ct);
+            await using var transaction = await transactions.BeginAsync(ct);
+            await transaction.LockAsync(VisitLock, knowledge.Id, ct);
             var first = !await db.Visits.AnyAsync(v => v.KnowledgeId == knowledge.Id, ct);
             if (first)
             {
@@ -60,8 +59,7 @@ public static class FlyTo
                 db.Visits.Add(new Visit { KnowledgeId = knowledge.Id, FromKnowledgeId = from, ViaLinkId = via });
                 await db.SaveChangesAsync(ct);
             }
-            if (transaction is not null)
-                await transaction.CommitAsync(ct);
+            await transaction.CommitAsync(ct);
 
             if (from != knowledge.Id)
                 trail.Add(knowledge.Id);

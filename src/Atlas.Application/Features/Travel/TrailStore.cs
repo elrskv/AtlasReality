@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Atlas.Service.Features.Travel;
+namespace Atlas.Application.Features.Travel;
 
 /// <summary>
 /// The trail in the ASP.NET Core session (decision §52): a stack of knowledge ids, the top is where the traveller stands.

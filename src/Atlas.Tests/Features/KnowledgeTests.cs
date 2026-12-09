@@ -1,11 +1,12 @@
+using Atlas.Infrastructure.Readers;
 using System.Net;
 using System.Net.Http.Json;
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Features.Questions;
-using Atlas.Service.Features.Stars;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Domain.Codes;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Stars;
+using Atlas.Tests.Infrastructure;
 
-namespace Atlas.Service.Tests.Features;
+namespace Atlas.Tests.Features;
 
 /// <summary>Scenario 3 (criterion 10): a knowledge as the sky shows it.</summary>
 public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>

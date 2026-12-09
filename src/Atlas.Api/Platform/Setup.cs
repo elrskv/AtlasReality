@@ -1,14 +1,13 @@
-using Atlas.Service.Ai;
-using Atlas.Service.Data;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Pipeline;
-using Atlas.Service.Platform.Settings;
+using Atlas.Application;
+using Atlas.Application.Common.Pipeline;
+using Atlas.Infrastructure;
+using Atlas.Infrastructure.Settings;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Service.Platform;
+namespace Atlas.Api.Platform;
 
 public static class Setup
 {
@@ -17,25 +16,11 @@ public static class Setup
     {
         var services = builder.Services;
 
-        services.AddOptions<AtlasOptions>().Bind(builder.Configuration.GetSection(AtlasOptions.Section)).ValidateOnStart();
-        services.AddSingleton<IValidateOptions<AtlasOptions>, AtlasOptionsValidator>();
+        services.AddAtlasInfrastructure(builder.Configuration);
+        services.AddAtlasApplication();
 
         services.AddScoped(sp => new WriteMode { IsDry = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.ForceDry });
-        services.AddMediatR(cfg =>
-        {
-            cfg.RegisterServicesFromAssembly(typeof(Setup).Assembly);
-            cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
-            cfg.AddOpenBehavior(typeof(DryRunBehavior<,>));
-        });
-
-        services.AddAtlasData();
-        // Readers that two slices share (backend standard, section 2).
-        services.AddScoped<Features.Stars.KnowledgeReader>();
-        services.AddScoped<Features.Travel.TrailStore>();
-        services.AddHttpContextAccessor();
-        services.AddAtlasAi();
         services.AddSingleton(TimeProvider.System);
-        services.AddAtlasProblems();
         services.AddValidation();
         // Codes go out as in the schema: natural_object, kinship_dispute (plan B001, codes and dates in answers).
         // Numbers are numbers: a string "5" for an id is invalid input, and the description says integer, not integer-or-string.
@@ -75,12 +60,5 @@ public static class Setup
             o.IdleTimeout = TimeSpan.FromDays(30);
         });
         return builder;
-    }
-
-    /// <summary>A write address asks for a dry run with <c>dry=true</c>; <c>Atlas:ForceDry</c> makes every write one.</summary>
-    public static void Request(this WriteMode mode, bool? dry)
-    {
-        if (dry == true)
-            mode.IsDry = true;
     }
 }

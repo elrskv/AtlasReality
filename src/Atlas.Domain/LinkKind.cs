@@ -1,4 +1,4 @@
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>Link kind - the second layer. A growing dictionary: every new wording from the AI is added here. Table <c>atlas.link_kind</c>.</summary>
 public sealed class LinkKind

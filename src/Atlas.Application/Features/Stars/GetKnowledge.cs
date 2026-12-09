@@ -1,10 +1,10 @@
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Messaging;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Features.Stars;
+namespace Atlas.Application.Features.Stars;
 
 /// <summary>Scenario 3: a knowledge with its kind, areas, article start, ways, fog and card.</summary>
 public static class GetKnowledge
@@ -22,7 +22,7 @@ public static class GetKnowledge
             .ProducesProblems(StatusCodes.Status404NotFound);
     }
 
-    internal sealed class Handler(KnowledgeReader reader) : IQueryHandler<Query, KnowledgeView?>
+    internal sealed class Handler(IKnowledgeReader reader) : IQueryHandler<Query, KnowledgeView?>
     {
         public Task<KnowledgeView?> Handle(Query query, CancellationToken ct) => reader.ReadAsync(query.Id, ct);
     }

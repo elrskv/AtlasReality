@@ -1,10 +1,14 @@
-using Atlas.Service.Domain.Reconciling;
-using Atlas.Service.Platform.Pipeline;
-using Atlas.Service.Platform.Settings;
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Sky;
+using Atlas.Application.Features.Stars;
+using Atlas.Infrastructure.Readers;
+using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Service.Data;
+namespace Atlas.Infrastructure.Persistence;
 
 public static class DataSetup
 {
@@ -16,7 +20,13 @@ public static class DataSetup
         services.AddDbContext<AtlasDbContext>((sp, options) => Configure(sp, options).AddInterceptors(sp.GetRequiredService<DryRunInterceptor>()));
         services.AddDbContext<AtlasReadDbContext>((sp, options) =>
             Configure(sp, options).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
-        services.AddScoped<NameReconciler>();
+        services.AddScoped<IAtlasDb>(sp => sp.GetRequiredService<AtlasDbContext>());
+        services.AddScoped<IAtlasReadDb>(sp => sp.GetRequiredService<AtlasReadDbContext>());
+        services.AddScoped<IWriteTransactions, WriteTransactions>();
+        // Readers that run SQL by hand stay here, behind the interfaces of the slices that use them (ADR 0008).
+        services.AddScoped<INameReconciler, NameReconciler>();
+        services.AddScoped<IKnowledgeReader, KnowledgeReader>();
+        services.AddScoped<ISkyReader, SkyReader>();
         return services;
     }
 

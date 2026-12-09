@@ -1,13 +1,13 @@
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Data;
+using Atlas.Domain.Codes;
+using Atlas.Application.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>Reads an asked question back, for <see cref="GetQuestion"/>.</summary>
 internal static class QuestionReader
 {
-    public static async Task<QuestionView?> ReadAsync(AtlasReadDbContext db, int id, CancellationToken ct)
+    public static async Task<QuestionView?> ReadAsync(IAtlasReadDb db, int id, CancellationToken ct)
     {
         var question = await db.Questions
             .Where(q => q.Id == id && q.AskedAt != null)

@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Draft;
+namespace Atlas.Infrastructure.Persistence.Draft;
 
 /// <summary>Kind of knowledge from Wikidata classes (probe 016). Text: the draft has codes the author's layer does not, such as service. Table <c>draft.kind</c>, read only.</summary>
 public sealed class DraftKind

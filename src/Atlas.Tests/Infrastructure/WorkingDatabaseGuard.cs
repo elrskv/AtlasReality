@@ -1,4 +1,4 @@
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>Tests never touch the working database (section 35, spec B001, criterion 3).</summary>
 internal static class WorkingDatabaseGuard

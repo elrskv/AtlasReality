@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Atlas.Service.Platform.Endpoints;
+namespace Atlas.Application.Common.Endpoints;
 
 public static class EndpointRegistration
 {

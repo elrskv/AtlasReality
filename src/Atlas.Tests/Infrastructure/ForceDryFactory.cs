@@ -1,4 +1,4 @@
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>An instance that cannot write: <c>Atlas:ForceDry=true</c>, as the configurations for testers (section 55).</summary>
 public sealed class ForceDryFactory : AtlasFactory

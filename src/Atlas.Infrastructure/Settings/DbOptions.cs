@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Npgsql;
 
-namespace Atlas.Service.Platform.Settings;
+namespace Atlas.Infrastructure.Settings;
 
 public sealed class DbOptions
 {

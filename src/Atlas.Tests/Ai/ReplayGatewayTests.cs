@@ -1,9 +1,10 @@
-using Atlas.Service.Ai;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Infrastructure.Ai;
+using Atlas.Application.Common.Ai;
+using Atlas.Application.Common.Errors;
+using Atlas.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Atlas.Service.Tests.Ai;
+namespace Atlas.Tests.Ai;
 
 public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
 {

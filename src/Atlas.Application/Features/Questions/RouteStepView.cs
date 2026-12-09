@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>A step of the route: the knowledge, how the AI named it and how the name was reconciled.</summary>
 /// <param name="Name">Title of the knowledge.</param>

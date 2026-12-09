@@ -1,4 +1,4 @@
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>Log of draft reloads: what arrived and what changed in the knowledge registry. Table <c>atlas.draft_load</c>.</summary>
 public sealed class DraftLoad

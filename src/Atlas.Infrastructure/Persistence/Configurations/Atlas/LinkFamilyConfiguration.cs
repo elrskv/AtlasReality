@@ -1,8 +1,8 @@
-using Atlas.Service.Domain;
+using Atlas.Domain;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Atlas.Service.Data.Configurations.Atlas;
+namespace Atlas.Infrastructure.Persistence.Configurations.Atlas;
 
 internal sealed class LinkFamilyConfiguration : IEntityTypeConfiguration<LinkFamily>
 {

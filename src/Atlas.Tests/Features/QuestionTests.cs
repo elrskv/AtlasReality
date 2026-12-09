@@ -1,11 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Features.Questions;
-using Atlas.Service.Features.Sky;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Domain.Codes;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Sky;
+using Atlas.Tests.Infrastructure;
 
-namespace Atlas.Service.Tests.Features;
+namespace Atlas.Tests.Features;
 
 /// <summary>Scenarios 1 and 2 (criteria 9, 12, 13): asking, next questions, the list, a question by its number.</summary>
 public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>

@@ -1,14 +1,14 @@
 {
   "openapi": "3.2.0",
   "info": {
-    "title": "Atlas.Service | v1",
+    "title": "Atlas.Api | v1",
     "version": "1.0.0"
   },
   "paths": {
     "/api/questions/{id}/next/{n}": {
       "post": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "AskNextQuestion",
         "parameters": [
@@ -95,7 +95,7 @@
     "/api/questions": {
       "post": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "AskQuestion",
         "parameters": [
@@ -162,7 +162,7 @@
       },
       "get": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "ListQuestions",
         "parameters": [
@@ -217,7 +217,7 @@
     "/api/questions/{id}": {
       "get": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "GetQuestion",
         "parameters": [
@@ -258,7 +258,7 @@
     "/api/sky": {
       "get": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "GetSky",
         "responses": {
@@ -278,7 +278,7 @@
     "/api/knowledge/{id}": {
       "get": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "GetKnowledge",
         "parameters": [
@@ -319,7 +319,7 @@
     "/api/trail/flights": {
       "post": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "FlyTo",
         "parameters": [
@@ -378,7 +378,7 @@
     "/api/trail": {
       "get": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "GetTrail",
         "responses": {
@@ -398,7 +398,7 @@
     "/api/trail/back": {
       "post": {
         "tags": [
-          "Atlas.Service"
+          "Atlas.Api"
         ],
         "operationId": "GoBack",
         "parameters": [
@@ -965,7 +965,7 @@
   },
   "tags": [
     {
-      "name": "Atlas.Service"
+      "name": "Atlas.Api"
     }
   ]
 }

@@ -1,9 +1,9 @@
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Messaging;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Messaging;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Features.Travel;
+namespace Atlas.Application.Features.Travel;
 
 /// <summary>Where the traveller stands now.</summary>
 public static class GetTrail

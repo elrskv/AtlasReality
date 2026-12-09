@@ -1,7 +1,7 @@
-using Atlas.Service.Ai;
-using Atlas.Service.Platform.Errors;
+using Atlas.Application.Common.Ai;
+using Atlas.Application.Common.Errors;
 
-namespace Atlas.Service.Tests.Ai;
+namespace Atlas.Tests.Ai;
 
 public sealed class RouteAnswerParserTests
 {

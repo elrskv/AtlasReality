@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using MediatR;
 
-namespace Atlas.Service.Platform.Pipeline;
+namespace Atlas.Application.Common.Pipeline;
 
 /// <summary>Logs every request with its duration.</summary>
 internal sealed partial class LoggingBehavior<TRequest, TResponse>(ILogger<LoggingBehavior<TRequest, TResponse>> logger)

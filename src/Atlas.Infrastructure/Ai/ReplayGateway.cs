@@ -1,10 +1,11 @@
+using Atlas.Application.Common.Ai;
 using System.Diagnostics;
 using System.Text.Json;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Settings;
+using Atlas.Application.Common.Errors;
+using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Service.Ai;
+namespace Atlas.Infrastructure.Ai;
 
 /// <summary>
 /// Answers recorded in files, for tests and for instances that must not spend the subscription. A file

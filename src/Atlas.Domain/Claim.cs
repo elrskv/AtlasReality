@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>Claim - the third layer of a link: one sentence about a link or about a knowledge itself. Table <c>atlas.claim</c>.</summary>
 public sealed class Claim

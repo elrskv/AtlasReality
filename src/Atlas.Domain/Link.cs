@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>Link between two knowledge rows that the AI chose or added. Article links nobody chose live in draft.candidate. Table <c>atlas.link</c>.</summary>
 public sealed class Link

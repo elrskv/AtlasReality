@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>The test database itself: the guard and the clean-up (spec B001, criteria 2 and 3).</summary>
 public sealed class DatabaseTests(TestDatabase database)

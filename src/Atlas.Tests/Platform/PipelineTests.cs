@@ -1,11 +1,11 @@
-using Atlas.Service.Platform.Messaging;
-using Atlas.Service.Platform.Pipeline;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Pipeline;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
-namespace Atlas.Service.Tests.Platform;
+namespace Atlas.Tests.Platform;
 
 /// <summary>
 /// The pipeline of MediatR 12.5.0 on .NET 11 (ADR 0005 left behaviors unverified): the dry run rolls back commands only.

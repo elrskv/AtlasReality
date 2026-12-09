@@ -1,18 +1,18 @@
-using Atlas.Service.Ai;
-using Atlas.Service.Data;
-using Atlas.Service.Domain;
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Domain.Reconciling;
-using Atlas.Service.Platform.Errors;
+using Atlas.Application.Common.Ai;
+using Atlas.Application.Common.Persistence;
+using Atlas.Domain;
+using Atlas.Domain.Codes;
+using Atlas.Domain.Reconciling;
+using Atlas.Application.Common.Errors;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>
 /// What asking a question and asking a next question share (plan B001, "Вопрос"): one AI call and reconciliation outside any
 /// transaction, then rows added to the write context for one <c>SaveChanges</c> (backend standard, sections 7-8).
 /// </summary>
-internal sealed class QuestionAnswering(IAiGateway ai, NameReconciler reconciler, AtlasReadDbContext read)
+internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read)
 {
     public const int MaxQuestion = 1000;
 
@@ -36,7 +36,7 @@ internal sealed class QuestionAnswering(IAiGateway ai, NameReconciler reconciler
     /// next questions. <paramref name="question"/> is a new row or a suggested one being asked now.
     /// </summary>
     public static IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
-        AtlasDbContext db, Question question, Answered answered, DateTimeOffset now)
+        IAtlasDb db, Question question, Answered answered, DateTimeOffset now)
     {
         var generation = new Generation
         {

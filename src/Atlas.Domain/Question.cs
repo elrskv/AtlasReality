@@ -1,4 +1,4 @@
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>The author's question and its short answer. Follow-up questions suggested after an answer live here too. Table <c>atlas.question</c>.</summary>
 public sealed class Question

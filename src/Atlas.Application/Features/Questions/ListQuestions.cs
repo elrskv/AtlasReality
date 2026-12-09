@@ -1,12 +1,12 @@
 using System.ComponentModel.DataAnnotations;
-using Atlas.Service.Data;
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Messaging;
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Messaging;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>Asked questions, newest first, by pages. Suggested but not asked ones are not in it.</summary>
 public static class ListQuestions
@@ -25,7 +25,7 @@ public static class ListQuestions
             .ProducesProblems(StatusCodes.Status400BadRequest);
     }
 
-    internal sealed class Handler(AtlasReadDbContext db) : IQueryHandler<Query, IReadOnlyList<QuestionSummary>>
+    internal sealed class Handler(IAtlasReadDb db) : IQueryHandler<Query, IReadOnlyList<QuestionSummary>>
     {
         public async Task<IReadOnlyList<QuestionSummary>> Handle(Query query, CancellationToken ct) => await db.Questions
             .Where(q => q.AskedAt != null)

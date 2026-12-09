@@ -1,7 +1,7 @@
-using Atlas.Service.Platform.Settings;
+using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Configuration;
 
-namespace Atlas.Service.Tests.Infrastructure;
+namespace Atlas.Tests.Infrastructure;
 
 /// <summary>
 /// Settings the tests run with: the service's appsettings.json, then the test database, then environment
@@ -15,7 +15,7 @@ internal static class TestSettings
     public static string ServiceContentRoot { get; } = FindServiceContentRoot();
 
     /// <summary>Answers of the AI recorded for the tests (plan B001, the AI).</summary>
-    public static string ReplayDir { get; } = Path.GetFullPath(Path.Combine(ServiceContentRoot, "..", "Atlas.Service.Tests", "replay"));
+    public static string ReplayDir { get; } = Path.GetFullPath(Path.Combine(ServiceContentRoot, "..", "Atlas.Tests", "replay"));
 
     public static IReadOnlyDictionary<string, string?> Overrides { get; } = new Dictionary<string, string?>
     {
@@ -39,10 +39,10 @@ internal static class TestSettings
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            var candidate = Path.Combine(dir.FullName, "Atlas.Service");
-            if (File.Exists(Path.Combine(candidate, "Atlas.Service.csproj")))
+            var candidate = Path.Combine(dir.FullName, "Atlas.Api");
+            if (File.Exists(Path.Combine(candidate, "Atlas.Api.csproj")))
                 return candidate;
         }
-        throw new InvalidOperationException("cannot find src/Atlas.Service above " + AppContext.BaseDirectory);
+        throw new InvalidOperationException("cannot find src/Atlas.Api above " + AppContext.BaseDirectory);
     }
 }

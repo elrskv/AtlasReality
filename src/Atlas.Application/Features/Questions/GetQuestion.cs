@@ -1,11 +1,11 @@
-using Atlas.Service.Data;
-using Atlas.Service.Platform.Endpoints;
-using Atlas.Service.Platform.Errors;
-using Atlas.Service.Platform.Messaging;
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Common.Endpoints;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Features.Questions;
+namespace Atlas.Application.Features.Questions;
 
 /// <summary>An asked question with its answer, route and next questions.</summary>
 public static class GetQuestion
@@ -23,7 +23,7 @@ public static class GetQuestion
             .ProducesProblems(StatusCodes.Status404NotFound);
     }
 
-    internal sealed class Handler(AtlasReadDbContext db) : IQueryHandler<Query, QuestionView?>
+    internal sealed class Handler(IAtlasReadDb db) : IQueryHandler<Query, QuestionView?>
     {
         public Task<QuestionView?> Handle(Query query, CancellationToken ct) => QuestionReader.ReadAsync(db, query.Id, ct);
     }

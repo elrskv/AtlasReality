@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Draft;
+namespace Atlas.Infrastructure.Persistence.Draft;
 
 /// <summary>A knowledge tied to an area-knowledge, with weight and rank (probe 020). Table <c>draft.area_tie</c>, read only.</summary>
 public sealed class DraftAreaTie

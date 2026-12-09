@@ -1,4 +1,4 @@
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>Link family - the first layer of a link. The rows are data, not structure: the list can change without touching the schema. Table <c>atlas.link_family</c>.</summary>
 public sealed class LinkFamily

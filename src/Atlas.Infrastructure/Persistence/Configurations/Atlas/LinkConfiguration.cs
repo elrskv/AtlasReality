@@ -1,9 +1,9 @@
-using Atlas.Service.Domain;
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain;
+using Atlas.Domain.Codes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Atlas.Service.Data.Configurations.Atlas;
+namespace Atlas.Infrastructure.Persistence.Configurations.Atlas;
 
 internal sealed class LinkConfiguration : IEntityTypeConfiguration<Link>
 {

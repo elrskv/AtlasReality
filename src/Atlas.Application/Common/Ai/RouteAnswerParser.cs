@@ -1,7 +1,7 @@
 using System.Text.Json;
-using Atlas.Service.Platform.Errors;
+using Atlas.Application.Common.Errors;
 
-namespace Atlas.Service.Ai;
+namespace Atlas.Application.Common.Ai;
 
 /// <summary>
 /// Strict reading of the AI's answer to a question: it is untrusted input (backend standard, section 8). Anything off the

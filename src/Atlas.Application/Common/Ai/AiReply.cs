@@ -1,4 +1,4 @@
-namespace Atlas.Service.Ai;
+namespace Atlas.Application.Common.Ai;
 
 /// <summary>What the AI wrote, and what is stored about the call in <c>atlas.generation</c>.</summary>
 /// <param name="Text">The model's text; parsed by the caller.</param>

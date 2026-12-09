@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Domain;
+namespace Atlas.Domain;
 
 /// <summary>One AI call. Everything produced by it points here: description, links, claims, reconciliation, answer to a question. Table <c>atlas.generation</c>.</summary>
 public sealed class Generation

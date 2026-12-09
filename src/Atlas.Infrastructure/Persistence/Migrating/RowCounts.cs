@@ -1,7 +1,7 @@
 using System.Globalization;
 using Npgsql;
 
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
 /// <summary>Rows in every table of schema atlas, printed before and after migrating (criterion 5). The migrations history is not counted.</summary>
 public static class RowCounts

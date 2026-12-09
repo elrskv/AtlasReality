@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Service.Platform.Settings;
+namespace Atlas.Infrastructure.Settings;
 
 /// <summary>Settings of the service, section <c>Atlas</c>. Checked at start: a wrong setting stops the service (backend standard, section 10).</summary>
 public sealed class AtlasOptions

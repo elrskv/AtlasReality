@@ -1,4 +1,4 @@
-namespace Atlas.Service.Platform.Errors;
+namespace Atlas.Application.Common.Errors;
 
 /// <summary>A value or an expected failure (backend standard, section 6): used where there are more outcomes than "found or null".</summary>
 public readonly record struct Result<T>

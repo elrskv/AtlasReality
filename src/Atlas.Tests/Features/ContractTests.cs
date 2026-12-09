@@ -1,9 +1,9 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Tests.Infrastructure;
 
-namespace Atlas.Service.Tests.Features;
+namespace Atlas.Tests.Features;
 
 /// <summary>Criterion 8: the description lists the nine addresses, the file in git is the one the service serves, the .http file asks each.</summary>
 public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
@@ -36,7 +36,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
     [Fact]
     public async Task The_http_file_asks_every_address()
     {
-        var text = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "Atlas.Service.http"), TestContext.Current.CancellationToken);
+        var text = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "Atlas.Api.http"), TestContext.Current.CancellationToken);
         var asked = RequestLine().Matches(text)
             .Select(m => $"{m.Groups[1].Value} {Template().Replace(m.Groups[2].Value.Split('?')[0], "{x}")}")
             .ToHashSet();

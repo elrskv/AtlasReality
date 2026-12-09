@@ -1,6 +1,6 @@
-using Atlas.Service.Data.Migrating;
-using Atlas.Service.Platform;
-using Atlas.Service.Platform.Endpoints;
+using Atlas.Infrastructure.Persistence.Migrating;
+using Atlas.Api.Platform;
+using Atlas.Application.Common.Endpoints;
 
 MigrateArguments? migrate;
 try

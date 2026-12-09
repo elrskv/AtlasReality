@@ -1,6 +1,6 @@
 using Npgsql;
 
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
 /// <summary>
 /// An empty database on the same server, to see what the migrations create. It gets the structure of draft.name

@@ -1,6 +1,6 @@
-using Atlas.Service.Data.Migrating;
+using Atlas.Infrastructure.Persistence.Migrating;
 
-namespace Atlas.Service.Tests.Data.Migrating;
+namespace Atlas.Tests.Data.Migrating;
 
 public sealed class MigrateArgumentsTests
 {

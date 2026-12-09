@@ -6,9 +6,12 @@
     <File Path="Directory.Packages.props" />
   </Folder>
   <Folder Name="/service/">
-    <Project Path="Atlas.Service/Atlas.Service.csproj" />
+    <Project Path="Atlas.Domain/Atlas.Domain.csproj" />
+    <Project Path="Atlas.Application/Atlas.Application.csproj" />
+    <Project Path="Atlas.Infrastructure/Atlas.Infrastructure.csproj" />
+    <Project Path="Atlas.Api/Atlas.Api.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="Atlas.Service.Tests/Atlas.Service.Tests.csproj" />
+    <Project Path="Atlas.Tests/Atlas.Tests.csproj" />
   </Folder>
 </Solution>

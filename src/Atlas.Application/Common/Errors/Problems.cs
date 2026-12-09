@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 
-namespace Atlas.Service.Platform.Errors;
+namespace Atlas.Application.Common.Errors;
 
 public static class Problems
 {

@@ -1,10 +1,10 @@
-using Atlas.Service.Data;
-using Atlas.Service.Domain.Codes;
-using Atlas.Service.Tests.Infrastructure;
+using Atlas.Infrastructure.Persistence;
+using Atlas.Domain.Codes;
+using Atlas.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace Atlas.Service.Tests.Data;
+namespace Atlas.Tests.Data;
 
 /// <summary>The EF Core model reads the copy of the working database (spec B001, task T09).</summary>
 public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IClassFixture<AtlasFactory>, IAsyncLifetime

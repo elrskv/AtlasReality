@@ -1,9 +1,9 @@
-namespace Atlas.Service.Data.Migrating;
+namespace Atlas.Infrastructure.Persistence.Migrating;
 
-/// <summary>Arguments of <c>Atlas.Service migrate --database &lt;name&gt; [--compare]</c> (spec B001, plan: the migrate command).</summary>
+/// <summary>Arguments of <c>Atlas.Api migrate --database &lt;name&gt; [--compare]</c> (spec B001, plan: the migrate command).</summary>
 public sealed record MigrateArguments(string Database, bool Compare)
 {
-    public const string Usage = "usage: Atlas.Service migrate --database <name> [--compare]";
+    public const string Usage = "usage: Atlas.Api migrate --database <name> [--compare]";
 
     /// <summary>Null when the service is started normally. The database has no default: it is always named.</summary>
     public static MigrateArguments? Parse(string[] args)

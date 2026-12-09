@@ -1,4 +1,4 @@
-namespace Atlas.Service.Ai;
+namespace Atlas.Infrastructure.Ai;
 
 /// <summary>
 /// Where <c>claude</c> is. On the author's PC it is not in PATH: the Claude desktop app keeps Claude Code under

@@ -1,4 +1,4 @@
-namespace Atlas.Service.Data.Draft;
+namespace Atlas.Infrastructure.Persistence.Draft;
 
 /// <summary>Every name of a knowledge, from the draft and from the author's layer. View <c>atlas.name_lookup</c>.</summary>
 public sealed class NameLookup

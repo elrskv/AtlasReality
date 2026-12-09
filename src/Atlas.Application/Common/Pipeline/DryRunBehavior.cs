@@ -1,7 +1,7 @@
-using Atlas.Service.Platform.Messaging;
+using Atlas.Application.Common.Messaging;
 using MediatR;
 
-namespace Atlas.Service.Platform.Pipeline;
+namespace Atlas.Application.Common.Pipeline;
 
 /// <summary>
 /// Dry run of a command: whatever it wrote is rolled back after the handler returns.

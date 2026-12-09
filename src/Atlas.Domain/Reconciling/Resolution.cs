@@ -1,6 +1,6 @@
-using Atlas.Service.Domain.Codes;
+using Atlas.Domain.Codes;
 
-namespace Atlas.Service.Domain.Reconciling;
+namespace Atlas.Domain.Reconciling;
 
 /// <summary>What a name written by the AI resolved to.</summary>
 /// <param name="Name">The cleaned name: the title of a knowledge that is created.</param>
