@@ -8,9 +8,6 @@ namespace Atlas.Application.Features.Travel;
 /// </summary>
 internal sealed class TrailStore(IHttpContextAccessor http) : ITrailStore
 {
-    /// <summary>Older steps fall off the bottom: the trail of one sitting, not a history.</summary>
-    public const int MaxLength = 500;
-
     // Session key; the session itself sits on IDistributedCache (memory, later Redis; ADR 0004).
     private const string Key = "trail";
 
@@ -36,20 +33,12 @@ internal sealed class TrailStore(IHttpContextAccessor http) : ITrailStore
     public async Task SaveAsync(List<int> trail, CancellationToken ct)
     {
         // The oldest steps go first: the stack's top, where the traveller stands, is never touched.
-        if (trail.Count > MaxLength)
+        if (trail.Count > ITrailStore.MaxLength)
         {
-            trail.RemoveRange(0, trail.Count - MaxLength);
+            trail.RemoveRange(0, trail.Count - ITrailStore.MaxLength);
         }
         // Committed here, not left to the session middleware: the store does not rely on anything that runs after the handler.
         Session.Set(Key, JsonSerializer.SerializeToUtf8Bytes(trail));
         await Session.CommitAsync(ct);
-    }
-
-    /// <summary>Pure: the two top steps of a trail as the client sees them.</summary>
-    public static TrailView View(IReadOnlyList<int> trail)
-    {
-        return new(
-            trail.Count > 0 ? trail[^1] : null,
-            trail.Count > 1 ? trail[^2] : null);
     }
 }

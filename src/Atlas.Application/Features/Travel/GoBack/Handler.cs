@@ -25,6 +25,6 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICom
         // The star behind always exists: knowledge is never deleted, only merged, and the reader follows the merge.
         KnowledgeView knowledge = await reader.ReadAsync(trail[^1], ct)
             ?? throw new InvalidOperationException($"Knowledge {trail[^1]} from the trail is gone.");
-        return new Arrival(TrailStore.View(trail), knowledge, false);
+        return new Arrival(TrailView.Of(trail), knowledge, false);
     }
 }

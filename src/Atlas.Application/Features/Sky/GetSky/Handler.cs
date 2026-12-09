@@ -36,6 +36,6 @@ internal sealed class Handler(IAtlasReadDb db, ISkyReader sky, ITrailStore trail
         return new SkySnapshot(
             constellations,
             stars,
-            TrailStore.View(await trail.LoadAsync(ct)).StandingAt);
+            TrailView.Of(await trail.LoadAsync(ct)).StandingAt);
     }
 }

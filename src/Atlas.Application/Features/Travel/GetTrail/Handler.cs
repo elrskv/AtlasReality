@@ -8,5 +8,5 @@ internal sealed class Handler(ITrailStore store) : IQueryHandler<Query, TrailVie
     /// <summary>Returns the top of the trail.</summary>
     /// <param name="query">No parameters.</param>
     /// <param name="ct">Cancels the session load.</param>
-    public async Task<TrailView> Handle(Query query, CancellationToken ct) => TrailStore.View(await store.LoadAsync(ct));
+    public async Task<TrailView> Handle(Query query, CancellationToken ct) => TrailView.Of(await store.LoadAsync(ct));
 }

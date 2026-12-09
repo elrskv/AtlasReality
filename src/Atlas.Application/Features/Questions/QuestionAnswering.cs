@@ -13,9 +13,6 @@ namespace Atlas.Application.Features.Questions;
 /// </summary>
 internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read, IAtlasDb db) : IQuestionAnswering
 {
-    /// <summary>Longest question in characters; the attribute on the request, the validator and the cleaning use the same number.</summary>
-    public const int MaxQuestion = 1000;
-
     /// <inheritdoc />
     public async Task<Answered> AnswerAsync(string question, CancellationToken ct)
     {

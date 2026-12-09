@@ -13,7 +13,7 @@ internal sealed class Validator : AbstractValidator<Command>
         RuleFor(c => c.Question)
             .Cascade(CascadeMode.Stop)
             .NotNull().WithMessage("Вопрос пуст.")
-            .Must(text => HumanText.Clean(text, QuestionAnswering.MaxQuestion).Length > 0)
+            .Must(text => HumanText.Clean(text, Command.MaxQuestionLength).Length > 0)
             .WithMessage("Вопрос пуст.");
     }
 }

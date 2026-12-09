@@ -8,4 +8,4 @@ namespace Atlas.Application.Features.Questions.AskNextQuestion;
 /// </summary>
 /// <param name="QuestionId">The question whose answer suggested the next ones.</param>
 /// <param name="N">Which of the three suggestions, from 1 (the order of their ids).</param>
-internal sealed record Command(int QuestionId, int N) : ICommand<QuestionView>;
+public sealed record Command(int QuestionId, int N) : ICommand<QuestionView>;

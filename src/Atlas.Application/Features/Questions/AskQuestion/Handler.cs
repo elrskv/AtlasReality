@@ -18,7 +18,7 @@ internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimePro
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
         // The validator has already refused a question that is empty after cleaning.
-        string text = HumanText.Clean(command.Question, QuestionAnswering.MaxQuestion);
+        string text = HumanText.Clean(command.Question, Command.MaxQuestionLength);
 
         // No transaction yet: the AI takes seconds and nothing may be held open meanwhile (backend standard, section 7).
         Answered answered = await answering.AnswerAsync(text, ct);

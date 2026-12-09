@@ -60,6 +60,6 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, IAtlas
         }
 
         await store.SaveAsync(trail, ct);
-        return new Arrival(TrailStore.View(trail), knowledge, first);
+        return new Arrival(TrailView.Of(trail), knowledge, first);
     }
 }

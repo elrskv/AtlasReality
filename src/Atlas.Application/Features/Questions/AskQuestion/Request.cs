@@ -7,4 +7,4 @@ namespace Atlas.Application.Features.Questions.AskQuestion;
 /// <example>
 /// { "question": "Почему небо голубое?" }
 /// </example>
-internal sealed record Request([Required, StringLength(QuestionAnswering.MaxQuestion)] string Question);
+internal sealed record Request([Required, StringLength(Command.MaxQuestionLength)] string Question);

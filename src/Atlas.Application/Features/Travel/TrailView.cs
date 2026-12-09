@@ -6,4 +6,14 @@ namespace Atlas.Application.Features.Travel;
 /// <example>
 /// { "standingAt": 48211, "cameFrom": 12034 }
 /// </example>
-public sealed record TrailView(int? StandingAt, int? CameFrom);
+public sealed record TrailView(int? StandingAt, int? CameFrom)
+{
+    /// <summary>Pure: the two top steps of a trail as the client sees them.</summary>
+    /// <param name="trail">The trail, oldest first.</param>
+    public static TrailView Of(IReadOnlyList<int> trail)
+    {
+        return new(
+            trail.Count > 0 ? trail[^1] : null,
+            trail.Count > 1 ? trail[^2] : null);
+    }
+}
