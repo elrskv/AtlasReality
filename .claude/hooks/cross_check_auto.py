@@ -33,6 +33,8 @@ SCRIPT = ROOT / ".claude" / "skills" / "cross-check" / "cross_check.py"
 PER_DOC_PER_DAY = 3
 DAILY_CAP = 25
 WAIT_SECONDS = 540
+MAX_ROUNDS = 3  # rounds of findings handed to a session per message of the author: no endless fix-review loop
+ROUNDS = OUT / "rounds"
 CONSTITUTION = "docs/constitution.ru.md"
 DB_STANDARD = "docs/db-design/standards.ru.md"
 
@@ -136,6 +138,13 @@ def on_commit(data):
     groups = classify(files, sha)
     if not groups:
         return
+    session = data.get("session_id") or "*"
+    done_rounds = rounds(session)
+    if done_rounds >= MAX_ROUNDS:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
+            f"Cross-check paused: {done_rounds} rounds of findings since the author's last message. "
+            "Finish the work and report; the next message of the author resumes the checks."}}))
+        return
 
     now = datetime.datetime.now()
     runs = recent_runs()
@@ -147,7 +156,6 @@ def on_commit(data):
             for d in r.get("docs", []):
                 checks[d] = checks.get(d, 0) + 1
 
-    session = data.get("session_id") or "*"
     PENDING.mkdir(parents=True, exist_ok=True)
     started, skipped = [], []
     for kind, g in groups.items():
@@ -185,6 +193,19 @@ def on_commit(data):
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": " ".join(msg)}}))
 
 
+def rounds(session):
+    f = ROUNDS / f"{session}.txt"
+    try:
+        return int(f.read_text(encoding="utf-8").strip() or 0)
+    except (OSError, ValueError):
+        return 0
+
+
+def on_prompt(data):
+    """UserPromptSubmit: a message of the author starts a fresh count of rounds."""
+    (ROUNDS / f"{data.get('session_id') or 'none'}.txt").unlink(missing_ok=True)
+
+
 def mine(item, session, transcript):
     if session in item.get("exclude", []):
         return False
@@ -212,6 +233,8 @@ def on_stop(data):
             found.append((p, item))
     if not found:
         return
+    ROUNDS.mkdir(parents=True, exist_ok=True)
+    (ROUNDS / f"{session}.txt").write_text(str(rounds(session) + 1), encoding="utf-8")
     done = INBOX / "delivered"
     done.mkdir(exist_ok=True)
     parts = []
@@ -246,6 +269,8 @@ def main():
             on_pre(data)
         elif sys.argv[1:] == ["commit"]:
             on_commit(data)
+        elif sys.argv[1:] == ["prompt"]:
+            on_prompt(data)
         elif sys.argv[1:] == ["stop"]:
             on_stop(data)
     except Exception as e:  # a broken check must never break the session

@@ -43,6 +43,17 @@
           }
         ]
       }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/cross_check_auto.py prompt",
+            "timeout": 10
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {
