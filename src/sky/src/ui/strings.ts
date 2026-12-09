@@ -1,6 +1,6 @@
 // Every text the sky shows, in one place. The content of the atlas is Russian (constitution, article 15).
 
-import type { LargeArea } from '../game/model';
+import type { LargeArea, Verification } from '../game/model';
 
 export const STRINGS = {
   title: 'Атлас',
@@ -45,4 +45,15 @@ export const LARGE_AREA_NAMES: Readonly<Record<LargeArea, string>> = {
   art: 'Искусство и развлечения',
   sport: 'Спорт',
   everyday: 'Культура и быт',
+};
+
+/**
+ * The mark under an answer and a card (constitution, article 10; section 93): while there is no second AI
+ * pass the service says `ai_created`, and the mark is «создано ИИ».
+ */
+export const VERIFICATION_MARKS: Readonly<Record<Verification, string>> = {
+  ai_created: 'создано ИИ',
+  ai_verified: 'создано ИИ и проверено им же',
+  has_source: 'создано ИИ, есть источник',
+  human_verified: 'проверено человеком',
 };
