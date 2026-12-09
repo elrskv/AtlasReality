@@ -65,4 +65,14 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
     [Fact]
     public void The_read_context_never_saves() =>
         Assert.Throws<InvalidOperationException>(() => Read.SaveChanges());
+
+    [Fact]
+    public void The_model_matches_the_migration_snapshot()
+    {
+        // The snapshot was renamed by hand when the entities moved to Atlas.Domain (ADR 0008):
+        // a drift here would put stray operations into the next migration.
+        var write = _scope.ServiceProvider.GetRequiredService<AtlasDbContext>();
+
+        Assert.False(write.Database.HasPendingModelChanges());
+    }
 }

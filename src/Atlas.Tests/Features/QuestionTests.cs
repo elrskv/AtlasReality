@@ -70,6 +70,19 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     }
 
     [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"question\":null}")]
+    public async Task A_question_without_text_is_refused_by_the_input_check(string body)
+    {
+        using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+
+        var response = await Client.PostAsync("/api/questions", content, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+    }
+
+    [Theory]
     [InlineData("size=0")]
     [InlineData("size=201")]
     [InlineData("page=0")]
