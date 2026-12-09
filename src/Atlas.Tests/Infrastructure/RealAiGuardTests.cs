@@ -40,10 +40,16 @@ public sealed class RealAiGuardTests
 
     private sealed class CliFactory : AtlasFactory
     {
-        protected override IReadOnlyDictionary<string, string?> Extra => new Dictionary<string, string?>
+        protected override IReadOnlyDictionary<string, string?> Extra
         {
-            ["Atlas:Ai:Mode"] = "Cli",
-            ["Atlas:Ai:Command"] = @"C:\Program Files\claude\claude.exe",
-        };
+            get
+            {
+                return new Dictionary<string, string?>
+                {
+                    ["Atlas:Ai:Mode"] = "Cli",
+                    ["Atlas:Ai:Command"] = @"C:\Program Files\claude\claude.exe",
+                };
+            }
+        }
     }
 }

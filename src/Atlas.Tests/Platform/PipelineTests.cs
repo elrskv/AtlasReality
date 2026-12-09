@@ -17,7 +17,7 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_dry_command_is_rolled_back()
     {
-        (ISender? sender, Recorder? recorder) = Build(dry: true);
+        (ISender sender, Recorder recorder) = Build(dry: true);
 
         string result = await sender.Send(new Write(), TestContext.Current.CancellationToken);
 
@@ -28,7 +28,7 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_dry_command_that_throws_is_still_rolled_back()
     {
-        (ISender? sender, Recorder? recorder) = Build(dry: true);
+        (ISender sender, Recorder recorder) = Build(dry: true);
 
         await Assert.ThrowsAsync<NotFoundException>(() => sender.Send(new Fail(), TestContext.Current.CancellationToken));
 
@@ -38,7 +38,7 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_command_that_is_not_dry_is_not_rolled_back()
     {
-        (ISender? sender, Recorder? recorder) = Build(dry: false);
+        (ISender sender, Recorder recorder) = Build(dry: false);
 
         await sender.Send(new Write(), TestContext.Current.CancellationToken);
 
@@ -48,7 +48,7 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_query_is_never_rolled_back()
     {
-        (ISender? sender, Recorder? recorder) = Build(dry: true);
+        (ISender sender, Recorder recorder) = Build(dry: true);
 
         string result = await sender.Send(new Read(), TestContext.Current.CancellationToken);
 

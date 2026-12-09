@@ -57,11 +57,14 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     }
 
     /// <summary>A knowledge with an article about a thing that nobody has visited.</summary>
-    protected Task<int> UnvisitedAsync(int skip = 0) => ScalarAsync<int>($"""
-        SELECT a.knowledge_id FROM draft.article a
-        WHERE a.record_kind = 0 AND NOT EXISTS (SELECT 1 FROM atlas.visit v WHERE v.knowledge_id = a.knowledge_id)
-        ORDER BY a.knowledge_id OFFSET {skip} LIMIT 1
-        """);
+    protected Task<int> UnvisitedAsync(int skip = 0)
+    {
+        return ScalarAsync<int>($"""
+            SELECT a.knowledge_id FROM draft.article a
+            WHERE a.record_kind = 0 AND NOT EXISTS (SELECT 1 FROM atlas.visit v WHERE v.knowledge_id = a.knowledge_id)
+            ORDER BY a.knowledge_id OFFSET {skip} LIMIT 1
+            """);
+    }
 
     /// <summary>An asked question with a suggested next one not asked yet: (the question, the n of that suggestion, its row).</summary>
     protected async Task<(int Question, int N, int Suggestion)> UnaskedSuggestionAsync()

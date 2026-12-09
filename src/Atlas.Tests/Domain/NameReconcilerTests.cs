@@ -47,7 +47,7 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     [Fact]
     public async Task Several_articles_under_the_name_are_ambiguous_and_one_is_chosen()
     {
-        (ReconciliationOutcome outcome, string? title) = await ResolveAsync("Амурские тигры");
+        (ReconciliationOutcome outcome, string title) = await ResolveAsync("Амурские тигры");
 
         Assert.Equal(ReconciliationOutcome.Ambiguous, outcome);
         Assert.NotEmpty(title);
@@ -56,7 +56,7 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     [Fact]
     public async Task A_disambiguation_page_is_settled_among_its_meanings()
     {
-        (ReconciliationOutcome outcome, string? title) = await ResolveAsync("Орион", "Созвездие", "Бетельгейзе");
+        (ReconciliationOutcome outcome, string title) = await ResolveAsync("Орион", "Созвездие", "Бетельгейзе");
 
         Assert.Equal(ReconciliationOutcome.Ambiguous, outcome);
         Assert.StartsWith("Орион (", title, StringComparison.Ordinal);

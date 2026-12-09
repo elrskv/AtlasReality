@@ -53,7 +53,7 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         }
 
         // Point 5: what is left is settled last, when the unambiguous neighbours of the route are known.
-        foreach ((string? said, string? name, FirstLook? look) in open)
+        foreach ((string said, string name, FirstLook look) in open)
         {
             byName[name] = await SettleAsync(said, name, look, neighbours, ct);
         }
@@ -107,8 +107,9 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
 
     // Raw SQL: matching on atlas.norm over both layers, with merged knowledge replaced by the one it went into, is not LINQ.
     // The query text carries its own comment on why the lookup is per name. The names go as one array parameter.
-    private async Task<IReadOnlyList<NamedMatch>> MatchesAsync(string[] names, CancellationToken ct) =>
-        await db.Database.SqlQuery<NamedMatch>($"""
+    private async Task<IReadOnlyList<NamedMatch>> MatchesAsync(string[] names, CancellationToken ct)
+    {
+        return await db.Database.SqlQuery<NamedMatch>($"""
             WITH said AS (SELECT s.name, atlas.norm(s.name) AS norm FROM unnest({names}) s(name))
             SELECT said.name AS name, m.knowledge_id, m.record_kind, m.is_title, m.alias_only, m.text_bytes
             FROM said
@@ -127,12 +128,16 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
                 LEFT JOIN draft.article a ON a.knowledge_id = k.id
                 GROUP BY k.id, k.title) m
             """).ToListAsync(ct);
+    }
 
     // Only a link from a neighbour counts: an article's own links lead to hubs ("Луна") and prove nothing.
-    private async Task<HashSet<int>> LinkedFromAsync(int[] ids, int[] near, CancellationToken ct) =>
-        [.. await db.Database.SqlQuery<int>($"""
+    private async Task<HashSet<int>> LinkedFromAsync(int[] ids, int[] near, CancellationToken ct)
+    {
+        List<int> linked = await db.Database.SqlQuery<int>($"""
             SELECT DISTINCT to_id AS "Value" FROM draft.candidate WHERE to_id = ANY({ids}) AND from_id = ANY({near})
-            """).ToListAsync(ct)];
+            """).ToListAsync(ct);
+        return [.. linked];
+    }
 
     // The meanings of a disambiguation page: where it links, and articles titled "name (...)".
     private async Task<IReadOnlyList<int>> MeaningsAsync(string name, int[] pages, CancellationToken ct)
@@ -150,18 +155,22 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
     }
 
     // Raw SQL: two counts per option (links to and from the neighbours) and the article length, the inputs of ReconciliationRule.Choose.
-    private async Task<IReadOnlyList<NameScore>> ScoresAsync(int[] ids, int[] near, CancellationToken ct) =>
-        await db.Database.SqlQuery<NameScore>($"""
+    private async Task<IReadOnlyList<NameScore>> ScoresAsync(int[] ids, int[] near, CancellationToken ct)
+    {
+        return await db.Database.SqlQuery<NameScore>($"""
             SELECT o.id AS knowledge_id,
                    ((SELECT count(*) FROM draft.candidate c WHERE c.from_id = o.id AND c.to_id = ANY({near}))
                   + (SELECT count(*) FROM draft.candidate c WHERE c.to_id = o.id AND c.from_id = ANY({near})))::int AS links,
                    coalesce(a.text_bytes, 0) AS text_bytes
             FROM unnest({ids}) o(id) LEFT JOIN draft.article a ON a.knowledge_id = o.id
             """).ToListAsync(ct);
+    }
 
     // Escapes the characters LIKE treats specially; the backslash first, so the escapes added later are not escaped again.
-    private static string Escape(string text) =>
-        text.Replace(@"\", @"\\", StringComparison.Ordinal)
+    private static string Escape(string text)
+    {
+        return text.Replace(@"\", @"\\", StringComparison.Ordinal)
             .Replace("%", @"\%", StringComparison.Ordinal)
             .Replace("_", @"\_", StringComparison.Ordinal);
+    }
 }

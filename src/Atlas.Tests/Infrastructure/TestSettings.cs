@@ -25,15 +25,20 @@ internal static class TestSettings
         ["Atlas:Ai:ReplayDir"] = ReplayDir,
     };
 
-    public static IConfiguration Build() => new ConfigurationBuilder()
-        .AddJsonFile(Path.Combine(ServiceContentRoot, "appsettings.json"), optional: false)
-        .AddInMemoryCollection(Overrides)
-        .AddEnvironmentVariables()
-        .Build();
+    public static IConfiguration Build()
+    {
+        return new ConfigurationBuilder()
+            .AddJsonFile(Path.Combine(ServiceContentRoot, "appsettings.json"), optional: false)
+            .AddInMemoryCollection(Overrides)
+            .AddEnvironmentVariables()
+            .Build();
+    }
 
-    public static DbOptions Db(IConfiguration configuration) =>
-        configuration.GetSection($"{AtlasOptions.Section}:Db").Get<DbOptions>()
-        ?? throw new InvalidOperationException("no Atlas:Db settings");
+    public static DbOptions Db(IConfiguration configuration)
+    {
+        return configuration.GetSection($"{AtlasOptions.Section}:Db").Get<DbOptions>()
+            ?? throw new InvalidOperationException("no Atlas:Db settings");
+    }
 
     private static string FindServiceContentRoot()
     {

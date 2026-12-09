@@ -334,7 +334,9 @@ internal static class Expect
         }
     }
 
-    public static async Task<string> DetailAsync(HttpResponseMessage response) =>
-        JsonElement.Parse(
+    public static async Task<string> DetailAsync(HttpResponseMessage response)
+    {
+        return JsonElement.Parse(
             await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("detail").GetString()!;
+    }
 }

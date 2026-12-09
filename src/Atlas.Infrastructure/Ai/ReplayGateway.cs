@@ -28,7 +28,7 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
 
         // Files are read in name order so the choice among several matches does not depend on the file system; an exact key beats "*".
         Recorded? fallback = null;
-        foreach (string? file in Directory.EnumerateFiles(dir, request.Purpose + "*.json").Order(StringComparer.Ordinal))
+        foreach (string file in Directory.EnumerateFiles(dir, request.Purpose + "*.json").Order(StringComparer.Ordinal))
         {
             var recorded = Recorded.Read(file);
             if (recorded.Key == "*")

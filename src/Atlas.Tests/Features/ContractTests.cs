@@ -49,9 +49,11 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         Assert.All(Addresses, a => Assert.Contains(Template().Replace(a, "{x}"), asked));
     }
 
-    private static IEnumerable<string> Operations(string json) =>
-        JsonElement.Parse(json).GetProperty("paths").EnumerateObject()
+    private static IEnumerable<string> Operations(string json)
+    {
+        return JsonElement.Parse(json).GetProperty("paths").EnumerateObject()
             .SelectMany(p => p.Value.EnumerateObject().Select(o => $"{o.Name.ToUpperInvariant()} {p.Name}"));
+    }
 
     private static JsonObject WithoutServers(string json)
     {

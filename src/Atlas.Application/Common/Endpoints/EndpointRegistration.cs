@@ -25,7 +25,7 @@ public static class EndpointRegistration
         // the tag a lambda gets by default, the name of the application, so v1.json does not change (ADR 0008).
         // Caveat: an endpoint that calls its own .WithTags gets two tags, its own and this one.
         RouteGroupBuilder group = app.MapGroup("").WithTags(app.ServiceProvider.GetRequiredService<IHostEnvironment>().ApplicationName);
-        foreach (Type? type in endpoints)
+        foreach (Type type in endpoints)
         {
             MapOne.MakeGenericMethod(type).Invoke(null, [group]);
         }

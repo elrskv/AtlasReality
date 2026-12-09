@@ -90,11 +90,13 @@ internal static class RouteAnswerParser
     }
 
     // A string property, trimmed; null when absent, not a string, empty or over the limit (the caller decides what that means).
-    private static string? Text(JsonElement element, string property, int max) =>
-        element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
-        && value.GetString()!.Trim() is { Length: > 0 } text && text.Length <= max
+    private static string? Text(JsonElement element, string property, int max)
+    {
+        return element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
+            && value.GetString()!.Trim() is { Length: > 0 } text && text.Length <= max
             ? text
             : null;
+    }
 
     // Message for a person, in Russian: it reaches the client as the detail of the 502 problem.
     private static AiBadAnswerException Bad(string why) => new("ИИ ответил не по форме: " + why + ".");

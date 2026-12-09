@@ -11,14 +11,17 @@ namespace Atlas.Application.Features.Questions.AskNextQuestion;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapPost("/api/questions/{id:int}/next/{n:int}", AskAsync)
-        .WithName(nameof(AskNextQuestion))
-        .ProducesProblems(
-            StatusCodes.Status400BadRequest,
-            StatusCodes.Status404NotFound,
-            StatusCodes.Status502BadGateway,
-            StatusCodes.Status504GatewayTimeout);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapPost("/api/questions/{id:int}/next/{n:int}", AskAsync)
+            .WithName(nameof(AskNextQuestion))
+            .ProducesProblems(
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status502BadGateway,
+                StatusCodes.Status504GatewayTimeout);
+    }
 
     /// <summary>
     /// Asks suggested question number <paramref name="n"/> of the answer <paramref name="id"/>: the answer, the route and three more

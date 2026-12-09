@@ -8,9 +8,12 @@ namespace Atlas.Application.Features.Travel.GetTrail;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapGet("/api/trail", GetAsync)
-        .WithName(nameof(GetTrail));
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapGet("/api/trail", GetAsync)
+            .WithName(nameof(GetTrail));
+    }
 
     /// <summary>Returns the trail of this session: where the traveller stands and where they came from.</summary>
     /// <param name="sender">MediatR's sender: runs the query through the pipeline into the handler (ADR 0002).</param>

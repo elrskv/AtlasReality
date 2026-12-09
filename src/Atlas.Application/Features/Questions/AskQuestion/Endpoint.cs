@@ -9,10 +9,13 @@ namespace Atlas.Application.Features.Questions.AskQuestion;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapPost("/api/questions", AskAsync)
-        .WithName(nameof(AskQuestion))
-        .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapPost("/api/questions", AskAsync)
+            .WithName(nameof(AskQuestion))
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
+    }
 
     /// <summary>Asks a question and gets the answer, a route of knowledge and three next questions; everything is written.</summary>
     /// <param name="request">The question text.</param>

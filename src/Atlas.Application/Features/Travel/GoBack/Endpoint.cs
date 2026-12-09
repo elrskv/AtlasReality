@@ -8,10 +8,13 @@ namespace Atlas.Application.Features.Travel.GoBack;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapPost("/api/trail/back", BackAsync)
-        .WithName(nameof(GoBack))
-        .ProducesProblems(StatusCodes.Status409Conflict);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapPost("/api/trail/back", BackAsync)
+            .WithName(nameof(GoBack))
+            .ProducesProblems(StatusCodes.Status409Conflict);
+    }
 
     /// <summary>Goes back to the star the traveller came from; writes only the session trail.</summary>
     /// <param name="dry">Accepted like on every write address and ignored: nothing here is written to the database.</param>

@@ -10,10 +10,13 @@ namespace Atlas.Application.Features.Questions.GetQuestion;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapGet("/api/questions/{id:int}", GetAsync)
-        .WithName(nameof(GetQuestion))
-        .ProducesProblems(StatusCodes.Status404NotFound);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapGet("/api/questions/{id:int}", GetAsync)
+            .WithName(nameof(GetQuestion))
+            .ProducesProblems(StatusCodes.Status404NotFound);
+    }
 
     /// <summary>Returns an asked question with its answer, route and next questions.</summary>
     /// <param name="id">The question id.</param>

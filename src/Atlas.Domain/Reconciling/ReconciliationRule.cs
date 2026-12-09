@@ -10,10 +10,12 @@ namespace Atlas.Domain.Reconciling;
 public static class ReconciliationRule
 {
     /// <summary>Point 1: underscores are spaces, extra spaces go. A name of underscores only stays as written.</summary>
-    public static string Clean(string said) =>
-        string.Join(' ', said.Replace('_', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } clean
+    public static string Clean(string said)
+    {
+        return string.Join(' ', said.Replace('_', ' ').Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)) is { Length: > 0 } clean
             ? clean
             : said.Trim();
+    }
 
     /// <summary>Points 2-4: what can be settled from the name alone.</summary>
     public static FirstLook Look(IReadOnlyList<NameMatch> matches)
@@ -64,10 +66,13 @@ public static class ReconciliationRule
     }
 
     /// <summary>Point 5, last bullet: more links with the neighbours both ways, then the longer article; the id settles a tie.</summary>
-    public static int Choose(IEnumerable<NameScore> scores) => scores
-        .OrderByDescending(s => s.Links)
-        .ThenByDescending(s => s.TextBytes)
-        .ThenBy(s => s.KnowledgeId)
-        .First()
-        .KnowledgeId;
+    public static int Choose(IEnumerable<NameScore> scores)
+    {
+        return scores
+            .OrderByDescending(s => s.Links)
+            .ThenByDescending(s => s.TextBytes)
+            .ThenBy(s => s.KnowledgeId)
+            .First()
+            .KnowledgeId;
+    }
 }

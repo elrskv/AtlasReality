@@ -9,10 +9,13 @@ namespace Atlas.Application.Features.Travel.FlyTo;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapPost("/api/trail/flights", FlyAsync)
-        .WithName(nameof(FlyTo))
-        .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapPost("/api/trail/flights", FlyAsync)
+            .WithName(nameof(FlyTo))
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
+    }
 
     /// <summary>Flies to a knowledge: returns the trail and the knowledge, and writes a visit when it is the first entry.</summary>
     /// <param name="request">The knowledge to fly to.</param>

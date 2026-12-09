@@ -10,14 +10,17 @@ internal sealed class Handler(IAtlasReadDb db) : IQueryHandler<Query, IReadOnlyL
     /// <summary>Returns one page of asked questions.</summary>
     /// <param name="query">The page and its size.</param>
     /// <param name="ct">Cancels the read.</param>
-    public async Task<IReadOnlyList<QuestionSummary>> Handle(Query query, CancellationToken ct) => await db.Questions
-        // A question without AskedAt is a suggestion nobody asked.
-        .Where(q => q.AskedAt != null)
-        .OrderByDescending(q => q.AskedAt)
-        // The id breaks a tie of equal times, so the pages never shift between requests.
-        .ThenByDescending(q => q.Id)
-        .Skip((query.Page - 1) * query.Size)
-        .Take(query.Size)
-        .Select(q => new QuestionSummary(q.Id, q.Body, q.AskedAt!.Value))
-        .ToListAsync(ct);
+    public async Task<IReadOnlyList<QuestionSummary>> Handle(Query query, CancellationToken ct)
+    {
+        return await db.Questions
+            // A question without AskedAt is a suggestion nobody asked.
+            .Where(q => q.AskedAt != null)
+            .OrderByDescending(q => q.AskedAt)
+            // The id breaks a tie of equal times, so the pages never shift between requests.
+            .ThenByDescending(q => q.Id)
+            .Skip((query.Page - 1) * query.Size)
+            .Take(query.Size)
+            .Select(q => new QuestionSummary(q.Id, q.Body, q.AskedAt!.Value))
+            .ToListAsync(ct);
+    }
 }

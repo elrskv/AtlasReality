@@ -50,9 +50,11 @@ public static class DataSetup
     /// <summary>Npgsql, snake_case names, migrations history in schema atlas.</summary>
     /// <param name="options">The options builder of a context.</param>
     /// <param name="connectionString">Connection string of the database.</param>
-    public static DbContextOptionsBuilder UseAtlas(this DbContextOptionsBuilder options, string connectionString) =>
-        options
+    public static DbContextOptionsBuilder UseAtlas(this DbContextOptionsBuilder options, string connectionString)
+    {
+        return options
             // History in atlas.ef_migrations_history: the migrations own schema atlas only (B001, T15).
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("ef_migrations_history", "atlas"))
             .UseSnakeCaseNamingConvention();
+    }
 }

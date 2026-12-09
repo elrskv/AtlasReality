@@ -7,11 +7,10 @@ namespace Atlas.Infrastructure.Persistence;
 /// <summary>What both contexts share: the author's layer and the conventions of the schema.</summary>
 internal static class AtlasModel
 {
+    // Indexes are declared explicitly, as in the schema; EF Core would add one to every foreign key.
     /// <summary>Conventions of both contexts.</summary>
     /// <param name="builder">The convention builder of the context.</param>
-    public static void ConfigureConventions(ModelConfigurationBuilder builder) =>
-        // Indexes are declared explicitly, as in the schema; EF Core would add one to every foreign key.
-        builder.Conventions.Remove<ForeignKeyIndexConvention>();
+    public static void ConfigureConventions(ModelConfigurationBuilder builder) => builder.Conventions.Remove<ForeignKeyIndexConvention>();
 
     /// <summary>Maps the schema <c>atlas</c>: configurations of the layer and the naming and delete rules of its foreign keys.</summary>
     /// <param name="builder">The model builder of the context.</param>
@@ -22,7 +21,7 @@ internal static class AtlasModel
         builder.ApplyConfigurationsFromAssembly(typeof(AtlasModel).Assembly,
             t => t.Namespace == typeof(Configurations.Atlas.KnowledgeConfiguration).Namespace);
 
-        foreach (IMutableForeignKey? key in builder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
+        foreach (IMutableForeignKey key in builder.Model.GetEntityTypes().SelectMany(e => e.GetForeignKeys()))
         {
             // Nothing in the author's layer is deleted (database standard, section 4): no cascades.
             key.DeleteBehavior = DeleteBehavior.NoAction;

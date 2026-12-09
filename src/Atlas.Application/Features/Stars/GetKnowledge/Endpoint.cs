@@ -8,10 +8,13 @@ namespace Atlas.Application.Features.Stars.GetKnowledge;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapGet("/api/knowledge/{id:int}", GetAsync)
-        .WithName(nameof(GetKnowledge))
-        .ProducesProblems(StatusCodes.Status404NotFound);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapGet("/api/knowledge/{id:int}", GetAsync)
+            .WithName(nameof(GetKnowledge))
+            .ProducesProblems(StatusCodes.Status404NotFound);
+    }
 
     /// <summary>Returns a knowledge with its kind, areas, article start, ways, fog and card.</summary>
     /// <param name="id">The knowledge number.</param>

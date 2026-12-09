@@ -104,6 +104,9 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
         Assert.Equal(sky.Stars.Count, stars.Count);
     }
 
-    private async Task<Arrival> FlyAsync(int to) => await ReadAsync<Arrival>(
-        await Client.PostAsJsonAsync("/api/trail/flights", new { to }, Ct));
+    private async Task<Arrival> FlyAsync(int to)
+    {
+        return await ReadAsync<Arrival>(
+            await Client.PostAsJsonAsync("/api/trail/flights", new { to }, Ct));
+    }
 }

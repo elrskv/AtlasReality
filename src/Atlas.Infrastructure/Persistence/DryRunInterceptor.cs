@@ -31,10 +31,12 @@ internal sealed class DryRunInterceptor(WriteMode mode) : SaveChangesInterceptor
     /// <summary>
     /// In a dry run, refuses the synchronous save: it would write before a transaction exists, and the rollback would miss it.
     /// </summary>
-    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result) =>
-        mode.IsDry
+    public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+    {
+        return mode.IsDry
             ? throw new InvalidOperationException("A dry run writes only through SaveChangesAsync.")
             : result;
+    }
 
     /// <summary>
     /// A transaction a handler needs for more than one statement (a lock, then a write). In a dry run it is the one this

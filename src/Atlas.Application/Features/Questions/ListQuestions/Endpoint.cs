@@ -15,10 +15,13 @@ internal sealed class Endpoint : IEndpoint
     private const int DefaultSize = 50;
 
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapGet("/api/questions", ListAsync)
-        .WithName(nameof(ListQuestions))
-        .ProducesProblems(StatusCodes.Status400BadRequest);
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapGet("/api/questions", ListAsync)
+            .WithName(nameof(ListQuestions))
+            .ProducesProblems(StatusCodes.Status400BadRequest);
+    }
 
     /// <summary>Lists the asked questions, newest first, by pages; suggested but not asked questions are not in it.</summary>
     /// <param name="page">Page number from 1; 1 when absent.</param>

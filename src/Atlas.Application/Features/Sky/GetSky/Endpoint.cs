@@ -8,9 +8,12 @@ namespace Atlas.Application.Features.Sky.GetSky;
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
-    public static void Map(IEndpointRouteBuilder app) => app
-        .MapGet("/api/sky", GetAsync)
-        .WithName(nameof(GetSky));
+    public static void Map(IEndpointRouteBuilder app)
+    {
+        app
+            .MapGet("/api/sky", GetAsync)
+            .WithName(nameof(GetSky));
+    }
 
     /// <summary>
     /// Returns the sky of the author: constellations of asked questions, their stars and the visited ones, and where the traveller stands.

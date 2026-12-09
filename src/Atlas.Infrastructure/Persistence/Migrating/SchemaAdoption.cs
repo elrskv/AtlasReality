@@ -21,7 +21,7 @@ public static class SchemaAdoption
             .ToDictionary(g => g.Key, g => g.Single(), StringComparer.Ordinal);
 
         var renames = new List<string>();
-        foreach (CatalogItem? item in actual.Where(i => i.Kind is "constraint" or "index"))
+        foreach (CatalogItem item in actual.Where(i => i.Kind is "constraint" or "index"))
         {
             if (!expectedByKey.TryGetValue(item.Key, out CatalogItem? target) || target.Name == item.Name
                 // Never rename onto a name the database already has.

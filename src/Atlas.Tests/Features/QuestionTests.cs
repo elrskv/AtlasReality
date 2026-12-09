@@ -163,7 +163,7 @@ public sealed class QuestionTests(
 
         // Each answered next question is a constellation of its own on the sky.
         SkySnapshot sky = await ReadAsync<SkySnapshot>(await Client.GetAsync("/api/sky", Ct));
-        foreach (QuestionView? answered in new[] { next, again })
+        foreach (QuestionView answered in new[] { next, again })
         {
             Assert.Equal(
                 answered.Route.Select(s => s.KnowledgeId), Assert.Single(sky.Constellations, c => c.QuestionId == answered.Id).Steps);
