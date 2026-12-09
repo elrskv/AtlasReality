@@ -1,6 +1,6 @@
 # Spec B001 — data model and service skeleton
 
-- **Version:** 1.0
+- **Version:** 1.1
 - **Status:** approved
 - **Date:** 9 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
@@ -30,7 +30,7 @@ The spec relies on them and does not retell them.
 | 12. The author is not asked constantly | Reconciliation runs without the author; there are no "awaiting review" queues |
 | 13. Data must not be lost | A copy of the author's layer before the probe moves and before every migration; a migration is first run on the restored copy; row counts are compared before and after |
 | 14. Two layers; a knowledge number is issued once | Migrations own only the `atlas` schema; the product only reads the draft; knowledge numbers do not change |
-| 15. Language | Code, schema, comments and the API description are English; the content of the atlas is Russian |
+| 15. Language | Code, schema, comments and the API description are English, and so are the examples in the API description; the atlas content in the examples is Russian |
 | 16. Documents in two versions | The English version of the spec comes after approval |
 | 20. Spec, plan, tasks | Code in `src/` starts after this spec is approved and the author's word on the plan |
 | 22. Service stack | The stack named by the author, per ADR 0001–0005 |
@@ -55,7 +55,7 @@ The spec provides the foundation of the product: a project in `src/` on the stac
 4. **The first migration accepts the existing `atlas` schema.** It does not touch the author's data.
 5. **The second migration — the tenth knowledge kind "fictional"** (`fictional`) in the `atlas.knowledge.kind` constraint: the rule was accepted in §51, the schema was not changed for it.
 6. **Migration application order** — per the database standard, section 8: copy, check on the restored copy, a separate command.
-7. **The API contract** — the endpoints below, an OpenAPI description and a `.http` request file with which the author checks the service.
+7. **The API contract** — the endpoints below, an OpenAPI description and a `.http` request file with which the author checks the service. Over the description sits a Swagger UI page (§102); it is not part of the contract.
 8. **Question** (scenarios 1 and 2): one call to the AI — an answer, a route, three next questions; names are reconciled with the database by the rule below; everything is recorded in one transaction. The AI answer is not tied to the connection (§60).
 9. **Sky and knowledge** (3, 5, 7): the data of the author's sky; a knowledge item by number — name, kind, areas, the beginning of the article, the first ways and the card, if it is already written.
 10. **Flight** (4, 8, 9): moving to a star and going back. The trail lives in the session on top of `IDistributedCache`, the visit is one row per star (ADR 0004, §52).
@@ -76,7 +76,7 @@ The spec provides the foundation of the product: a project in `src/` on the stac
 
 **Two databases.** The working database `atlas_probe` with the author's layer belongs to the product. Probe 017 moves to a copy — the database `atlas_proto` in the same container with the schemas `atlas` and `draft`. From the move on, what is opened in the probe, including from the phone, does not enter the atlas (§74). The probe service, the sky artifact page and probe 022 keep working as before, only on the copy.
 
-**The product service** listens on `127.0.0.1:5090`. The author checks it with a `.http` request file from `src/` (Visual Studio, Rider or VS Code) and the OpenAPI description; both live next to the code and change with it.
+**The product service** listens on `127.0.0.1:5090`. The author checks it with a `.http` request file from `src/` (Visual Studio, Rider or VS Code) and the OpenAPI description; both live next to the code and change with it. The API documentation is the Swagger UI page `http://127.0.0.1:5090/swagger` (§102): it shows the same OpenAPI description, and each endpoint has a description, parameters, response codes and examples.
 
 **Endpoints** (names and response shapes are in the OpenAPI description; here — what they do):
 
@@ -138,6 +138,7 @@ Database:
 API, `http://127.0.0.1:5090/`, checked with the `.http` file:
 
 8. The OpenAPI description opens and names all nine endpoints; the `.http` file has a request for each.
+8a. In `/openapi/v1.json` every operation has a `summary`; every path and query parameter has a `description`; every response code has its own description, not the name of the HTTP code; every operation with a request body has a body example, and every 200 response has a response example (checked by a test next to the contract test). `GET /swagger/index.html` answers 200 and the page loads `/openapi/v1.json`; the author sees the nine endpoints on the page with their own eyes at acceptance.
 9. The author asks a question not asked before: the answer, the route with knowledge numbers and reconciliation outcomes, and three next questions arrive. `GET` of that question returns the same; its constellation has appeared in `GET /api/sky`. The next question is asked via the `next` endpoint — one more constellation appears.
 10. `GET /api/knowledge` for a knowledge item with a written card (for example, «Свет» ("Light")) returns the name, kind, areas, generality measure, the beginning of the article, the first ways, the number of ways in the fog, and the card's description and links.
 11. A flight to a star where the author has not been adds one row to `atlas.visit`, and the response says the entry is the first; a repeated one adds no rows, and the response says the entry is not the first. `GET /api/trail` shows where the author stands; `back` returns to the previous star.
@@ -159,7 +160,7 @@ The clarity check was passed on 9 December 2026 for version 0.2; after §74 the 
 
 **Boundaries.**
 
-1. In this spec the product serves only the API and the OpenAPI description; it has no pages — it will start serving the sky's files under spec F001. `.http` is the main way to check; an interface for reading the description (Scalar or Swagger UI) is not installed: the code standard does not name it, and the request file is enough.
+1. In this spec the product serves the API, the OpenAPI description and the Swagger UI page; it has no other pages — it will start serving the sky's files under spec F001. **The API documentation is kept through Swagger (the author's decision, §102; version 1.0 said here "no interface is installed").** The assistant's choice: the Swagger UI page reads the same `/openapi/v1.json` that is built at build time — it has no description of its own. Descriptions, parameters, response codes and examples come from the XML comments of the code (`<summary>`, `<param>`, `<response>`, `<example>`; the tags go into the code standard, §11a); if the OpenAPI generator does not take comments from endpoint methods in `Atlas.Application`, the descriptions are set with `.WithSummary` and `.WithDescription` in `Endpoint.cs`, and the choice is recorded in the standard. The contract (paths, `operationId`, response codes, schemas and their names) does not change; only `summary`, `description` and `example` are added to the OpenAPI description — by the TD-06 commit after the TD-05 comments. The package is only the Swagger UI interface under a free licence, with the version pinned exactly. If that Swagger UI version does not show OpenAPI 3.2 — a technical dispute, Fable decides, the plan records the choice; the description version can be lowered only by a new ADR, as that changes the contract. The page is open in all environments — the service listens only on this PC; on the working instance a call from the page without `dry=true` writes to the author's layer, like a `.http` request, so agents and testers open it only on instances with `Atlas:ForceDry=true` (§55). `.http` stays the way to check: the page does not replace the request file.
 2. The product listens on `127.0.0.1:5090`. The launch configuration is in the plan.
 3. The nine endpoints are all that scenarios 1–5 and 7–9 need and that [spec F001](../frontend/F001-sky.ru.md) (Russian) listed (clarification 2): the sky goes only through this contract. If the sky needs more, this spec is changed, as a new version.
 
@@ -210,3 +211,4 @@ The clarity check was passed on 9 December 2026 for version 0.2; after §74 the 
 | 0.3 | 09.12.2026 | Per §74: API only with its own contract, without the probe's page; the reconciliation rule is written in the spec; the probe moves to the database copy `atlas_proto`; the contract is aligned with what spec F001 asks for; 16 criteria instead of 19; no questions for the author | draft |
 | 0.3.1 | 09.12.2026 | The spec moved to `docs/specs/backend/` and is called B001; the sky spec is F001 (§78). Behaviour did not change | draft |
 | 1.0 | 09.12.2026 | Approved by the author: "spec approved. continuing". Together with it — agreement to three changes to the `atlas` schema of the working database and to the probe moving to the copy `atlas_proto` | approved |
+| 1.1 | 09.12.2026 | Per §102: the API documentation goes through Swagger. Clarification 1 no longer forbids an interface: a Swagger UI page over the same OpenAPI description, descriptions, parameters, codes and examples from XML comments; new criterion 8a checks the descriptions and the page. The contract, responses and `.http` do not change; descriptions and examples are added to `v1.json` — the sky session regenerates `types.gen.ts` (`npm run api`) in its own commit. Approved by the author: "spec approved" (§103) | approved |
