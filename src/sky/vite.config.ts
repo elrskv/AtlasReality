@@ -1,6 +1,7 @@
 import preact from '@preact/preset-vite';
 import type { ProxyOptions } from 'vite';
 import { defineConfig } from 'vitest/config';
+import { observeThreePlugin } from './dev/observePlugin.ts';
 import { stubApiPlugin } from './dev/stubPlugin.ts';
 
 /**
@@ -14,7 +15,7 @@ export default defineConfig(({ mode }) => {
   const stub = mode === 'stub';
   const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': { target: apiTarget } };
   return {
-    plugins: stub ? [preact(), stubApiPlugin()] : [preact()],
+    plugins: stub ? [preact(), observeThreePlugin(), stubApiPlugin()] : [preact(), observeThreePlugin()],
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     build: {
       outDir: 'dist',
