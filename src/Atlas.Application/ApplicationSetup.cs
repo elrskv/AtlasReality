@@ -1,4 +1,5 @@
 using Atlas.Application.Common.Errors;
+using FluentValidation;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Travel;
@@ -14,8 +15,12 @@ public static class ApplicationSetup
         {
             cfg.RegisterServicesFromAssembly(typeof(ApplicationSetup).Assembly);
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
+            // After logging (a refused input is logged with its duration), before the dry run (nothing to roll back yet).
+            cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             cfg.AddOpenBehavior(typeof(DryRunBehavior<,>));
         });
+        // Validators sit next to their commands and are internal, so internal types are included (TD-09).
+        services.AddValidatorsFromAssembly(typeof(ApplicationSetup).Assembly, includeInternalTypes: true);
         services.AddScoped<ITrailStore, TrailStore>();
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
         services.AddScoped<IQuestionReader, QuestionReader>();

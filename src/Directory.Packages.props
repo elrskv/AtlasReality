@@ -6,6 +6,9 @@
   <ItemGroup>
     <!-- 12.5.0 is the last Apache 2.0 release; 13+ is commercial. Pinned exactly (ADR 0005). -->
     <PackageVersion Include="MediatR" Version="[12.5.0]" />
+    <!-- 12.2.0 is the latest release and Apache-2.0 (nuspec license expression). Pinned exactly like MediatR (TD-09). -->
+    <PackageVersion Include="FluentValidation" Version="[12.2.0]" />
+    <PackageVersion Include="FluentValidation.DependencyInjectionExtensions" Version="[12.2.0]" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="11.0.1" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Relational" Version="11.0.1" />

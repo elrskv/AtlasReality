@@ -1,0 +1,76 @@
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Pipeline;
+using FluentValidation;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Atlas.Tests.Platform;
+
+/// <summary>The validation behavior (TD-09): a bad input stops before the handler, with the message of the first failure.</summary>
+public sealed class ValidationBehaviorTests
+{
+    [Fact]
+    public async Task A_refused_input_throws_before_the_handler_runs()
+    {
+        var calls = new Calls();
+        var sender = Build(calls);
+
+        var thrown = await Assert.ThrowsAsync<InvalidInputException>(
+            () => sender.Send(new Probe(-1), TestContext.Current.CancellationToken));
+
+        Assert.Equal("first", thrown.Message);
+        Assert.Equal(0, calls.Handled);
+    }
+
+    [Fact]
+    public async Task A_good_input_reaches_the_handler()
+    {
+        var calls = new Calls();
+        var sender = Build(calls);
+
+        var result = await sender.Send(new Probe(9), TestContext.Current.CancellationToken);
+
+        Assert.Equal("done", result);
+        Assert.Equal(1, calls.Handled);
+    }
+
+    private static ISender Build(Calls calls)
+    {
+        var services = new ServiceCollection()
+            .AddSingleton(calls)
+            .AddValidatorsFromAssemblyContaining<ValidationBehaviorTests>(includeInternalTypes: true)
+            .AddMediatR(cfg =>
+            {
+                cfg.RegisterServicesFromAssemblyContaining<ValidationBehaviorTests>();
+                cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
+            })
+            .BuildServiceProvider();
+        return services.CreateScope().ServiceProvider.GetRequiredService<ISender>();
+    }
+
+    internal sealed class Calls
+    {
+        public int Handled { get; set; }
+    }
+
+    internal sealed record Probe(int Value) : ICommand<string>;
+
+    internal sealed class ProbeValidator : AbstractValidator<Probe>
+    {
+        public ProbeValidator()
+        {
+            RuleFor(p => p.Value).GreaterThan(0).WithMessage("first");
+            RuleFor(p => p.Value).GreaterThan(5).WithMessage("second");
+        }
+    }
+
+    internal sealed class ProbeHandler(Calls calls) : ICommandHandler<Probe, string>
+    {
+        public Task<string> Handle(Probe command, CancellationToken ct)
+        {
+            calls.Handled++;
+            return Task.FromResult("done");
+        }
+    }
+}

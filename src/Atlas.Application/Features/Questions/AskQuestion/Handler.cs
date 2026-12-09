@@ -1,4 +1,3 @@
-using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Input;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
@@ -11,11 +10,8 @@ internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimePro
 {
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
+        // The validator has already refused a question that is empty after cleaning.
         var text = HumanText.Clean(command.Question, QuestionAnswering.MaxQuestion);
-        if (text.Length == 0)
-        {
-            throw new InvalidInputException("Вопрос пуст.");
-        }
 
         var answered = await answering.AnswerAsync(text, ct);
 

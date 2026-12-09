@@ -15,10 +15,6 @@ internal sealed class Handler(
 
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
-        if (command.N is < 1 or > 3)
-        {
-            throw new InvalidInputException("Следующих вопросов три: номер от 1 до 3.");
-        }
         if (!await db.Questions.AnyAsync(q => q.Id == command.QuestionId && q.AskedAt != null, ct))
         {
             throw new NotFoundException($"Вопроса {command.QuestionId} нет.");
