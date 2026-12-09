@@ -17,7 +17,7 @@ internal sealed class DescriptionConfiguration : IEntityTypeConfiguration<Descri
         builder.Property(x => x.IsCurrent).HasDefaultValue(true);
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.HasIndex(x => x.KnowledgeId).IsUnique().HasFilter("is_current");
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
-        builder.HasOne<Generation>().WithMany().HasForeignKey(x => x.GenerationId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.Generation).WithMany().HasForeignKey(x => x.GenerationId);
     }
 }

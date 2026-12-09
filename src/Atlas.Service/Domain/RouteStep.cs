@@ -5,11 +5,17 @@ public sealed class RouteStep
 {
     public int QuestionId { get; set; }
 
+    public Question? Question { get; set; }
+
     public short Position { get; set; }
 
     public int? KnowledgeId { get; set; }
 
+    public Knowledge? Knowledge { get; set; }
+
     public int ReconciliationId { get; set; }
+
+    public Reconciliation? Reconciliation { get; set; }
 
     public string? Why { get; set; }
 }

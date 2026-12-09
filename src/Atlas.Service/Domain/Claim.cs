@@ -9,7 +9,11 @@ public sealed class Claim
 
     public int? LinkId { get; set; }
 
+    public Link? Link { get; set; }
+
     public int? KnowledgeId { get; set; }
+
+    public Knowledge? Knowledge { get; set; }
 
     public string Body { get; set; } = "";
 
@@ -18,6 +22,8 @@ public sealed class Claim
     public Verification Verification { get; set; }
 
     public int GenerationId { get; set; }
+
+    public Generation? Generation { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 }

@@ -1,0 +1,90 @@
+using Atlas.Service.Data;
+using Atlas.Service.Domain.Codes;
+using Atlas.Service.Domain.Reconciling;
+using Atlas.Service.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Atlas.Service.Tests.Domain;
+
+/// <summary>Criterion 15: every point of the rule on names from the real draft of the test copy.</summary>
+public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<AtlasFactory>, IAsyncLifetime
+{
+    private AsyncServiceScope _scope;
+
+    private NameReconciler Reconciler => _scope.ServiceProvider.GetRequiredService<NameReconciler>();
+
+    public ValueTask InitializeAsync()
+    {
+        _scope = factory.Services.CreateAsyncScope();
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync() => _scope.DisposeAsync();
+
+    [Fact]
+    public async Task A_title_is_found() =>
+        Assert.Equal((ReconciliationOutcome.Found, "Свет"), await ResolveAsync("Свет"));
+
+    [Fact]
+    public async Task A_redirect_to_one_article_is_a_synonym() =>
+        Assert.Equal((ReconciliationOutcome.Synonym, "Гравитация"), await ResolveAsync("Всемирное_тяготение"));
+
+    [Fact]
+    public async Task A_wikidata_alias_with_a_neighbour_linking_to_it_is_a_synonym() =>
+        Assert.Equal((ReconciliationOutcome.Synonym, "Аменхотеп II"), await ResolveAsync("Аакхеперура", "Тутмос III"));
+
+    [Fact]
+    public async Task A_wikidata_alias_without_such_a_neighbour_is_created()
+    {
+        var resolution = (await ResolveAllAsync("Аакхеперура", "Свет"))[0];
+
+        Assert.Equal(ReconciliationOutcome.Created, resolution.Outcome);
+        Assert.Null(resolution.KnowledgeId);
+    }
+
+    [Fact]
+    public async Task Several_articles_under_the_name_are_ambiguous_and_one_is_chosen()
+    {
+        var (outcome, title) = await ResolveAsync("Амурские тигры");
+
+        Assert.Equal(ReconciliationOutcome.Ambiguous, outcome);
+        Assert.NotEmpty(title);
+    }
+
+    [Fact]
+    public async Task A_disambiguation_page_is_settled_among_its_meanings()
+    {
+        var (outcome, title) = await ResolveAsync("Орион", "Созвездие", "Бетельгейзе");
+
+        Assert.Equal(ReconciliationOutcome.Ambiguous, outcome);
+        Assert.StartsWith("Орион (", title, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unknown_name_is_created() =>
+        Assert.Equal(ReconciliationOutcome.Created, (await ResolveAllAsync("Квазикристаллический бублик Эльдорадо"))[0].Outcome);
+
+    [Fact]
+    public async Task The_same_name_twice_resolves_once_and_order_is_kept()
+    {
+        var resolutions = await ResolveAllAsync("Свет", "Фотон", "Свет");
+
+        Assert.Equal(["Свет", "Фотон", "Свет"], resolutions.Select(r => r.Said));
+        Assert.Equal(resolutions[0].KnowledgeId, resolutions[2].KnowledgeId);
+    }
+
+    private Task<IReadOnlyList<Resolution>> ResolveAllAsync(params string[] names) =>
+        Reconciler.ResolveAsync(names, TestContext.Current.CancellationToken);
+
+    /// <summary>The outcome and the title of the chosen knowledge for the first name; the rest are its neighbours.</summary>
+    private async Task<(ReconciliationOutcome, string)> ResolveAsync(params string[] names)
+    {
+        var first = (await ResolveAllAsync(names))[0];
+        var db = _scope.ServiceProvider.GetRequiredService<AtlasReadDbContext>();
+        var title = first.KnowledgeId is { } id
+            ? await db.Knowledge.Where(k => k.Id == id).Select(k => k.Title).SingleAsync(TestContext.Current.CancellationToken)
+            : "";
+        return (first.Outcome, title);
+    }
+}

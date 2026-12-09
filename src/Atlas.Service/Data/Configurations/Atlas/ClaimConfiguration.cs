@@ -20,8 +20,8 @@ internal sealed class ClaimConfiguration : IEntityTypeConfiguration<Claim>
         builder.HasIndex(x => x.LinkId).HasFilter("link_id IS NOT NULL");
         builder.HasIndex(x => x.KnowledgeId).HasFilter("knowledge_id IS NOT NULL");
         builder.ToTable(t => t.HasCheckConstraint("ck_claim_one_subject", "num_nonnulls(link_id, knowledge_id) = 1"));
-        builder.HasOne<Link>().WithMany().HasForeignKey(x => x.LinkId);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
-        builder.HasOne<Generation>().WithMany().HasForeignKey(x => x.GenerationId);
+        builder.HasOne(x => x.Link).WithMany().HasForeignKey(x => x.LinkId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.Generation).WithMany().HasForeignKey(x => x.GenerationId);
     }
 }

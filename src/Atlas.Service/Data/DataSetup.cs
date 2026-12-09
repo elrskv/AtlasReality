@@ -1,3 +1,4 @@
+using Atlas.Service.Domain.Reconciling;
 using Atlas.Service.Platform.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -12,6 +13,7 @@ public static class DataSetup
         services.AddDbContext<AtlasDbContext>((sp, options) => Configure(sp, options));
         services.AddDbContext<AtlasReadDbContext>((sp, options) =>
             Configure(sp, options).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+        services.AddScoped<NameReconciler>();
         return services;
     }
 

@@ -21,6 +21,8 @@ public sealed class Knowledge
 
     public int? MergedIntoId { get; set; }
 
+    public Knowledge? MergedInto { get; set; }
+
     public DateOnly? GoneAt { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }

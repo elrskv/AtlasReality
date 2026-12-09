@@ -9,13 +9,21 @@ public sealed class Link
 
     public int FromId { get; set; }
 
+    public Knowledge? From { get; set; }
+
     public int ToId { get; set; }
 
+    public Knowledge? To { get; set; }
+
     public int KindId { get; set; }
+
+    public LinkKind? Kind { get; set; }
 
     public LinkOrigin Origin { get; set; }
 
     public int GenerationId { get; set; }
+
+    public Generation? Generation { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

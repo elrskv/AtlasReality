@@ -22,7 +22,7 @@ internal sealed class ReconciliationConfiguration : IEntityTypeConfiguration<Rec
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.HasIndex(x => x.GenerationId);
         builder.HasIndex(x => x.Id).HasFilter("knowledge_id IS NULL");
-        builder.HasOne<Generation>().WithMany().HasForeignKey(x => x.GenerationId);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.Generation).WithMany().HasForeignKey(x => x.GenerationId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
     }
 }

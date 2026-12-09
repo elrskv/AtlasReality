@@ -16,6 +16,6 @@ internal sealed class GenerationConfiguration : IEntityTypeConfiguration<Generat
         builder.ToTable(t => t.HasCheckConstraint("ck_generation_purpose", CheckSql.In<GenerationPurpose>("purpose")));
         builder.Property(x => x.StartedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.RawOutput).HasColumnType("jsonb").HasComment("The AI response as received, kept for debugging");
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
     }
 }

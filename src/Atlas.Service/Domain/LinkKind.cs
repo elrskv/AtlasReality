@@ -7,11 +7,15 @@ public sealed class LinkKind
 
     public short FamilyId { get; set; }
 
+    public LinkFamily? Family { get; set; }
+
     public string Label { get; set; } = "";
 
     public string? ReverseLabel { get; set; }
 
     public int? SameAsId { get; set; }
+
+    public LinkKind? SameAs { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 }

@@ -15,6 +15,8 @@ public sealed class Generation
 
     public int? KnowledgeId { get; set; }
 
+    public Knowledge? Knowledge { get; set; }
+
     public DateTimeOffset StartedAt { get; private set; }
 
     public int? DurationMs { get; set; }

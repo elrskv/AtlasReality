@@ -14,9 +14,9 @@ internal sealed class VisitConfiguration : IEntityTypeConfiguration<Visit>
         builder.Property(x => x.VisitedAt).HasDefaultValueSql("now()");
         builder.HasIndex(x => x.KnowledgeId);
         builder.HasIndex(x => x.VisitedAt);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.FromKnowledgeId);
-        builder.HasOne<Link>().WithMany().HasForeignKey(x => x.ViaLinkId);
-        builder.HasOne<Question>().WithMany().HasForeignKey(x => x.QuestionId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.FromKnowledge).WithMany().HasForeignKey(x => x.FromKnowledgeId);
+        builder.HasOne(x => x.ViaLink).WithMany().HasForeignKey(x => x.ViaLinkId);
+        builder.HasOne(x => x.Question).WithMany().HasForeignKey(x => x.QuestionId);
     }
 }

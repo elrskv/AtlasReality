@@ -7,11 +7,19 @@ public sealed class Visit
 
     public int KnowledgeId { get; set; }
 
+    public Knowledge? Knowledge { get; set; }
+
     public DateTimeOffset VisitedAt { get; private set; }
 
     public int? FromKnowledgeId { get; set; }
 
+    public Knowledge? FromKnowledge { get; set; }
+
     public int? ViaLinkId { get; set; }
 
+    public Link? ViaLink { get; set; }
+
     public int? QuestionId { get; set; }
+
+    public Question? Question { get; set; }
 }

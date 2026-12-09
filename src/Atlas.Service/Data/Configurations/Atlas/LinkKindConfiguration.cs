@@ -15,7 +15,7 @@ internal sealed class LinkKindConfiguration : IEntityTypeConfiguration<LinkKind>
         builder.Property(x => x.SameAsId).HasComment("This wording was folded into another one: links are not rewritten, the other label is shown");
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.HasAlternateKey(x => new { x.FamilyId, x.Label });
-        builder.HasOne<LinkFamily>().WithMany().HasForeignKey(x => x.FamilyId);
-        builder.HasOne<LinkKind>().WithMany().HasForeignKey(x => x.SameAsId);
+        builder.HasOne(x => x.Family).WithMany().HasForeignKey(x => x.FamilyId);
+        builder.HasOne(x => x.SameAs).WithMany().HasForeignKey(x => x.SameAsId);
     }
 }

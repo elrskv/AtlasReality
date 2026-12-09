@@ -14,7 +14,7 @@ internal sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(x => x.ParentId).HasComment("The question whose answer suggested this one");
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.AskedAt).HasComment("When the author asked it. Null - suggested but not asked");
-        builder.HasOne<Generation>().WithMany().HasForeignKey(x => x.GenerationId);
-        builder.HasOne<Question>().WithMany().HasForeignKey(x => x.ParentId);
+        builder.HasOne(x => x.Generation).WithMany().HasForeignKey(x => x.GenerationId);
+        builder.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId);
     }
 }

@@ -26,6 +26,6 @@ internal sealed class KnowledgeConfiguration : IEntityTypeConfiguration<Knowledg
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.HasIndex(x => x.WikiPageId).IsUnique().HasFilter("wiki_page_id IS NOT NULL");
         builder.ToTable(t => t.HasCheckConstraint("ck_knowledge_kind_with_source", "(kind IS NULL) = (kind_source IS NULL)"));
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.MergedIntoId);
+        builder.HasOne(x => x.MergedInto).WithMany().HasForeignKey(x => x.MergedIntoId);
     }
 }

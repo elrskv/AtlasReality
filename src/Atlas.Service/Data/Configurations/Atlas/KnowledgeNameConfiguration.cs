@@ -18,6 +18,6 @@ internal sealed class KnowledgeNameConfiguration : IEntityTypeConfiguration<Know
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.HasAlternateKey(x => new { x.KnowledgeId, x.Norm });
         builder.HasIndex(x => x.Norm);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
     }
 }

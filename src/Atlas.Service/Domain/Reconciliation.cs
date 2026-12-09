@@ -9,6 +9,8 @@ public sealed class Reconciliation
 
     public int GenerationId { get; set; }
 
+    public Generation? Generation { get; set; }
+
     public ReconciliationContext Context { get; set; }
 
     public string Said { get; set; } = "";
@@ -16,6 +18,8 @@ public sealed class Reconciliation
     public ReconciliationOutcome Outcome { get; set; }
 
     public int? KnowledgeId { get; set; }
+
+    public Knowledge? Knowledge { get; set; }
 
     public ResolvedBy? ResolvedBy { get; set; }
 

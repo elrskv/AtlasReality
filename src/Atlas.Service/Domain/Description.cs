@@ -9,7 +9,11 @@ public sealed class Description
 
     public int KnowledgeId { get; set; }
 
+    public Knowledge? Knowledge { get; set; }
+
     public int GenerationId { get; set; }
+
+    public Generation? Generation { get; set; }
 
     public string Body { get; set; } = "";
 

@@ -12,8 +12,8 @@ internal sealed class RouteStepConfiguration : IEntityTypeConfiguration<RouteSte
         builder.HasKey(x => new { x.QuestionId, x.Position });
         builder.Property(x => x.Why).HasComment("One sentence: why this step is in the route");
         builder.HasIndex(x => x.KnowledgeId);
-        builder.HasOne<Question>().WithMany().HasForeignKey(x => x.QuestionId);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.KnowledgeId);
-        builder.HasOne<Reconciliation>().WithMany().HasForeignKey(x => x.ReconciliationId);
+        builder.HasOne(x => x.Question).WithMany().HasForeignKey(x => x.QuestionId);
+        builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
+        builder.HasOne(x => x.Reconciliation).WithMany().HasForeignKey(x => x.ReconciliationId);
     }
 }

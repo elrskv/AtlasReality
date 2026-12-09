@@ -9,6 +9,8 @@ public sealed class KnowledgeName
 
     public int KnowledgeId { get; set; }
 
+    public Knowledge? Knowledge { get; set; }
+
     public string Name { get; set; } = "";
 
     public string Norm { get; set; } = "";

@@ -11,7 +11,11 @@ public sealed class Question
 
     public int? GenerationId { get; set; }
 
+    public Generation? Generation { get; set; }
+
     public int? ParentId { get; set; }
+
+    public Question? Parent { get; set; }
 
     public DateTimeOffset CreatedAt { get; private set; }
 

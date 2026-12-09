@@ -19,9 +19,9 @@ internal sealed class LinkConfiguration : IEntityTypeConfiguration<Link>
         builder.HasIndex(x => new { x.FromId, x.ToId, x.KindId }).IsUnique().HasFilter("retired_at IS NULL");
         builder.HasIndex(x => x.ToId);
         builder.ToTable(t => t.HasCheckConstraint("ck_link_not_to_itself", "from_id <> to_id"));
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.FromId);
-        builder.HasOne<Knowledge>().WithMany().HasForeignKey(x => x.ToId);
-        builder.HasOne<LinkKind>().WithMany().HasForeignKey(x => x.KindId);
-        builder.HasOne<Generation>().WithMany().HasForeignKey(x => x.GenerationId);
+        builder.HasOne(x => x.From).WithMany().HasForeignKey(x => x.FromId);
+        builder.HasOne(x => x.To).WithMany().HasForeignKey(x => x.ToId);
+        builder.HasOne(x => x.Kind).WithMany().HasForeignKey(x => x.KindId);
+        builder.HasOne(x => x.Generation).WithMany().HasForeignKey(x => x.GenerationId);
     }
 }
