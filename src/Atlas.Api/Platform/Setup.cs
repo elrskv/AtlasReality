@@ -6,7 +6,6 @@ using Atlas.Application.Common;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 
@@ -21,7 +20,7 @@ public static class Setup
     /// <param name="builder">The builder of the host.</param>
     public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder)
     {
-        var services = builder.Services;
+        IServiceCollection services = builder.Services;
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
@@ -53,10 +52,12 @@ public static class Setup
         {
             if (schema.Enum is { Count: > 0 } values)
             {
-                for (var i = values.Count - 1; i >= 0; i--)
+                for (int i = values.Count - 1; i >= 0; i--)
                 {
                     if (values[i] is null)
+                    {
                         values.RemoveAt(i);
+                    }
                 }
             }
             return Task.CompletedTask;
@@ -90,7 +91,7 @@ public static class Setup
     private static string? SchemaReferenceId(JsonTypeInfo type)
     {
         // Start from the default so framework types (generics, ProblemDetails) keep their usual names; only scenario types are renamed.
-        var id = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+        string? id = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
         if (id is not null && ScenarioName.Of(type.Type) is { } scenario)
         {
             id = scenario + id;

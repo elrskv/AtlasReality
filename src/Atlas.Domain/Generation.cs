@@ -2,7 +2,10 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Domain;
 
-/// <summary>One AI call. Everything produced by it points here: description, links, claims, reconciliation, answer to a question. Table <c>atlas.generation</c>.</summary>
+/// <summary>
+/// One AI call. Everything produced by it points here: description, links, claims, reconciliation, answer to a question. Table
+/// <c>atlas.generation</c>.
+/// </summary>
 public sealed class Generation
 {
     /// <summary>Database-issued key of the AI call.</summary>

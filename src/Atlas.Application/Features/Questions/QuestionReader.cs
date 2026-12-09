@@ -1,5 +1,5 @@
-using Atlas.Domain.Codes;
 using Atlas.Application.Common.Persistence;
+using Atlas.Domain.Codes;
 using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions;
@@ -21,15 +21,20 @@ internal sealed class QuestionReader(IAtlasReadDb db) : IQuestionReader
         }
 
         // A step without a knowledge (left by the probe for an unresolved name) is not a star: it is not shown.
-        var route = await db.RouteSteps
+        List<RouteStepView> route = await db.RouteSteps
             .Where(s => s.QuestionId == id && s.KnowledgeId != null)
             .OrderBy(s => s.Position)
-            .Select(s => new RouteStepView(s.KnowledgeId!.Value, s.Knowledge!.Title, s.Reconciliation!.Said, s.Why ?? "", s.Reconciliation.Outcome))
+            .Select(s => new RouteStepView(
+                s.KnowledgeId!.Value,
+                s.Knowledge!.Title,
+                s.Reconciliation!.Said,
+                s.Why ?? "",
+                s.Reconciliation.Outcome))
             .ToListAsync(ct);
 
         // The suggestions are written together with the answer, so they are the first three children; a suggestion asked
         // again later is a new child with a larger id (clarification 6).
-        var next = await db.Questions
+        List<string> next = await db.Questions
             .Where(q => q.ParentId == id)
             .OrderBy(q => q.Id)
             .Take(3)

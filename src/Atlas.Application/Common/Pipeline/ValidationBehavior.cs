@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Errors;
 using FluentValidation;
+using FluentValidation.Results;
 using MediatR;
 
 namespace Atlas.Application.Common.Pipeline;
@@ -19,9 +20,9 @@ internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValid
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
         var context = new ValidationContext<TRequest>(request);
-        foreach (var validator in validators)
+        foreach (IValidator<TRequest> validator in validators)
         {
-            var result = await validator.ValidateAsync(context, cancellationToken);
+            ValidationResult result = await validator.ValidateAsync(context, cancellationToken);
             if (!result.IsValid)
             {
                 // Only the first message goes out: the client fixes one thing at a time, and the text is for a person (section 101).

@@ -1,6 +1,8 @@
 namespace Atlas.Domain;
 
-/// <summary>A step of the route that answers a question. No knowledge until an ambiguous name is resolved. Table <c>atlas.route_step</c>.</summary>
+/// <summary>
+/// A step of the route that answers a question. No knowledge until an ambiguous name is resolved. Table <c>atlas.route_step</c>.
+/// </summary>
 public sealed class RouteStep
 {
     /// <summary>The question whose answer the step belongs to (first part of the key).</summary>

@@ -39,7 +39,7 @@ internal static class RouteAnswerParser
 
         using (document)
         {
-            var root = document.RootElement;
+            JsonElement root = document.RootElement;
             if (Text(root, "answer", MaxText) is not { } answer)
             {
                 throw Bad("нет ответа (answer)");
@@ -50,13 +50,13 @@ internal static class RouteAnswerParser
 
     private static List<RouteAnswerStep> ReadRoute(JsonElement root)
     {
-        if (!root.TryGetProperty("route", out var route) || route.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("route", out JsonElement route) || route.ValueKind != JsonValueKind.Array)
         {
             throw Bad("нет маршрута (route)");
         }
 
         var steps = new List<RouteAnswerStep>();
-        foreach (var step in route.EnumerateArray())
+        foreach (JsonElement step in route.EnumerateArray())
         {
             if (step.ValueKind != JsonValueKind.Object || Text(step, "name", MaxName) is not { } name)
             {
@@ -73,7 +73,7 @@ internal static class RouteAnswerParser
 
     private static List<string> ReadNext(JsonElement root)
     {
-        if (!root.TryGetProperty("next", out var next) || next.ValueKind != JsonValueKind.Array)
+        if (!root.TryGetProperty("next", out JsonElement next) || next.ValueKind != JsonValueKind.Array)
         {
             throw Bad("нет следующих вопросов (next)");
         }
@@ -91,7 +91,7 @@ internal static class RouteAnswerParser
 
     // A string property, trimmed; null when absent, not a string, empty or over the limit (the caller decides what that means).
     private static string? Text(JsonElement element, string property, int max) =>
-        element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
+        element.TryGetProperty(property, out JsonElement value) && value.ValueKind == JsonValueKind.String
         && value.GetString()!.Trim() is { Length: > 0 } text && text.Length <= max
             ? text
             : null;

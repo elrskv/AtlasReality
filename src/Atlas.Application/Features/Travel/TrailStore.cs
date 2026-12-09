@@ -15,7 +15,8 @@ internal sealed class TrailStore(IHttpContextAccessor http) : ITrailStore
     private const string Key = "trail";
 
     // Not injected: the store is scoped, but the session exists only inside an HTTP request, hence the accessor.
-    private ISession Session => http.HttpContext?.Session ?? throw new InvalidOperationException("The trail is read only within a request.");
+    private ISession Session => http.HttpContext?.Session ?? throw new InvalidOperationException(
+        "The trail is read only within a request.");
 
     /// <inheritdoc />
     public async Task<List<int>> LoadAsync(CancellationToken ct)
@@ -30,7 +31,9 @@ internal sealed class TrailStore(IHttpContextAccessor http) : ITrailStore
     {
         // The oldest steps go first: the stack's top, where the traveller stands, is never touched.
         if (trail.Count > MaxLength)
+        {
             trail.RemoveRange(0, trail.Count - MaxLength);
+        }
         // Committed here, not left to the session middleware: the store does not rely on anything that runs after the handler.
         Session.Set(Key, JsonSerializer.SerializeToUtf8Bytes(trail));
         await Session.CommitAsync(ct);

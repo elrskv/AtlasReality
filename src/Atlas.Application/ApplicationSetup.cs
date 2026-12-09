@@ -1,12 +1,15 @@
-using FluentValidation;
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Travel;
+using FluentValidation;
 
 namespace Atlas.Application;
 
-/// <summary>Registration of everything the Application assembly brings: MediatR with its pipeline, validators, slice services, problems (ADR 0001, 0002, 0008).</summary>
+/// <summary>
+/// Registration of everything the Application assembly brings: MediatR with its pipeline, validators, slice services, problems (ADR 0001,
+/// 0002, 0008).
+/// </summary>
 public static class ApplicationSetup
 {
     /// <summary>

@@ -12,11 +12,16 @@ internal static class WorkingDatabaseGuard
     public static void Check(string database)
     {
         if (string.Equals(database.Trim(), WorkingDatabase, StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidOperationException(
                 $"The tests are pointed at the working database {WorkingDatabase}. They refuse to run: tests use a copy (atlas_test).");
+        }
         // Not only "not the working one": a renamed working database must not pass either.
         if (!string.Equals(database.Trim(), TestDatabase, StringComparison.OrdinalIgnoreCase))
+        {
             throw new InvalidOperationException(
-                $"The tests are pointed at {database}. They run only on the copy {TestDatabase} (src/tools/New-Copy.ps1 -Name {TestDatabase}).");
+                $"The tests are pointed at {database}. They run only on the copy {TestDatabase} (src/tools/New-Copy.ps1 -Name " +
+                    $"{TestDatabase}).");
+        }
     }
 }

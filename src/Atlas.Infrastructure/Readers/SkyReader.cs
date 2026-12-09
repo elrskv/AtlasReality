@@ -13,7 +13,7 @@ internal sealed class SkyReader(AtlasReadDbContext db) : ISkyReader
     {
         // Raw SQL: stars are a union of two sources (routes of asked questions, visits) joined with the draft's kind, area and
         // generality; one statement is simpler than the pieces. The columns are aliased to StarRow members.
-        var stars = await db.Database.SqlQuery<StarRow>($"""
+        List<StarRow> stars = await db.Database.SqlQuery<StarRow>($"""
             WITH star AS (
                 SELECT s.knowledge_id AS id FROM atlas.route_step s JOIN atlas.question q ON q.id = s.question_id
                 WHERE s.knowledge_id IS NOT NULL AND q.asked_at IS NOT NULL

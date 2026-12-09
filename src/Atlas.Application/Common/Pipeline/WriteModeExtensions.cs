@@ -9,6 +9,8 @@ internal static class WriteModeExtensions
     public static void Request(this WriteMode mode, bool? dry)
     {
         if (dry == true)
+        {
             mode.IsDry = true;
+        }
     }
 }

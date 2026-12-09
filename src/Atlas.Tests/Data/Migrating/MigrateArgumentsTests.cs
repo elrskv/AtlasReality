@@ -9,7 +9,9 @@ public sealed class MigrateArgumentsTests
 
     [Fact]
     public void The_database_is_named() =>
-        Assert.Equal(new MigrateArguments("atlas_test", Compare: true), MigrateArguments.Parse(["migrate", "--compare", "--database", "atlas_test"]));
+        Assert.Equal(
+            new MigrateArguments("atlas_test", Compare: true),
+            MigrateArguments.Parse(["migrate", "--compare", "--database", "atlas_test"]));
 
     [Theory]
     [InlineData]

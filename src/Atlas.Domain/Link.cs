@@ -2,7 +2,9 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Domain;
 
-/// <summary>Link between two knowledge rows that the AI chose or added. Article links nobody chose live in draft.candidate. Table <c>atlas.link</c>.</summary>
+/// <summary>
+/// Link between two knowledge rows that the AI chose or added. Article links nobody chose live in draft.candidate. Table <c>atlas.link</c>.
+/// </summary>
 public sealed class Link
 {
     /// <summary>Database-issued key of the link.</summary>

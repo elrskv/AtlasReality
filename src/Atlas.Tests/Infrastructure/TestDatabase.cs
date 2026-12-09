@@ -1,3 +1,4 @@
+using Atlas.Infrastructure.Settings;
 using Npgsql;
 using Xunit.Sdk;
 using Xunit.v3;
@@ -22,11 +23,11 @@ public sealed class TestDatabase : IAsyncLifetime
 
     public TestDatabase(IMessageSink diagnostics)
     {
-        var db = TestSettings.Db(TestSettings.Build());
+        DbOptions db = TestSettings.Db(TestSettings.Build());
         WorkingDatabaseGuard.Check(db.Database);
         Name = db.Database;
         ConnectionString = db.ConnectionString(TestSettings.ServiceContentRoot);
-        var line = $"Tests run on database {Name} at {db.Host}:{db.Port}";
+        string line = $"Tests run on database {Name} at {db.Host}:{db.Port}";
         diagnostics.OnMessage(new DiagnosticMessage(line));
         // dotnet test (Microsoft.Testing.Platform) shows the console, not xUnit diagnostic messages
         Console.WriteLine(line);
@@ -41,19 +42,26 @@ public sealed class TestDatabase : IAsyncLifetime
         await _lock.OpenAsync();
         await using var command = new NpgsqlCommand($"SELECT pg_try_advisory_lock({RunLock}, 0)", _lock);
         if (await command.ExecuteScalarAsync() is not true)
+        {
             throw new InvalidOperationException($"Another test run is going on {Name}: wait for it to end.");
+        }
         // The name alone is not proof: a working database renamed to atlas_test would pass it.
         await using var mark = new NpgsqlCommand(
             "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()", _lock);
         if (await mark.ExecuteScalarAsync() as string != CopyMark)
+        {
             throw new InvalidOperationException(
-                $"{Name} is not marked as a copy made by src/tools/New-Copy.ps1. The tests refuse to run. It may be a renamed working database: look at it by hand, do not drop it.");
+                $"{Name} is not marked as a copy made by src/tools/New-Copy.ps1. The tests refuse to run. It may be a renamed working " +
+                    $"database: look at it by hand, do not drop it.");
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
         if (_lock is not null)
+        {
             await _lock.DisposeAsync();
+        }
     }
 
     public string ConnectionString { get; }

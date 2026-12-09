@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atlas.Infrastructure.Persistence.Configurations.Draft;
 
-/// <summary>Maps <c>DraftAreaTie</c> to <c>draft.area_tie</c>, read only; the table is made by the loading scripts, not by a migration.</summary>
+/// <summary>
+/// Maps <c>DraftAreaTie</c> to <c>draft.area_tie</c>, read only; the table is made by the loading scripts, not by a migration.
+/// </summary>
 internal sealed class DraftAreaTieConfiguration : IEntityTypeConfiguration<DraftAreaTie>
 {
     /// <summary>Table name and key of <c>draft.area_tie</c>.</summary>

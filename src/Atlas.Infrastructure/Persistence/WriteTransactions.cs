@@ -11,7 +11,9 @@ internal sealed class WriteTransactions(AtlasDbContext db, DryRunInterceptor int
     public async Task<IWriteTransaction> BeginAsync(CancellationToken ct) =>
         new WriteTransaction(db, await interceptor.BeginAsync(db, ct));
 
-    /// <summary>The transaction is null in a dry run: it belongs to the interceptor, which rolls it back, so it is never committed here.</summary>
+    /// <summary>
+    /// The transaction is null in a dry run: it belongs to the interceptor, which rolls it back, so it is never committed here.
+    /// </summary>
     private sealed class WriteTransaction(AtlasDbContext db, IDbContextTransaction? transaction) : IWriteTransaction
     {
         /// <inheritdoc />
@@ -26,7 +28,9 @@ internal sealed class WriteTransactions(AtlasDbContext db, DryRunInterceptor int
         {
             // Null in a dry run: nothing to commit, the interceptor rolls its transaction back.
             if (transaction is not null)
+            {
                 await transaction.CommitAsync(ct);
+            }
         }
 
         /// <summary>Disposes the transaction; without a commit this rolls it back.</summary>

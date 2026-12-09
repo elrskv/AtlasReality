@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Atlas.Infrastructure.Persistence.Migrating;
@@ -27,7 +26,7 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
 
     public async ValueTask InitializeAsync()
     {
-        await using var connection = await database.OpenAsync(Ct);
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
         _mark = await RowWatermark.TakeAsync(connection, Ct);
         Client = factory.CreateClient();
     }
@@ -35,7 +34,7 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
-        await using var connection = await database.OpenAsync(CancellationToken.None);
+        await using NpgsqlConnection connection = await database.OpenAsync(CancellationToken.None);
         await _mark!.RestoreAsync(connection, CancellationToken.None);
         GC.SuppressFinalize(this);
     }
@@ -43,7 +42,7 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     /// <summary>Rows in every table of schema atlas.</summary>
     protected async Task<IReadOnlyDictionary<string, long>> AtlasRowsAsync()
     {
-        await using var connection = await database.OpenAsync(Ct);
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
         return await RowCounts.ReadAsync(connection, Ct);
     }
 
@@ -52,7 +51,7 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     /// <summary>One value of a query on the test copy.</summary>
     protected async Task<T> ScalarAsync<T>(string sql)
     {
-        await using var connection = await database.OpenAsync(Ct);
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
         await using var command = new NpgsqlCommand(sql, connection);
         return (T)(await command.ExecuteScalarAsync(Ct))!;
     }
@@ -67,31 +66,34 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     /// <summary>An asked question with a suggested next one not asked yet: (the question, the n of that suggestion, its row).</summary>
     protected async Task<(int Question, int N, int Suggestion)> UnaskedSuggestionAsync()
     {
-        var row = await ScalarAsync<int>("SELECT min(s.id) FROM atlas.question s JOIN atlas.question p ON p.id = s.parent_id WHERE s.asked_at IS NULL AND p.asked_at IS NOT NULL");
-        var parent = await ScalarAsync<int>($"SELECT parent_id FROM atlas.question WHERE id = {row}");
-        var n = (int)await ScalarAsync<long>($"SELECT count(*) FROM atlas.question WHERE parent_id = {parent} AND id <= {row}");
+        int row = await ScalarAsync<int>("SELECT min(s.id) FROM atlas.question s JOIN atlas.question p ON p.id = s.parent_id WHERE " +
+            "s.asked_at IS NULL AND p.asked_at IS NOT NULL");
+        int parent = await ScalarAsync<int>($"SELECT parent_id FROM atlas.question WHERE id = {row}");
+        int n = (int)await ScalarAsync<long>($"SELECT count(*) FROM atlas.question WHERE parent_id = {parent} AND id <= {row}");
         return (parent, n, row);
     }
 
     /// <summary>Visit rows of a knowledge.</summary>
     protected async Task<long> VisitsOfAsync(int knowledgeId)
     {
-        await using var connection = await database.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand("SELECT count(*) FROM atlas.visit WHERE knowledge_id = $1", connection) { Parameters = { new() { Value = knowledgeId } } };
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            "SELECT count(*) FROM atlas.visit WHERE knowledge_id = $1", connection) { Parameters = { new() { Value = knowledgeId } } };
         return (long)(await command.ExecuteScalarAsync(Ct))!;
     }
 
     /// <summary>The number of the knowledge with this title (the oldest if several).</summary>
     protected async Task<int> IdOfAsync(string title)
     {
-        await using var connection = await database.OpenAsync(Ct);
-        await using var command = new NpgsqlCommand("SELECT min(id) FROM atlas.knowledge WHERE title = $1", connection) { Parameters = { new() { Value = title } } };
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand(
+            "SELECT min(id) FROM atlas.knowledge WHERE title = $1", connection) { Parameters = { new() { Value = title } } };
         return (int)(await command.ExecuteScalarAsync(Ct))!;
     }
 
     internal static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
-        var body = await response.Content.ReadAsStringAsync(Ct);
+        string body = await response.Content.ReadAsStringAsync(Ct);
         Assert.True(response.IsSuccessStatusCode, $"{(int)response.StatusCode}: {body}");
         return JsonSerializer.Deserialize<T>(body, Json)!;
     }

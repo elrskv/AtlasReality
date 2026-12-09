@@ -34,18 +34,19 @@ public class AtlasFactory : WebApplicationFactory<Program>
 
     private static void RefuseRealAi(IConfiguration configuration)
     {
-        var mode = configuration["Atlas:Ai:Mode"];
+        string? mode = configuration["Atlas:Ai:Mode"];
         if (!string.Equals(mode, nameof(AiMode.Cli), StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        var command = configuration["Atlas:Ai:Command"];
-        var temp = Path.GetFullPath(Path.GetTempPath());
+        string? command = configuration["Atlas:Ai:Command"];
+        string temp = Path.GetFullPath(Path.GetTempPath());
         if (string.IsNullOrWhiteSpace(command) || !Path.GetFullPath(command).StartsWith(temp, StringComparison.OrdinalIgnoreCase))
         {
             throw new InvalidOperationException(
-                $"Tests must not call the real AI: Atlas:Ai:Mode is Cli and Atlas:Ai:Command ('{command}') is not inside the temp folder {temp}.");
+                $"Tests must not call the real AI: Atlas:Ai:Mode is Cli and Atlas:Ai:Command ('{command}') is not inside the temp " +
+                    $"folder {temp}.");
         }
     }
 }

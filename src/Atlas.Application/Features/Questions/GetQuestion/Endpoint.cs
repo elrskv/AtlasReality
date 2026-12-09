@@ -4,7 +4,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Atlas.Application.Features.Questions.GetQuestion;
 
-/// <summary>Address <c>GET /api/questions/{id}</c>: an asked question read back (spec B001, "Адреса"). Also how the sky finds an answer that was written after the client left (section 60).</summary>
+/// <summary>
+/// Address <c>GET /api/questions/{id}</c>: an asked question read back (spec B001, "Адреса"). Also how the sky finds an answer that was
+/// written after the client left (section 60).
+/// </summary>
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />

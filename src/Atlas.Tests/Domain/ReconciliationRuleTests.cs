@@ -17,7 +17,7 @@ public sealed class ReconciliationRuleTests
     [Fact]
     public void One_knowledge_with_the_title_is_found_even_beside_others()
     {
-        var look = ReconciliationRule.Look([Match(1, isTitle: true), Match(2), Match(3, recordKind: 1)]);
+        FirstLook look = ReconciliationRule.Look([Match(1, isTitle: true), Match(2), Match(3, recordKind: 1)]);
 
         Assert.Equal((ReconciliationOutcome.Found, 1), (look.Outcome!.Value, look.KnowledgeId!.Value));
     }
@@ -25,7 +25,7 @@ public sealed class ReconciliationRuleTests
     [Fact]
     public void The_only_knowledge_under_another_name_is_a_synonym()
     {
-        var look = ReconciliationRule.Look([Match(7)]);
+        FirstLook look = ReconciliationRule.Look([Match(7)]);
 
         Assert.Equal((ReconciliationOutcome.Synonym, 7), (look.Outcome!.Value, look.KnowledgeId!.Value));
     }

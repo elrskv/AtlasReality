@@ -1,5 +1,5 @@
-using Atlas.Infrastructure.Persistence;
 using Atlas.Domain.Codes;
+using Atlas.Infrastructure.Persistence;
 using Atlas.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +25,7 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
     [Fact]
     public async Task A_knowledge_is_read_with_its_article()
     {
-        var ct = TestContext.Current.CancellationToken;
+        CancellationToken ct = TestContext.Current.CancellationToken;
 
         var light = await Read.Knowledge
             .Where(k => k.Title == "Свет")
@@ -39,12 +39,12 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
     [Fact]
     public async Task Every_code_in_the_authors_layer_reads_back()
     {
-        var ct = TestContext.Current.CancellationToken;
+        CancellationToken ct = TestContext.Current.CancellationToken;
 
-        var origins = await Read.Knowledge.Select(k => k.Origin).Distinct().ToListAsync(ct);
-        var verifications = await Read.Descriptions.Select(d => d.Verification).Distinct().ToListAsync(ct);
-        var outcomes = await Read.Reconciliations.Select(r => r.Outcome).Distinct().ToListAsync(ct);
-        var families = await Read.LinkFamilies.OrderBy(f => f.Position).Select(f => f.Code).ToListAsync(ct);
+        List<KnowledgeOrigin> origins = await Read.Knowledge.Select(k => k.Origin).Distinct().ToListAsync(ct);
+        List<Verification> verifications = await Read.Descriptions.Select(d => d.Verification).Distinct().ToListAsync(ct);
+        List<ReconciliationOutcome> outcomes = await Read.Reconciliations.Select(r => r.Outcome).Distinct().ToListAsync(ct);
+        List<string> families = await Read.LinkFamilies.OrderBy(f => f.Position).Select(f => f.Code).ToListAsync(ct);
 
         Assert.Contains(KnowledgeOrigin.Wikipedia, origins);
         Assert.NotEmpty(verifications);
@@ -55,9 +55,9 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
     [Fact]
     public async Task Names_are_found_through_the_lookup_view()
     {
-        var ct = TestContext.Current.CancellationToken;
+        CancellationToken ct = TestContext.Current.CancellationToken;
 
-        var found = await Read.NameLookup.Where(n => n.Norm == "свет").Select(n => n.KnowledgeId).ToListAsync(ct);
+        List<int> found = await Read.NameLookup.Where(n => n.Norm == "свет").Select(n => n.KnowledgeId).ToListAsync(ct);
 
         Assert.NotEmpty(found);
     }
@@ -71,7 +71,7 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
     {
         // The snapshot was renamed by hand when the entities moved to Atlas.Domain (ADR 0008):
         // a drift here would put stray operations into the next migration.
-        var write = _scope.ServiceProvider.GetRequiredService<AtlasDbContext>();
+        AtlasDbContext write = _scope.ServiceProvider.GetRequiredService<AtlasDbContext>();
 
         Assert.False(write.Database.HasPendingModelChanges());
     }

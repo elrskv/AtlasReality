@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Net;
-using System.Net.Http.Json;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Sky;
 using Atlas.Application.Features.Travel;
@@ -16,7 +15,7 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
     {
         Assert.Equal(new TrailView(null, null), await ReadAsync<TrailView>(await Client.GetAsync("/api/trail", Ct)));
 
-        var back = await Client.PostAsync("/api/trail/back", null, Ct);
+        HttpResponseMessage back = await Client.PostAsync("/api/trail/back", null, Ct);
 
         Assert.Equal(HttpStatusCode.Conflict, back.StatusCode);
         Assert.Equal("nothing-behind", await ProblemTypeAsync(back));
@@ -25,12 +24,12 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
     [Fact]
     public async Task The_first_entry_writes_one_visit_and_the_next_ones_do_not()
     {
-        var light = await IdOfAsync("Свет");
-        var before = await VisitsOfAsync(light);
+        int light = await IdOfAsync("Свет");
+        long before = await VisitsOfAsync(light);
 
-        var first = await FlyAsync(light);
-        var again = await FlyAsync(await IdOfAsync("Фотон"));
-        var back = await FlyAsync(light);
+        Arrival first = await FlyAsync(light);
+        Arrival again = await FlyAsync(await IdOfAsync("Фотон"));
+        Arrival back = await FlyAsync(light);
 
         Assert.Equal(before == 0, first.FirstVisit);
         Assert.Equal(light, first.Knowledge.Id);
@@ -42,14 +41,14 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
     [Fact]
     public async Task Two_flights_at_once_to_a_new_star_write_one_visit()
     {
-        var star = await UnvisitedAsync();
-        using var other = Factory.CreateClient();
+        int star = await UnvisitedAsync();
+        using HttpClient other = Factory.CreateClient();
 
         // Both requests leave before either answer is awaited.
-        var first = Client.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct);
-        var second = other.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct);
+        Task<HttpResponseMessage> first = Client.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct);
+        Task<HttpResponseMessage> second = other.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct);
         await Task.WhenAll(first, second);
-        var arrivals = new[] { await ReadAsync<Arrival>(await first), await ReadAsync<Arrival>(await second) };
+        Arrival[] arrivals = new[] { await ReadAsync<Arrival>(await first), await ReadAsync<Arrival>(await second) };
 
         Assert.Single(arrivals, a => a.FirstVisit);
         Assert.Equal(1, await VisitsOfAsync(star));
@@ -58,12 +57,12 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
     [Fact]
     public async Task Back_returns_to_the_star_before()
     {
-        var light = await IdOfAsync("Свет");
-        var photon = await IdOfAsync("Фотон");
+        int light = await IdOfAsync("Свет");
+        int photon = await IdOfAsync("Фотон");
         await FlyAsync(light);
         await FlyAsync(photon);
 
-        var back = await ReadAsync<Arrival>(await Client.PostAsync("/api/trail/back", null, Ct));
+        Arrival back = await ReadAsync<Arrival>(await Client.PostAsync("/api/trail/back", null, Ct));
 
         Assert.Equal(new TrailView(light, null), back.Trail);
         Assert.Equal(light, back.Knowledge.Id);
@@ -75,7 +74,7 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
     [Fact]
     public async Task A_flight_to_an_unknown_knowledge_is_not_found()
     {
-        var response = await Client.PostAsJsonAsync("/api/trail/flights", new { to = 2_000_000_000 }, Ct);
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/trail/flights", new { to = 2_000_000_000 }, Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal(new TrailView(null, null), await ReadAsync<TrailView>(await Client.GetAsync("/api/trail", Ct)));
@@ -84,15 +83,17 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
     [Fact]
     public async Task The_sky_has_the_constellation_of_a_question_its_stars_and_where_the_traveller_stands()
     {
-        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = "Отчего бывают приливы?" }, Ct));
-        var moon = asked.Route.Single(s => s.Name == "Луна").KnowledgeId;
+        QuestionView asked = await ReadAsync<QuestionView>(
+            await Client.PostAsJsonAsync("/api/questions", new { question = "Отчего бывают приливы?" }, Ct));
+        int moon = asked.Route.Single(s => s.Name == "Луна").KnowledgeId;
         await FlyAsync(moon);
 
         var clock = Stopwatch.StartNew();
-        var sky = await ReadAsync<SkySnapshot>(await Client.GetAsync("/api/sky", Ct));
-        TestContext.Current.SendDiagnosticMessage($"The whole sky: {sky.Constellations.Count} constellations, {sky.Stars.Count} stars, {clock.ElapsedMilliseconds} ms.");
+        SkySnapshot sky = await ReadAsync<SkySnapshot>(await Client.GetAsync("/api/sky", Ct));
+        TestContext.Current.SendDiagnosticMessage($"The whole sky: {sky.Constellations.Count} constellations, {sky.Stars.Count} stars, " +
+            $"{clock.ElapsedMilliseconds} ms.");
 
-        var constellation = Assert.Single(sky.Constellations, c => c.QuestionId == asked.Id);
+        ConstellationInfo constellation = Assert.Single(sky.Constellations, c => c.QuestionId == asked.Id);
         Assert.Equal(asked.Route.Select(s => s.KnowledgeId), constellation.Steps);
         var stars = sky.Stars.ToDictionary(s => s.Id);
         Assert.All(constellation.Steps, id => Assert.True(stars.ContainsKey(id)));
@@ -103,5 +104,6 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
         Assert.Equal(sky.Stars.Count, stars.Count);
     }
 
-    private async Task<Arrival> FlyAsync(int to) => await ReadAsync<Arrival>(await Client.PostAsJsonAsync("/api/trail/flights", new { to }, Ct));
+    private async Task<Arrival> FlyAsync(int to) => await ReadAsync<Arrival>(
+        await Client.PostAsJsonAsync("/api/trail/flights", new { to }, Ct));
 }

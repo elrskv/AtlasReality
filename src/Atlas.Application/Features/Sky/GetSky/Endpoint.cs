@@ -1,6 +1,6 @@
+using Atlas.Application.Common.Endpoints;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
-using Atlas.Application.Common.Endpoints;
 
 namespace Atlas.Application.Features.Sky.GetSky;
 
@@ -12,7 +12,9 @@ internal sealed class Endpoint : IEndpoint
         .MapGet("/api/sky", GetAsync)
         .WithName(nameof(GetSky));
 
-    /// <summary>Returns the sky of the author: constellations of asked questions, their stars and the visited ones, and where the traveller stands.</summary>
+    /// <summary>
+    /// Returns the sky of the author: constellations of asked questions, their stars and the visited ones, and where the traveller stands.
+    /// </summary>
     /// <param name="sender">MediatR's sender: runs the query through the pipeline into the handler (ADR 0002).</param>
     /// <param name="ct">Cancelled when the client leaves.</param>
     /// <response code="200">The sky snapshot.</response>

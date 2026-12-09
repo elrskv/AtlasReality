@@ -4,8 +4,10 @@ namespace Atlas.Application.Common;
 public static class ScenarioName
 {
     // The type has a namespace; the fallback only keeps the compiler quiet without a null-forgiving operator.
-    // "Atlas.Application.Common" minus "Common" plus "Features.": built from the type itself, so renaming the root namespace keeps it right.
-    private static readonly string FeaturesNamespace = (typeof(ScenarioName).Namespace ?? "Atlas.Application.Common")[..^"Common".Length] + "Features.";
+    // "Atlas.Application.Common" minus "Common" plus "Features.": built from the type itself, so renaming the root namespace keeps it
+    // right.
+    private static readonly string FeaturesNamespace =
+        (typeof(ScenarioName).Namespace ?? "Atlas.Application.Common")[..^"Common".Length] + "Features.";
 
     /// <summary>
     /// For a type in <c>Atlas.Application.Features.&lt;Feature&gt;.&lt;Scenario&gt;</c> (or deeper) returns <c>&lt;Scenario&gt;</c>;
@@ -19,7 +21,7 @@ public static class ScenarioName
             return null;
         }
 
-        var path = ns[FeaturesNamespace.Length..].Split('.');
+        string[] path = ns[FeaturesNamespace.Length..].Split('.');
         return path.Length >= 2 ? path[1] : null;
     }
 }

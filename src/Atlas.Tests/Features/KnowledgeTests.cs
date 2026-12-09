@@ -1,20 +1,20 @@
-using Atlas.Infrastructure.Readers;
 using System.Net;
-using System.Net.Http.Json;
-using Atlas.Domain.Codes;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Stars;
+using Atlas.Domain.Codes;
+using Atlas.Infrastructure.Readers;
 using Atlas.Tests.Infrastructure;
 
 namespace Atlas.Tests.Features;
 
 /// <summary>Scenario 3 (criterion 10): a knowledge as the sky shows it.</summary>
-public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
+public sealed class KnowledgeTests(
+    TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
 {
     [Fact]
     public async Task A_knowledge_without_a_card_shows_the_first_ways_from_the_fog()
     {
-        var light = await GetAsync(await IdOfAsync("Свет"));
+        KnowledgeView light = await GetAsync(await IdOfAsync("Свет"));
 
         Assert.Equal("Свет", light.Name);
         Assert.Equal(KnowledgeOrigin.Wikipedia, light.Origin);
@@ -33,7 +33,7 @@ public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) 
     [Fact]
     public async Task A_knowledge_with_a_card_shows_its_links_first()
     {
-        var entropy = await GetAsync(await IdOfAsync("Энтропия"));
+        KnowledgeView entropy = await GetAsync(await IdOfAsync("Энтропия"));
 
         Assert.NotNull(entropy.Card);
         Assert.NotEmpty(entropy.Card.Description);
@@ -48,10 +48,11 @@ public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) 
     [Fact]
     public async Task A_knowledge_outside_the_registry_has_no_article_and_no_ways()
     {
-        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос с выдуманным знанием" }, Ct));
-        var invented = asked.Route.Single(s => s.Outcome == ReconciliationOutcome.Created);
+        QuestionView asked = await ReadAsync<QuestionView>(
+            await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос с выдуманным знанием" }, Ct));
+        RouteStepView invented = asked.Route.Single(s => s.Outcome == ReconciliationOutcome.Created);
 
-        var knowledge = await GetAsync(invented.KnowledgeId);
+        KnowledgeView knowledge = await GetAsync(invented.KnowledgeId);
 
         Assert.Equal(invented.Name, knowledge.Name);
         Assert.Equal(KnowledgeOrigin.Ai, knowledge.Origin);
@@ -66,7 +67,7 @@ public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) 
     [Fact]
     public async Task An_unknown_knowledge_is_not_found()
     {
-        var response = await Client.GetAsync("/api/knowledge/2000000000", Ct);
+        HttpResponseMessage response = await Client.GetAsync("/api/knowledge/2000000000", Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("not-found", await ProblemTypeAsync(response));

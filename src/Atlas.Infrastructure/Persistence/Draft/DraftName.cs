@@ -1,6 +1,8 @@
 namespace Atlas.Infrastructure.Persistence.Draft;
 
-/// <summary>A name of a knowledge from the dumps: title, redirect or Wikidata alias (source 1, 2, 3). Table <c>draft.name</c>, read only.</summary>
+/// <summary>
+/// A name of a knowledge from the dumps: title, redirect or Wikidata alias (source 1, 2, 3). Table <c>draft.name</c>, read only.
+/// </summary>
 public sealed class DraftName
 {
     /// <summary>The knowledge that has the name.</summary>

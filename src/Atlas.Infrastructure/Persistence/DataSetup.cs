@@ -10,17 +10,21 @@ using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Persistence;
 
-/// <summary>Registration of data access: two contexts, the dry-run interceptor, transactions and the readers that run SQL (ADR 0003, ADR 0008).</summary>
+/// <summary>
+/// Registration of data access: two contexts, the dry-run interceptor, transactions and the readers that run SQL (ADR 0003, ADR 0008).
+/// </summary>
 public static class DataSetup
 {
     /// <summary>The write and the read context on the database named in <c>Atlas:Db</c> (ADR 0003).</summary>
     /// <param name="services">The service collection of the host.</param>
     public static IServiceCollection AddAtlasData(this IServiceCollection services)
     {
-        // Scoped and shared: the interceptor holds the dry-run transaction, and the pipeline reaches the same instance as IDryRunScope to roll it back.
+        // Scoped and shared: the interceptor holds the dry-run transaction, and the pipeline reaches the same instance as IDryRunScope to
+        // roll it back.
         services.AddScoped<DryRunInterceptor>();
         services.AddScoped<IDryRunScope>(sp => sp.GetRequiredService<DryRunInterceptor>());
-        services.AddDbContext<AtlasDbContext>((sp, options) => Configure(sp, options).AddInterceptors(sp.GetRequiredService<DryRunInterceptor>()));
+        services.AddDbContext<AtlasDbContext>(
+            (sp, options) => Configure(sp, options).AddInterceptors(sp.GetRequiredService<DryRunInterceptor>()));
         // No tracking and no interceptor: the read context cannot write and need not be rolled back.
         services.AddDbContext<AtlasReadDbContext>((sp, options) =>
             Configure(sp, options).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
@@ -38,8 +42,8 @@ public static class DataSetup
     // The connection string is built when the context is first resolved (the password file is read then), never at start (see DbOptions).
     private static DbContextOptionsBuilder Configure(IServiceProvider sp, DbContextOptionsBuilder options)
     {
-        var db = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.Db;
-        var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+        DbOptions db = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.Db;
+        string root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
         return options.UseAtlas(db.ConnectionString(root));
     }
 

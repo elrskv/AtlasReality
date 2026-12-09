@@ -5,7 +5,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Sky.GetSky;
 
-/// <summary>Handler of <see cref="Query"/>: constellations from the read context, stars from <see cref="ISkyReader"/>, position from the session trail.</summary>
+/// <summary>
+/// Handler of <see cref="Query"/>: constellations from the read context, stars from <see cref="ISkyReader"/>, position from the session
+/// trail.
+/// </summary>
 internal sealed class Handler(IAtlasReadDb db, ISkyReader sky, ITrailStore trail) : IQueryHandler<Query, SkySnapshot>
 {
     /// <summary>Builds the snapshot of the sky.</summary>
@@ -21,13 +24,14 @@ internal sealed class Handler(IAtlasReadDb db, ISkyReader sky, ITrailStore trail
             .ThenBy(s => s.Position)
             .Select(s => new { s.QuestionId, s.Question!.Body, KnowledgeId = s.KnowledgeId!.Value })
             .ToListAsync(ct);
-        // The order of the query (time, question, position) survives GroupBy, so constellations come oldest first and their steps in route order.
+        // The order of the query (time, question, position) survives GroupBy, so constellations come oldest first and their steps in route
+        // order.
         var constellations = steps
             .GroupBy(s => (s.QuestionId, s.Body))
             .Select(g => new ConstellationInfo(g.Key.QuestionId, g.Key.Body, [.. g.Select(s => s.KnowledgeId)]))
             .ToList();
 
-        var stars = await sky.ReadStarsAsync(ct);
+        IReadOnlyList<StarInfo> stars = await sky.ReadStarsAsync(ct);
 
         return new SkySnapshot(
             constellations,

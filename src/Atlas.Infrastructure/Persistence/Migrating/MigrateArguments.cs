@@ -14,11 +14,13 @@ public sealed record MigrateArguments(string Database, bool Compare)
     public static MigrateArguments? Parse(string[] args)
     {
         if (args is not ["migrate", .. var rest])
+        {
             return null;
+        }
 
         string? database = null;
-        var compare = false;
-        for (var i = 0; i < rest.Length; i++)
+        bool compare = false;
+        for (int i = 0; i < rest.Length; i++)
         {
             switch (rest[i])
             {

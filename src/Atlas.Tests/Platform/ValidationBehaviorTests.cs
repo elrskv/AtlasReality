@@ -14,9 +14,9 @@ public sealed class ValidationBehaviorTests
     public async Task A_refused_input_throws_before_the_handler_runs()
     {
         var calls = new Calls();
-        var sender = Build(calls);
+        ISender sender = Build(calls);
 
-        var thrown = await Assert.ThrowsAsync<InvalidInputException>(
+        InvalidInputException thrown = await Assert.ThrowsAsync<InvalidInputException>(
             () => sender.Send(new Probe(-1), TestContext.Current.CancellationToken));
 
         Assert.Equal("first", thrown.Message);
@@ -27,9 +27,9 @@ public sealed class ValidationBehaviorTests
     public async Task A_good_input_reaches_the_handler()
     {
         var calls = new Calls();
-        var sender = Build(calls);
+        ISender sender = Build(calls);
 
-        var result = await sender.Send(new Probe(9), TestContext.Current.CancellationToken);
+        string result = await sender.Send(new Probe(9), TestContext.Current.CancellationToken);
 
         Assert.Equal("done", result);
         Assert.Equal(1, calls.Handled);
@@ -39,7 +39,7 @@ public sealed class ValidationBehaviorTests
     public async Task A_refused_input_does_not_call_the_next_step()
     {
         var behavior = new ValidationBehavior<Probe, string>([new ProbeValidator()]);
-        var nextCalled = false;
+        bool nextCalled = false;
 
         await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1), _ =>
         {
@@ -55,7 +55,7 @@ public sealed class ValidationBehaviorTests
     {
         var behavior = new ValidationBehavior<Probe, string>([new SecondValidator(), new ProbeValidator()]);
 
-        var thrown = await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1),
+        InvalidInputException thrown = await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1),
             _ => Task.FromResult("done"), TestContext.Current.CancellationToken));
 
         Assert.Equal("other validator", thrown.Message);
@@ -63,7 +63,7 @@ public sealed class ValidationBehaviorTests
 
     private static ISender Build(Calls calls)
     {
-        var services = new ServiceCollection()
+        ServiceProvider services = new ServiceCollection()
             .AddSingleton(calls)
             .AddScoped<IValidator<Probe>, ProbeValidator>()
             .AddMediatR(cfg =>
@@ -93,10 +93,7 @@ public sealed class ValidationBehaviorTests
 
     internal sealed class SecondValidator : AbstractValidator<Probe>
     {
-        public SecondValidator()
-        {
-            RuleFor(p => p.Value).GreaterThan(0).WithMessage("other validator");
-        }
+        public SecondValidator() => RuleFor(p => p.Value).GreaterThan(0).WithMessage("other validator");
     }
 
     internal sealed class ProbeHandler(Calls calls) : ICommandHandler<Probe, string>

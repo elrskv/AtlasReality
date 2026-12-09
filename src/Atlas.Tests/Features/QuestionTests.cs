@@ -1,23 +1,24 @@
 using System.Net;
-using System.Net.Http.Json;
-using Atlas.Domain.Codes;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Sky;
+using Atlas.Domain.Codes;
 using Atlas.Tests.Infrastructure;
 
 namespace Atlas.Tests.Features;
 
 /// <summary>Scenarios 1 and 2 (criteria 9, 12, 13): asking, next questions, the list, a question by its number.</summary>
-public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
+public sealed class QuestionTests(
+    TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
 {
     private const string Tides = "Отчего бывают приливы?";
 
     [Fact]
     public async Task Asking_a_question_stores_the_answer_route_reconciliation_and_three_next()
     {
-        var before = await AtlasRowsAsync();
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
 
-        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = "  Отчего\tбывают   приливы? " }, Ct));
+        QuestionView asked = await ReadAsync<QuestionView>(
+            await Client.PostAsJsonAsync("/api/questions", new { question = "  Отчего\tбывают   приливы? " }, Ct));
 
         Assert.Equal(Tides, asked.Question);
         Assert.Equal(["Прилив и отлив", "Гравитация", "Приливные силы", "Луна", "Сизигия"], asked.Route.Select(s => s.Said));
@@ -25,23 +26,24 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
         Assert.Equal(3, asked.Next.Count);
         Assert.Equal(Verification.AiCreated, asked.Verification);
 
-        var after = await AtlasRowsAsync();
+        IReadOnlyDictionary<string, long> after = await AtlasRowsAsync();
         Assert.Equal(before["generation"] + 1, after["generation"]);
         Assert.Equal(before["question"] + 4, after["question"]);
         Assert.Equal(before["route_step"] + 5, after["route_step"]);
         Assert.Equal(before["reconciliation"] + 5, after["reconciliation"]);
 
         Assert.Equivalent(asked, await ReadAsync<QuestionView>(await Client.GetAsync($"/api/questions/{asked.Id}", Ct)));
-        var list = await ReadAsync<List<QuestionSummary>>(await Client.GetAsync("/api/questions?size=5", Ct));
+        List<QuestionSummary> list = await ReadAsync<List<QuestionSummary>>(await Client.GetAsync("/api/questions?size=5", Ct));
         Assert.Equal(asked.Id, list[0].Id);
     }
 
     [Fact]
     public async Task An_unknown_name_becomes_a_knowledge_outside_the_registry()
     {
-        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос с выдуманным знанием" }, Ct));
+        QuestionView asked = await ReadAsync<QuestionView>(
+            await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос с выдуманным знанием" }, Ct));
 
-        var created = Assert.Single(asked.Route, s => s.Outcome == ReconciliationOutcome.Created);
+        RouteStepView created = Assert.Single(asked.Route, s => s.Outcome == ReconciliationOutcome.Created);
         Assert.Equal("Квазикристаллический бублик Эльдорадо", created.Name);
         Assert.True(created.KnowledgeId > 0);
     }
@@ -49,9 +51,10 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [Fact]
     public async Task An_answer_off_the_form_is_an_error_and_writes_nothing()
     {
-        var before = await AtlasRowsAsync();
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
 
-        var response = await Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
+        HttpResponseMessage response = await Client.PostAsJsonAsync(
+            "/api/questions", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
 
         Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
         Assert.Equal("ai-bad-answer", await ProblemTypeAsync(response));
@@ -63,7 +66,7 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     {
         // The attribute check of Minimal API, not the handler: it guards that validation still runs after the endpoints
         // moved into Atlas.Application (ADR 0008).
-        var response = await Client.PostAsJsonAsync("/api/questions", new { question = new string('я', 1001) }, Ct);
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions", new { question = new string('я', 1001) }, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid-input", await ProblemTypeAsync(response));
@@ -76,7 +79,7 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     {
         using var content = new StringContent(body, System.Text.Encoding.UTF8, "application/json");
 
-        var response = await Client.PostAsync("/api/questions", content, Ct);
+        HttpResponseMessage response = await Client.PostAsync("/api/questions", content, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid-input", await ProblemTypeAsync(response));
@@ -88,7 +91,7 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [InlineData("page=0")]
     public async Task A_list_page_out_of_range_is_refused_by_the_input_check(string query)
     {
-        var response = await Client.GetAsync($"/api/questions?{query}", Ct);
+        HttpResponseMessage response = await Client.GetAsync($"/api/questions?{query}", Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid-input", await ProblemTypeAsync(response));
@@ -99,7 +102,7 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [InlineData(" \t ")]
     public async Task An_empty_question_is_invalid_input(string question)
     {
-        var response = await Client.PostAsJsonAsync("/api/questions", new { question }, Ct);
+        HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions", new { question }, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("invalid-input", await ProblemTypeAsync(response));
@@ -115,11 +118,14 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
                 Client.PostAsJsonAsync("/api/questions", new { question = "Вопрос, на который ИИ отвечает долго" }, leave.Token));
         }
 
-        for (var attempt = 0; attempt < 50; attempt++)
+        for (int attempt = 0; attempt < 50; attempt++)
         {
-            var list = await ReadAsync<List<QuestionSummary>>(await Client.GetAsync("/api/questions?size=3", Ct));
+            List<QuestionSummary> list = await ReadAsync<List<QuestionSummary>>(await Client.GetAsync("/api/questions?size=3", Ct));
             if (list.Exists(q => q.Question == "Вопрос, на который ИИ отвечает долго"))
+            {
                 return;
+            }
+
             await Task.Delay(200, Ct);
         }
         Assert.Fail("the question was not written after the client left");
@@ -128,13 +134,13 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [Fact]
     public async Task The_same_next_question_asked_twice_at_once_is_two_questions()
     {
-        var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
+        QuestionView first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
 
         // Both requests leave before either answer is awaited, so both read the suggestion as not asked.
-        var one = Client.PostAsync($"/api/questions/{first.Id}/next/3", null, Ct);
-        var two = Client.PostAsync($"/api/questions/{first.Id}/next/3", null, Ct);
+        Task<HttpResponseMessage> one = Client.PostAsync($"/api/questions/{first.Id}/next/3", null, Ct);
+        Task<HttpResponseMessage> two = Client.PostAsync($"/api/questions/{first.Id}/next/3", null, Ct);
         await Task.WhenAll(one, two);
-        var answers = new[] { await ReadAsync<QuestionView>(await one), await ReadAsync<QuestionView>(await two) };
+        QuestionView[] answers = new[] { await ReadAsync<QuestionView>(await one), await ReadAsync<QuestionView>(await two) };
 
         Assert.NotEqual(answers[0].Id, answers[1].Id);
         Assert.All(answers, a => Assert.Equal(first.Next[2], a.Question));
@@ -144,10 +150,10 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [Fact]
     public async Task A_next_question_gets_its_own_constellation_and_asked_again_is_a_new_question()
     {
-        var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
+        QuestionView first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
 
-        var next = await ReadAsync<QuestionView>(await Client.PostAsync($"/api/questions/{first.Id}/next/2", null, Ct));
-        var again = await ReadAsync<QuestionView>(await Client.PostAsync($"/api/questions/{first.Id}/next/2", null, Ct));
+        QuestionView next = await ReadAsync<QuestionView>(await Client.PostAsync($"/api/questions/{first.Id}/next/2", null, Ct));
+        QuestionView again = await ReadAsync<QuestionView>(await Client.PostAsync($"/api/questions/{first.Id}/next/2", null, Ct));
 
         Assert.Equal(first.Next[1], next.Question);
         Assert.NotEmpty(next.Route);
@@ -156,9 +162,12 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
         Assert.Equal(first.Next, (await ReadAsync<QuestionView>(await Client.GetAsync($"/api/questions/{first.Id}", Ct))).Next);
 
         // Each answered next question is a constellation of its own on the sky.
-        var sky = await ReadAsync<SkySnapshot>(await Client.GetAsync("/api/sky", Ct));
-        foreach (var answered in new[] { next, again })
-            Assert.Equal(answered.Route.Select(s => s.KnowledgeId), Assert.Single(sky.Constellations, c => c.QuestionId == answered.Id).Steps);
+        SkySnapshot sky = await ReadAsync<SkySnapshot>(await Client.GetAsync("/api/sky", Ct));
+        foreach (QuestionView? answered in new[] { next, again })
+        {
+            Assert.Equal(
+                answered.Route.Select(s => s.KnowledgeId), Assert.Single(sky.Constellations, c => c.QuestionId == answered.Id).Steps);
+        }
     }
 
     [Theory]
@@ -166,9 +175,9 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [InlineData(4)]
     public async Task There_are_three_next_questions(int n)
     {
-        var first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
+        QuestionView first = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions", new { question = Tides }, Ct));
 
-        var response = await Client.PostAsync($"/api/questions/{first.Id}/next/{n}", null, Ct);
+        HttpResponseMessage response = await Client.PostAsync($"/api/questions/{first.Id}/next/{n}", null, Ct);
 
         Assert.Equal("invalid-input", await ProblemTypeAsync(response));
     }
@@ -176,7 +185,7 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
     [Fact]
     public async Task An_unknown_question_is_not_found()
     {
-        var response = await Client.GetAsync("/api/questions/2000000000", Ct);
+        HttpResponseMessage response = await Client.GetAsync("/api/questions/2000000000", Ct);
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("not-found", await ProblemTypeAsync(response));

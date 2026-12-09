@@ -13,7 +13,9 @@ namespace Atlas.Api.Platform;
 internal sealed partial class AtlasExceptionHandler(IProblemDetailsService problems, ILogger<AtlasExceptionHandler> logger)
     : IExceptionHandler
 {
-    /// <summary>Writes the failure as ProblemDetails with the status of its code; returns false for any other exception so the framework handles it.</summary>
+    /// <summary>
+    /// Writes the failure as ProblemDetails with the status of its code; returns false for any other exception so the framework handles it.
+    /// </summary>
     /// <param name="httpContext">The request that failed.</param>
     /// <param name="exception">What was thrown.</param>
     /// <param name="cancellationToken">Cancels the write of the answer.</param>
@@ -24,7 +26,7 @@ internal sealed partial class AtlasExceptionHandler(IProblemDetailsService probl
             return false;
         }
 
-        var info = ProblemTable.Of(failure.Code);
+        ProblemInfo info = ProblemTable.Of(failure.Code);
         LogHandled(logger, info.Type, failure.Message);
         httpContext.Response.StatusCode = info.Status;
         var problem = new ProblemDetails { Status = info.Status, Title = info.Title, Type = info.Type, Detail = failure.Message };

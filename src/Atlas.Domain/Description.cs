@@ -2,7 +2,9 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Domain;
 
-/// <summary>Description of a knowledge written by the AI. Old versions are kept: one is current, the rest stay. Table <c>atlas.description</c>.</summary>
+/// <summary>
+/// Description of a knowledge written by the AI. Old versions are kept: one is current, the rest stay. Table <c>atlas.description</c>.
+/// </summary>
 public sealed class Description
 {
     /// <summary>Database-issued key of the description.</summary>

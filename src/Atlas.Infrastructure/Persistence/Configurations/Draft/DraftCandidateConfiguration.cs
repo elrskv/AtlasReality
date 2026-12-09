@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atlas.Infrastructure.Persistence.Configurations.Draft;
 
-/// <summary>Maps <c>DraftCandidate</c> to <c>draft.candidate</c>, read only; the table is made by the loading scripts, not by a migration.</summary>
+/// <summary>
+/// Maps <c>DraftCandidate</c> to <c>draft.candidate</c>, read only; the table is made by the loading scripts, not by a migration.
+/// </summary>
 internal sealed class DraftCandidateConfiguration : IEntityTypeConfiguration<DraftCandidate>
 {
     /// <summary>Table name and key of <c>draft.candidate</c>.</summary>

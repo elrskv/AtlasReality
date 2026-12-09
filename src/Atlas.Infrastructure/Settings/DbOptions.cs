@@ -26,11 +26,13 @@ public sealed class DbOptions
     [Required]
     public string PasswordFile { get; init; } = "";
 
-    /// <summary>Builds the connection string. The password file is read here, not at start: building the OpenAPI document needs no database.</summary>
+    /// <summary>
+    /// Builds the connection string. The password file is read here, not at start: building the OpenAPI document needs no database.
+    /// </summary>
     /// <param name="contentRoot">The folder a relative <see cref="PasswordFile"/> is read from.</param>
     public string ConnectionString(string contentRoot)
     {
-        var file = Path.GetFullPath(PasswordFile, contentRoot);
+        string file = Path.GetFullPath(PasswordFile, contentRoot);
         return new NpgsqlConnectionStringBuilder
         {
             Host = Host,

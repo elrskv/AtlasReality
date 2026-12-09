@@ -4,7 +4,9 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Atlas.Tests.Infrastructure;
 
-/// <summary>Tests never reach the real AI, whatever the shell sets. Tests run one at a time, so the process variable is safe to change.</summary>
+/// <summary>
+/// Tests never reach the real AI, whatever the shell sets. Tests run one at a time, so the process variable is safe to change.
+/// </summary>
 public sealed class RealAiGuardTests
 {
     private const string ModeVariable = "Atlas__Ai__Mode";
@@ -12,7 +14,7 @@ public sealed class RealAiGuardTests
     [Fact]
     public void The_environment_cannot_turn_the_real_ai_on()
     {
-        var before = Environment.GetEnvironmentVariable(ModeVariable);
+        string? before = Environment.GetEnvironmentVariable(ModeVariable);
         Environment.SetEnvironmentVariable(ModeVariable, "Cli");
         try
         {
@@ -31,7 +33,7 @@ public sealed class RealAiGuardTests
     {
         using var factory = new CliFactory();
 
-        var failure = Assert.ThrowsAny<Exception>(() => factory.Services);
+        Exception failure = Assert.ThrowsAny<Exception>(() => factory.Services);
 
         Assert.Contains("real AI", failure.ToString(), StringComparison.Ordinal);
     }

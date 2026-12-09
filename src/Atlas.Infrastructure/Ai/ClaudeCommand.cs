@@ -15,8 +15,8 @@ internal sealed class ClaudeCommand : IClaudeCommand
             return File.Exists(configured) ? configured : null;
         }
 
-        var names = OperatingSystem.IsWindows() ? new[] { "claude.exe", "claude.cmd" } : ["claude"];
-        var fromPath = (Environment.GetEnvironmentVariable("PATH") ?? "")
+        string[] names = OperatingSystem.IsWindows() ? new[] { "claude.exe", "claude.cmd" } : ["claude"];
+        string? fromPath = (Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .SelectMany(dir => names.Select(name => Path.Combine(dir, name)))
             .FirstOrDefault(File.Exists);
@@ -26,7 +26,7 @@ internal sealed class ClaudeCommand : IClaudeCommand
         }
 
         // Last resort on the author's PC (see the summary).
-        var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
+        string data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
         if (!Directory.Exists(data))
         {
             return null;

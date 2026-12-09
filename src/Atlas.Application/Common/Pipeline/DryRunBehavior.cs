@@ -19,7 +19,10 @@ internal sealed class DryRunBehavior<TRequest, TResponse>(WriteMode mode, IEnume
     {
         // Queries never write, and a normal run keeps its writes: only a command in a dry run is rolled back (section 55).
         if (request is not ICommandBase || !mode.IsDry)
+        {
             return await next(cancellationToken);
+        }
+
         try
         {
             return await next(cancellationToken);
@@ -28,8 +31,10 @@ internal sealed class DryRunBehavior<TRequest, TResponse>(WriteMode mode, IEnume
         {
             // In finally: a failed handler must not leave its half-written rows behind either. CancellationToken.None: the rollback
             // must run even if the request was cancelled, otherwise the transaction stays open until the connection drops.
-            foreach (var scope in scopes)
+            foreach (IDryRunScope scope in scopes)
+            {
                 await scope.RollBackAsync(CancellationToken.None);
+            }
         }
     }
 }

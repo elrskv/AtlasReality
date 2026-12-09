@@ -25,7 +25,7 @@ public sealed class RowWatermark
     {
         await CheckEveryTableIsCoveredAsync(connection, ct);
         var marks = new Dictionary<string, long>(StringComparer.Ordinal);
-        foreach (var table in DeleteOrder)
+        foreach (string table in DeleteOrder)
         {
             await using var command = new NpgsqlCommand($"select coalesce(max(id), 0) from atlas.{table}", connection);
             marks[table] = Convert.ToInt64(await command.ExecuteScalarAsync(ct), System.Globalization.CultureInfo.InvariantCulture);
@@ -35,10 +35,13 @@ public sealed class RowWatermark
 
     public async Task RestoreAsync(NpgsqlConnection connection, CancellationToken ct)
     {
-        await using var transaction = await connection.BeginTransactionAsync(ct);
+        await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
         await ExecuteAsync(connection, "delete from atlas.route_step where question_id > @mark", _marks["question"], ct);
-        foreach (var table in DeleteOrder)
+        foreach (string table in DeleteOrder)
+        {
             await ExecuteAsync(connection, $"delete from atlas.{table} where id > @mark", _marks[table], ct);
+        }
+
         await transaction.CommitAsync(ct);
     }
 
@@ -54,13 +57,15 @@ public sealed class RowWatermark
     {
         await using var command = new NpgsqlCommand(
             "select tablename from pg_tables where schemaname = 'atlas' and tablename <> 'ef_migrations_history'", connection);
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         var known = DeleteOrder.Append("route_step").ToHashSet(StringComparer.Ordinal);
         while (await reader.ReadAsync(ct))
         {
-            var table = reader.GetString(0);
+            string table = reader.GetString(0);
             if (!known.Contains(table))
+            {
                 throw new InvalidOperationException($"atlas.{table} is not in RowWatermark.DeleteOrder");
+            }
         }
     }
 }

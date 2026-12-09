@@ -1,7 +1,7 @@
-using Atlas.Application.Common.Ai;
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
+using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
@@ -18,7 +18,8 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     // At most two claude processes at once: every call spends the author's subscription, which is shared with their work.
     private readonly SemaphoreSlim _gate = new(2);
     private readonly AiOptions _ai = options.Value.Ai;
-    // Looked up on the first call, not at start: a missing command must fail the call (502), not the service, and a dry-run instance never needs it.
+    // Looked up on the first call, not at start: a missing command must fail the call (502), not the service, and a dry-run instance never
+    // needs it.
     private readonly Lazy<string?> _command = new(() => claude.Find(options.Value.Ai.Command));
 
     /// <inheritdoc />
@@ -50,7 +51,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     // One process per call. Prompt through stdin, not an argument: a long question must not hit the command line limit.
     private async Task<AiReply> RunAsync(string command, AiRequest request, CancellationToken ct)
     {
-        var started = Stopwatch.GetTimestamp();
+        long started = Stopwatch.GetTimestamp();
         using var process = Process.Start(StartInfo(command, request));
         if (process is null)
         {
@@ -60,14 +61,14 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         await process.StandardInput.WriteAsync(request.Prompt.AsMemory(), ct);
         process.StandardInput.Close();
         // Both streams are read while the process runs: if one pipe fills up the process blocks and never exits.
-        var stdout = process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = process.StandardError.ReadToEndAsync(ct);
+        Task<string> stdout = process.StandardOutput.ReadToEndAsync(ct);
+        Task<string> stderr = process.StandardError.ReadToEndAsync(ct);
         await WaitForExitAsync(process, ct);
 
-        var raw = await stdout;
-        var durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        string raw = await stdout;
+        int durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         LogCall(logger, request.Purpose, durationMs, process.ExitCode);
-        var errors = await stderr;
+        string errors = await stderr;
         try
         {
             return Parse(raw, _ai.Model, durationMs);
@@ -80,7 +81,8 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
     }
 
-    // Flags: no tools, no MCP, no slash commands, no saved session - the AI only writes text and cannot touch the PC or spend more than the call.
+    // Flags: no tools, no MCP, no slash commands, no saved session - the AI only writes text and cannot touch the PC or spend more than the
+    // call.
     private ProcessStartInfo StartInfo(string command, AiRequest request)
     {
         var start = new ProcessStartInfo(command)
@@ -96,7 +98,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
             // Not the repository: its CLAUDE.md must not get into the prompt.
             WorkingDirectory = Path.GetTempPath(),
         };
-        foreach (var argument in (string[])["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
+        foreach (string argument in (string[])["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
                      "--disable-slash-commands", "--no-session-persistence", "--system-prompt", request.System, "--model", _ai.Model])
         {
             start.ArgumentList.Add(argument);
@@ -143,22 +145,22 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
 
         using (document)
         {
-            var root = document.RootElement;
+            JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
                 throw new AiUnavailableException("ИИ не ответил: команда claude завершилась с ошибкой.");
             }
 
-            var text = root.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.String
+            string text = root.TryGetProperty("result", out JsonElement result) && result.ValueKind == JsonValueKind.String
                 ? result.GetString()!
                 : "";
-            if (root.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True)
+            if (root.TryGetProperty("is_error", out JsonElement error) && error.ValueKind == JsonValueKind.True)
             {
                 throw new AiUnavailableException("ИИ не ответил: Claude Code сообщил об ошибке.");
             }
 
             // The command also lists a small helper model; the one asked for wrote the answer.
-            var used = root.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object
+            string? used = root.TryGetProperty("modelUsage", out JsonElement usage) && usage.ValueKind == JsonValueKind.Object
                 ? usage.EnumerateObject()
                     .Select(p => p.Name)
                     .OrderByDescending(n => n.Contains(model, StringComparison.OrdinalIgnoreCase))

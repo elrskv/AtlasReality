@@ -21,12 +21,14 @@ public static class SchemaAdoption
             .ToDictionary(g => g.Key, g => g.Single(), StringComparer.Ordinal);
 
         var renames = new List<string>();
-        foreach (var item in actual.Where(i => i.Kind is "constraint" or "index"))
+        foreach (CatalogItem? item in actual.Where(i => i.Kind is "constraint" or "index"))
         {
-            if (!expectedByKey.TryGetValue(item.Key, out var target) || target.Name == item.Name
+            if (!expectedByKey.TryGetValue(item.Key, out CatalogItem? target) || target.Name == item.Name
                 // Never rename onto a name the database already has.
                 || actualNames.Contains((target.Kind, target.Table, target.Name)))
+            {
                 continue;
+            }
 
             renames.Add(item.Kind == "constraint"
                 ? $"ALTER TABLE atlas.{Quote(item.Table)} RENAME CONSTRAINT {Quote(item.Name)} TO {Quote(target.Name)};"

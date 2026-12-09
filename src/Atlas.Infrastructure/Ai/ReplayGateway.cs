@@ -1,6 +1,6 @@
-using Atlas.Application.Common.Ai;
 using System.Diagnostics;
 using System.Text.Json;
+using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
@@ -19,8 +19,8 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
     /// <exception cref="AiUnavailableException">The replay folder or an answer for the key is missing.</exception>
     public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
-        var started = Stopwatch.GetTimestamp();
-        var dir = Path.GetFullPath(options.Value.Ai.ReplayDir ?? "replay", environment.ContentRootPath);
+        long started = Stopwatch.GetTimestamp();
+        string dir = Path.GetFullPath(options.Value.Ai.ReplayDir ?? "replay", environment.ContentRootPath);
         if (!Directory.Exists(dir))
         {
             throw new AiUnavailableException($"Нет папки записанных ответов {dir}.");
@@ -28,13 +28,17 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
 
         // Files are read in name order so the choice among several matches does not depend on the file system; an exact key beats "*".
         Recorded? fallback = null;
-        foreach (var file in Directory.EnumerateFiles(dir, request.Purpose + "*.json").Order(StringComparer.Ordinal))
+        foreach (string? file in Directory.EnumerateFiles(dir, request.Purpose + "*.json").Order(StringComparer.Ordinal))
         {
             var recorded = Recorded.Read(file);
             if (recorded.Key == "*")
+            {
                 fallback ??= recorded;
+            }
             else if (string.Equals(recorded.Key.Trim(), request.ReplayKey.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
                 return await AnswerAsync(recorded, started, ct);
+            }
         }
 
         if (fallback is null)
@@ -46,10 +50,14 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
 
     private static async Task<AiReply> AnswerAsync(Recorded recorded, long started, CancellationToken ct)
     {
-        // The recorded delay imitates the seconds a real answer takes: it lets a test show that an answer outlives a client that left (section 60).
+        // The recorded delay imitates the seconds a real answer takes: it lets a test show that an answer outlives a client that left
+        // (section 60).
         if (recorded.DelayMs > 0)
+        {
             await Task.Delay(recorded.DelayMs, ct);
-        var durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        }
+
+        int durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
         return new AiReply("replay", recorded.Text, durationMs, JsonSerializer.Serialize(new { replay = recorded.File }));
     }
 
@@ -58,13 +66,13 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
         public static Recorded Read(string path)
         {
             using var document = JsonDocument.Parse(System.IO.File.ReadAllText(path));
-            var root = document.RootElement;
-            var text = root.GetProperty("text");
+            JsonElement root = document.RootElement;
+            JsonElement text = root.GetProperty("text");
             return new Recorded(
                 Path.GetFileName(path),
                 root.GetProperty("key").GetString() ?? "*",
                 text.ValueKind == JsonValueKind.String ? text.GetString()! : text.GetRawText(),
-                root.TryGetProperty("delayMs", out var delay) ? delay.GetInt32() : 0);
+                root.TryGetProperty("delayMs", out JsonElement delay) ? delay.GetInt32() : 0);
         }
     }
 }

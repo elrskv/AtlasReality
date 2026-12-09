@@ -54,10 +54,13 @@ public static class SchemaCatalog
         NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(Sql, connection, transaction);
-        await using var reader = await command.ExecuteReaderAsync(ct);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(ct);
         var items = new List<CatalogItem>();
         while (await reader.ReadAsync(ct))
+        {
             items.Add(new CatalogItem(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+        }
+
         return items;
     }
 

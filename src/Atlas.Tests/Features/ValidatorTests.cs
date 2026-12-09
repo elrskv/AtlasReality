@@ -1,5 +1,6 @@
-using AskNext = Atlas.Application.Features.Questions.AskNextQuestion;
+using FluentValidation.Results;
 using Ask = Atlas.Application.Features.Questions.AskQuestion;
+using AskNext = Atlas.Application.Features.Questions.AskNextQuestion;
 
 namespace Atlas.Tests.Features;
 
@@ -13,7 +14,7 @@ public sealed class ValidatorTests
     [InlineData("\u0001​")]
     public void A_question_empty_after_cleaning_is_refused(string text)
     {
-        var result = new Ask.Validator().Validate(new Ask.Command(text));
+        ValidationResult result = new Ask.Validator().Validate(new Ask.Command(text));
 
         Assert.False(result.IsValid);
         Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
@@ -22,7 +23,7 @@ public sealed class ValidatorTests
     [Fact]
     public void A_missing_question_is_refused_not_thrown_on()
     {
-        var result = new Ask.Validator().Validate(new Ask.Command(null!));
+        ValidationResult result = new Ask.Validator().Validate(new Ask.Command(null!));
 
         Assert.False(result.IsValid);
         Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
@@ -41,7 +42,7 @@ public sealed class ValidatorTests
     [InlineData(int.MaxValue)]
     public void A_next_question_number_outside_one_to_three_is_refused(int n)
     {
-        var result = new AskNext.Validator().Validate(new AskNext.Command(1, n));
+        ValidationResult result = new AskNext.Validator().Validate(new AskNext.Command(1, n));
 
         Assert.False(result.IsValid);
         Assert.Equal("Следующих вопросов три: номер от 1 до 3.", result.Errors[0].ErrorMessage);

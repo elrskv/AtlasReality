@@ -1,6 +1,9 @@
 namespace Atlas.Domain;
 
-/// <summary>Link family - the first layer of a link. The rows are data, not structure: the list can change without touching the schema. Table <c>atlas.link_family</c>.</summary>
+/// <summary>
+/// Link family - the first layer of a link. The rows are data, not structure: the list can change without touching the schema. Table
+/// <c>atlas.link_family</c>.
+/// </summary>
 public sealed class LinkFamily
 {
     /// <summary>Key of the family; seeded by migration, not issued by the database.</summary>

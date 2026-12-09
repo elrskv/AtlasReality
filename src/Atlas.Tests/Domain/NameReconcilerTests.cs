@@ -1,7 +1,7 @@
 using Atlas.Application.Features.Questions;
-using Atlas.Infrastructure.Persistence;
 using Atlas.Domain.Codes;
 using Atlas.Domain.Reconciling;
+using Atlas.Infrastructure.Persistence;
 using Atlas.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,7 +38,7 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     [Fact]
     public async Task A_wikidata_alias_without_such_a_neighbour_is_created()
     {
-        var resolution = (await ResolveAllAsync("Аакхеперура", "Свет"))[0];
+        Resolution resolution = (await ResolveAllAsync("Аакхеперура", "Свет"))[0];
 
         Assert.Equal(ReconciliationOutcome.Created, resolution.Outcome);
         Assert.Null(resolution.KnowledgeId);
@@ -47,7 +47,7 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     [Fact]
     public async Task Several_articles_under_the_name_are_ambiguous_and_one_is_chosen()
     {
-        var (outcome, title) = await ResolveAsync("Амурские тигры");
+        (ReconciliationOutcome outcome, string? title) = await ResolveAsync("Амурские тигры");
 
         Assert.Equal(ReconciliationOutcome.Ambiguous, outcome);
         Assert.NotEmpty(title);
@@ -56,7 +56,7 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     [Fact]
     public async Task A_disambiguation_page_is_settled_among_its_meanings()
     {
-        var (outcome, title) = await ResolveAsync("Орион", "Созвездие", "Бетельгейзе");
+        (ReconciliationOutcome outcome, string? title) = await ResolveAsync("Орион", "Созвездие", "Бетельгейзе");
 
         Assert.Equal(ReconciliationOutcome.Ambiguous, outcome);
         Assert.StartsWith("Орион (", title, StringComparison.Ordinal);
@@ -69,7 +69,7 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     [Fact]
     public async Task The_same_name_twice_resolves_once_and_order_is_kept()
     {
-        var resolutions = await ResolveAllAsync("Свет", "Фотон", "Свет");
+        IReadOnlyList<Resolution> resolutions = await ResolveAllAsync("Свет", "Фотон", "Свет");
 
         Assert.Equal(["Свет", "Фотон", "Свет"], resolutions.Select(r => r.Said));
         Assert.Equal(resolutions[0].KnowledgeId, resolutions[2].KnowledgeId);
@@ -81,9 +81,9 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
     /// <summary>The outcome and the title of the chosen knowledge for the first name; the rest are its neighbours.</summary>
     private async Task<(ReconciliationOutcome, string)> ResolveAsync(params string[] names)
     {
-        var first = (await ResolveAllAsync(names))[0];
-        var db = _scope.ServiceProvider.GetRequiredService<AtlasReadDbContext>();
-        var title = first.KnowledgeId is { } id
+        Resolution first = (await ResolveAllAsync(names))[0];
+        AtlasReadDbContext db = _scope.ServiceProvider.GetRequiredService<AtlasReadDbContext>();
+        string title = first.KnowledgeId is { } id
             ? await db.Knowledge.Where(k => k.Id == id).Select(k => k.Title).SingleAsync(TestContext.Current.CancellationToken)
             : "";
         return (first.Outcome, title);

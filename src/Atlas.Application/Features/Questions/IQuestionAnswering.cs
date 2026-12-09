@@ -1,4 +1,3 @@
-using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Persistence;
 using Atlas.Domain;
 
@@ -24,7 +23,8 @@ internal interface IQuestionAnswering
     /// <param name="question">The question being answered.</param>
     /// <param name="answered">What <see cref="AnswerAsync"/> returned.</param>
     /// <param name="now">The moment to record as asked, from <c>TimeProvider</c>.</param>
-    IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(IAtlasDb db, Question question, Answered answered, DateTimeOffset now);
+    IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
+        IAtlasDb db, Question question, Answered answered, DateTimeOffset now);
 
     /// <summary>
     /// The answer as the client sees it, built from what was written (a dry run rolls the rows back afterwards).

@@ -30,16 +30,19 @@ internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, st
     public static TEnum Parse(string code) => FromCode[code];
 
     /// <summary>A code from outside the schema's list (the draft has <c>service</c>) is no value.</summary>
-    public static TEnum? TryParse(string? code) => code is not null && FromCode.TryGetValue(code, out var value) ? value : null;
+    public static TEnum? TryParse(string? code) => code is not null && FromCode.TryGetValue(code, out TEnum value) ? value : null;
 
     // "NaturalObject" -> "natural_object": an underscore before each capital except the first letter.
     private static string Code(string name)
     {
         var code = new StringBuilder(name.Length + 4);
-        for (var i = 0; i < name.Length; i++)
+        for (int i = 0; i < name.Length; i++)
         {
             if (char.IsUpper(name[i]) && i > 0)
+            {
                 code.Append('_');
+            }
+
             code.Append(char.ToLowerInvariant(name[i]));
         }
         return code.ToString();

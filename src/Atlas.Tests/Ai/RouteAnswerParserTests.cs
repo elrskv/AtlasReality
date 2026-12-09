@@ -13,7 +13,7 @@ public sealed class RouteAnswerParserTests
     [Fact]
     public void A_well_formed_answer_is_read()
     {
-        var result = RouteAnswerParser.Parse(Good);
+        RouteAnswer result = RouteAnswerParser.Parse(Good);
 
         Assert.Equal("Ответ.", result.Answer);
         Assert.Equal([new RouteAnswerStep("Свет", "Начало."), new RouteAnswerStep("Фотон", "")], result.Route);
@@ -35,7 +35,7 @@ public sealed class RouteAnswerParserTests
     [InlineData("{\"answer\": 5, \"route\": [{\"name\": \"Свет\"}], \"next\": [\"1\", \"2\", \"3\"]}")]
     public void An_answer_off_the_form_is_ai_bad_answer(string text)
     {
-        var error = Assert.Throws<AiBadAnswerException>(() => RouteAnswerParser.Parse(text));
+        AiBadAnswerException error = Assert.Throws<AiBadAnswerException>(() => RouteAnswerParser.Parse(text));
 
         Assert.Equal(ProblemCode.AiBadAnswer, error.Code);
     }

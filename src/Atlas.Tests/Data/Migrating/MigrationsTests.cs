@@ -11,7 +11,7 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     {
         using var output = new StringWriter();
 
-        var exit = await MigrateCommand.RunAsync(
+        int exit = await MigrateCommand.RunAsync(
             factory.Services, new MigrateArguments(database.Name, Compare: true), output, TestContext.Current.CancellationToken);
 
         Assert.True(exit == 0, output.ToString());

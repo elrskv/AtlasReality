@@ -30,12 +30,14 @@ public sealed class ScratchDatabase : IAsyncDisposable
     /// <param name="ct">Cancels the creation.</param>
     public static async Task<ScratchDatabase> CreateAsync(string targetConnectionString, CancellationToken ct)
     {
-        var server = new NpgsqlConnectionStringBuilder(targetConnectionString) { Database = "postgres" }.ConnectionString;
+        string server = new NpgsqlConnectionStringBuilder(targetConnectionString) { Database = "postgres" }.ConnectionString;
         var scratch = new ScratchDatabase(server, Prefix + Guid.NewGuid().ToString("N")[..12]);
         // ICU ru-RU and template0: the same collation as the real database, so the sort order of names in the baseline is the same.
-        await ExecuteAsync(server, $"CREATE DATABASE {scratch.Name} TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'ru-RU' LOCALE 'C'", ct);
+        await ExecuteAsync(
+            server, $"CREATE DATABASE {scratch.Name} TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'ru-RU' LOCALE 'C'", ct);
 
-        // The view atlas.name_lookup reads draft.name, so it must exist (empty) for the baseline to run; its columns are copied from the target.
+        // The view atlas.name_lookup reads draft.name, so it must exist (empty) for the baseline to run; its columns are copied from the
+        // target.
         string columns;
         await using (var target = new NpgsqlConnection(targetConnectionString))
         {

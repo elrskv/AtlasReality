@@ -17,9 +17,9 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_dry_command_is_rolled_back()
     {
-        var (sender, recorder) = Build(dry: true);
+        (ISender? sender, Recorder? recorder) = Build(dry: true);
 
-        var result = await sender.Send(new Write(), TestContext.Current.CancellationToken);
+        string result = await sender.Send(new Write(), TestContext.Current.CancellationToken);
 
         Assert.Equal("written", result);
         Assert.Equal(1, recorder.RolledBack);
@@ -28,7 +28,7 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_dry_command_that_throws_is_still_rolled_back()
     {
-        var (sender, recorder) = Build(dry: true);
+        (ISender? sender, Recorder? recorder) = Build(dry: true);
 
         await Assert.ThrowsAsync<NotFoundException>(() => sender.Send(new Fail(), TestContext.Current.CancellationToken));
 
@@ -38,7 +38,7 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_command_that_is_not_dry_is_not_rolled_back()
     {
-        var (sender, recorder) = Build(dry: false);
+        (ISender? sender, Recorder? recorder) = Build(dry: false);
 
         await sender.Send(new Write(), TestContext.Current.CancellationToken);
 
@@ -48,9 +48,9 @@ public sealed class PipelineTests
     [Fact]
     public async Task A_query_is_never_rolled_back()
     {
-        var (sender, recorder) = Build(dry: true);
+        (ISender? sender, Recorder? recorder) = Build(dry: true);
 
-        var result = await sender.Send(new Read(), TestContext.Current.CancellationToken);
+        string result = await sender.Send(new Read(), TestContext.Current.CancellationToken);
 
         Assert.Equal("read", result);
         Assert.Equal(0, recorder.RolledBack);
@@ -59,7 +59,7 @@ public sealed class PipelineTests
     private static (ISender Sender, Recorder Recorder) Build(bool dry)
     {
         var recorder = new Recorder();
-        var services = new ServiceCollection()
+        ServiceProvider services = new ServiceCollection()
             .AddSingleton(typeof(ILogger<>), typeof(NullLogger<>))
             .AddScoped(_ => new WriteMode { IsDry = dry })
             .AddSingleton<IDryRunScope>(recorder)

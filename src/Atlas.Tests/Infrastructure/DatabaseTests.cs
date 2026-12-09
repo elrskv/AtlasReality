@@ -7,12 +7,14 @@ public sealed class DatabaseTests(TestDatabase database)
 {
     [Fact]
     public void Any_database_but_the_test_copy_is_refused() =>
-        Assert.Contains("atlas_test", Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_renamed")).Message, StringComparison.Ordinal);
+        Assert.Contains(
+            "atlas_test", Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_renamed")).Message,
+            StringComparison.Ordinal);
 
     [Fact]
     public void The_working_database_is_refused_before_connecting()
     {
-        var error = Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_probe"));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_probe"));
 
         Assert.Contains("atlas_probe", error.Message, StringComparison.Ordinal);
     }
@@ -24,15 +26,19 @@ public sealed class DatabaseTests(TestDatabase database)
     [Fact]
     public async Task Rows_added_by_a_test_are_removed_afterwards()
     {
-        var ct = TestContext.Current.CancellationToken;
-        await using var connection = await database.OpenAsync(ct);
-        var before = await CountAsync(connection, ct);
-        var mark = await RowWatermark.TakeAsync(connection, ct);
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using NpgsqlConnection connection = await database.OpenAsync(ct);
+        long before = await CountAsync(connection, ct);
+        RowWatermark mark = await RowWatermark.TakeAsync(connection, ct);
 
         await using (var insert = new NpgsqlCommand(
-            "insert into atlas.draft_load (dump_name, articles, names, candidates, knowledge_new, knowledge_back, knowledge_gone, renamed) " +
+            "insert into atlas.draft_load (dump_name, articles, names, candidates, knowledge_new, knowledge_back, knowledge_gone, " +
+                "renamed) " +
             "values ('test', 0, 0, 0, 0, 0, 0, 0)", connection))
+        {
             await insert.ExecuteNonQueryAsync(ct);
+        }
+
         Assert.Equal(before + 1, await CountAsync(connection, ct));
 
         await mark.RestoreAsync(connection, ct);

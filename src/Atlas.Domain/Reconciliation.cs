@@ -2,7 +2,10 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Domain;
 
-/// <summary>Reconciliation: every knowledge the AI named in generated text - how it was named and what it resolved to. Table <c>atlas.reconciliation</c>.</summary>
+/// <summary>
+/// Reconciliation: every knowledge the AI named in generated text - how it was named and what it resolved to. Table
+/// <c>atlas.reconciliation</c>.
+/// </summary>
 public sealed class Reconciliation
 {
     /// <summary>Database-issued key of the row.</summary>

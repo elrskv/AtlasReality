@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
 
-/// <summary>Address <c>POST /api/questions/{id}/next/{n}</c>: asks one of the three questions suggested after an answer (spec B001, "Адреса").</summary>
+/// <summary>
+/// Address <c>POST /api/questions/{id}/next/{n}</c>: asks one of the three questions suggested after an answer (spec B001, "Адреса").
+/// </summary>
 internal sealed class Endpoint : IEndpoint
 {
     /// <inheritdoc />
@@ -18,7 +20,10 @@ internal sealed class Endpoint : IEndpoint
             StatusCodes.Status502BadGateway,
             StatusCodes.Status504GatewayTimeout);
 
-    /// <summary>Asks suggested question number <paramref name="n"/> of the answer <paramref name="id"/>: the answer, the route and three more questions.</summary>
+    /// <summary>
+    /// Asks suggested question number <paramref name="n"/> of the answer <paramref name="id"/>: the answer, the route and three more
+    /// questions.
+    /// </summary>
     /// <param name="id">The question the suggestion came with.</param>
     /// <param name="n">Number of the suggestion, 1 to 3.</param>
     /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database (section 55).</param>

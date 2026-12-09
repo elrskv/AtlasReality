@@ -4,7 +4,9 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atlas.Infrastructure.Persistence.Configurations.Draft;
 
-/// <summary>Maps <c>DraftLargeArea</c> to <c>draft.large_area</c>, read only; the table is made by the loading scripts, not by a migration.</summary>
+/// <summary>
+/// Maps <c>DraftLargeArea</c> to <c>draft.large_area</c>, read only; the table is made by the loading scripts, not by a migration.
+/// </summary>
 internal sealed class DraftLargeAreaConfiguration : IEntityTypeConfiguration<DraftLargeArea>
 {
     /// <summary>Table name and key of <c>draft.large_area</c>.</summary>

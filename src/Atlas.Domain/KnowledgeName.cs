@@ -2,7 +2,10 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Domain;
 
-/// <summary>Names that Wikipedia does not have: names of knowledge outside the registry, variants from the AI and the author. Wikipedia names live in draft.name. Table <c>atlas.name</c>.</summary>
+/// <summary>
+/// Names that Wikipedia does not have: names of knowledge outside the registry, variants from the AI and the author. Wikipedia names live
+/// in draft.name. Table <c>atlas.name</c>.
+/// </summary>
 public sealed class KnowledgeName
 {
     /// <summary>Database-issued key of the name.</summary>

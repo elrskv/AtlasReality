@@ -1,4 +1,5 @@
 using System.Net;
+using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Ai;
 using Atlas.Tests.Infrastructure;
@@ -12,7 +13,8 @@ public sealed class ClaudeCliGatewayTests(TestDatabase database, NoReplayFactory
     [Fact]
     public void Output_that_is_not_json_is_unavailable_and_shows_nothing_of_it()
     {
-        var failure = Assert.Throws<AiUnavailableException>(() => ClaudeCliGateway.Parse("secret stderr noise", "sonnet", 5));
+        AiUnavailableException failure = Assert.Throws<AiUnavailableException>(
+            () => ClaudeCliGateway.Parse("secret stderr noise", "sonnet", 5));
 
         Assert.DoesNotContain("secret", failure.Message, StringComparison.Ordinal);
     }
@@ -24,7 +26,7 @@ public sealed class ClaudeCliGatewayTests(TestDatabase database, NoReplayFactory
     [Fact]
     public void An_error_envelope_is_unavailable_and_shows_nothing_of_it()
     {
-        var failure = Assert.Throws<AiUnavailableException>(() =>
+        AiUnavailableException failure = Assert.Throws<AiUnavailableException>(() =>
             ClaudeCliGateway.Parse("""{"is_error":true,"result":"secret reason"}""", "sonnet", 5));
 
         Assert.DoesNotContain("secret", failure.Message, StringComparison.Ordinal);
@@ -33,7 +35,7 @@ public sealed class ClaudeCliGatewayTests(TestDatabase database, NoReplayFactory
     [Fact]
     public void A_good_envelope_gives_the_text_and_the_model_asked_for()
     {
-        var reply = ClaudeCliGateway.Parse(
+        AiReply reply = ClaudeCliGateway.Parse(
             """{"is_error":false,"result":"hello","modelUsage":{"claude-haiku-x":{},"claude-sonnet-x":{}}}""", "sonnet", 7);
 
         Assert.Equal("hello", reply.Text);
@@ -44,10 +46,10 @@ public sealed class ClaudeCliGatewayTests(TestDatabase database, NoReplayFactory
     [Fact]
     public async Task A_failing_ai_leaves_the_suggested_question_not_asked()
     {
-        var (question, n, suggestion) = await UnaskedSuggestionAsync();
-        var before = await Client.GetStringAsync($"/api/questions/{question}", Ct);
+        (int question, int n, int suggestion) = await UnaskedSuggestionAsync();
+        string before = await Client.GetStringAsync($"/api/questions/{question}", Ct);
 
-        var response = await Client.PostAsync($"/api/questions/{question}/next/{n}?dry=true", null, Ct);
+        HttpResponseMessage response = await Client.PostAsync($"/api/questions/{question}/next/{n}?dry=true", null, Ct);
 
         Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
         Assert.Equal("ai-unavailable", await ProblemTypeAsync(response));

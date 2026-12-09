@@ -8,4 +8,5 @@ namespace Atlas.Application.Features.Questions;
 /// <param name="Route">The text parsed into answer, route and next questions.</param>
 /// <param name="Resolutions">One per route step, in order.</param>
 /// <param name="Titles">Titles of the knowledge that already exist, by id.</param>
-internal sealed record Answered(AiReply Reply, RouteAnswer Route, IReadOnlyList<Resolution> Resolutions, IReadOnlyDictionary<int, string> Titles);
+internal sealed record Answered(
+    AiReply Reply, RouteAnswer Route, IReadOnlyList<Resolution> Resolutions, IReadOnlyDictionary<int, string> Titles);

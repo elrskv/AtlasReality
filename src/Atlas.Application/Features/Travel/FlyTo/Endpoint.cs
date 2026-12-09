@@ -16,7 +16,9 @@ internal sealed class Endpoint : IEndpoint
 
     /// <summary>Flies to a knowledge: returns the trail and the knowledge, and writes a visit when it is the first entry.</summary>
     /// <param name="request">The knowledge to fly to.</param>
-    /// <param name="dry">True for a dry run: the visit is written and rolled back; the session trail still moves (spec B001, "След").</param>
+    /// <param name="dry">
+    /// True for a dry run: the visit is written and rolled back; the session trail still moves (spec B001, "След").
+    /// </param>
     /// <param name="mode">The write mode of this request; <c>dry</c> is recorded in it.</param>
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="ct">Cancelled when the client leaves; a flight is short, so unlike a question it does not outlive the client.</param>

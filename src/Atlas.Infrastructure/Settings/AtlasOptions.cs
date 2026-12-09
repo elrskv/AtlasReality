@@ -3,7 +3,9 @@ using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Settings;
 
-/// <summary>Settings of the service, section <c>Atlas</c>. Checked at start: a wrong setting stops the service (backend standard, section 10).</summary>
+/// <summary>
+/// Settings of the service, section <c>Atlas</c>. Checked at start: a wrong setting stops the service (backend standard, section 10).
+/// </summary>
 public sealed class AtlasOptions
 {
     /// <summary>Name of the configuration section.</summary>

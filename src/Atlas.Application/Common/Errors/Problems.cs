@@ -1,6 +1,10 @@
+using Microsoft.AspNetCore.Mvc;
+
 namespace Atlas.Application.Common.Errors;
 
-/// <summary>The ProblemDetails setup of the whole app (ADR 0008): one place that decides what every failure looks like to the client.</summary>
+/// <summary>
+/// The ProblemDetails setup of the whole app (ADR 0008): one place that decides what every failure looks like to the client.
+/// </summary>
 internal static class Problems
 {
     /// <summary>The <c>type</c> of every failure nobody expected: the client sees no details, the log has them.</summary>
@@ -15,7 +19,7 @@ internal static class Problems
 
     private static void Customize(ProblemDetailsContext context)
     {
-        var problem = context.ProblemDetails;
+        ProblemDetails problem = context.ProblemDetails;
         // The exception handler already filled the problem from ProblemTable; do not overwrite it.
         if (context.Exception is AtlasException)
         {
@@ -29,12 +33,12 @@ internal static class Problems
             if (bad.StatusCode == StatusCodes.Status400BadRequest)
             {
                 // The body or a parameter could not be bound (broken JSON, a string where a number is expected): invalid input.
-                var info = ProblemTable.Of(ProblemCode.InvalidInput);
+                ProblemInfo info = ProblemTable.Of(ProblemCode.InvalidInput);
                 (problem.Type, problem.Title, problem.Detail) = (info.Type, info.Title, "Тело или параметр запроса не удаётся прочитать.");
             }
             else if (bad.StatusCode == StatusCodes.Status404NotFound)
             {
-                var info = ProblemTable.Of(ProblemCode.NotFound);
+                ProblemInfo info = ProblemTable.Of(ProblemCode.NotFound);
                 (problem.Type, problem.Title) = (info.Type, info.Title);
             }
             // 413, 415 and the rest: no code of ours fits, the status and the type of the framework stand.
@@ -45,13 +49,13 @@ internal static class Problems
         if (context.Exception is System.Text.Json.JsonException && problem.Status == StatusCodes.Status400BadRequest)
         {
             // JsonException from the body reader of the framework; one from a handler is a 500 and does not come here.
-            var info = ProblemTable.Of(ProblemCode.InvalidInput);
+            ProblemInfo info = ProblemTable.Of(ProblemCode.InvalidInput);
             (problem.Type, problem.Title, problem.Detail) = (info.Type, info.Title, "Тело или параметр запроса не удаётся прочитать.");
             return;
         }
 
         // Anything else with a 500 is a bug: hide its text from the client (the handler logs it) and give it the fixed type.
-        var unexplained = problem.Status == StatusCodes.Status500InternalServerError && problem.Type is null or "" or "about:blank";
+        bool unexplained = problem.Status == StatusCodes.Status500InternalServerError && problem.Type is null or "" or "about:blank";
         if (context.Exception is not null || unexplained)
         {
             problem.Type = Unexpected;

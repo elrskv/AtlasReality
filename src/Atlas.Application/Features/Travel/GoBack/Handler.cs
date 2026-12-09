@@ -13,7 +13,7 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICom
     /// <exception cref="NothingBehindException">The trail has fewer than two steps.</exception>
     public async Task<Arrival> Handle(Command command, CancellationToken ct)
     {
-        var trail = await store.LoadAsync(ct);
+        List<int> trail = await store.LoadAsync(ct);
         // Below two steps there is no star behind the one we stand on.
         if (trail.Count < 2)
         {
@@ -23,7 +23,7 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICom
         trail.RemoveAt(trail.Count - 1);
         await store.SaveAsync(trail, ct);
         // The star behind always exists: knowledge is never deleted, only merged, and the reader follows the merge.
-        var knowledge = await reader.ReadAsync(trail[^1], ct)
+        KnowledgeView knowledge = await reader.ReadAsync(trail[^1], ct)
             ?? throw new InvalidOperationException($"Knowledge {trail[^1]} from the trail is gone.");
         return new Arrival(TrailStore.View(trail), knowledge, false);
     }

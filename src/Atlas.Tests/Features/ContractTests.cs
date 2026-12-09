@@ -5,7 +5,9 @@ using Atlas.Tests.Infrastructure;
 
 namespace Atlas.Tests.Features;
 
-/// <summary>Criterion 8: the description lists the nine addresses, the file in git is the one the service serves, the .http file asks each.</summary>
+/// <summary>
+/// Criterion 8: the description lists the nine addresses, the file in git is the one the service serves, the .http file asks each.
+/// </summary>
 public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
 {
     private static readonly string[] Addresses =
@@ -24,19 +26,22 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
     [Fact]
     public async Task The_description_has_the_nine_addresses_and_matches_the_file()
     {
-        using var client = factory.CreateClient();
-        var served = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
-        var inGit = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "openapi", "v1.json"), TestContext.Current.CancellationToken);
+        using HttpClient client = factory.CreateClient();
+        string served = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        string inGit = await File.ReadAllTextAsync(
+            Path.Combine(TestSettings.ServiceContentRoot, "openapi", "v1.json"), TestContext.Current.CancellationToken);
 
         Assert.Equal(Addresses.Order(), Operations(served).Order());
         // The whole document but the server address. The build writes the file anew: a contract change shows in git status.
-        Assert.True(JsonNode.DeepEquals(WithoutServers(inGit), WithoutServers(served)), "openapi/v1.json differs from what the service serves: rebuild and commit it");
+        Assert.True(JsonNode.DeepEquals(WithoutServers(inGit), WithoutServers(served)), "openapi/v1.json differs from what the service " +
+            "serves: rebuild and commit it");
     }
 
     [Fact]
     public async Task The_http_file_asks_every_address()
     {
-        var text = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "Atlas.Api.http"), TestContext.Current.CancellationToken);
+        string text = await File.ReadAllTextAsync(
+            Path.Combine(TestSettings.ServiceContentRoot, "Atlas.Api.http"), TestContext.Current.CancellationToken);
         var asked = RequestLine().Matches(text)
             .Select(m => $"{m.Groups[1].Value} {Template().Replace(m.Groups[2].Value.Split('?')[0], "{x}")}")
             .ToHashSet();
@@ -50,7 +55,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
 
     private static JsonObject WithoutServers(string json)
     {
-        var node = JsonNode.Parse(json)!.AsObject();
+        JsonObject node = JsonNode.Parse(json)!.AsObject();
         node.Remove("servers");
         return node;
     }

@@ -2,7 +2,9 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Domain;
 
-/// <summary>Knowledge: one row per thing that can be named. The id is issued once and never changes on a draft reload. Table <c>atlas.knowledge</c>.</summary>
+/// <summary>
+/// Knowledge: one row per thing that can be named. The id is issued once and never changes on a draft reload. Table <c>atlas.knowledge</c>.
+/// </summary>
 public sealed class Knowledge
 {
     /// <summary>The knowledge number: issued once, never changes on a draft reload (section 31).</summary>

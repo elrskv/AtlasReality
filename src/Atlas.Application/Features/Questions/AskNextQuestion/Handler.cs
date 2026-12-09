@@ -6,7 +6,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
 
-/// <summary>Handler of <see cref="Command"/>: one AI call outside any transaction, then a short transaction that writes the answer (backend standard, section 7).</summary>
+/// <summary>
+/// Handler of <see cref="Command"/>: one AI call outside any transaction, then a short transaction that writes the answer (backend
+/// standard, section 7).
+/// </summary>
 internal sealed class Handler(
     IQuestionAnswering answering, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
     : ICommandHandler<Command, QuestionView>
@@ -27,7 +30,7 @@ internal sealed class Handler(
         }
 
         // The suggestions are the children of the question; their ids give the stable order that N counts in.
-        var suggested = await db.Questions
+        Question? suggested = await db.Questions
             .Where(q => q.ParentId == command.QuestionId)
             .OrderBy(q => q.Id)
             .Skip(command.N - 1)
@@ -37,18 +40,20 @@ internal sealed class Handler(
             throw new NotFoundException($"У вопроса {command.QuestionId} нет следующего вопроса {command.N}.");
         }
 
-        // The slow part (seconds) runs before the transaction opens: a connection and a lock are never held while the AI answers (backend standard, section 7).
-        var answered = await answering.AnswerAsync(suggested.Body, ct);
+        // The slow part (seconds) runs before the transaction opens: a connection and a lock are never held while the AI answers (backend
+        // standard, section 7).
+        Answered answered = await answering.AnswerAsync(suggested.Body, ct);
 
         // What was read before the AI answered may be stale: two requests for the same suggestion can both find it
         // not asked. Under a lock of the suggestion it is read again, and the second request becomes a separate question.
-        // Disposing without Commit rolls back, so any failure below leaves nothing; in a dry run Commit does nothing and the dry run rolls back.
-        await using var transaction = await transactions.BeginAsync(ct);
+        // Disposing without Commit rolls back, so any failure below leaves nothing; in a dry run Commit does nothing and the dry run rolls
+        // back.
+        await using IWriteTransaction transaction = await transactions.BeginAsync(ct);
         await transaction.LockAsync(SuggestionLock, suggested.Id, ct);
         // Reload, not a new query: the entity is already tracked and must show the state another request committed.
         await db.Entry(suggested).ReloadAsync(ct);
 
-        var question = suggested;
+        Question question = suggested;
         // Somebody asked it while the AI was answering: this answer becomes a new question with the same text (clarification 6).
         if (suggested.AskedAt is not null)
         {
@@ -56,7 +61,7 @@ internal sealed class Handler(
             db.Questions.Add(question);
         }
         // Everything is added to the context and written by one SaveChanges: the answer is all or nothing.
-        var steps = answering.Attach(db, question, answered, time.GetUtcNow());
+        IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(db, question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return answering.View(question, answered, steps);

@@ -19,7 +19,7 @@ internal sealed partial class LoggingBehavior<TRequest, TResponse>(ILogger<Loggi
     /// <param name="cancellationToken">Cancels the handler.</param>
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
-        var started = Stopwatch.GetTimestamp();
+        long started = Stopwatch.GetTimestamp();
         try
         {
             return await next(cancellationToken);
@@ -30,7 +30,7 @@ internal sealed partial class LoggingBehavior<TRequest, TResponse>(ILogger<Loggi
             // The check saves the elapsed-time calculation when Information is off.
             if (logger.IsEnabled(LogLevel.Information))
             {
-                var elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                double elapsedMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
                 LogHandled(logger, Scenario, elapsedMs);
             }
         }

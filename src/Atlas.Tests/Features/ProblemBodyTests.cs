@@ -1,5 +1,4 @@
 using System.Net;
-using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Atlas.Tests.Infrastructure;
@@ -22,11 +21,11 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task A_client_that_accepts_only_html_still_gets_the_problem()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
         using var request = new HttpRequestMessage(HttpMethod.Get, "/api/knowledge/999999999");
         request.Headers.Accept.ParseAdd("text/html");
 
-        var response = await client.SendAsync(request, Ct);
+        HttpResponseMessage response = await client.SendAsync(request, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 999999999 нет.", ["traceId"]);
     }
@@ -34,9 +33,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Invalid_input_from_the_validator_question_empty_after_cleaning()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "​​" }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "​​" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос пуст.", ["traceId"]);
     }
@@ -44,54 +43,65 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Invalid_input_from_the_validator_next_question_number()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsync("/api/questions/1/next/4?dry=true", null, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/questions/1/next/4?dry=true", null, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Следующих вопросов три: номер от 1 до 3.", ["traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Следующих вопросов три: номер от 1 до 3.", ["traceId"]);
     }
 
     [Fact]
     public async Task Invalid_input_from_the_attribute_validation()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = new string('я', 1001) }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/questions?dry=true", new { question = new string('я', 1001) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.", ["errors", "traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.",
+            ["errors", "traceId"]);
     }
 
     [Fact]
     public async Task Invalid_input_from_the_attribute_validation_of_a_query()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/questions?size=0", Ct);
+        HttpResponseMessage response = await client.GetAsync("/api/questions?size=0", Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.", ["errors", "traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.",
+            ["errors", "traceId"]);
     }
 
-    // The framework raises BadHttpRequestException when the body cannot be bound; it is invalid input (plan B001, "Ошибки"), not unexpected.
+    // The framework raises BadHttpRequestException when the body cannot be bound; it is invalid input (plan B001, "Ошибки"), not
+    // unexpected.
     [Fact]
     public async Task Json_binding_of_a_broken_body_is_invalid_input()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
         using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
 
-        var response = await client.PostAsync("/api/questions?dry=true", content, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.",
+            ["errors", "traceId"]);
     }
 
     [Fact]
     public async Task Json_binding_of_a_wrong_type_is_invalid_input()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
         using var content = new StringContent("{\"to\":\"5\"}", Encoding.UTF8, "application/json");
 
-        var response = await client.PostAsync("/api/trail/flights?dry=true", content, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/trail/flights?dry=true", content, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.",
+            ["errors", "traceId"]);
     }
 
     // The contract must not depend on the environment: Minimal API throws on a bad request in Development by default.
@@ -99,25 +109,27 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     public async Task Json_binding_of_a_broken_body_is_invalid_input_in_development_too()
     {
         using var development = new DevelopmentFactory();
-        using var client = development.CreateClient();
+        using HttpClient client = development.CreateClient();
         using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
 
-        var response = await client.PostAsync("/api/questions?dry=true", content, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.",
+            ["errors", "traceId"]);
     }
 
     // No Content-Type the endpoint can bind: the framework answers 415, which is neither invalid input nor unexpected.
     [Fact]
     public async Task A_body_of_an_unsupported_media_type_keeps_its_status()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
         using var content = new StringContent("hello", Encoding.UTF8, "text/plain");
 
-        var response = await client.PostAsync("/api/questions?dry=true", content, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
 
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
-        var body = await response.Content.ReadAsStringAsync(Ct);
+        string body = await response.Content.ReadAsStringAsync(Ct);
         var json = JsonElement.Parse(body);
         Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.5.16", json.GetProperty("type").GetString());
         Assert.Equal("Unsupported Media Type", json.GetProperty("title").GetString());
@@ -126,9 +138,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Not_found_from_an_endpoint_without_a_question()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/questions/2000000000", Ct);
+        HttpResponseMessage response = await client.GetAsync("/api/questions/2000000000", Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Вопроса 2000000000 нет.", ["traceId"]);
     }
@@ -136,9 +148,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Not_found_from_an_endpoint_without_a_knowledge()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/knowledge/2000000000", Ct);
+        HttpResponseMessage response = await client.GetAsync("/api/knowledge/2000000000", Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 2000000000 нет.", ["traceId"]);
     }
@@ -146,9 +158,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Not_found_from_a_handler_flight_to_an_unknown_knowledge()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/trail/flights?dry=true", new { to = 2000000000 }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/trail/flights?dry=true", new { to = 2000000000 }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 2000000000 нет.", ["traceId"]);
     }
@@ -156,9 +168,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Not_found_from_a_handler_next_question_of_an_unknown_question()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsync("/api/questions/2000000000/next/1?dry=true", null, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/questions/2000000000/next/1?dry=true", null, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Вопроса 2000000000 нет.", ["traceId"]);
     }
@@ -166,9 +178,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Not_found_from_the_framework_for_an_unknown_address()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.GetAsync("/api/nothing-here", Ct);
+        HttpResponseMessage response = await client.GetAsync("/api/nothing-here", Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not Found", "Такого адреса нет.", ["traceId"]);
     }
@@ -176,9 +188,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Nothing_behind_in_a_new_session()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
+        HttpResponseMessage response = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.Conflict, "nothing-behind", "Nothing behind", "Позади ничего нет.", ["traceId"]);
     }
@@ -186,9 +198,10 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     [Fact]
     public async Task Ai_bad_answer_when_the_answer_is_off_the_form()
     {
-        using var client = factory.CreateClient();
+        using HttpClient client = factory.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/questions?dry=true", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-bad-answer", "The AI answered in a wrong form",
             "ИИ ответил не по форме: в нём нет объекта JSON.", ["traceId"]);
@@ -198,9 +211,9 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     public async Task Ai_unavailable_when_nothing_is_recorded()
     {
         using var unavailable = new FakeAiFactory(missingReplayDir: true);
-        using var client = unavailable.CreateClient();
+        using HttpClient client = unavailable.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-unavailable", "The AI is unavailable", Expect.Any, ["traceId"]);
         Assert.StartsWith("Нет папки записанных ответов ", await Expect.DetailAsync(response), StringComparison.Ordinal);
@@ -210,20 +223,21 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     public async Task Ai_timeout_when_the_command_does_not_answer_in_time()
     {
         using var slow = new FakeAiFactory(slowCommand: true);
-        using var client = slow.CreateClient();
+        using HttpClient client = slow.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.GatewayTimeout, "ai-timeout", "The AI did not answer in time", "ИИ не ответил за 10 с.", ["traceId"]);
+        await Expect.AssertAsync(
+            response, HttpStatusCode.GatewayTimeout, "ai-timeout", "The AI did not answer in time", "ИИ не ответил за 10 с.", ["traceId"]);
     }
 
     [Fact]
     public async Task Unexpected_when_something_breaks_and_nothing_inside_is_shown()
     {
         using var broken = new FakeAiFactory(brokenReplayFile: true);
-        using var client = broken.CreateClient();
+        using HttpClient client = broken.CreateClient();
 
-        var response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Internal Server Error",
             "Неожиданная ошибка сервиса. Подробности — в журнале.", ["traceId"]);
@@ -251,7 +265,10 @@ internal sealed class FakeAiFactory(bool missingReplayDir = false, bool slowComm
     {
         var extra = new Dictionary<string, string?>();
         if (missingReplayDir)
+        {
             extra["Atlas:Ai:ReplayDir"] = Path.Combine(_dir, "missing");
+        }
+
         if (brokenReplayFile)
         {
             Directory.CreateDirectory(_dir);
@@ -261,7 +278,7 @@ internal sealed class FakeAiFactory(bool missingReplayDir = false, bool slowComm
         if (slowCommand)
         {
             Directory.CreateDirectory(_dir);
-            var command = Path.Combine(_dir, "claude.cmd");
+            string command = Path.Combine(_dir, "claude.cmd");
             File.WriteAllText(command, "@echo off\r\nping -n 120 127.0.0.1 >nul\r\n");
             extra["Atlas:Ai:Mode"] = "Cli";
             extra["Atlas:Ai:Command"] = command;
@@ -274,7 +291,9 @@ internal sealed class FakeAiFactory(bool missingReplayDir = false, bool slowComm
     {
         base.Dispose(disposing);
         if (disposing && Directory.Exists(_dir))
+        {
             Directory.Delete(_dir, recursive: true);
+        }
     }
 }
 
@@ -285,26 +304,37 @@ internal static class Expect
 
     private static readonly string[] Always = ["status", "title", "type", "detail"];
 
-    public static async Task AssertAsync(HttpResponseMessage response, HttpStatusCode status, string type, string title, string detail, string[] others)
+    public static async Task AssertAsync(
+        HttpResponseMessage response, HttpStatusCode status, string type, string title, string detail, string[] others)
     {
-        var body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        string body = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
         Assert.Equal(status, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         var json = JsonElement.Parse(body);
-        var members = json.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray();
-        var expected = Always.Concat(others).Order(StringComparer.Ordinal).ToArray();
-        Assert.True(expected.SequenceEqual(members), $"members {string.Join(",", members)} instead of {string.Join(",", expected)}: {body}");
+        string[] members = json.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal).ToArray();
+        string[] expected = Always.Concat(others).Order(StringComparer.Ordinal).ToArray();
+        Assert.True(
+            expected.SequenceEqual(members), $"members {string.Join(", ", members)} instead of {string.Join(", ", expected)}: {body}");
         Assert.Equal(type, json.GetProperty("type").GetString());
         Assert.Equal(title, json.GetProperty("title").GetString());
         Assert.Equal((int)status, json.GetProperty("status").GetInt32());
         if (detail != Any)
+        {
             Assert.Equal(detail, json.GetProperty("detail").GetString());
+        }
+
         if (others.Contains("traceId"))
+        {
             Assert.False(string.IsNullOrWhiteSpace(json.GetProperty("traceId").GetString()));
+        }
+
         if (others.Contains("errors"))
+        {
             Assert.Equal(JsonValueKind.Object, json.GetProperty("errors").ValueKind);
+        }
     }
 
     public static async Task<string> DetailAsync(HttpResponseMessage response) =>
-        JsonElement.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("detail").GetString()!;
+        JsonElement.Parse(
+            await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).GetProperty("detail").GetString()!;
 }

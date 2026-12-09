@@ -21,11 +21,16 @@ internal sealed class DryRunInterceptor(WriteMode mode) : SaveChangesInterceptor
     {
         // Opened here, not at the start of the request: the AI has answered by now, and a connection is not held while it thinks.
         if (mode.IsDry && eventData.Context is { Database.CurrentTransaction: null } context)
+        {
             _transaction = await context.Database.BeginTransactionAsync(cancellationToken);
+        }
+
         return result;
     }
 
-    /// <summary>In a dry run, refuses the synchronous save: it would write before a transaction exists, and the rollback would miss it.</summary>
+    /// <summary>
+    /// In a dry run, refuses the synchronous save: it would write before a transaction exists, and the rollback would miss it.
+    /// </summary>
     public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result) =>
         mode.IsDry
             ? throw new InvalidOperationException("A dry run writes only through SaveChangesAsync.")
@@ -40,7 +45,9 @@ internal sealed class DryRunInterceptor(WriteMode mode) : SaveChangesInterceptor
     public async Task<IDbContextTransaction?> BeginAsync(DbContext context, CancellationToken ct)
     {
         if (!mode.IsDry)
+        {
             return await context.Database.BeginTransactionAsync(ct);
+        }
         // Reuse the one a first write may have opened; the handler gets null so it cannot commit what must be rolled back.
         _transaction ??= await context.Database.BeginTransactionAsync(ct);
         return null;
@@ -50,7 +57,10 @@ internal sealed class DryRunInterceptor(WriteMode mode) : SaveChangesInterceptor
     public async Task RollBackAsync(CancellationToken ct)
     {
         if (_transaction is null)
+        {
             return;
+        }
+
         await _transaction.RollbackAsync(ct);
         await _transaction.DisposeAsync();
         _transaction = null;
