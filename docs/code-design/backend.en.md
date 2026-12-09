@@ -125,7 +125,7 @@ public interface IQueryHandler<in TQuery, TResponse> : IRequestHandler<TQuery, T
 | Dry run | transaction rollback | does not apply |
 | Returns | what the page will show right after the write | the whole response, as a projection |
 
-- The markers are thin wrappers over MediatR 12.5.0: by the marker the pipeline tells a command from a query (dry run, entry into the database). This is also said in the comment to them in the code (TD-07).
+- The markers are thin wrappers over MediatR 12.5.0: by the marker the pipeline tells a command from a query, and the dry run depends on that (ADR 0002). The database entrance is a convention: a command handler takes `IAtlasDb`, a query handler `IAtlasReadDb` or a reader; the types do not check it, review does. This is also said in the comment to them in the code (TD-07).
 - The handlers and messages of slices depend only on these marker interfaces, not on the library directly. The library is visible in `Application/Common` and in `Program.cs` — and in one endpoint parameter, `ISender`: replacing the library touches one line per endpoint, and no wrapper of our own is made for that.
 - A handler does not call another handler through the mediator. Logic shared by two use cases is a rule in `Domain` or a service behind an interface.
 - Pipeline behaviors are cross-cutting only, in order: logging, input validation, the dry run. A pipeline behavior needed by one slice lives in the slice.
@@ -205,7 +205,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 ## 11a. Comments [D, §96]
 
-- An XML description (`/// <summary>`) — for every public type and member and every handler: what it does, which use case or spec item it serves. It also goes into the OpenAPI description. An endpoint also has `<param>` for each parameter, `<response code="…">` for each response code, and `<example>` on request and response types — Swagger builds the documentation from them (§102). The compiler warning CS1591 (no description on a public member) is switched on in the comments commit (TD-05): until then descriptions are missing, after it the build does not let a gap pass.
+- An XML description (`/// <summary>`) — for every public type and member and every handler: what it does, which use case or spec item it serves. It also goes into the OpenAPI description. An endpoint also has `<param>` for each parameter, `<response code="…">` for each response code, and `<example>` on request and response types — Swagger builds the documentation from them (§102). The compiler warning CS1591 (no description on a public member) is a build error from the comments commit (TD-05) on, except migrations. It sees only `public`; handlers, endpoints, commands and validators are `internal`, and their descriptions are checked by review, not by the build.
 - Inside a method a comment stands before every non-obvious step: why it is so, what breaks otherwise, a reference to a decision (ADR, journal paragraph, spec clarification). Locks, transactions, SQL, the cancellation token and workarounds of library quirks are always commented.
 - A comment does not retell the line of code ("increase the counter"). An outdated comment is worse than none: a code change must fix it too.
 
