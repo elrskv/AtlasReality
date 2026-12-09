@@ -40,8 +40,8 @@ powershell -File prototype\tools\db_backup\verify.ps1 -Name <file>
 
 ## Practical notes for this machine
 
-- Queries: `docker exec atlas-pg-probe psql -U postgres -d atlas_probe`. `docker` may be missing from PATH: `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe`.
-- The database container has 64 MB of shared memory: heavy queries need `set max_parallel_workers_per_gather = 0`.
+- Queries: `D:\Postgres\18\bin\psql.exe -h 127.0.0.1 -p 5433 -U postgres -d atlas_probe`, password from the file in `PGPASSWORD` (or dot-source `prototype\tools\db_backup\pg.ps1`). The database is a Windows service since 9 December (ADR 0007); collation ICU `ru-RU`; no pgvector.
+- The 64 MB shared-memory limit of the old container is gone; `set max_parallel_workers_per_gather = 0` is no longer needed.
 - Windows PowerShell 5.1 mangles double quotes in `docker exec sh -c` arguments: write such commands without them.
 - The database password is in `data\pg\postgres-password.txt` (outside git). Never print it in the chat or write it into the repository.
 - After a draft reload the derived steps must be re-run in order; the list is in `CLAUDE.md` (probes 016, 018, 019, 020).

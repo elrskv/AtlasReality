@@ -1,8 +1,8 @@
 # ADR 0007 — the database lives outside Docker: PostgreSQL as a Windows service, data as a folder on drive D
 
-- **Status:** proposed, awaiting the author's decision
+- **Status:** accepted (§86); carried out on 9 December 2026
 - **Date:** 9 December 2026
-- **Basis:** the author's words (discussion 2, §84): "just move it out of Docker's structures"; "we must not lose these databases" (§35)
+- **Basis:** the author's words (discussion 2, §84): "just move it out of Docker's structures"; §86: "installed Postgres 19. move it"; "we must not lose these databases" (§35)
 - **Russian version:** [`0007-database-outside-docker.ru.md`](0007-database-outside-docker.ru.md)
 
 ## Context
@@ -11,16 +11,19 @@ The `atlas_probe` database lives in the Docker volume `atlas_pg_probe`. The volu
 
 ## Decision
 
-The author decided (§84): the Docker disk is not copied to another drive; the database is moved out of Docker's structures.
+The author decided (§84): the Docker disk is not copied to another drive; the database is moved out of Docker's structures. The author accepted the proposal (§86) and installed PostgreSQL 19 as a Windows service: binaries and data in `D:\Postgres\18` (the folder is named "18", the version is 19.0), service `postgresql-x64-19`.
+
+**Outcome (9 December):** the full backup was restored in 2 minutes; all 69 tables match by row count, the functions and 92 indexes are in place; the containers `atlas-pg-probe` and `atlas-pg-port` are stopped, the volume is intact.
 
 ## Assistant's proposals
 
-1. **PostgreSQL 18 is installed in Windows as a service**, with data in a plain folder, `D:\AtlasDb\pg18`. The service listens on `127.0.0.1:5433`, the same address the `atlas-pg-port` container has now. The probe service, the product and the backup tools do not change; only what sits behind the address does.
+1. **PostgreSQL is installed in Windows as a service**, with data in a plain folder (as done: version 19, `D:\Postgres\18\data`). The service listens on `127.0.0.1:5433`, the same address the `atlas-pg-port` container has now. The probe service, the product and the backup tools do not change; only what sits behind the address does.
 2. **The move is a restore:** the full `pg_dump` backup (taken on 9 December) is restored into the new service. Then the row counts of all tables are compared with the working database, as `verify.ps1` does. Only after that check is the `atlas-pg-probe` container stopped. The Docker volume is not deleted until the author says so.
 3. **`probe_vec` does not move.** Probe 011 is closed, and on Windows pgvector has to be built from source. The schema stays in the Docker volume and in the full backup.
 4. **pgAdmin** stays in Docker and connects to the service through `host.docker.internal:5433`. If Docker goes away, the database keeps working.
-5. Distribution: the EDB installer for Windows (about 350 MB). Downloading it needs the author's permission. The author confirms the administrator prompt during installation.
+5. The author downloaded and installed it (§86).
 6. The scripts `prototype/tools/db_backup/*.ps1` and the `devops` skill switch from `docker exec` to the service's own `pg_dump` and `psql`. The password stays in `data\pg\postgres-password.txt`.
+7. **Assistant's choices during the move:** the database collation is ICU `ru-RU` (Docker had Linux `en_US.utf8`, which Windows lacks; equality and the `norm` indexes are unaffected, only the order of rows in results changes — now Russian order); the service listens on `localhost` only; `shared_buffers` 2 GB, `effective_cache_size` 8 GB, `work_mem` 64 MB, `maintenance_work_mem` 1 GB, `max_wal_size` 4 GB — set with `alter system`.
 
 ## Rejected
 
@@ -41,6 +44,6 @@ The author decided (§84): the Docker disk is not copied to another drive; the d
 
 If the working database needs pgvector: a WSL distribution or building the extension. If the product moves to another machine or into a container for deployment.
 
-## What is needed from the author
+## What is left
 
-One word: **"move it"** — the assistant downloads the PostgreSQL 18 installer (EDB, about 350 MB), installs the service (the author confirms the administrator prompt) and moves the database as in points 2–3. Or name another option.
+- The Docker volume `atlas_pg_probe` and the container `atlas-pg-probe` are kept stopped: they hold the probe 011 vectors. Delete them only on the author's word.

@@ -9,16 +9,17 @@ One developer, one Windows PC, a home network. Nothing here is a production clus
 
 ## Never without the author's explicit consent in the chat
 
-- Anything that can destroy the database: see the `db-design` skill. The volume `atlas_pg_probe` is the database.
+- Anything that can destroy the database: see the `db-design` skill. The database is the Windows service `postgresql-x64-19`, data in `D:\Postgres\18\data` (ADR 0007); its settings, restarts and data folder are the author's to approve.
 - Windows firewall or other system/security settings. The only allowed change is `prototype\service\tools\open_for_phone.ps1` (port 5080 from the home subnet, `-Undo` to remove), which the author permitted; the Windows administrator prompt is confirmed by the author at the PC, never by the assistant.
 - Downloading anything: datasets, dumps, installers, container images that are not on disk. Ask, naming the file, the source and the size.
 - Opening a port to anything wider than this PC or the home subnet.
 
 ## Containers
 
-- `atlas-pg-probe` - PostgreSQL 18 (image `postgres:18`, volume `atlas_pg_probe`, no published port). pgvector is installed inside the container: after re-creating the container it must be installed again.
-- `atlas-pg-port` - gives the database to the host on `127.0.0.1:5433`; start with `bash prototype/service/tools/pg_port.sh`.
-- `atlas-pgadmin` - `http://127.0.0.1:5050`, this PC only.
+- The database is not in Docker since 9 December (ADR 0007): PostgreSQL 19 Windows service on `127.0.0.1:5433`.
+- `atlas-pg-probe` (stopped) - the old PostgreSQL 18 with volume `atlas_pg_probe`; it still holds the probe 011 vectors (pgvector lives inside the container). Do not remove the volume without the author.
+- `atlas-pg-port` (stopped) - the old port proxy; not needed.
+- `atlas-pgadmin` - `http://127.0.0.1:5050`, this PC only; its server points to `host.docker.internal:5433`.
 - `docker rm` of a container is safe (the volume stays). `docker volume rm` and `docker system prune --volumes` are not.
 - `docker` may be missing from PATH: `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe`.
 
@@ -32,7 +33,7 @@ One developer, one Windows PC, a home network. Nothing here is a production clus
 ## Backups
 
 - `powershell -File prototype\tools\db_backup\backup.ps1 -Scope author` (seconds) or `-Scope full`; verify by restoring: `verify.ps1 -Name <file>`.
-- Backups live in `data\backup\` on another physical disk. There is no copy outside this PC - that is the author's decision.
+- Backups live in `data\backup\` on drive D, the same physical disk as the database. There is no copy outside this PC - that is the author's decision. The scripts use `pg_dump`/`psql` from the service's folder.
 
 ## Git
 

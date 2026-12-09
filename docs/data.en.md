@@ -71,7 +71,7 @@ There are no Wikidata identifiers in the texts: they come from the `page_props` 
 | `names.tsv` | article titles and redirects | 5,022,964 | 0.43 GB |
 | `candidates.tsv` | link candidates: from knowledge to knowledge, place of the link, reader transitions | 45,416,821 | 0.86 GB |
 
-The files are loaded into PostgreSQL 18.7 in the Docker container `atlas-pg-probe`, the data is in the volume `atlas_pg_probe` on drive C. The throwaway tables of probe 008 are replaced by the schema from proposal 02 (probe 010):
+The files are loaded into PostgreSQL 18.7 in the Docker container `atlas-pg-probe`; on 9 December the database moved to a PostgreSQL 19 Windows service (ADR 0007), without the probe 011 vectors. The throwaway tables of probe 008 are replaced by the schema from proposal 02 (probe 010):
 
 | Schema | What is in it | Size |
 |---|---|---|
@@ -87,7 +87,7 @@ The files are loaded into PostgreSQL 18.7 in the Docker container `atlas-pg-prob
 
 The author's decision (discussion 2, §35): data in the database must not be lost.
 
-- The database lives in a Docker volume on drive C. Backups are put in `data\backup\` on drive D — this is another physical disk.
+- Since 9 December the database is a PostgreSQL 19 Windows service, data in `D:\Postgres\18\data` ([ADR 0007](adr/0007-database-outside-docker.en.md)). Backups are put in `data\backup\` on the same physical drive D.
 - Scripts are in `prototype\tools\db_backup\`:
   - `backup.ps1 -Scope author` — the author's layer (schema `atlas`). 8 December: 40 MB, 3 seconds.
   - `backup.ps1 -Scope full` — the whole database. 8 December: 10.2 GB, 5 minutes, 36 tables.
