@@ -2,6 +2,7 @@ using Atlas.Application.Common.Input;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
 using Atlas.Domain;
+using Microsoft.Extensions.Options;
 
 namespace Atlas.Application.Features.Questions.AskQuestion;
 
@@ -9,7 +10,7 @@ namespace Atlas.Application.Features.Questions.AskQuestion;
 /// Handler of <see cref="Command"/>: one AI call, reconciliation of the route names, then one write of everything (spec B001, scenarios 1
 /// and 2).
 /// </summary>
-internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimeProvider time)
+internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimeProvider time, IOptions<QuestionOptions> options)
     : ICommandHandler<Command, QuestionView>
 {
     /// <summary>Asks the AI, reconciles the names it gave and writes the question with its answer, route and next questions.</summary>
@@ -17,8 +18,8 @@ internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimePro
     /// <param name="ct">Cancels the work; the endpoint passes the application-stopping token (section 60).</param>
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
-        // The validator has already refused a question that is empty after cleaning.
-        string text = HumanText.Clean(command.Question, Command.MaxQuestionLength);
+        // The validator has already refused a question that is too long or empty after cleaning, so the cleaning cuts nothing.
+        string text = HumanText.Clean(command.Question, options.Value.MaxLength);
 
         // No transaction yet: the AI takes seconds and nothing may be held open meanwhile (backend standard, section 7).
         Answered answered = await answering.AnswerAsync(text, ct);

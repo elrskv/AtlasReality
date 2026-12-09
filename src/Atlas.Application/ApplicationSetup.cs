@@ -2,6 +2,7 @@ using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Atlas.Application;
 
@@ -31,6 +32,8 @@ public static class ApplicationSetup
         });
         // Validators sit next to their commands and are internal, so internal types are included (TD-09).
         services.AddValidatorsFromAssembly(typeof(ApplicationSetup).Assembly, includeInternalTypes: true);
+        // Checks Atlas:Questions at start; the binding of the section is done by the API, which owns the configuration (ValidateOnStart).
+        services.AddSingleton<IValidateOptions<QuestionOptions>, QuestionOptionsValidator>();
         // Scoped: it shares the request's DbContext.
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
         return services;

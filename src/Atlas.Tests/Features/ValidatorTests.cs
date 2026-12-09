@@ -1,4 +1,6 @@
+using Atlas.Application.Features.Questions;
 using FluentValidation.Results;
+using Microsoft.Extensions.Options;
 using Ask = Atlas.Application.Features.Questions.AskQuestion;
 using AskNext = Atlas.Application.Features.Questions.AskNextQuestion;
 
@@ -7,6 +9,9 @@ namespace Atlas.Tests.Features;
 /// <summary>The rules of the commands (TD-09): no database, no host, the validators alone.</summary>
 public sealed class ValidatorTests
 {
+    private static Ask.Validator Questions(int max = QuestionOptions.DefaultMaxLength) =>
+        new(Options.Create(new QuestionOptions { MaxLength = max }));
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -14,7 +19,7 @@ public sealed class ValidatorTests
     [InlineData("\u0001​")]
     public void A_question_empty_after_cleaning_is_refused(string text)
     {
-        ValidationResult result = new Ask.Validator().Validate(new Ask.Command(text));
+        ValidationResult result = Questions().Validate(new Ask.Command(text));
 
         Assert.False(result.IsValid);
         Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
@@ -23,17 +28,44 @@ public sealed class ValidatorTests
     [Fact]
     public void A_missing_question_is_refused_not_thrown_on()
     {
-        ValidationResult result = new Ask.Validator().Validate(new Ask.Command(null!));
+        ValidationResult result = Questions().Validate(new Ask.Command(null!));
 
         Assert.False(result.IsValid);
         Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
+    }
+
+    [Fact]
+    public void A_question_of_the_limit_passes_and_one_character_more_is_refused()
+    {
+        Assert.True(Questions(500).Validate(new Ask.Command(new string('я', 500))).IsValid);
+
+        ValidationResult result = Questions(500).Validate(new Ask.Command(new string('я', 501)));
+
+        Assert.False(result.IsValid);
+        Assert.Equal("Вопрос длиннее 500 знаков.", result.Errors[0].ErrorMessage);
+    }
+
+    [Fact]
+    public void Length_is_checked_before_emptiness_on_the_text_as_it_came()
+    {
+        ValidationResult result = Questions(1000).Validate(new Ask.Command(new string(' ', 2000)));
+
+        Assert.Equal("Вопрос длиннее 1000 знаков.", Assert.Single(result.Errors).ErrorMessage);
+    }
+
+    [Fact]
+    public void An_emoji_counts_as_two_like_string_length()
+    {
+        // string.Length, as the input box of the browser counts: 3 emoji are 6 (spec B001, clarification 9a).
+        Assert.True(Questions(6).Validate(new Ask.Command("😀😀😀")).IsValid);
+        Assert.False(Questions(5).Validate(new Ask.Command("😀😀😀")).IsValid);
     }
 
     [Theory]
     [InlineData("Почему небо голубое?")]
     [InlineData("  a  ")]
     public void A_question_with_text_passes(string text) =>
-        Assert.True(new Ask.Validator().Validate(new Ask.Command(text)).IsValid);
+        Assert.True(Questions().Validate(new Ask.Command(text)).IsValid);
 
     [Theory]
     [InlineData(0)]

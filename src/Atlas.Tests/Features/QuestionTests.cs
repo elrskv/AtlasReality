@@ -62,14 +62,12 @@ public sealed class QuestionTests(
     }
 
     [Fact]
-    public async Task A_question_longer_than_the_limit_is_refused_by_the_input_check()
+    public async Task A_question_longer_than_the_limit_is_refused_by_the_validator()
     {
-        // The attribute check of Minimal API, not the handler: it guards that validation still runs after the endpoints
-        // moved into Atlas.Application (ADR 0008).
+        // The validator of the command, with the limit from the setting (spec B001, clarification 9a).
         HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions", new { question = new string('я', 1001) }, Ct);
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("invalid-input", await ProblemTypeAsync(response));
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 1000 знаков.");
     }
 
     [Theory]

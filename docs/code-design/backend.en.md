@@ -133,7 +133,7 @@ internal sealed class Endpoint : IEndpoint
 - The request and response types belong to the slice or the feature. Entities are not exposed outside.
 - The command and the query are `public sealed record`: this is the contract that `Atlas.Api` sends (§2). The handler and the validator are `internal sealed`. Dependencies come through the primary constructor, as interfaces.
 - The endpoint and the request body are `internal sealed` in `Atlas.Api`. The operation name is `nameof(<scenario folder>)`: `operationId` and the schema name are built from it and from the folder name (§11), so the folders in the two assemblies are named the same.
-- A number shared by the body attribute and the validator (the question length limit) is a constant on the command: `Command.MaxQuestionLength`.
+- A number shared by the check and the OpenAPI description (the question length limit) is a setting (`QuestionOptions`, §10), not a constant on the command: the validator and the schema transformer read one value (B001 1.2, §105).
 - The endpoint is a named method, not a long lambda: so it reads well and is described in OpenAPI.
 
 ## 4. Commands and queries
@@ -190,7 +190,7 @@ internal interface IEndpoint
 - **The error body has four fields:** `type`, `title`, `status`, `detail` (B001, clarification 4). The `errors` and `traceId` that the framework adds are removed; the trace number stays in the log.
 - An outcome that is not an error (the first entry into a star or not) is a value in the response.
 - AI errors (B001, clarification 5): unavailable — 502 `ai-unavailable`, answered in the wrong shape — 502 `ai-bad-answer`, no answer within 180 seconds — 504 `ai-timeout`; anything else unexpected — 500 `unexpected`.
-- Input is checked in three layers, each with its own job. Shape (required, length, range) — attributes on `Request` and the endpoint parameters in `Atlas.Api`, the built-in Minimal API validation; they also give the OpenAPI schema. Rules of the command that need no database (the question is not empty after cleaning, the number is in range) — `Validator.cs` on FluentValidation **[D, §101]**; a validator sees only what the attributes let through. Rules that need the database (no such knowledge, nothing behind) — in the handler. A body that cannot be read is 400 `invalid-input` too, in every environment.
+- Input is checked in three layers, each with its own job. Shape (required, length, range) — attributes on `Request` and the endpoint parameters in `Atlas.Api`, the built-in Minimal API validation; they also give the OpenAPI schema. A length that comes from a setting is checked by the validator, not by an attribute: an attribute cannot read settings, and a number in code would drift from the setting (B001 1.2, §105); a schema transformer writes the same value into the OpenAPI schema. Rules of the command that need no database (the length from the setting, the question is not empty after cleaning, the number is in range) — `Validator.cs` on FluentValidation **[D, §101]**; a validator sees only what the attributes let through. Rules that need the database (no such knowledge, nothing behind) — in the handler. A body that cannot be read is 400 `invalid-input` too, in every environment.
 - Text from a human is cleaned once, on input: control characters, truncation by length without splitting a surrogate pair (a finding of probe 017).
 
 ## 7. EF Core

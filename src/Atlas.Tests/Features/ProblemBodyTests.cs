@@ -52,12 +52,22 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     }
 
     [Fact]
-    public async Task Invalid_input_from_the_attribute_validation()
+    public async Task Invalid_input_from_the_validator_question_too_long()
     {
         using HttpClient client = factory.CreateClient();
 
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/questions?dry=true", new { question = new string('я', 1001) }, Ct);
+
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 1000 знаков.");
+    }
+
+    [Fact]
+    public async Task Invalid_input_from_the_attribute_validation()
+    {
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = (string?)null }, Ct);
 
         await Expect.AssertAsync(
             response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.");

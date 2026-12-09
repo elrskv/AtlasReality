@@ -1,3 +1,5 @@
+using System.Globalization;
+using Atlas.Application.Features.Questions;
 using Atlas.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -23,8 +25,13 @@ public class AtlasFactory : WebApplicationFactory<Program>
             // The test server reports the address from appsettings.json without listening on it; keep the log quiet
             .AddInMemoryCollection(new Dictionary<string, string?> { ["Logging:LogLevel:Default"] = "Warning" })
             .AddEnvironmentVariables()
-            // After the environment: the shell cannot turn the real AI on for tests
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Atlas:Ai:Mode"] = nameof(AiMode.Replay) })
+            // After the environment: the shell cannot turn the real AI on for tests, nor change the question limit that the
+            // description of the contract is compared against (ContractTests)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Atlas:Ai:Mode"] = nameof(AiMode.Replay),
+                ["Atlas:Questions:MaxLength"] = QuestionOptions.DefaultMaxLength.ToString(CultureInfo.InvariantCulture),
+            })
             .AddInMemoryCollection(Extra));
         builder.ConfigureAppConfiguration(config => RefuseRealAi(config.Build()));
     }

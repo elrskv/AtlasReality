@@ -3,9 +3,11 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Atlas.Application;
 using Atlas.Application.Common;
+using Atlas.Api.Features.Questions.AskQuestion;
 using Atlas.Api.Features.Travel;
 using Atlas.Api.Platform.Errors;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Travel;
 using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
@@ -27,6 +29,8 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
+        // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).
+        services.AddOptions<QuestionOptions>().Bind(builder.Configuration.GetSection(QuestionOptions.Section)).ValidateOnStart();
         // Here, not in Application: the validation source generator describes the input types of the endpoints in the assembly that
         // calls AddValidation, and the endpoints live in this one (ADR 0008, addendum 2).
         services.AddValidation();
@@ -58,6 +62,8 @@ public static class Setup
         {
             o.CreateSchemaReferenceId = SchemaReferenceId;
             o.AddOperationTransformer<XmlDocsOperationTransformer>();
+            // maxLength of the question comes from the setting, the default at build time.
+            o.AddSchemaTransformer<MaxLengthSchemaTransformer>();
         });
         // A nullable code is described as oneOf [null, the code]; null inside the code's own enum would match both branches.
         // ConfigureAll: the transformer applies to every OpenAPI document, not only "v1".
