@@ -95,7 +95,7 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
           type="button"
           class="question-button"
           onClick={() => {
-            model.closeField();
+            closeField(model);
           }}
         >
           {STRINGS.askClose}
@@ -110,9 +110,18 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
 
 /** Escape closes the field from the text or its buttons, as it closes a window. */
 function closeOnEscape(event: KeyboardEvent, model: QuestionModel): void {
-  if (event.key !== 'Escape') return;
+  // An Escape that cancels a word being composed (IME) is the composer's.
+  if (event.key !== 'Escape' || event.isComposing) return;
   event.preventDefault();
+  closeField(model);
+}
+
+/** Close the field; the focus goes back to «Спросить», which stands in its place once it is drawn. */
+function closeField(model: QuestionModel): void {
   model.closeField();
+  setTimeout(() => {
+    document.querySelector<HTMLElement>('.question__open')?.focus();
+  }, 0);
 }
 
 /** Stands in the corner of the button it replaces; read aloud by the status line of `AskCorner`. */
