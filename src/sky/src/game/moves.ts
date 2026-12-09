@@ -92,13 +92,16 @@ export class Moves {
     else if (!isRefusal(result.error)) this.service = null;
   }
 
-  /** The service answered a «Назад»; an answer the sky drops still says where the service is. */
-  backAnswered(result: Result<Arrival>): void {
+  /** The service answered «Назад» `move`; an answer the sky drops still says where the service is. */
+  backAnswered(result: Result<Arrival>, move: number): void {
     const nothing = !result.ok && result.error.code === 'nothing-behind';
     if (result.ok) this.service = result.value.trail;
     else if (nothing && this.service !== null) this.service = { ...this.service, cameFrom: null };
     else if (!nothing) this.service = null;
-    this.empty = nothing || (result.ok && result.value.trail.cameFrom === null);
+    // A «Назад» that got no word from the service tells nothing of what is behind; one a flight was made
+    // after tells of the trail before that flight.
+    if ((result.ok || nothing) && !this.flownSince(move))
+      this.empty = nothing || (result.ok && result.value.trail.cameFrom === null);
   }
 
   /** The trail was read. */

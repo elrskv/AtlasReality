@@ -1,9 +1,10 @@
 // What stood before a flight began, to put back if the service refuses the flight (spec F001, clarification 10).
 
 import type { Framing, ViewMemory } from './framing';
-import type { KnowledgeId } from './model';
+import type { ConstellationInfo, KnowledgeId } from './model';
+import { positionsOf } from './placing';
 import type { Spark } from './spark';
-import type { Star } from './stars';
+import type { Star, StarStore } from './stars';
 import type { Vec3 } from './vec';
 
 /** What a flight drew on the trail: a star made up for it, a thread of its own. */
@@ -61,3 +62,22 @@ export const returnTo = (
   framing.star(from.position);
   return from.id;
 };
+
+/**
+ * The sky entered with no trail yet (clarifications 6, 7): the traveller at the first star of the first
+ * route, the camera at the last question's constellation, or over the whole sky when there are no
+ * questions. The service gives the constellations in the order the questions were asked.
+ */
+export function placeStart(
+  routes: readonly ConstellationInfo[],
+  store: StarStore,
+  spark: Spark,
+  framing: Framing,
+): void {
+  const first = routes[0]?.steps[0];
+  const start = first === undefined ? undefined : store.get(first);
+  if (start !== undefined) spark.place(start.position);
+  const last = routes.at(-1);
+  if (last === undefined) framing.sky([]);
+  else framing.constellation(positionsOf(store, last.steps));
+}

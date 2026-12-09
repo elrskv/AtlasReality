@@ -9,10 +9,10 @@ import { nextOnRoute } from './ways';
 
 /** Where the author stands, as the journey keeps it. */
 export interface Standing {
-  readonly at: ReadonlySignal<KnowledgeId | null>;
-  readonly came: ReadonlySignal<KnowledgeId | null>;
-  readonly view: ReadonlySignal<KnowledgeView | null>;
-  readonly routes: ReadonlySignal<readonly ConstellationInfo[]>;
+  readonly standingAt: ReadonlySignal<KnowledgeId | null>;
+  readonly cameFrom: ReadonlySignal<KnowledgeId | null>;
+  readonly knowledge: ReadonlySignal<KnowledgeView | null>;
+  readonly constellations: ReadonlySignal<readonly ConstellationInfo[]>;
 }
 
 export interface StandingSignals {
@@ -26,11 +26,11 @@ export interface StandingSignals {
 
 export function standingSignals(store: StarStore, s: Standing): StandingSignals {
   return {
-    name: computed(() => s.view.value?.star.name ?? nameOnSky(store, s.at.value)),
-    area: computed(() => s.view.value?.largeAreas[0] ?? areaOnSky(store, s.at.value)),
+    name: computed(() => s.knowledge.value?.star.name ?? nameOnSky(store, s.standingAt.value)),
+    area: computed(() => s.knowledge.value?.largeAreas[0] ?? areaOnSky(store, s.standingAt.value)),
     next: computed(() => {
-      const at = s.at.value;
-      return at === null ? null : nextOnRoute(s.routes.value, at, s.came.value);
+      const at = s.standingAt.value;
+      return at === null ? null : nextOnRoute(s.constellations.value, at, s.cameFrom.value);
     }),
   };
 }

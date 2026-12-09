@@ -7,7 +7,7 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { CameraRig, MutableVec } from './camera';
-import { remember, returnTo, type Before, type Drawn } from './flightMemory';
+import { placeStart, remember, returnTo, type Before, type Drawn } from './flightMemory';
 import { Framing } from './framing';
 import { Hint } from './hint';
 import type { PointerKind } from './input';
@@ -31,7 +31,7 @@ import type { Star, StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
 import type { Vec3 } from './vec';
 import type { Level } from './views';
-import { Moves } from './moves';
+import { Moves, type ServiceTrail } from './moves';
 import { WaysView } from './waysView';
 import { familyTo, type WaysMode, type WaysShown } from './ways';
 
@@ -96,12 +96,7 @@ export class Journey {
     this.hint = new Hint(api);
     this.hinted = this.hint.star;
     this.hintedArea = this.hint.largeArea;
-    const said = standingSignals(store, {
-      at: this.standing,
-      came: this.came,
-      view: this.view,
-      routes: this.routes,
-    });
+    const said = standingSignals(store, this);
     this.standingName = said.name;
     this.standingArea = said.area;
     this.nextStep = said.next;
@@ -130,15 +125,7 @@ export class Journey {
       void this.learnTrail(standing.id);
       return;
     }
-    // No trail yet (clarifications 6, 7): the traveller at the first star of the first route, the camera
-    // at the last question's constellation, or over the whole sky when there are no questions. The
-    // service gives the constellations in the order the questions were asked.
-    const first = sky.constellations[0]?.steps[0];
-    const start = first === undefined ? undefined : this.store.get(first);
-    if (start !== undefined) this.spark.place(start.position);
-    const last = sky.constellations.at(-1);
-    if (last === undefined) this.framing.sky([]);
-    else this.framing.constellation(positionsOf(this.store, last.steps));
+    placeStart(sky.constellations, this.store, this.spark, this.framing);
   }
 
   /**
@@ -209,7 +196,9 @@ export class Journey {
     const { trail, knowledge } = result.value;
     // The trail takes the knowledge landed on even when the author has moved on since.
     const landed = knowledge.star.id === id ? star : this.marks.renameTo(star, knowledge);
-    // A move made after this one is the author's latest wish (the same star may be asked twice).
+    // A move made after this one is the author's latest wish (the same star may be asked twice); a
+    // «Назад» queued behind goes on from the knowledge landed on.
+    if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;
     if (!this.moves.isLatest(move)) return;
     if (landed.id !== id) this.standOn(landed, star);
     this.came.value = trail.cameFrom;
@@ -230,8 +219,24 @@ export class Journey {
     else if (drawn.threaded) this.marks.unpass(before.at, id);
     // The author has flown elsewhere since: that stays.
     if (flownOn) return;
-    // A «Назад» answered meanwhile may have moved the service from where the flight began.
-    const at = this.moves.serviceTrail ?? { standingAt: before.at, cameFrom: before.came };
+    // A «Назад» answered meanwhile may have moved the service from where the flight began. Where an
+    // answer was lost (or none came yet), the sky goes back where the flight began and asks the trail:
+    // that may be another refused star.
+    const known = this.moves.serviceTrail;
+    this.standAt(known ?? { standingAt: before.at, cameFrom: before.came }, before);
+    if (known === null) void this.askWhere(move, before);
+  }
+
+  /** Where the service has the author was not known when flight `move` was refused: the trail tells. */
+  private async askWhere(move: number, before: Before): Promise<void> {
+    const result = await this.moves.write(() => this.api.trail());
+    if (!result.ok || this.moves.flownSince(move)) return;
+    this.moves.learned(result.value);
+    if (result.value.standingAt !== this.standing.value) this.standAt(result.value, before);
+  }
+
+  /** Stand where the service has the author; `before` places the spark if the sky lacks that star. */
+  private standAt(at: ServiceTrail, before: Before): void {
     this.moves.settled();
     this.standing.value = at.standingAt;
     this.came.value = at.cameFrom;
@@ -254,7 +259,7 @@ export class Journey {
       // Read before the answer: the trail showed nothing behind, and no flight was written since.
       const nothingBehind = this.moves.nothingBehind;
       const result = await this.api.back();
-      this.moves.backAnswered(result);
+      this.moves.backAnswered(result, move);
       // A flight made after this is the author's latest wish. A later «Назад» goes on from here: it waits
       // behind this one at the service too.
       if (this.moves.flownSince(move)) return;

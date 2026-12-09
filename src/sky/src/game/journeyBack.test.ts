@@ -37,6 +37,7 @@ function trailService(refused: readonly KnowledgeId[] = []): {
         const at = trail.at(-1) ?? 0;
         return Promise.resolve(ok(arrival(at, trail.at(-2) ?? null)));
       },
+      trail: () => Promise.resolve(ok({ standingAt: trail.at(-1) ?? null, cameFrom: trail.at(-2) ?? null })),
     }),
   );
   return { journey, backs: () => backs, trail };
@@ -181,5 +182,16 @@ describe('a refused flight among other moves', () => {
     const route = joins();
     await journey.flyTo(3);
     expect(joins()).toBe(route);
+  });
+
+  it('twice in a row before the service said where it is: the trail tells', async () => {
+    const { journey } = trailService([98, 99]);
+    journey.enter(sky);
+    void journey.flyTo(99, { id: 99, ...made });
+    void journey.flyTo(98, { id: 98, ...made });
+    await flush();
+    expect(journey.standingAt.value).toBeNull();
+    expect(bench.stars.get(98)).toBeUndefined();
+    expect(bench.stars.get(99)).toBeUndefined();
   });
 });
