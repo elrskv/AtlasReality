@@ -1,0 +1,159 @@
+/* The windows of a question. Look — probe 015/017, "Cosmos": dark glass, a thin light edge, warm accents.
+   The overlay lets touches through; only the windows take them. */
+
+.question-window {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgb(232 236 255 / 14%);
+  border-radius: 1rem;
+  background: rgb(8 10 28 / 86%);
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  pointer-events: auto;
+  user-select: text;
+  touch-action: pan-y;
+}
+
+.question-button {
+  min-height: 2.75rem;
+  padding: 0.6rem 1rem;
+  border: 1px solid rgb(232 236 255 / 22%);
+  border-radius: 999px;
+  background: rgb(14 18 44 / 80%);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.question-button:hover,
+.question-button:focus-visible {
+  border-color: var(--warm);
+}
+
+.question-button--main {
+  border-color: var(--warm);
+  color: var(--warm);
+  text-align: center;
+}
+
+.question__open {
+  position: absolute;
+  left: max(1rem, env(safe-area-inset-left));
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+
+.question__field,
+.question__waiting {
+  left: 50%;
+  bottom: max(1.5rem, env(safe-area-inset-bottom));
+  width: min(34rem, calc(100% - 2rem));
+  transform: translateX(-50%);
+}
+
+.question__input {
+  box-sizing: border-box;
+  width: 100%;
+  resize: none;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid rgb(232 236 255 / 22%);
+  border-radius: 0.7rem;
+  background: rgb(2 3 10 / 70%);
+  color: var(--ink);
+  font: inherit;
+  /* 16 px at least: a phone does not zoom into the field. */
+  font-size: 1rem;
+  user-select: text;
+}
+
+.question__buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+.question__failure {
+  margin: 0 0 0.7rem;
+  color: var(--warm);
+  font-size: 0.95rem;
+}
+
+.question__waiting {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.question__pulse {
+  animation: breathe 2.4s ease-in-out infinite;
+  font-size: 1.05rem;
+}
+
+.question__hint {
+  color: var(--ink-dim);
+  font-size: 0.9rem;
+}
+
+.question__answer {
+  left: 50%;
+  top: 50%;
+  width: min(36rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  transform: translate(-50%, -50%);
+  line-height: 1.45;
+}
+
+.question__title {
+  margin: 0 0 0.5rem;
+  font-size: 1.2rem;
+  font-weight: 500;
+}
+
+.question__text {
+  margin: 0 0 0.8rem;
+  font-size: 1rem;
+}
+
+.question__subtitle {
+  margin: 0.8rem 0 0.4rem;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.question__route {
+  margin: 0;
+  padding-left: 1.3rem;
+  font-size: 0.95rem;
+}
+
+.question__mark {
+  margin: 0.8rem 0 0;
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+}
+
+.question__next {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.question__close {
+  display: block;
+  margin: 1rem 0 0 auto;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .question__pulse {
+    animation: none;
+  }
+}

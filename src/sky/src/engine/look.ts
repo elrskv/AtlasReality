@@ -2,11 +2,12 @@
 // (frontend standard, section 4). The look is matched by eye against probes 015 (version 3) and 021;
 // the numbers are the assistant's, the author judges the picture.
 
-import type { LinkFamily } from '../game/model';
+import { FAMILY_COLOURS, type Rgb } from '../game/palette';
 import type { QualityTier } from '../game/quality';
 
-/** An RGB triple in linear space; values above 1 glow. */
-export type Rgb = readonly [number, number, number];
+// The palette of the link families lives in the game layer: the windows paint the links in the same colours.
+export { FAMILY_COLOURS };
+export type { Rgb };
 
 /** Colour of empty space behind everything, sRGB hex. */
 export const SPACE_COLOUR = 0x02030a;
@@ -149,16 +150,6 @@ export const TRAVELLER = {
   pulseSpeed: 1.3,
   pulseDepth: 0.25,
 } as const;
-
-/** Thread colour per link family: one colour per family (game design, section 6). */
-export const FAMILY_COLOURS: Readonly<Record<LinkFamily, Rgb>> = {
-  structure: [0.45, 0.75, 1.0],
-  cause: [1.0, 0.55, 0.35],
-  explanation: [0.95, 0.9, 0.55],
-  history: [0.85, 0.6, 1.0],
-  application: [0.45, 1.0, 0.7],
-  kinship_dispute: [1.0, 0.5, 0.8],
-};
 
 /** The thread of a constellation (a question's route). */
 export const ROUTE_COLOUR: Rgb = [0.7, 0.78, 1.0];

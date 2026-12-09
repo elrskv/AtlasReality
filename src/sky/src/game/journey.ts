@@ -17,9 +17,11 @@ import type {
   KnowledgeView,
   LargeArea,
   LinkFamily,
+  QuestionId,
   SkySnapshot,
 } from './model';
 import type { AtlasApi, Haptics } from './ports';
+import { drawnBack, positionsOf } from './placing';
 import { Spark } from './spark';
 import type { Star, StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
@@ -120,7 +122,18 @@ export class Journey {
     const last = sky.constellations.at(-1);
     const aspect = this.camera.aspect;
     if (last === undefined) this.frame('sky', skyOrbit([], aspect));
-    else this.frame('constellation', constellationOrbit(this.positions(last.steps), aspect));
+    else this.frame('constellation', constellationOrbit(positionsOf(this.store, last.steps), aspect));
+  }
+
+  /**
+   * A question was answered (use case 1): `sky` is the author's sky with its constellation. The new stars
+   * take their places, the old keep theirs, and the camera comes to the constellation of `questionId`.
+   */
+  layRoute(sky: SkySnapshot, questionId: QuestionId): void {
+    this.routes.value = sky.constellations;
+    this.store.put(SKY_BATCH, skyBatch(sky));
+    const steps = sky.constellations.find((c) => c.questionId === questionId)?.steps ?? [];
+    this.frame('constellation', constellationOrbit(positionsOf(this.store, steps), this.camera.aspect));
   }
 
   /** The screen changed shape: the view of the star, if the hand has not moved it nearer or farther, is framed anew. */
@@ -360,27 +373,7 @@ export class Journey {
   }
 
   private drawBack(level: Level): void {
-    if (level === 'star') {
-      const at = this.standing.value;
-      const route = this.routes.value.find((c) => at !== null && c.steps.includes(at));
-      const around =
-        route === undefined ? this.store.all().map((s) => s.position) : this.positions(route.steps);
-      this.frame('constellation', constellationOrbit(around, this.camera.aspect));
-    } else {
-      this.frame(
-        'sky',
-        skyOrbit(
-          this.store.all().map((s) => s.position),
-          this.camera.aspect,
-        ),
-      );
-    }
-  }
-
-  private positions(ids: readonly KnowledgeId[]): Vec3[] {
-    return ids.flatMap((id) => {
-      const star = this.store.get(id);
-      return star === undefined ? [] : [star.position];
-    });
+    const orbit = drawnBack(level, this.standing.value, this.routes.value, this.store, this.camera.aspect);
+    this.frame(level === 'star' ? 'constellation' : 'sky', orbit);
   }
 }

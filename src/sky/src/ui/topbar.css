@@ -1,0 +1,67 @@
+/* The top line. Buttons are at least 44 px high and wide (phone); the middle lets touches through. */
+
+.topbar {
+  position: absolute;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: max(0.5rem, env(safe-area-inset-left));
+  right: max(0.5rem, env(safe-area-inset-right));
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+
+.topbar__button {
+  flex: none;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 1px solid rgb(142 150 184 / 35%);
+  border-radius: 999px;
+  background: rgb(10 12 30 / 72%);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.topbar__button--round {
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.topbar__button:disabled {
+  color: var(--ink-dim);
+  opacity: 0.45;
+  cursor: default;
+}
+
+.topbar__button:focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 2px;
+}
+
+.topbar__place {
+  flex: 1;
+  min-width: 0;
+  padding-top: 0.15rem;
+  text-align: center;
+  text-shadow: 0 0 12px var(--space);
+}
+
+.topbar__area {
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.topbar__name {
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

@@ -15,9 +15,15 @@ import type { BootPhase } from '../game/boot';
 import type { FrameStats, Measurement } from '../game/frameStats';
 import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
+import type { AreaLabel, Plate } from '../game/labels';
 import { BootScreen } from './BootScreen';
 import { Meter } from './Meter';
+import type { LabelPlacer } from './labelPlacer';
 import { NoticeLine } from './NoticeLine';
+import { SkyWindows, type SkyWindowsModel } from './SkyWindows';
+import { Reticle } from './Reticle';
+import { SkyLabels } from './SkyLabels';
+import { QuestionWindow, type QuestionModel } from './QuestionWindow';
 
 export interface UiModel {
   readonly phase: ReadonlySignal<BootPhase>;
@@ -31,15 +37,36 @@ export interface UiModel {
   /** What did not reach the atlas; touching the line hides it. */
   readonly notice: ReadonlySignal<Notice | null>;
   readonly dismissNotice: () => void;
+  /** The question: field, waiting, answer. */
+  readonly question: QuestionModel;
   /** `?meter` in the address. */
   readonly showMeter: boolean;
+  /** The top line, the buttons at the star and the card. */
+  readonly sky: SkyWindowsModel;
+  /** The canvas the game's own cursor follows. */
+  readonly canvas: HTMLElement;
+  /** The plate of the named star, the areas at the constellations, and the crosshair's closing. */
+  readonly plate: ReadonlySignal<Plate | null>;
+  readonly areas: ReadonlySignal<readonly AreaLabel[]>;
+  readonly onWay: ReadonlySignal<boolean>;
+  /** Moves the labels with the camera, every frame. */
+  readonly placer: LabelPlacer;
 }
 
 function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   return (
     <>
       <BootScreen phase={model.phase} problem={model.problem} />
-      <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
+      {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}
+      {model.phase.value === 'ready' && (
+        <>
+          <SkyLabels plate={model.plate} areas={model.areas} placer={model.placer} />
+          <SkyWindows model={model.sky} />
+          <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
+          <QuestionWindow model={model.question} />
+        </>
+      )}
+      <Reticle canvas={model.canvas} closed={model.onWay} />
       {model.showMeter && (
         <Meter
           stats={model.frameStats}

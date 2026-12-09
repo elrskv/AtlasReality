@@ -1,0 +1,84 @@
+/* The buttons at the current star, above the line for notices at the bottom. */
+
+.ways {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: max(4.25rem, calc(env(safe-area-inset-bottom) + 3.5rem));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 0.5rem;
+  pointer-events: none;
+}
+
+.ways__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.ways__button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.3rem 1rem;
+  border: 1px solid rgb(142 150 184 / 35%);
+  border-radius: 1.4rem;
+  background: rgb(10 12 30 / 78%);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ways__button--route {
+  border-color: rgb(255 207 138 / 55%);
+  color: var(--warm);
+}
+
+.ways__sub {
+  max-width: 14rem;
+  overflow: hidden;
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ways__modes {
+  display: flex;
+  border: 1px solid rgb(142 150 184 / 35%);
+  border-radius: 999px;
+  background: rgb(10 12 30 / 78%);
+  pointer-events: auto;
+}
+
+.ways__mode {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.ways__mode[aria-checked='true'] {
+  background: rgb(255 207 138 / 18%);
+  color: var(--warm);
+}
+
+.ways__button:focus-visible,
+.ways__mode:focus-visible {
+  outline: 2px solid var(--warm);
+  outline-offset: 2px;
+}

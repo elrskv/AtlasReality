@@ -3,7 +3,8 @@
 // прогон»): the database transaction is rolled back, so no visit and no question is kept, but the trail
 // lives in the session and moves.
 
-import { KNOWLEDGE, LINKS, QUESTIONS, WITH_CARD, type StubKnowledge, type StubQuestion } from './universe.ts';
+import { cleanText, DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
+import { KNOWLEDGE, LINKS, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 
 export interface StubReply {
   readonly status: number;
@@ -14,16 +15,14 @@ export interface StubReply {
 const FIRST_WAYS = 3;
 /** Ways beyond the known links that the fog pretends to hold, so the counter has something to count. */
 const EXTRA_FOG = 7;
-/** How many knowledge a made-up route takes. */
-const ROUTE_LENGTH = 5;
-/** Step between the starts of successive made-up routes, so new questions land on different stars. */
-const ROUTE_SPREAD = 7;
 
 /** ProblemDetails with the code in `type`, as B001 plan, «Ошибки». */
 const problem = (status: number, code: string, detail: string): StubReply => ({
   status,
   body: { type: code, title: code, status, detail },
 });
+
+const aiFailed = (): StubReply => problem(502, 'ai-bad-answer', 'ИИ ответил не по форме; попробуйте ещё раз');
 
 const found = (body: unknown): StubReply => ({ status: 200, body });
 
@@ -47,7 +46,7 @@ interface StarBody {
 
 export class StubService {
   private readonly visited = new Set<number>();
-  private readonly questions: StubQuestion[] = [...QUESTIONS];
+  private readonly book = new QuestionBook();
   private standingAt: number | null = null;
   private readonly history: number[] = [];
 
@@ -66,10 +65,7 @@ export class StubService {
       case 'GET /knowledge/#':
         return this.knowledge(numberAt(parts, 2));
       case 'GET /questions':
-        return this.questionList(
-          Number(url.searchParams.get('page') ?? '1'),
-          Number(url.searchParams.get('size') ?? '20'),
-        );
+        return this.questionList(url.searchParams.get('page'), url.searchParams.get('size'));
       case 'GET /questions/#':
         return this.question(numberAt(parts, 2));
       case 'POST /questions':
@@ -89,9 +85,10 @@ export class StubService {
 
   sky(): StubReply {
     const ids = new Set<number>(this.visited);
-    for (const question of this.questions) for (const id of question.route) ids.add(id);
+    const asked = this.book.asked();
+    for (const question of asked) for (const id of question.route) ids.add(id);
     return found({
-      constellations: this.questions.map((q) => ({ questionId: q.id, question: q.question, steps: q.route })),
+      constellations: asked.map((q) => ({ questionId: q.id, question: q.question, steps: q.route })),
       stars: [...ids].map((id) => this.star(this.knowledgeOf(id))),
       standingAt: this.standingAt,
     });
@@ -105,44 +102,47 @@ export class StubService {
   }
 
   /** A bare array, newest first by the time asked, one page — as B001 `ListQuestions`. */
-  questionList(page: number, size: number): StubReply {
-    const items = [...this.questions]
-      .sort((a, b) => b.askedAt.localeCompare(a.askedAt) || b.id - a.id)
-      .slice((page - 1) * size, page * size)
-      .map((q) => ({ id: q.id, question: q.question, askedAt: q.askedAt }));
-    return found(items);
+  questionList(page: string | null, size: string | null): StubReply {
+    const wrong = problem(400, 'invalid-input', 'Страница — от 1, размер страницы — от 1 до 200.');
+    const asNumber = (text: string | null, otherwise: number): number =>
+      text === null ? otherwise : /^-?\d+$/.test(text) ? Number(text) : NaN;
+    const at = asNumber(page, 1);
+    const count = asNumber(size, DEFAULT_SIZE);
+    if (!(at >= 1) || !(count >= 1 && count <= MAX_SIZE)) return wrong;
+    return found(
+      this.book.page(at, count).map((q) => ({
+        id: q.id,
+        question: q.question,
+        askedAt: new Date(q.askedAt ?? 0).toISOString(),
+      })),
+    );
   }
 
   question(id: number): StubReply {
-    const question = this.questions.find((q) => q.id === id);
+    const question = this.book.get(id);
     return question === undefined
       ? problem(404, 'not-found', 'такого вопроса нет')
-      : found(this.answer(question));
+      : found(this.answer(question, this.book.suggestionsOf(id)));
   }
 
   /** A new question. Its route is drawn from the universe; «ошибка» in the text makes the AI fail. */
   ask(text: string, dry: boolean): StubReply {
-    if (text.includes('ошибка')) {
-      return problem(502, 'ai-bad-answer', 'ИИ ответил не по форме; попробуйте ещё раз');
-    }
-    const id = this.questions.reduce((top, q) => Math.max(top, q.id), 0) + 1;
-    const start = (id * ROUTE_SPREAD) % (KNOWLEDGE.length - ROUTE_LENGTH);
-    const question: StubQuestion = {
-      id,
-      question: text,
-      answer: `Выдуманный ответ на «${text}» для разработки неба.`,
-      route: KNOWLEDGE.slice(start, start + ROUTE_LENGTH).map((entry) => entry.id),
-      next: [`${text} — глубже?`, `${text} — шире?`, `${text} — в истории?`],
-      askedAt: new Date().toISOString(),
-    };
-    if (!dry) this.questions.push(question);
-    return found(this.answer(question));
+    const body = cleanText(text);
+    if (body.includes('ошибка')) return aiFailed();
+    return found(this.answer(...this.book.write(body, null, null, dry)));
   }
 
+  /**
+   * Suggested question `n` of question `id`. Asked for the first time, the answer goes into the suggestion's
+   * own row (its old number); asked again, into a new row (B001, clarification 6).
+   */
   askNext(id: number, n: number, dry: boolean): StubReply {
-    const question = this.questions.find((q) => q.id === id);
-    const next = question?.next[n - 1];
-    return next === undefined ? problem(404, 'not-found', 'такого вопроса нет') : this.ask(next, dry);
+    if (n < 1 || n > 3) return problem(400, 'invalid-input', 'Следующих вопросов три: номер от 1 до 3.');
+    const suggested = this.book.get(id) === undefined ? undefined : this.book.suggestion(id, n);
+    if (suggested === undefined) return problem(404, 'not-found', 'такого вопроса нет');
+    if (suggested.question.includes('ошибка')) return aiFailed();
+    const into = suggested.askedAt === null ? suggested : null;
+    return found(this.answer(...this.book.write(suggested.question, id, into, dry)));
   }
 
   trail(): StubReply {
@@ -227,7 +227,7 @@ export class StubService {
     };
   }
 
-  private answer(question: StubQuestion): unknown {
+  private answer(question: Row, next: readonly string[]): unknown {
     return {
       id: question.id,
       question: question.question,
@@ -238,8 +238,8 @@ export class StubService {
         name: this.knowledgeOf(id).name,
         why: 'шаг выдуманного маршрута',
       })),
-      next: question.next,
-      askedAt: question.askedAt,
+      next,
+      askedAt: new Date(question.askedAt ?? 0).toISOString(),
     };
   }
 }

@@ -2,21 +2,28 @@
 // dependencies and starts them (frontend standard, section 4). No logic lives here.
 
 import { createAtlasApi } from './api/client';
+import { sessionPending } from './api/pending';
+import { Asking } from './game/asking';
 import { detectAbilities } from './engine/abilities';
 import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserHaptics } from './engine/device';
 import { Engine } from './engine/engine';
 import { Boot } from './game/boot';
 import { CameraRig } from './game/camera';
+import { CardViews } from './game/cardViews';
 import { gameControls } from './game/controls';
 import { FrameMeter } from './game/frameStats';
 import { Gestures } from './game/input';
 import { Journey } from './game/journey';
+import { SkyLabels } from './game/skyLabels';
 import type { AtlasApi } from './game/ports';
 import { StarStore } from './game/stars';
+import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
 import { chooseTier, type QualityTier } from './game/quality';
-import { mountUi } from './ui/mount';
+import { LabelPlacer } from './ui/labelPlacer';
+import { mountUi, type UiModel } from './ui/mount';
+import type { SkyWindowsModel } from './ui/SkyWindows';
 
 const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
   const found = document.getElementById(id);
@@ -56,16 +63,44 @@ async function startEngine(
 }
 
 /** The game's parts, made before the renderer so that the first frame already has a camera. */
-function makeGame(api: AtlasApi): { stars: StarStore; camera: CameraRig; journey: Journey } {
+function makeGame(api: AtlasApi): {
+  stars: StarStore;
+  camera: CameraRig;
+  journey: Journey;
+  labels: SkyLabels;
+  placer: LabelPlacer;
+  asking: Asking;
+} {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(api, stars, camera, browserHaptics);
-  return { stars, camera, journey };
+  const labels = new SkyLabels(journey, stars, camera);
+  const asking = new Asking(api, browserClock, sessionPending(window.sessionStorage), journey);
+  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking };
+}
+
+/** Draw the frames of the meter's «замерить» and say so if the browser cannot. */
+function measureNow(meter: FrameMeter): void {
+  meter.measure().catch((error: unknown) => {
+    console.warn('The frame could not be measured:', error);
+  });
+}
+
+/** What the top line, the buttons at the star and the card window read and call. */
+function skyWindows(api: AtlasApi, game: ReturnType<typeof makeGame>): SkyWindowsModel {
+  return {
+    journey: game.journey,
+    card: new CardViews(api, game.journey.card, game.journey.knowledge).state,
+    starName: (id) => game.stars.get(id)?.name,
+    resetView: () => {
+      game.camera.resetView();
+    },
+  };
 }
 
 /** Hand the canvas's input to the game and the game's world to the engine. */
 function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestures): void {
-  const { stars, camera, journey } = game;
+  const { stars, camera, journey, placer } = game;
   engine.show({
     stars,
     eye: camera.eye,
@@ -73,8 +108,69 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
     traveller: journey.traveller,
     travellerShown: () => journey.travellerShown,
   });
+  placer.attach(engine);
+  engine.onFrame(() => {
+    placer.place();
+  });
   // Lives as long as the page.
   new CanvasInput(element('sky', HTMLCanvasElement), gestures);
+}
+
+/** What the windows need to label the sky and to draw the game's own cursor. */
+function labelModel(
+  game: ReturnType<typeof makeGame>,
+): Pick<UiModel, 'canvas' | 'plate' | 'areas' | 'onWay' | 'placer'> {
+  const { labels, placer } = game;
+  return {
+    canvas: element('sky', HTMLCanvasElement),
+    plate: labels.plate,
+    areas: labels.areas,
+    onWay: labels.onWay,
+    placer,
+  };
+}
+
+/** The renderer is ready: connect the meter, show the world, start the frames. */
+function begin(
+  engine: Engine,
+  parts: { boot: Boot; meter: FrameMeter; game: ReturnType<typeof makeGame>; gestures: Gestures },
+): void {
+  parts.meter.attach(() => engine.measureFrame(MEASURED_FRAMES));
+  parts.boot.graphicsReady(engine.tier);
+  play(engine, parts.game, parts.gestures);
+  engine.start();
+}
+
+/** Show the author's sky and take up a question the page was reloaded on. */
+async function enterSky(game: ReturnType<typeof makeGame>, sky: SkySnapshot): Promise<void> {
+  game.journey.enter(sky);
+  await game.asking.start(sky);
+}
+
+/** Put the windows over the canvas: they read the game's signals and call its actions. */
+function mountWindows(
+  api: AtlasApi,
+  boot: Boot,
+  meter: FrameMeter,
+  game: ReturnType<typeof makeGame>,
+  query: URLSearchParams,
+): void {
+  mountUi(element('overlay', HTMLDivElement), {
+    phase: boot.phase,
+    tier: boot.tier,
+    frameStats: meter.stats,
+    measurement: meter.measurement,
+    measure: () => {
+      measureNow(meter);
+    },
+    problem: boot.problem,
+    notice: game.journey.notice,
+    dismissNotice: game.journey.dismissNotice.bind(game.journey),
+    question: game.asking,
+    showMeter: query.has('meter'),
+    sky: skyWindows(api, game),
+    ...labelModel(game),
+  });
 }
 
 async function main(): Promise<void> {
@@ -87,23 +183,7 @@ async function main(): Promise<void> {
     gameControls(game.journey, game.camera, { pick: (x, y) => engine?.pick(x, y) ?? null }),
   );
   let engine: Engine | null = null;
-
-  mountUi(element('overlay', HTMLDivElement), {
-    phase: boot.phase,
-    tier: boot.tier,
-    frameStats: meter.stats,
-    measurement: meter.measurement,
-    measure: () => {
-      meter.measure().catch((error: unknown) => {
-        console.warn('The frame could not be measured:', error);
-      });
-    },
-    problem: boot.problem,
-    notice: game.journey.notice,
-    dismissNotice: game.journey.dismissNotice.bind(game.journey),
-    showMeter: query.has('meter'),
-  });
-
+  mountWindows(api, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
   const choice = chooseTier(query.get('tier'), await detectAbilities());
   if (!choice.supported) {
@@ -113,21 +193,18 @@ async function main(): Promise<void> {
   engine = await startEngine(choice.tier, meter, query.has('meter'), (seconds) => {
     if (engine !== null) game.journey.fit(engine.aspect);
     game.journey.update(seconds);
+    game.labels.tick();
     gestures.tick(performance.now());
   });
   if (engine === null) {
     boot.graphicsFailed();
     return;
   }
-  const started = engine;
-  meter.attach(() => started.measureFrame(MEASURED_FRAMES));
-  boot.graphicsReady(started.tier);
-  play(started, game, gestures);
-  started.start();
+  begin(engine, { boot, meter, game, gestures });
   await skyLoaded;
   const sky = boot.sky.value;
-  game.journey.fit(started.aspect);
-  if (sky !== null) game.journey.enter(sky);
+  game.journey.fit(engine.aspect);
+  if (sky !== null) await enterSky(game, sky);
 }
 
 main().catch((error: unknown) => {

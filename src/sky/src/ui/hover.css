@@ -1,0 +1,111 @@
+/* The labels over the sky and the game's own cursor (spec F001, «Что входит» 5 and 9). Look — probe 015. */
+
+.plate,
+.area-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  will-change: transform;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.plate {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.35rem 0.7rem;
+  border: 1px solid rgb(180 195 255 / 22%);
+  border-radius: 0.5rem;
+  background: rgb(6 8 22 / 78%);
+  backdrop-filter: blur(6px);
+  font-size: 0.9rem;
+}
+
+.plate__name {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.plate__caption {
+  font-size: 0.8rem;
+}
+
+.plate__area {
+  color: var(--ink-dim);
+  font-size: 0.8rem;
+}
+
+.area-label {
+  color: rgb(226 230 255 / 82%);
+  font-size: 0.8rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  text-shadow:
+    0 0 4px rgb(2 3 10),
+    0 0 10px rgb(2 3 10 / 80%);
+}
+
+.reticle {
+  position: fixed;
+  left: -20px;
+  top: -20px;
+  width: 40px;
+  height: 40px;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.reticle svg {
+  display: block;
+  overflow: visible;
+}
+
+.reticle__ticks {
+  transition: transform 0.12s ease-out;
+}
+
+.reticle__ticks path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.reticle__dot {
+  fill: var(--ink);
+}
+
+.reticle--closed .reticle__ticks {
+  transform: scale(0.55);
+}
+
+.reticle--closed .reticle__ticks path {
+  stroke: var(--warm);
+}
+
+.reticle--closed .reticle__dot {
+  fill: var(--warm);
+}
+
+/* The system cursor goes only where the game draws its own: over the canvas, with a mouse. */
+@media (hover: hover) and (pointer: fine) {
+  #sky {
+    cursor: none;
+  }
+}
+
+/* Nothing follows a finger. */
+@media (hover: none) {
+  .reticle {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reticle__ticks {
+    transition: none;
+  }
+}

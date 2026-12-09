@@ -7,14 +7,17 @@ import {
   MathUtils,
   PerspectiveCamera,
   Scene,
+  Vector3,
   TimestampQuery,
   WebGPURenderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import type { FrameStats } from '../game/frameStats';
+import type { ScreenPoint } from '../game/labels';
 import type { KnowledgeId } from '../game/model';
 import type { QualityTier } from '../game/quality';
 import type { StarStore } from '../game/stars';
+import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
 import { FrameChain } from './frame';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
@@ -73,6 +76,10 @@ export class Engine {
   /** The revision of the star store last drawn; `-1` — nothing drawn yet. */
   private drawnRevision = -1;
   private targets: readonly PickTarget[] = [];
+  private readonly projected = new Vector3();
+  private afterFrame: (() => void) | null = null;
+  /** The canvas's size in CSS pixels, kept by `resize`: read every frame by the labels. */
+  readonly viewport = { width: 1, height: 1 };
   private pixelRatioQuery: MediaQueryList | null = null;
   private disposed = false;
   private readonly onPixelRatioChange = (): void => {
@@ -157,6 +164,26 @@ export class Engine {
   }
 
   /**
+   * Write where `position` lands on the screen (CSS pixels from the canvas's top left) into `into`;
+   * `false` where it is behind the eye. Allocates nothing: the windows call it every frame.
+   */
+  project(position: Vec3, into: ScreenPoint): boolean {
+    const point = this.projected.set(position[0], position[1], position[2]);
+    point.applyMatrix4(this.camera.matrixWorldInverse);
+    const depth = -point.z;
+    if (depth <= this.camera.near) return false;
+    const focal = this.viewport.height / 2 / Math.tan(MathUtils.degToRad(this.camera.fov) / 2);
+    into.x = this.viewport.width / 2 + (point.x / depth) * focal;
+    into.y = this.viewport.height / 2 - (point.y / depth) * focal;
+    return true;
+  }
+
+  /** Call `callback` after every frame is drawn, once the camera stands where the frame was drawn from. */
+  onFrame(callback: () => void): void {
+    this.afterFrame = callback;
+  }
+
+  /**
    * Draw `frames` frames back to back with the animation loop paused, each until its results are back
    * from the video card, and return the median, ms. It holds the frame's work on the video card plus
    * reading the results back, so it is a little above the true cost; it stays true in a hidden tab, where
@@ -212,6 +239,7 @@ export class Engine {
     const before = performance.now();
     this.chain.render();
     this.clock.cost(startedAt, performance.now() - before);
+    this.afterFrame?.();
   }
 
   /** The screen's width over its height. */
@@ -249,6 +277,8 @@ export class Engine {
     const height = Math.max(1, this.canvas.clientHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
     this.renderer.setSize(width, height, false);
+    this.viewport.width = width;
+    this.viewport.height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.backdrop.setPixelAngle(MathUtils.degToRad(FIELD_OF_VIEW_DEG) / height);

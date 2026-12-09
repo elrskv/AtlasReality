@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+import { areaLabels, clampLabel, LABEL_MARGIN, majorityArea, plateFor } from './labels';
+import type { LargeArea } from './model';
+import type { Star } from './stars';
+import { knowledgeView, way } from './testing';
+
+const star = (id: number, largeArea: LargeArea | null, position: Star['position'] = [id, 0, 0]): Star => ({
+  id,
+  name: `star ${String(id)}`,
+  kind: null,
+  largeArea,
+  generality: 1,
+  position,
+  visited: false,
+});
+
+describe('majorityArea', () => {
+  it('takes the most common area, the first met of equals', () => {
+    expect(majorityArea(['space', 'life', 'life', null])).toBe('life');
+    expect(majorityArea(['space', 'life'])).toBe('space');
+  });
+
+  it('has none where no star has an area', () => {
+    expect(majorityArea([null, null])).toBeNull();
+    expect(majorityArea([])).toBeNull();
+  });
+});
+
+describe('clampLabel', () => {
+  it('leaves a label that fits where it is centred', () => {
+    expect(clampLabel(300, 100, 800)).toBe(250);
+  });
+
+  it('keeps a label a margin inside both edges', () => {
+    expect(clampLabel(10, 100, 800)).toBe(LABEL_MARGIN);
+    expect(clampLabel(790, 100, 800)).toBe(800 - 100 - LABEL_MARGIN);
+  });
+
+  it('keeps the start of a label longer than the screen in view', () => {
+    expect(clampLabel(50, 900, 800)).toBe(LABEL_MARGIN);
+  });
+});
+
+describe('areaLabels', () => {
+  const constellations = [
+    { questionId: 1, question: 'q', steps: [1, 2, 3, 99] },
+    { questionId: 2, question: 'w', steps: [4] },
+  ];
+
+  it('labels a constellation with the area most of its stars have, above their middle', () => {
+    const stars = [star(1, 'space', [0, 0, 0]), star(2, 'space', [100, 0, 0]), star(3, 'life', [0, 0, 0])];
+    const [label] = areaLabels(constellations, stars);
+    expect(label?.questionId).toBe(1);
+    expect(label?.area).toBe('space');
+    expect(label?.position[0]).toBeCloseTo(100 / 3);
+    expect(label?.position[1]).toBeGreaterThan(0);
+  });
+
+  it('leaves out a constellation with no area and ids the sky does not show', () => {
+    const labels = areaLabels(constellations, [star(4, null), star(1, 'math')]);
+    expect(labels.map((l) => l.questionId)).toEqual([1]);
+    expect(areaLabels(constellations, [])).toEqual([]);
+  });
+});
+
+describe('plateFor', () => {
+  const stars = new Map([
+    [10, star(10, null)],
+    [11, star(11, null)],
+    [12, star(12, null)],
+  ]);
+  const view = knowledgeView(1, [way(10, 'cause'), way(11)]);
+  const get = (id: number): Star | undefined => stars.get(id);
+
+  it('names a way with the caption and family of its link', () => {
+    expect(plateFor(10, view, { get }, null)).toMatchObject({
+      name: 'star 10',
+      caption: 'связано',
+      family: 'cause',
+      area: null,
+      isWay: true,
+    });
+  });
+
+  it('adds the large area of a way from the fog', () => {
+    expect(plateFor(11, view, { get }, 'earth')).toMatchObject({ caption: null, area: 'earth', isWay: true });
+  });
+
+  it('names a star that is no way by its name alone', () => {
+    expect(plateFor(12, view, { get }, 'earth')).toMatchObject({ caption: null, area: null, isWay: false });
+    expect(plateFor(12, null, { get }, null)?.isWay).toBe(false);
+  });
+
+  it('has no plate for nothing or for a star the sky does not show', () => {
+    expect(plateFor(null, view, { get }, null)).toBeNull();
+    expect(plateFor(77, view, { get }, null)).toBeNull();
+  });
+});
