@@ -13,3 +13,5 @@ prototype/graphics/shots/
 # Product service build output
 src/**/bin/
 src/**/obj/
+# Probe 024: the map of meaning (titles of the author's stars)
+prototype/graphics/public/meaning/

@@ -1,7 +1,7 @@
 # Probe 024 — map of meaning
 
 - **Date:** 9 December 2026
-- **Status:** the half "next topics without the AI" is done; the half "where a star sits by meaning" waits for the author's permission to install the Python packages `numpy` and `umap-learn`. The conclusions are hypotheses.
+- **Status:** done; waits for the author's look at the map — `http://192.168.0.3:5084/meaning.html` (the `graphics` configuration, from the phone too). The conclusions are hypotheses.
 - **Question:** where does a meaning model give the atlas a lot; can neighbours by meaning replace or add to the ways the AI chooses, and can the place of a star mean anything?
 - **Russian version:** [`024-map-of-meaning.ru.md`](024-map-of-meaning.ru.md)
 
@@ -15,6 +15,8 @@ The basis is the author's question "if the AI does not help much, what is the po
 - **As a signal for the order of ways, meaning helps a little.** The AI's choice is told apart from the other links by meaning: the chosen link is closer in meaning than a non-chosen one in 77% of pairs. But this signal largely repeats reader transitions and mutual links.
   - Meaning alone orders worse than the rule of probe 018: 44–47% against 57%.
   - Together with the signals of the rule (fit, checked on held-out items), 58% → 61–62%; "the first way is the AI's choice" 67% → 73%.
+
+- **The map of meaning holds districts, not streets.** 100 thousand knowledge items are reduced to three coordinates. Areas form islands by themselves: 81% of the nearest neighbours on the map share the same large area, for a random pair it is 15%. Of the ten nearest by meaning, only 13% stay next to each other on the map.
 
 ## What it means for the atlas (assistant's hypotheses)
 
@@ -51,16 +53,28 @@ The judges were four Sonnet helpers, 15 knowledge items each. Each way received 
 | meaning, small model, no link | 300 | 0.76 | 12% | 51% | 36% |
 | found by both models | 127 | 1.07 | 22% | 63% | 15% |
 
-**What the probe did not account for.** The judge and the AI that chose the ways are the same model (Sonnet): the judge may be more lenient towards the AI's choice. The gap of 75% against 14% is too large to be explained by this. The author's opinion is not here: the real measure is where he would go himself.
+**What the probe did not account for.** The judge and the AI that chose the ways are the same model (Sonnet): the judge may be more lenient towards the AI's choice. The gap of 75% against 14% is too large to be explained by this. The author's opinion is not here: the real measure is where the author would go.
 
-## The place of a star by meaning — not done
+## The place of a star by meaning
 
-Reducing 384 or 1024 numbers to three coordinates (UMAP) is impossible without the packages `numpy` and `umap-learn`, and they are not on the PC. Permission from the author for them was requested on 9 December through the session "Development management". Next, per the analysis plan: a sample of about 100 thousand knowledge items — the author's sky stars and their neighbours; the sky of probe 021 on these coordinates; the author looks at it with his own eyes.
+The author allowed the packages `numpy` and `umap-learn` on 9 December (§107). The sample is 99,951 knowledge items: 100 thousand random ones from the whole base and 124 knowledge items of the author's layer (the stars of the author's questions and transitions). The vectors of the large model were reduced to three coordinates by UMAP in 2 minutes on the processor.
 
-The finding of this half of the probe also concerns the map: if the model's neighbours by meaning are often neighbours by name, then "Mykolaiv" and "Nikolayevsk" will also sit next to each other on the map. The map should be built at once on the current vectors and on vectors over the article text.
+![Map of meaning: 100 thousand knowledge items, colour — large area, white — the author's stars](img/024-map.png)
+
+- **Areas form islands by themselves.** The model knows nothing about areas, but for 81% of the nearest neighbours the points on the map share the same large area. In the original vectors it is also 81%, for a random pair 15%. The map keeps the large structure of meaning almost without loss (trustworthiness 0.96).
+- **What is seen.** Places are large green star-shaped clusters. Art is pink threads. Society and history form an ochre core. Sciences are a dense whitish core in the middle — where most of the author's stars are too. Small islands far away are narrow topics, for example sport.
+- **Nearest neighbours on the map are noisy.** Of the ten nearest by vector, only 13% stay next to each other on the map. Three numbers instead of 1024 keep the district but not the street.
+  - Good neighbours: «Деньги» (Money) → «Денежная масса» (money supply), «Косвенный налог» (indirect tax); «Лад (музыка)» (musical mode) → «Рахманиновская гармония» (Rachmaninoff's harmony), «Равномерно темперированный строй» (equal temperament); «Цианобактерии» (Cyanobacteria) → «Хлоропласты» (Chloroplasts); «Октябрьская революция» (October Revolution) → «Восстание декабристов» (Decembrist revolt); «Пифагор» (Pythagoras) → other ancient philosophers.
+  - Poor neighbours: «Демон Максвелла» (Maxwell's demon) → Japanese comics; «Россия» (Russia) → postage stamps and a mint; «Второе начало термодинамики» (Second law of thermodynamics) → scattered physics.
+
+**What it means for the sky (the assistant's hypothesis).** The author postponed the rule for placing stars in the sky (decision of 30 November). The map of meaning gives the sky its basis for free: the area of a star, and so the nebula it stands in, is set by meaning and is almost always right. The exact place within the district is not set by meaning: links and ways between neighbours know more. The combination "district — by the map of meaning, place in the district — by links" suits the sky of probe 021. What to take from this is for the author to decide, once the map has been looked at.
+
+**Not done.** The map on vectors over the full article text and on a newer model. A newer model is downloaded only with a separate permission from the author. The weakness of the current vectors — neighbours by the sound of the name — is probably on the map too.
+
+**How to look.** The page `prototype/graphics/meaning.html` (launch: configuration `graphics`, port 5084): rotate with the mouse or a finger; hovering shows the name; a click on an area in the list leaves only that area. The map data (`public/meaning/`) is not in git: it has the names of the author's stars.
 
 ## Files
 
-- Code: [`prototype/tools/probe_meaning_map/`](../../prototype/tools/probe_meaning_map/) — `measure_sim.py` (order of ways; it takes the code of probe 018), `judge_prompt.md`, `score_judge.py`.
-- Data (outside git): `data\probe_meaning_map\` — `cand_sim.tsv` (closeness of candidates), `nearest.tsv` (40 neighbours from both models), `articles.tsv`, `judge\` (the judges' inputs, their scores and the key `key.json`).
+- Code: [`prototype/tools/probe_meaning_map/`](../../prototype/tools/probe_meaning_map/) — `measure_sim.py` (order of ways; it takes the code of probe 018), `judge_prompt.md`, `score_judge.py`, `make_map.py` (the map and its measurements; the packages are installed for the user, so the run is `python -E -P`, without `-I`). The map's page — [`prototype/graphics/meaning.html`](../../prototype/graphics/meaning.html) and `src/meaning.ts`.
+- Data (outside git): `data\probe_meaning_map\` — `cand_sim.tsv` (closeness of candidates), `nearest.tsv` (40 neighbours from both models), `articles.tsv`, `judge\` (the judges' inputs, their scores and the key `key.json`), `sample_big.tsv` (sample with vectors, 1.3 GB), `map.bin` and `map.json` (the map; their copy is in `prototype/graphics/public/meaning/`).
 - Search for neighbours over the whole base: 60 knowledge items in one pass by exact search without an index, both models together — about 20 minutes in the container.

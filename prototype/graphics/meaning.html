@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Атлас — проба 024: карта смысла</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #03040a; color: #dfe6f3; font: 13px/1.4 system-ui, sans-serif; overflow: hidden; }
+    #sky { display: block; width: 100vw; height: 100vh; }
+    #hud-line { position: fixed; left: 12px; top: 10px; right: 260px; opacity: .85; }
+    #legend { position: fixed; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 2px; }
+    #legend button { all: unset; cursor: pointer; padding: 1px 6px; border-radius: 4px; display: flex; gap: 6px; align-items: center; }
+    #legend button:hover { background: #ffffff14; }
+    #legend button.dim { opacity: .35; }
+    #legend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+    #legend span { opacity: .5; margin-left: auto; padding-left: 8px; }
+    #tip { position: fixed; display: none; pointer-events: none; background: #0b1020e0; border: 1px solid #ffffff22; padding: 4px 8px; border-radius: 6px; max-width: 320px; }
+    #hint { position: fixed; left: 12px; bottom: 10px; opacity: .5; }
+  </style>
+</head>
+<body>
+  <canvas id="sky"></canvas>
+  <div id="hud-line">загрузка…</div>
+  <div id="legend"></div>
+  <div id="tip"></div>
+  <div id="hint">тянуть — повернуть · колесо — ближе/дальше · наведение — название · щелчок по области — только она</div>
+  <script type="module" src="./src/meaning.ts"></script>
+</body>
+</html>

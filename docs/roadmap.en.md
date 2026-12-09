@@ -1,6 +1,6 @@
 # Atlas of Knowledge — where we are and where we are going
 
-- **Updated:** 8 December 2026
+- **Updated:** 9 December 2026
 - **Status:** the order of stages is proposed by the assistant, awaiting the author's approval
 - **Russian:** [`roadmap.ru.md`](roadmap.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
@@ -8,16 +8,16 @@ This document answers three questions: which stage we are at, what we are doing 
 
 ## Where we are now
 
-**Stage 2 of 6 — the data foundation; stage 4 is started by a probe.** Since 8 December there is a service in PoC mode (probe 017): question → route → knowledge → transition on the real database, with the accepted sky. The author on it (§62): "the PoC seems to have proven itself. I like it". The author said (§63): "it is time to prepare for the first spec" — and named the stack of the service. The preparation was done on 8 December: architecture decisions, standards, a glossary, use cases, skills (see "Preparing for the first spec"). The author said "Write the spec" (§71): the draft of spec B001 was written on 9 December — [`specs/backend/B001-data-model-and-service-skeleton.ru.md`](specs/backend/B001-data-model-and-service-skeleton.ru.md) (Russian), the clarify-check is done (version 0.2): the assistant settled 14 points itself, one question on the scope and size goes to the author. Product code begins with its approval. There is no product code. It is proven that the product is convenient to use (PoC). Not decided: what the knowledge base is built from and how.
+**Stage 4 of 6 — the application skeleton: the product code is written by specs.** Spec B001 for the backend — the data model, migrations of the `atlas` schema and the skeleton of the service with its API (question, knowledge item, sky, flight) — was accepted by the author on 9 December (§106), version 1.2, tag `v0.1.0`; the code is in `src/` (four assemblies, ADR 0008), the API documentation page is `/swagger`. The product's sky is run by the frontend session under spec F001 (approved). The service of probe 017 stays a playground for ideas (§74); the product is written from scratch. Stage 2 (the data foundation) and stage 3 (the data model) are in essence closed by spec B001: what of the probe's schema the author approved, and what is a hypothesis — in it and in [`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md). Probe 024 — the map of meaning ([analysis](analysis/meaning-models-where-they-help.en.md), [probe](probes/024-map-of-meaning.en.md)) — was done on 9 December and awaits the author's look: neighbours by meaning do not replace the AI's choice, while the map of meaning lays out knowledge by areas on its own.
 
 ## Stages
 
 | № | Stage | What we get | State |
 |---|---|---|---|
 | 1 | Concept and PoC | It is clear what we are building; a probe page that is convenient to use | **done** 30 November |
-| 2 | Data foundation | Decided: what counts as a knowledge item, which planes there are, where the base comes from | **in progress** |
+| 2 | Data foundation | Decided: what counts as a knowledge item, which planes there are, where the base comes from | mostly done: the frame — Wikipedia dumps, the kind and areas — from Wikidata (probes 004–020) |
 | 3 | Data model | The database schema: knowledge items, synonyms, kind and areas, three layers of links, statuses | the basis was decided on 7 December; in the table schema the author approved the knowledge id and the question as a separate record (§31, §38), the rest is hypothesis: [`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md) |
-| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | started by probe 017: a service in PoC mode, one-off code |
+| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | **in progress**: the service — spec B001 accepted on 9 December (`v0.1.0`); the sky — spec F001 |
 | 5 | Verification and accuracy | A second AI pass, statuses, reconciliation with Wikidata | not started |
 | 6 | The sky in the product | The design accepted by the author (probe 015, §47) moved into the application, works from a phone | not started |
 
@@ -153,7 +153,7 @@ This question does not hold spec B001: that spec is about the data model and the
 ## How we work
 
 - The author reads documents and approves ideas. Proposals and implementation are the assistant's.
-- For now we work without specs: design and probes. The process with specs is switched on when product code starts (stage 4); the preparation for the first spec was done on 8 December (§63).
+- From 9 December we work by specs: spec → clarify-check → approval by the author → plan → tasks → code → review → acceptance ([`process/sdd.ru.md`](process/sdd.ru.md)). Backend and frontend specs are separate (§78); two sessions run them. Probes remain for the visuals, the game loop and measurements.
 - Every proposal is a short document. The author's decisions are recorded in `concept/discussion-02-claude.ru.md` and here.
 
 ## What the author has postponed
@@ -219,3 +219,5 @@ This question does not hold spec B001: that spec is about the data model and the
 | 09.12.2026 | The author on probe 022 (§72–73): barely saw a difference, "let's move on already". The probe is closed, work on the picture stops; next — spec 001 |
 | 09.12.2026 | The author (§74): "let's write the service from scratch. our prototype is not fit"; the prototype develops for ideas. Spec 001 is rewritten as version 0.3: API only, the probe on its own copy of the database, the question stays in the spec. Article 27 of the constitution. The new sky is spec 002, in a parallel session |
 | 09.12.2026 | The author (§78): frontend and backend specs are separate — their own folders, registries and numbers; a spec describes one side. Spec 001 became B001, 002 became F001; the card is B002 and F002 |
+| 09.12.2026 | The author approved spec B001 (versions 1.0–1.2) and accepted it (§80, §103, §105, §106): the data model, migrations, the skeleton of the service with the API and the Swagger page; tag `v0.1.0`. The product code is in `src/`, written from scratch under ADR 0008 |
+| 09.12.2026 | Probe 024, the map of meaning (§106–107): unlinked neighbours by meaning are a good step in 14% against 75% for the AI's choice; a map of 100 thousand knowledge items keeps the areas (81% of neighbours share the area) but not exact neighbourhood. Awaits the author's look |
