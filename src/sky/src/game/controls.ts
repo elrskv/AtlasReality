@@ -12,6 +12,14 @@ export interface Picker {
 }
 
 export function gameControls(journey: Journey, camera: CameraRig, picker: Picker): Controls {
+  // The star under a mouse click, taken when the button was let go: the click acts a moment later, when
+  // the camera may have moved on (`undefined` — nothing marked).
+  let marked: KnowledgeId | null | undefined;
+  const take = (x: number, y: number): KnowledgeId | null => {
+    const id = marked === undefined ? picker.pick(x, y) : marked;
+    marked = undefined;
+    return id;
+  };
   return {
     hold: (held) => {
       camera.hold(held);
@@ -25,12 +33,14 @@ export function gameControls(journey: Journey, camera: CameraRig, picker: Picker
     dolly: (amount) => {
       camera.dolly(amount);
     },
-    tap: (x: number, y: number, kind: PointerKind) => {
-      journey.tap(picker.pick(x, y), kind);
+    mark: (x, y) => {
+      marked = picker.pick(x, y);
     },
-    // Nothing flew on the first click of a double click: the star under it is still there.
+    tap: (x: number, y: number, kind: PointerKind) => {
+      journey.tap(kind === 'mouse' ? take(x, y) : picker.pick(x, y), kind);
+    },
     doubleTap: (x, y) => {
-      const id = picker.pick(x, y);
+      const id = take(x, y);
       if (id !== null) journey.openCard(id);
     },
     hover: (x, y) => {

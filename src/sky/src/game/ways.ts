@@ -3,7 +3,7 @@
 // once. One step of a route is always offered on its own: «дальше по маршруту». The area of a way from
 // the fog is asked once per knowledge and remembered until the page reloads (spec F001, clarification 4).
 
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea, Way } from './model';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea, LinkFamily, Way } from './model';
 import type { AtlasApi } from './ports';
 
 /** How many ways the explorer sees at a time. */
@@ -52,6 +52,12 @@ export function nextOnRoute(
   const followed = cameFrom === null ? undefined : places.find(({ c, i }) => c.steps[i - 1] === cameFrom);
   const chosen = followed ?? places.filter(({ c, i }) => i + 1 < c.steps.length).at(-1);
   return chosen === undefined ? null : (chosen.c.steps[chosen.i + 1] ?? null);
+}
+
+/** The family of the way from the star of `view` to `id`, among all its ways and links. */
+export function familyTo(view: KnowledgeView | null, id: KnowledgeId): LinkFamily | null {
+  const all = [...(view?.card?.links ?? []), ...(view?.ways ?? [])];
+  return all.find((way) => way.to === id)?.family ?? null;
 }
 
 /** Large areas of the knowledge ways lead to, asked once each (spec F001, clarification 4). */

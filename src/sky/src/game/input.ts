@@ -35,6 +35,8 @@ export interface Controls {
   hover(x: number, y: number): void;
   /** Open the card of what is at the point; `null` — of the current star. */
   openCard(at: { readonly x: number; readonly y: number } | null): void;
+  /** A mouse click was let go here: take what is under it now, for the tap or double tap that follows. */
+  mark(x: number, y: number): void;
   /** The second tap of a double tap: open the card of what the first tap was on. */
   doubleTap(x: number, y: number): void;
   back(): void;
@@ -46,7 +48,7 @@ const TOUCH_SLOP = 10;
 /** A press held this long without moving opens the card (probe 015). */
 export const LONG_PRESS_MS = 500;
 /** Two clicks this close in time and place are a double click; a single click waits this long to act. */
-export const DOUBLE_TAP_MS = 280;
+export const DOUBLE_TAP_MS = 320;
 const DOUBLE_TAP_PIXELS = 24;
 /** Pixels of wheel per unit of dolly; one wheel event moves at most this many units. */
 const WHEEL_PIXELS = 100;
@@ -217,6 +219,7 @@ export class Gestures {
       return;
     }
     this.flushClick(Infinity);
+    this.controls.mark(e.x, e.y);
     this.pendingClick = { x: e.x, y: e.y, time: e.time };
   }
 

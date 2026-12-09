@@ -31,8 +31,11 @@ class Recorder implements Controls {
     this.calls.push(`double ${String(x)} ${String(y)}`);
   }
   /** Calls other than holding. */
+  mark(x: number, y: number): void {
+    this.calls.push(`mark ${String(x)} ${String(y)}`);
+  }
   get actions(): string[] {
-    return this.calls.filter((c) => !c.startsWith('hold'));
+    return this.calls.filter((c) => !c.startsWith('hold') && !c.startsWith('mark'));
   }
 }
 
@@ -67,9 +70,9 @@ describe('mouse', () => {
     gestures.down(mouse(10, 10));
     gestures.up(mouse(11, 10, 100, 0));
     gestures.tick(100 + DOUBLE_TAP_MS);
-    expect(controls.calls).toEqual(['hold true', 'hold false']);
+    expect(controls.calls).toEqual(['hold true', 'mark 11 10', 'hold false']);
     gestures.tick(101 + DOUBLE_TAP_MS);
-    expect(controls.calls).toEqual(['hold true', 'hold false', 'tap 11 10 mouse']);
+    expect(controls.calls).toEqual(['hold true', 'mark 11 10', 'hold false', 'tap 11 10 mouse']);
   });
 
   it('a left drag turns the sky and does not tap', () => {
@@ -99,6 +102,16 @@ describe('mouse', () => {
     gestures.up(mouse(10, 10, 50, 0));
     gestures.down(mouse(12, 10, 150));
     gestures.up(mouse(12, 10, 200, 0));
+    gestures.tick(2_000);
+    expect(controls.actions).toEqual(['double 10 10']);
+  });
+
+  it('two clicks 300 ms apart are still a double click', () => {
+    gestures.down(mouse(10, 10, 0));
+    gestures.up(mouse(10, 10, 20, 0));
+    gestures.tick(200);
+    gestures.down(mouse(10, 10, 300));
+    gestures.up(mouse(10, 10, 320, 0));
     gestures.tick(2_000);
     expect(controls.actions).toEqual(['double 10 10']);
   });

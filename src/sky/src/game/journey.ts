@@ -25,7 +25,7 @@ import type { Star, StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
 import type { Vec3 } from './vec';
 import { constellationOrbit, levelAt, skyOrbit, starOrbit, type Level } from './views';
-import { nextOnRoute, waysShown, type WaysMode, type WaysShown } from './ways';
+import { familyTo, nextOnRoute, waysShown, type WaysMode, type WaysShown } from './ways';
 
 const SKY_BATCH = 'sky';
 const WAYS_BATCH = 'ways';
@@ -144,7 +144,7 @@ export class Journey {
     }
     this.moves += 1;
     const move = this.moves;
-    this.travel(star, this.familyTo(id));
+    this.travel(star, familyTo(this.view.value, id));
     const result = await this.write(() => this.api.fly(id));
     if (!result.ok) {
       // The flight stays on the screen; the author is told even if they have flown on since.
@@ -152,10 +152,12 @@ export class Journey {
       if (this.standing.value === id) await this.look(id);
       return;
     }
+    const { trail, knowledge } = result.value;
+    // The trail takes the knowledge landed on even when the author has moved on since.
+    const landed = knowledge.star.id === id ? star : this.renameInTrail(star, knowledge);
     // A move made after this one is the author's latest wish (the same star may be asked twice).
     if (this.moves !== move) return;
-    const { trail, knowledge } = result.value;
-    if (knowledge.star.id !== id) this.landOn(star, knowledge);
+    if (landed.id !== id) this.standOn(landed, star);
     this.came.value = trail.cameFrom;
     this.show(knowledge);
   }
@@ -254,17 +256,22 @@ export class Journey {
 
   /**
    * The service landed the author on another knowledge than `asked` (it was merged into that one, B001):
-   * stand there — at its star when the sky has it, else at a star put where `asked` stands.
+   * one flight was written, so the trail passes the knowledge landed on — its star when the sky has it,
+   * else a star where `asked` stands. Returns that star.
    */
-  private landOn(asked: Star, view: KnowledgeView): void {
-    const known = this.store.get(view.star.id);
-    // One flight was written: the trail's last thread now ends at the knowledge landed on.
-    this.marks.rename(asked.id, known ?? { ...asked, ...view.star, visited: true });
-    this.standing.value = view.star.id;
-    if (known === undefined) return;
-    this.spark.place(known.position);
-    this.store.kindle(known.id);
-    this.frame('star', this.starView(known.position));
+  private renameInTrail(asked: Star, view: KnowledgeView): Star {
+    const landed = this.store.get(view.star.id) ?? { ...asked, ...view.star, visited: true };
+    this.marks.rename(asked.id, landed);
+    return this.store.get(landed.id) ?? landed;
+  }
+
+  /** Stand at `landed` in place of `asked`; the spark and the camera move on if it stands elsewhere. */
+  private standOn(landed: Star, asked: Star): void {
+    this.standing.value = landed.id;
+    if (landed.position === asked.position) return;
+    this.spark.place(landed.position);
+    this.store.kindle(landed.id);
+    this.frame('star', this.starView(landed.position));
   }
 
   /** Stand at knowledge `id`, which the sky does not show, once the service has told about it. */
@@ -348,13 +355,6 @@ export class Journey {
     const taken = this.store.all().map((s) => s.position);
     const batch = waysBatch(here, shown.ways, (id) => this.store.get(id), taken);
     this.store.put(WAYS_BATCH, { stars: [here, ...batch.stars], threads: batch.threads });
-  }
-
-  /** The family of the way from the current star to `id`, among all its ways and links. */
-  private familyTo(id: KnowledgeId): LinkFamily | null {
-    const view = this.view.value;
-    const all = [...(view?.card?.links ?? []), ...(view?.ways ?? [])];
-    return all.find((way) => way.to === id)?.family ?? null;
   }
 
   private drawBack(level: Level): void {

@@ -55,6 +55,19 @@ describe('gameControls', () => {
     await Promise.resolve();
   });
 
+  it('a mouse click acts on the star that was under it when let go, though the camera moved since', () => {
+    const camera = new CameraRig(skyOrbit([]));
+    const journey = new Journey(stubApi(), new StarStore(), camera, { arrive: () => undefined });
+    journey.enter({ constellations: [], stars: [starInfo(1), starInfo(2)], standingAt: null });
+    let under = 1;
+    const controls = gameControls(journey, camera, { pick: () => under });
+    controls.mark(10, 10);
+    under = 2;
+    controls.doubleTap(10, 10);
+    expect(journey.card.value).toBe(1);
+    expect(journey.standingAt.value).toBeNull();
+  });
+
   it('on the phone two quick taps on a way name it, then fly: no card', () => {
     const camera = new CameraRig(skyOrbit([]));
     const journey = new Journey(
