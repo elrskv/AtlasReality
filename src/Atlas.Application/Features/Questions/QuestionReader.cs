@@ -4,10 +4,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions;
 
-/// <summary>Reads an asked question back, for <see cref="GetQuestion.Query"/>.</summary>
-internal static class QuestionReader
+/// <summary>Plain LINQ over the read context, so it stays in the slice (ADR 0008); no SQL by hand.</summary>
+internal sealed class QuestionReader(IAtlasReadDb db) : IQuestionReader
 {
-    public static async Task<QuestionView?> ReadAsync(IAtlasReadDb db, int id, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<QuestionView?> ReadAsync(int id, CancellationToken ct)
     {
         var question = await db.Questions
             .Where(q => q.Id == id && q.AskedAt != null)

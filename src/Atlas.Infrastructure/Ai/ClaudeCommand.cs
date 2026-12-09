@@ -4,9 +4,10 @@ namespace Atlas.Infrastructure.Ai;
 /// Where <c>claude</c> is. On the author's PC it is not in PATH: the Claude desktop app keeps Claude Code under
 /// <c>%LOCALAPPDATA%\Claude-Data\...\claude-code\&lt;version&gt;\claude.exe</c>, and the newest one is taken.
 /// </summary>
-internal static class ClaudeCommand
+internal sealed class ClaudeCommand : IClaudeCommand
 {
-    public static string? Find(string? configured)
+    /// <inheritdoc />
+    public string? Find(string? configured)
     {
         if (!string.IsNullOrWhiteSpace(configured))
             return File.Exists(configured) ? configured : null;

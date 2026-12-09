@@ -12,11 +12,11 @@ namespace Atlas.Infrastructure.Ai;
 /// <c>claude -p</c> with the model named explicitly, no tools, no session, JSON output (decision on generation by subscription;
 /// probe 001). Every call is a process on the author's subscription: at most two at a time, the rest wait.
 /// </summary>
-internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, ILogger<ClaudeCliGateway> logger) : IAiGateway, IDisposable
+internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, IClaudeCommand claude, ILogger<ClaudeCliGateway> logger) : IAiGateway, IDisposable
 {
     private readonly SemaphoreSlim _gate = new(2);
     private readonly AiOptions _ai = options.Value.Ai;
-    private readonly Lazy<string?> _command = new(() => ClaudeCommand.Find(options.Value.Ai.Command));
+    private readonly Lazy<string?> _command = new(() => claude.Find(options.Value.Ai.Command));
 
     public async Task<Result<AiReply>> AskAsync(AiRequest request, CancellationToken ct)
     {

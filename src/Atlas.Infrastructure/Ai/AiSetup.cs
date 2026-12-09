@@ -12,6 +12,7 @@ public static class AiSetup
     /// </summary>
     public static IServiceCollection AddAtlasAi(this IServiceCollection services)
     {
+        services.AddSingleton<IClaudeCommand, ClaudeCommand>();
         services.AddSingleton<ClaudeCliGateway>();
         services.AddSingleton<ReplayGateway>();
         services.AddSingleton<IAiGateway>(sp => sp.GetRequiredService<IOptions<AtlasOptions>>().Value.Ai.Mode == AiMode.Replay

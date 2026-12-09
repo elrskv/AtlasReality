@@ -4,7 +4,7 @@ using Atlas.Application.Features.Stars;
 
 namespace Atlas.Application.Features.Travel.GoBack;
 
-internal sealed class Handler(IKnowledgeReader reader, TrailStore store) : ICommandHandler<Command, Result<Arrival>>
+internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICommandHandler<Command, Result<Arrival>>
 {
     public async Task<Result<Arrival>> Handle(Command command, CancellationToken ct)
     {

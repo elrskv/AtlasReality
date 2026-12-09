@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Travel;
 
 namespace Atlas.Application;
@@ -15,7 +16,9 @@ public static class ApplicationSetup
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
             cfg.AddOpenBehavior(typeof(DryRunBehavior<,>));
         });
-        services.AddScoped<TrailStore>();
+        services.AddScoped<ITrailStore, TrailStore>();
+        services.AddScoped<IQuestionAnswering, QuestionAnswering>();
+        services.AddScoped<IQuestionReader, QuestionReader>();
         services.AddHttpContextAccessor();
         services.AddAtlasProblems();
         // Here, not in Atlas.Api: the validation source generator describes the input types of the endpoints

@@ -1,4 +1,3 @@
-using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
@@ -8,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
 
 internal sealed class Handler(
-    IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
+    IQuestionAnswering answering, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
     : ICommandHandler<Command, Result<QuestionView>>
 {
     /// <summary>First key of the advisory lock on one suggested question (the second is its number); visits use 1, test runs 2.</summary>
@@ -29,7 +28,7 @@ internal sealed class Handler(
         if (suggested is null)
             return new Failure(ProblemCode.NotFound, $"У вопроса {command.QuestionId} нет следующего вопроса {command.N}.");
 
-        var answered = await new QuestionAnswering(ai, reconciler, read).AnswerAsync(suggested.Body, ct);
+        var answered = await answering.AnswerAsync(suggested.Body, ct);
         if (!answered.IsOk)
             return answered.Failure!;
 
@@ -45,9 +44,9 @@ internal sealed class Handler(
             question = new Question { Body = suggested.Body, ParentId = command.QuestionId };
             db.Questions.Add(question);
         }
-        var steps = QuestionAnswering.Attach(db, question, answered.Value, time.GetUtcNow());
+        var steps = answering.Attach(db, question, answered.Value, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return QuestionAnswering.View(question, answered.Value, steps);
+        return answering.View(question, answered.Value, steps);
     }
 }

@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Travel.FlyTo;
 
-internal sealed class Handler(IKnowledgeReader reader, TrailStore store, IAtlasDb db, IWriteTransactions transactions)
+internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, IAtlasDb db, IWriteTransactions transactions)
     : ICommandHandler<Command, Result<Arrival>>
 {
     /// <summary>First key of the advisory lock on the visit of one knowledge (the second is the knowledge).</summary>

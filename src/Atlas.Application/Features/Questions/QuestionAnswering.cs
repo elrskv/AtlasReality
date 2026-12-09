@@ -12,10 +12,11 @@ namespace Atlas.Application.Features.Questions;
 /// What asking a question and asking a next question share (plan B001, "Вопрос"): one AI call and reconciliation outside any
 /// transaction, then rows added to the write context for one <c>SaveChanges</c> (backend standard, sections 7-8).
 /// </summary>
-internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read)
+internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read) : IQuestionAnswering
 {
     public const int MaxQuestion = 1000;
 
+    /// <inheritdoc />
     public async Task<Result<Answered>> AnswerAsync(string question, CancellationToken ct)
     {
         var reply = await ai.AskAsync(RoutePrompt.For(question), ct);
@@ -31,11 +32,8 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
         return new Answered(reply.Value, route.Value, resolutions, titles);
     }
 
-    /// <summary>
-    /// Adds the call, the answer, the reconciliation, the route, the knowledge created for unknown names and the three
-    /// next questions. <paramref name="question"/> is a new row or a suggested one being asked now.
-    /// </summary>
-    public static IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
+    /// <inheritdoc />
+    public IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
         IAtlasDb db, Question question, Answered answered, DateTimeOffset now)
     {
         var generation = new Generation
@@ -95,8 +93,8 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
         return steps;
     }
 
-    /// <summary>The answer as the client sees it, built from what was written (a dry run rolls the rows back afterwards).</summary>
-    public static QuestionView View(Question question, Answered answered, IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps) => new(
+    /// <inheritdoc />
+    public QuestionView View(Question question, Answered answered, IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps) => new(
         question.Id,
         question.Body,
         answered.Route.Answer,

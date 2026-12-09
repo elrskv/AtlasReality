@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Sky.GetSky;
 
-internal sealed class Handler(IAtlasReadDb db, ISkyReader sky, TrailStore trail) : IQueryHandler<Query, SkySnapshot>
+internal sealed class Handler(IAtlasReadDb db, ISkyReader sky, ITrailStore trail) : IQueryHandler<Query, SkySnapshot>
 {
     public async Task<SkySnapshot> Handle(Query query, CancellationToken ct)
     {
