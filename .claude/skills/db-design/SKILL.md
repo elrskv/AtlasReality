@@ -45,3 +45,4 @@ powershell -File prototype\tools\db_backup\verify.ps1 -Name <file>
 - Windows PowerShell 5.1 mangles double quotes in `docker exec sh -c` arguments: write such commands without them.
 - The database password is in `data\pg\postgres-password.txt` (outside git). Never print it in the chat or write it into the repository.
 - After a draft reload the derived steps must be re-run in order; the list is in `CLAUDE.md` (probes 016, 018, 019, 020).
+- Since 9 December the working `atlas` is under migrations (spec B001). New migration: `dotnet run src/tools/add-migration.cs -- <Name>` from the repository root. Apply: from `src/Atlas.Service`, `dotnet run --no-launch-profile -- migrate --database <name>` - a copy from `src/tools/New-Copy.ps1` first; `--compare` checks a database against the migrations. The migration ids have 14 digits (EF Core); the class carries the name.
