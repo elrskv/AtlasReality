@@ -8,4 +8,5 @@ public enum ProblemCode
     AiTimeout,
     AiBadAnswer,
     AiUnavailable,
+    NothingBehind,
 }

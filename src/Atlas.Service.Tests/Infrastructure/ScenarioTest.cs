@@ -49,6 +49,22 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
 
     protected async Task<NpgsqlConnection> OpenAsync() => await database.OpenAsync(Ct);
 
+    /// <summary>Visit rows of a knowledge.</summary>
+    protected async Task<long> VisitsOfAsync(int knowledgeId)
+    {
+        await using var connection = await database.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT count(*) FROM atlas.visit WHERE knowledge_id = $1", connection) { Parameters = { new() { Value = knowledgeId } } };
+        return (long)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    /// <summary>The number of the knowledge with this title (the oldest if several).</summary>
+    protected async Task<int> IdOfAsync(string title)
+    {
+        await using var connection = await database.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT min(id) FROM atlas.knowledge WHERE title = $1", connection) { Parameters = { new() { Value = title } } };
+        return (int)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
     protected static async Task<T> ReadAsync<T>(HttpResponseMessage response)
     {
         var body = await response.Content.ReadAsStringAsync(Ct);

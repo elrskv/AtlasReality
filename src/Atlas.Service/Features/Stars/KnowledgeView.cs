@@ -1,0 +1,23 @@
+using Atlas.Service.Domain.Codes;
+
+namespace Atlas.Service.Features.Stars;
+
+/// <summary>A knowledge as the sky shows it when the traveller stands on it (plan B001, "Знание").</summary>
+/// <param name="Kind">From the author's layer, otherwise from the draft; null when neither knows.</param>
+/// <param name="LargeAreas">Codes of <c>draft.large_area</c>, the main one first; at most two.</param>
+/// <param name="Generality">How many articles link to the knowledge.</param>
+/// <param name="AreaNodes">The knowledge it belongs to as areas, the strongest first; at most four.</param>
+/// <param name="ArticleStart">The start of the article; null for a knowledge without one.</param>
+/// <param name="Ways">The card's links first, then the first candidates (probe 018).</param>
+/// <param name="FogCount">Candidates not among the ways.</param>
+public sealed record KnowledgeView(
+    int Id,
+    string Name,
+    KnowledgeKind? Kind,
+    IReadOnlyList<string> LargeAreas,
+    int Generality,
+    IReadOnlyList<AreaNodeView> AreaNodes,
+    string? ArticleStart,
+    IReadOnlyList<Way> Ways,
+    int FogCount,
+    CardView? Card);

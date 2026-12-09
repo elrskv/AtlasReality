@@ -14,6 +14,9 @@ public static class DataSetup
         services.AddDbContext<AtlasReadDbContext>((sp, options) =>
             Configure(sp, options).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
         services.AddScoped<NameReconciler>();
+        services.AddScoped<Features.Stars.KnowledgeReader>();
+        services.AddScoped<Features.Travel.TrailStore>();
+        services.AddHttpContextAccessor();
         return services;
     }
 

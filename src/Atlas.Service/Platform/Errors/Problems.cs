@@ -15,6 +15,7 @@ public static class Problems
             ProblemCode.AiTimeout => (StatusCodes.Status504GatewayTimeout, "The AI did not answer in time", "ai-timeout"),
             ProblemCode.AiBadAnswer => (StatusCodes.Status502BadGateway, "The AI answered in a wrong form", "ai-bad-answer"),
             ProblemCode.AiUnavailable => (StatusCodes.Status502BadGateway, "The AI is unavailable", "ai-unavailable"),
+            ProblemCode.NothingBehind => (StatusCodes.Status409Conflict, "Nothing behind", "nothing-behind"),
             _ => throw new ArgumentOutOfRangeException(nameof(failure)),
         };
         return TypedResults.Problem(detail: failure.Detail, statusCode: status, title: title, type: type);
