@@ -2,7 +2,7 @@
 // Only numbers are kept; the stars are read from the store whenever the batch is put again, so a star
 // keeps what the service told about it last (its generality, its area), not what it was on leaving.
 
-import type { KnowledgeId, LinkFamily } from './model';
+import type { KnowledgeId, KnowledgeView, LinkFamily } from './model';
 import type { Star, StarStore, StarThread } from './stars';
 
 const TRAIL_BATCH = 'trail';
@@ -35,9 +35,30 @@ export class TrailMarks {
     this.put(to);
   }
 
-  private put(to: Star): void {
+  /**
+   * The service landed the author on another knowledge than `asked` (it was merged into that one, B001):
+   * one flight was written, so the trail passes the knowledge landed on — its star when the sky has it,
+   * else a star where `asked` stands. Returns that star.
+   */
+  renameTo(asked: Star, view: KnowledgeView): Star {
+    const landed = this.store.get(view.star.id) ?? { ...asked, ...view.star, visited: true };
+    this.rename(asked.id, landed);
+    // The author was there, whichever flight is the latest now.
+    this.store.kindle(landed.id);
+    return this.store.get(landed.id) ?? landed;
+  }
+
+  /** The flight to `id` was refused: it is no part of the trail, and the thread to it is gone. */
+  forget(id: KnowledgeId): void {
+    this.ids.delete(id);
+    const kept = this.threads.filter((t) => t.from !== id && t.to !== id);
+    this.threads.splice(0, this.threads.length, ...kept);
+    this.put(null);
+  }
+
+  private put(to: Star | null): void {
     const stars = [...this.ids].flatMap((id) => {
-      const star = id === to.id ? (this.store.get(id) ?? to) : this.store.get(id);
+      const star = to !== null && id === to.id ? (this.store.get(id) ?? to) : this.store.get(id);
       return star === undefined ? [] : [star];
     });
     this.store.put(TRAIL_BATCH, { stars, threads: [...this.threads] });

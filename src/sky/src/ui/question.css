@@ -111,6 +111,11 @@
   line-height: 1.45;
 }
 
+/* The window itself holds the focus when it opens; the ring is for the buttons. */
+.question__answer:focus {
+  outline: none;
+}
+
 .question__title {
   margin: 0 0 0.5rem;
   font-size: 1.2rem;

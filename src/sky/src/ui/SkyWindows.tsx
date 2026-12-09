@@ -19,6 +19,8 @@ export type SkyJourney = Pick<
   | 'mode'
   | 'back'
   | 'flyTo'
+  | 'flyFromCard'
+  | 'standingArea'
   | 'openCard'
   | 'closeCard'
   | 'setMode'

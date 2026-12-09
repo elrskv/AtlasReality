@@ -2,7 +2,7 @@
 
 .topbar {
   position: absolute;
-  top: max(0.5rem, env(safe-area-inset-top));
+  top: var(--topbar-top);
   left: max(0.5rem, env(safe-area-inset-left));
   right: max(0.5rem, env(safe-area-inset-right));
   display: flex;
@@ -13,8 +13,8 @@
 
 .topbar__button {
   flex: none;
-  min-width: 44px;
-  min-height: 44px;
+  min-width: var(--topbar-button);
+  min-height: var(--topbar-button);
   padding: 0 0.9rem;
   border: 1px solid rgb(142 150 184 / 35%);
   border-radius: 999px;

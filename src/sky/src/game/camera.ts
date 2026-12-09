@@ -90,6 +90,11 @@ export class CameraRig {
     return [this.pose[X] ?? 0, this.pose[Y] ?? 0, this.pose[Z] ?? 0];
   }
 
+  /** The camera is gliding to a view (a flight), not held by a hand or coasting. */
+  get gliding(): boolean {
+    return this.flying;
+  }
+
   /** The distance the eye is going to: where a flight ends, or where it is now. */
   get goalDistance(): number {
     return (this.flying ? this.goal[DISTANCE] : this.pose[DISTANCE]) ?? 0;

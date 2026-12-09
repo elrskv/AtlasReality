@@ -132,7 +132,7 @@ function Frame({ close, children }: FrameProps): JSX.Element {
   const root = useRef<HTMLElement | null>(null);
   // Whether the press now under way began on the backdrop: dragging a selection out of the card does not close it.
   const pressedOnBackdrop = useRef(false);
-  useModal(root, close, true);
+  useModal(root, close, { blocking: true, focus: 'first' });
   return (
     <div
       class="card-backdrop"
@@ -170,8 +170,8 @@ export function CardWindow({
   }, [journey]);
   const fly = useCallback(
     (to: KnownStar) => {
-      journey.closeCard();
-      void journey.flyTo(to.id, to);
+      // The card closes once the star is placed; with nowhere to place it, the card stays.
+      journey.flyFromCard(to);
     },
     [journey],
   );

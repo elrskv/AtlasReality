@@ -4,7 +4,7 @@
 import type { Orbit } from './camera';
 import { waysBatch } from './layout';
 import type { BatchId } from './stars';
-import type { ConstellationInfo, KnowledgeBasics, KnowledgeId, Way } from './model';
+import type { ConstellationInfo, KnowledgeBasics, KnowledgeId, KnownStar, LargeArea, Way } from './model';
 import type { Star, StarStore } from './stars';
 import type { Vec3 } from './vec';
 import { constellationOrbit, skyOrbit, type Level } from './views';
@@ -36,19 +36,25 @@ export function drawnBack(
   return constellationOrbit(around, aspect);
 }
 
+/** An origin that no knowledge has the number of: the place a star is put beside when there is no star. */
+const NOWHERE = -1;
+
 /**
- * A star for `basics` beside `origin`, as a way would stand; `undefined` when there is no origin, nowhere
- * to stand it by. It is not put on the sky: the caller does that.
+ * A star for `basics` beside the place `origin`, as a way would stand. It is not put on the sky: the
+ * caller does that.
  */
-export function placedNear(
-  origin: Star | undefined,
-  basics: KnowledgeBasics,
-  store: StarStore,
-): Star | undefined {
-  if (origin === undefined) return undefined;
+export function placedNear(origin: Vec3, basics: KnownStar, store: StarStore): Star | undefined {
   const way = { to: basics.id, name: basics.name, kind: basics.kind, family: null, label: null };
   const taken = store.all().map((s) => s.position);
-  const placed = waysBatch(origin, [way], () => undefined, taken).stars[0];
+  const here: Star = {
+    ...basics,
+    largeArea: null,
+    generality: 0,
+    id: NOWHERE,
+    position: origin,
+    visited: false,
+  };
+  const placed = waysBatch(here, [way], () => undefined, taken).stars[0];
   return placed === undefined ? undefined : { ...placed, ...basics };
 }
 
@@ -79,4 +85,10 @@ export function putWays(
 export function nameOnSky(store: StarStore, id: KnowledgeId | null): string {
   const sky = { revision: store.revision.value, name: id === null ? undefined : store.get(id)?.name };
   return sky.name ?? '';
+}
+
+/** The large area of the star of `id` as the sky has it, `null` when it has none; follows the sky like `nameOnSky`. */
+export function areaOnSky(store: StarStore, id: KnowledgeId | null): LargeArea | null {
+  const sky = { revision: store.revision.value, star: id === null ? undefined : store.get(id) };
+  return sky.star?.largeArea ?? null;
 }

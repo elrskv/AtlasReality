@@ -150,13 +150,13 @@ function Answer({
     model.closeAnswer();
   }, [model]);
   // The answer holds the keys while it is read; the sky stays alive and takes the pointer.
-  useModal(root, close, false);
+  useModal(root, close, { blocking: false, focus: 'self' });
   return (
     <div
       class="question-window question__answer"
       role="dialog"
-      aria-modal="true"
       aria-label={answer.question}
+      tabIndex={-1}
       ref={root}
     >
       <h2 class="question__title">{answer.question}</h2>

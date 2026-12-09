@@ -12,8 +12,7 @@ interface Props {
 }
 
 export function TopBar({ journey, resetView }: Props): JSX.Element {
-  const view = journey.knowledge.value;
-  const area = view?.largeAreas[0];
+  const area = journey.standingArea.value;
   return (
     <header class="topbar">
       <button
@@ -27,7 +26,7 @@ export function TopBar({ journey, resetView }: Props): JSX.Element {
         <span aria-hidden="true">←</span> {STRINGS.back}
       </button>
       <div class="topbar__place" aria-live="polite">
-        {area !== undefined && <div class="topbar__area">{LARGE_AREA_NAMES[area]}</div>}
+        {area !== null && <div class="topbar__area">{LARGE_AREA_NAMES[area]}</div>}
         <div class="topbar__name">{journey.standingName.value}</div>
       </div>
       <button

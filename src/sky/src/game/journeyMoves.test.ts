@@ -146,6 +146,23 @@ describe('«Назад»', () => {
     expect(journey.standingAt.value).toBe(2);
   });
 
+  it('draws back locally offline when the trail showed nothing behind and nothing was flown since', async () => {
+    const journey = make(
+      stubApi({
+        knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
+        trail: () => Promise.resolve(ok({ standingAt: 2, cameFrom: null })),
+        back: () => Promise.resolve(fail('offline', 'нет связи')),
+      }),
+    );
+    journey.enter({ ...sky, standingAt: 2 });
+    await flush();
+    land(journey);
+    await journey.back();
+    land(journey);
+    expect(journey.notice.value).toBeNull();
+    expect(levelAt(camera.distance)).toBe('constellation');
+  });
+
   it('places the previous star beside the current one when the sky lacks it', async () => {
     const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(ok(arrival(77, null))) }));
     journey.enter(sky);
