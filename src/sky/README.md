@@ -6,11 +6,11 @@ The 3D client of Atlas of Knowledge: TypeScript, three.js through WebGPU (WebGL 
 
 Node.js 26 is needed (`C:\Program Files\nodejs`). Install once: `npm install` in this folder.
 
-| How | Command | Port | `/api` goes to |
-|---|---|---|---|
-| Made-up universe, no service | `npm run dev:stub` (launch configuration `sky-stub`) | 5173 | the stub in `dev/`, nothing leaves the page |
-| Against the service | `npm run dev` (launch configuration `sky`, port 5174) | 5173 / 5174 | `http://127.0.0.1:5091` — the test instance over the copy `atlas_test`, which cannot write |
-| Against another instance | `ATLAS_API=http://127.0.0.1:5092 npm run dev` | — | the address in `ATLAS_API` |
+| How                          | Command                                               | Port        | `/api` goes to                                                                             |
+| ---------------------------- | ----------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------ |
+| Made-up universe, no service | `npm run dev:stub` (launch configuration `sky-stub`)  | 5173        | the stub in `dev/`, nothing leaves the page                                                |
+| Against the service          | `npm run dev` (launch configuration `sky`, port 5174) | 5173 / 5174 | `http://127.0.0.1:5091` — the test instance over the copy `atlas_test`, which cannot write |
+| Against another instance     | `ATLAS_API=http://127.0.0.1:5092 npm run dev`         | —           | the address in `ATLAS_API`                                                                 |
 
 - The working service (5090) is reached only by naming it in `ATLAS_API`. Checks never use it (constitution, article 25).
 - `?dry` on the page asks every writing call with `dry=true`: the service rolls it back.
