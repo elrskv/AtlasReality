@@ -22,9 +22,9 @@ export const AI_CALL_TIMEOUT_MS = 200_000;
 
 export function createAtlasApi(options: HttpOptions): AtlasApi {
   const at = (n: number): string => encodeURIComponent(String(n));
-  const get = <T>(path: string, decode: Decoder<T>): Promise<Result<T>> =>
+  const get = <T>(path: string, decode: Decoder<T, unknown>): Promise<Result<T>> =>
     call(options, { method: 'GET', path, decode, timeoutMs: CALL_TIMEOUT_MS });
-  const post = <T>(path: string, decode: Decoder<T>, body?: unknown, timeoutMs = CALL_TIMEOUT_MS) =>
+  const post = <T>(path: string, decode: Decoder<T, unknown>, body?: unknown, timeoutMs = CALL_TIMEOUT_MS) =>
     call(options, { method: 'POST', path, decode, body, timeoutMs });
   return {
     sky: () => get('/api/sky', decodeSky),

@@ -55,7 +55,7 @@ export type VerificationsAgree = Holds<Same<Verification, Wire['Verification']>>
 const kind = nullable(known(KNOWLEDGE_KINDS));
 const largeArea = nullable(known(LARGE_AREAS));
 
-const star: Decoder<StarInfo> = (value, path) => {
+const star: Decoder<StarInfo, Wire['StarInfo']> = (value, path) => {
   const f = fields<Wire['StarInfo']>(value, path);
   return {
     id: f.get('id', id),
@@ -67,7 +67,7 @@ const star: Decoder<StarInfo> = (value, path) => {
   };
 };
 
-const constellation: Decoder<ConstellationInfo> = (value, path) => {
+const constellation: Decoder<ConstellationInfo, Wire['ConstellationInfo']> = (value, path) => {
   const f = fields<Wire['ConstellationInfo']>(value, path);
   return {
     questionId: f.get('questionId', id),
@@ -76,7 +76,7 @@ const constellation: Decoder<ConstellationInfo> = (value, path) => {
   };
 };
 
-export const decodeSky: Decoder<SkySnapshot> = (value, path) => {
+export const decodeSky: Decoder<SkySnapshot, Wire['SkySnapshot']> = (value, path) => {
   const f = fields<Wire['SkySnapshot']>(value, path);
   return {
     constellations: f.get('constellations', array(constellation)),
@@ -85,7 +85,7 @@ export const decodeSky: Decoder<SkySnapshot> = (value, path) => {
   };
 };
 
-const way: Decoder<Way> = (value, path) => {
+const way: Decoder<Way, Wire['Way']> = (value, path) => {
   const f = fields<Wire['Way']>(value, path);
   return {
     to: f.get('to', id),
@@ -96,7 +96,7 @@ const way: Decoder<Way> = (value, path) => {
   };
 };
 
-const card: Decoder<Card> = (value, path) => {
+const card: Decoder<Card, Wire['CardView']> = (value, path) => {
   const f = fields<Wire['CardView']>(value, path);
   return {
     description: f.get('description', str),
@@ -105,12 +105,15 @@ const card: Decoder<Card> = (value, path) => {
   };
 };
 
-const areaNode: Decoder<{ readonly id: number; readonly name: string }> = (value, path) => {
+const areaNode: Decoder<{ readonly id: number; readonly name: string }, Wire['AreaNodeView']> = (
+  value,
+  path,
+) => {
   const f = fields<Wire['AreaNodeView']>(value, path);
   return { id: f.get('id', id), name: f.get('name', str) };
 };
 
-export const decodeKnowledge: Decoder<KnowledgeView> = (value, path) => {
+export const decodeKnowledge: Decoder<KnowledgeView, Wire['KnowledgeView']> = (value, path) => {
   const f = fields<Wire['KnowledgeView']>(value, path);
   const largeAreas = f.get('largeAreas', array(known(LARGE_AREAS))).filter((area) => area !== null);
   return {
@@ -131,12 +134,12 @@ export const decodeKnowledge: Decoder<KnowledgeView> = (value, path) => {
   };
 };
 
-const routeStep: Decoder<RouteStep> = (value, path) => {
+const routeStep: Decoder<RouteStep, Wire['RouteStepView']> = (value, path) => {
   const f = fields<Wire['RouteStepView']>(value, path);
   return { knowledge: f.get('knowledgeId', id), name: f.get('name', str), why: f.get('why', str) };
 };
 
-export const decodeAnswer: Decoder<AnsweredQuestion> = (value, path) => {
+export const decodeAnswer: Decoder<AnsweredQuestion, Wire['QuestionView']> = (value, path) => {
   const f = fields<Wire['QuestionView']>(value, path);
   return {
     id: f.get('id', id),
@@ -149,20 +152,21 @@ export const decodeAnswer: Decoder<AnsweredQuestion> = (value, path) => {
   };
 };
 
-const questionSummary: Decoder<QuestionSummary> = (value, path) => {
+const questionSummary: Decoder<QuestionSummary, Wire['QuestionSummary']> = (value, path) => {
   const f = fields<Wire['QuestionSummary']>(value, path);
   return { id: f.get('id', id), question: f.get('question', str), askedAt: f.get('askedAt', instant) };
 };
 
 /** The list of asked questions: a bare array, newest first by the time asked (B001, `ListQuestions`). */
-export const decodeQuestions: Decoder<readonly QuestionSummary[]> = array(questionSummary);
+export const decodeQuestions: Decoder<readonly QuestionSummary[], Wire['QuestionSummary'][]> =
+  array(questionSummary);
 
-export const decodeTrail: Decoder<Trail> = (value, path) => {
+export const decodeTrail: Decoder<Trail, Wire['TrailView']> = (value, path) => {
   const f = fields<Wire['TrailView']>(value, path);
   return { standingAt: f.get('standingAt', nullable(id)), cameFrom: f.get('cameFrom', nullable(id)) };
 };
 
-export const decodeArrival: Decoder<Arrival> = (value, path) => {
+export const decodeArrival: Decoder<Arrival, Wire['Arrival']> = (value, path) => {
   const f = fields<Wire['Arrival']>(value, path);
   return {
     trail: f.get('trail', decodeTrail),

@@ -24,7 +24,7 @@ export interface HttpOptions {
 export interface Request<T> {
   readonly method: 'GET' | 'POST';
   readonly path: string;
-  readonly decode: Decoder<T>;
+  readonly decode: Decoder<T, unknown>;
   readonly body?: unknown;
   /** Give up after this long, ms: the call is then `offline`. */
   readonly timeoutMs: number;
@@ -79,7 +79,7 @@ const failed = <T>(status: number, text: string): Result<T> => {
   return fail('service', problem.detail ?? API_TEXT.serviceError, problem.code);
 };
 
-const decoded = <T>(path: string, text: string, decode: Decoder<T>): Result<T> => {
+const decoded = <T>(path: string, text: string, decode: Decoder<T, unknown>): Result<T> => {
   try {
     const parsed: unknown = text === '' ? null : JSON.parse(text);
     return ok(decode(parsed, path));

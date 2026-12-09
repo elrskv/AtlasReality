@@ -11,7 +11,12 @@ export class DecodeError extends Error {
   }
 }
 
-export type Decoder<T> = (value: unknown, path: string) => T;
+/**
+ * Checks a JSON value and turns it into `T`. `Wire` is the JSON value the decoder accepts, as the service's
+ * description types it; it is never set at run time and only lets the compiler compare a decoder with the
+ * field of the schema it reads (`Fields.get`). A decoder written as a bare function accepts any field.
+ */
+export type Decoder<T, Wire = T> = ((value: unknown, path: string) => T) & { readonly wire?: Wire };
 
 export const str: Decoder<string> = (value, path) => {
   if (typeof value !== 'string') throw new DecodeError(path, 'a string');
@@ -52,7 +57,7 @@ export const bool: Decoder<boolean> = (value, path) => {
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
 /** An ISO 8601 date-time string with a zone, as milliseconds since the epoch. */
-export const instant: Decoder<number> = (value, path) => {
+export const instant: Decoder<number, string> = (value, path) => {
   const text = str(value, path);
   const ms = ISO_INSTANT.test(text) ? Date.parse(text) : NaN;
   if (Number.isNaN(ms)) throw new DecodeError(path, 'a date-time with a zone');
@@ -61,12 +66,12 @@ export const instant: Decoder<number> = (value, path) => {
 
 /** `null` or a value. A missing field is an error, not `null`: a renamed field must not pass unnoticed. */
 export const nullable =
-  <T>(inner: Decoder<T>): Decoder<T | null> =>
+  <T, W>(inner: Decoder<T, W>): Decoder<T | null, W | null> =>
   (value, path) =>
     value === null ? null : inner(value, path);
 
 export const array =
-  <T>(item: Decoder<T>): Decoder<readonly T[]> =>
+  <T, W>(item: Decoder<T, W>): Decoder<readonly T[], W[]> =>
   (value, path) => {
     if (!Array.isArray(value)) throw new DecodeError(path, 'an array');
     return value.map((entry: unknown, i) => item(entry, `${path}[${String(i)}]`));
@@ -74,7 +79,7 @@ export const array =
 
 /** Exactly three values, or none. */
 export const noneOrThree =
-  <T>(item: Decoder<T>): Decoder<readonly [] | readonly [T, T, T]> =>
+  <T, W>(item: Decoder<T, W>): Decoder<readonly [] | readonly [T, T, T], W[]> =>
   (value, path) => {
     if (Array.isArray(value) && value.length === 0) return [];
     if (!Array.isArray(value) || value.length !== 3) throw new DecodeError(path, 'an array of none or three');
@@ -89,7 +94,7 @@ const warnedCodes = new Set<string>();
  * so one new kind of knowledge cannot make the whole sky unreadable.
  */
 export const known =
-  <T extends string>(allowed: readonly T[]): Decoder<T | null> =>
+  <T extends string>(allowed: readonly T[]): Decoder<T | null, T> =>
   (value, path) => {
     const text = str(value, path);
     const found = allowed.find((option) => option === text);
@@ -123,7 +128,8 @@ export class Fields<Wire> {
     private readonly path: string,
   ) {}
 
-  get<T>(key: keyof Wire & string, decoder: Decoder<T>): T {
+  /** Field `key` of the schema; the decoder must accept what the schema says the field holds. */
+  get<K extends keyof Wire & string, T>(key: K, decoder: Decoder<T, Wire[K]>): T {
     return decoder(this.value[key], `${this.path}.${key}`);
   }
 }
