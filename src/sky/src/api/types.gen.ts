@@ -13,6 +13,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Asks suggested question number n of the answer id: the answer, the route and three more questions. */
     post: operations['AskNextQuestion'];
     delete?: never;
     options?: never;
@@ -27,8 +28,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Lists the asked questions, newest first, by pages; suggested but not asked questions are not in it. */
     get: operations['ListQuestions'];
     put?: never;
+    /** Asks a question and gets the answer, a route of knowledge and three next questions; everything is written. */
     post: operations['AskQuestion'];
     delete?: never;
     options?: never;
@@ -43,6 +46,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Returns an asked question with its answer, route and next questions. */
     get: operations['GetQuestion'];
     put?: never;
     post?: never;
@@ -59,6 +63,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Returns the sky of the author: constellations of asked questions, their stars and the visited ones, and where the traveller stands. */
     get: operations['GetSky'];
     put?: never;
     post?: never;
@@ -75,6 +80,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Returns a knowledge with its kind, areas, article start, ways, fog and card. */
     get: operations['GetKnowledge'];
     put?: never;
     post?: never;
@@ -93,6 +99,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Flies to a knowledge: returns the trail and the knowledge, and writes a visit when it is the first entry. */
     post: operations['FlyTo'];
     delete?: never;
     options?: never;
@@ -107,6 +114,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
+    /** Returns the trail of this session: where the traveller stands and where they came from. */
     get: operations['GetTrail'];
     put?: never;
     post?: never;
@@ -125,6 +133,7 @@ export interface paths {
     };
     get?: never;
     put?: never;
+    /** Goes back to the star the traveller came from; writes only the session trail. */
     post: operations['GoBack'];
     delete?: never;
     options?: never;
@@ -267,7 +276,7 @@ export interface components {
       id: number;
       /** @description The question text as cleaned. */
       question: string;
-      /** @description The short answer, 2-4 sentences, Russian. */
+      /** @description The answer the AI wrote (the prompt asks for 2-4 Russian sentences); empty when there is none. */
       answer: string;
       /**
        * @description Verification step of the answer and the route (constitution, article 10: AI content is marked as such). The AI writes
@@ -300,7 +309,7 @@ export interface components {
       name: string;
       /** @description The name as the AI wrote it. */
       said: string;
-      /** @description One sentence from the AI on why this step is in the route. */
+      /** @description The AI's reason for the step; may be empty. */
       why: string;
       /** @description How the name was reconciled: found, synonym, ambiguous or created. */
       outcome: components['schemas']['ReconciliationOutcome'];
@@ -382,27 +391,67 @@ export interface operations {
   AskNextQuestion: {
     parameters: {
       query?: {
+        /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
         dry?: boolean;
       };
       header?: never;
       path: {
+        /** @description The question the suggestion came with. */
         id: number;
+        /** @description Number of the suggestion, 1 to 3. */
         n: number;
       };
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description The question with its answer, route and next questions. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": 7,
+           *       "question": "Почему небо голубое?",
+           *       "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+           *       "verification": "ai_created",
+           *       "route": [
+           *         {
+           *           "knowledgeId": 12034,
+           *           "name": "Свет",
+           *           "said": "Свет",
+           *           "why": "Солнечный свет состоит из волн разной длины.",
+           *           "outcome": "found"
+           *         },
+           *         {
+           *           "knowledgeId": 48211,
+           *           "name": "Рассеяние света",
+           *           "said": "Рэлеевское рассеяние",
+           *           "why": "Короткие волны рассеиваются сильнее длинных.",
+           *           "outcome": "synonym"
+           *         },
+           *         {
+           *           "knowledgeId": 9102,
+           *           "name": "Атмосфера Земли",
+           *           "said": "Атмосфера",
+           *           "why": "Рассеивают свет молекулы её газов.",
+           *           "outcome": "found"
+           *         }
+           *       ],
+           *       "next": [
+           *         "Почему закат красный?",
+           *         "Из чего состоит атмосфера Земли?",
+           *         "Почему космос чёрный?"
+           *       ],
+           *       "askedAt": "2026-12-09T10:15:30.123456+00:00"
+           *     }
+           */
           'application/json': components['schemas']['QuestionView'];
         };
       };
-      /** @description Bad Request */
+      /** @description The number is not from 1 to 3. */
       400: {
         headers: {
           [name: string]: unknown;
@@ -411,7 +460,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Not Found */
+      /** @description There is no such asked question or no such suggestion. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -420,7 +469,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Bad Gateway */
+      /** @description The AI could not be reached or answered in a wrong form. */
       502: {
         headers: {
           [name: string]: unknown;
@@ -429,7 +478,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Gateway Timeout */
+      /** @description The AI did not answer in time. */
       504: {
         headers: {
           [name: string]: unknown;
@@ -443,7 +492,9 @@ export interface operations {
   ListQuestions: {
     parameters: {
       query?: {
+        /** @description Page number from 1; 1 when absent. */
         page?: number;
+        /** @description Page size from 1 to 200; 50 when absent. */
         size?: number;
       };
       header?: never;
@@ -452,16 +503,25 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description One page of questions. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example [
+           *       {
+           *         "id": 7,
+           *         "question": "Почему небо голубое?",
+           *         "askedAt": "2026-12-09T10:15:30.123456+00:00"
+           *       }
+           *     ]
+           */
           'application/json': components['schemas']['QuestionSummary'][];
         };
       };
-      /** @description Bad Request */
+      /** @description The page or the size is out of range. */
       400: {
         headers: {
           [name: string]: unknown;
@@ -475,6 +535,7 @@ export interface operations {
   AskQuestion: {
     parameters: {
       query?: {
+        /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
         dry?: boolean;
       };
       header?: never;
@@ -483,20 +544,62 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "question": "Почему небо голубое?"
+         *     }
+         */
         'application/json': components['schemas']['AskQuestionRequest'];
       };
     };
     responses: {
-      /** @description OK */
+      /** @description The question with its answer, route and next questions. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": 7,
+           *       "question": "Почему небо голубое?",
+           *       "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+           *       "verification": "ai_created",
+           *       "route": [
+           *         {
+           *           "knowledgeId": 12034,
+           *           "name": "Свет",
+           *           "said": "Свет",
+           *           "why": "Солнечный свет состоит из волн разной длины.",
+           *           "outcome": "found"
+           *         },
+           *         {
+           *           "knowledgeId": 48211,
+           *           "name": "Рассеяние света",
+           *           "said": "Рэлеевское рассеяние",
+           *           "why": "Короткие волны рассеиваются сильнее длинных.",
+           *           "outcome": "synonym"
+           *         },
+           *         {
+           *           "knowledgeId": 9102,
+           *           "name": "Атмосфера Земли",
+           *           "said": "Атмосфера",
+           *           "why": "Рассеивают свет молекулы её газов.",
+           *           "outcome": "found"
+           *         }
+           *       ],
+           *       "next": [
+           *         "Почему закат красный?",
+           *         "Из чего состоит атмосфера Земли?",
+           *         "Почему космос чёрный?"
+           *       ],
+           *       "askedAt": "2026-12-09T10:15:30.123456+00:00"
+           *     }
+           */
           'application/json': components['schemas']['QuestionView'];
         };
       };
-      /** @description Bad Request */
+      /** @description The question is empty or too long. */
       400: {
         headers: {
           [name: string]: unknown;
@@ -505,7 +608,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Bad Gateway */
+      /** @description The AI could not be reached or answered in a wrong form. */
       502: {
         headers: {
           [name: string]: unknown;
@@ -514,7 +617,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Gateway Timeout */
+      /** @description The AI did not answer in time. */
       504: {
         headers: {
           [name: string]: unknown;
@@ -530,22 +633,60 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The question id. */
         id: number;
       };
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description The question with its answer, route and next questions. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": 7,
+           *       "question": "Почему небо голубое?",
+           *       "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+           *       "verification": "ai_created",
+           *       "route": [
+           *         {
+           *           "knowledgeId": 12034,
+           *           "name": "Свет",
+           *           "said": "Свет",
+           *           "why": "Солнечный свет состоит из волн разной длины.",
+           *           "outcome": "found"
+           *         },
+           *         {
+           *           "knowledgeId": 48211,
+           *           "name": "Рассеяние света",
+           *           "said": "Рэлеевское рассеяние",
+           *           "why": "Короткие волны рассеиваются сильнее длинных.",
+           *           "outcome": "synonym"
+           *         },
+           *         {
+           *           "knowledgeId": 9102,
+           *           "name": "Атмосфера Земли",
+           *           "said": "Атмосфера",
+           *           "why": "Рассеивают свет молекулы её газов.",
+           *           "outcome": "found"
+           *         }
+           *       ],
+           *       "next": [
+           *         "Почему закат красный?",
+           *         "Из чего состоит атмосфера Земли?",
+           *         "Почему космос чёрный?"
+           *       ],
+           *       "askedAt": "2026-12-09T10:15:30.123456+00:00"
+           *     }
+           */
           'application/json': components['schemas']['QuestionView'];
         };
       };
-      /** @description Not Found */
+      /** @description There is no such asked question. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -565,12 +706,54 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description The sky snapshot. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "constellations": [
+           *         {
+           *           "questionId": 7,
+           *           "question": "Почему небо голубое?",
+           *           "steps": [
+           *             12034,
+           *             48211,
+           *             9102
+           *           ]
+           *         }
+           *       ],
+           *       "stars": [
+           *         {
+           *           "id": 12034,
+           *           "name": "Свет",
+           *           "kind": "natural_object",
+           *           "largeArea": "physics",
+           *           "generality": 18240,
+           *           "visited": true
+           *         },
+           *         {
+           *           "id": 48211,
+           *           "name": "Рассеяние света",
+           *           "kind": "concept",
+           *           "largeArea": "physics",
+           *           "generality": 310,
+           *           "visited": false
+           *         },
+           *         {
+           *           "id": 9102,
+           *           "name": "Атмосфера Земли",
+           *           "kind": "natural_object",
+           *           "largeArea": "earth",
+           *           "generality": 5120,
+           *           "visited": false
+           *         }
+           *       ],
+           *       "standingAt": 12034
+           *     }
+           */
           'application/json': components['schemas']['SkySnapshot'];
         };
       };
@@ -581,22 +764,61 @@ export interface operations {
       query?: never;
       header?: never;
       path: {
+        /** @description The knowledge number. */
         id: number;
       };
       cookie?: never;
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description The knowledge. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "id": 12034,
+           *       "name": "Свет",
+           *       "origin": "wikipedia",
+           *       "kind": "natural_object",
+           *       "largeAreas": [
+           *         "physics",
+           *         "space"
+           *       ],
+           *       "generality": 18240,
+           *       "areaNodes": [
+           *         {
+           *           "id": 3110,
+           *           "name": "Оптика"
+           *         }
+           *       ],
+           *       "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+           *       "ways": [
+           *         {
+           *           "to": 48211,
+           *           "name": "Рассеяние света",
+           *           "kind": "concept",
+           *           "family": "explanation",
+           *           "label": "почему небо голубое"
+           *         },
+           *         {
+           *           "to": 3110,
+           *           "name": "Оптика",
+           *           "kind": "concept",
+           *           "family": null,
+           *           "label": null
+           *         }
+           *       ],
+           *       "fogCount": 212,
+           *       "card": null
+           *     }
+           */
           'application/json': components['schemas']['KnowledgeView'];
         };
       };
-      /** @description Not Found */
+      /** @description There is no such knowledge. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -610,6 +832,7 @@ export interface operations {
   FlyTo: {
     parameters: {
       query?: {
+        /** @description True for a dry run: the visit is written and rolled back; the session trail still moves (spec B001, "След"). */
         dry?: boolean;
       };
       header?: never;
@@ -618,20 +841,63 @@ export interface operations {
     };
     requestBody: {
       content: {
+        /**
+         * @example {
+         *       "to": 12034
+         *     }
+         */
         'application/json': components['schemas']['FlyToRequest'];
       };
     };
     responses: {
-      /** @description OK */
+      /** @description The trail after the flight and the knowledge arrived at. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "trail": {
+           *         "standingAt": 12034,
+           *         "cameFrom": null
+           *       },
+           *       "knowledge": {
+           *         "id": 12034,
+           *         "name": "Свет",
+           *         "origin": "wikipedia",
+           *         "kind": "natural_object",
+           *         "largeAreas": [
+           *           "physics",
+           *           "space"
+           *         ],
+           *         "generality": 18240,
+           *         "areaNodes": [
+           *           {
+           *             "id": 3110,
+           *             "name": "Оптика"
+           *           }
+           *         ],
+           *         "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+           *         "ways": [
+           *           {
+           *             "to": 48211,
+           *             "name": "Рассеяние света",
+           *             "kind": "concept",
+           *             "family": null,
+           *             "label": null
+           *           }
+           *         ],
+           *         "fogCount": 212,
+           *         "card": null
+           *       },
+           *       "firstVisit": false
+           *     }
+           */
           'application/json': components['schemas']['Arrival'];
         };
       };
-      /** @description Bad Request */
+      /** @description The body is missing or unreadable. */
       400: {
         headers: {
           [name: string]: unknown;
@@ -640,7 +906,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description Not Found */
+      /** @description There is no such knowledge. */
       404: {
         headers: {
           [name: string]: unknown;
@@ -660,12 +926,18 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description The two top steps of the trail; both null before the first flight. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "standingAt": 48211,
+           *       "cameFrom": 12034
+           *     }
+           */
           'application/json': components['schemas']['TrailView'];
         };
       };
@@ -674,6 +946,7 @@ export interface operations {
   GoBack: {
     parameters: {
       query?: {
+        /** @description Accepted like on every write address and ignored: nothing here is written to the database. */
         dry?: boolean;
       };
       header?: never;
@@ -682,16 +955,54 @@ export interface operations {
     };
     requestBody?: never;
     responses: {
-      /** @description OK */
+      /** @description The trail after the step and the knowledge arrived at. */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
+          /**
+           * @example {
+           *       "trail": {
+           *         "standingAt": 12034,
+           *         "cameFrom": null
+           *       },
+           *       "knowledge": {
+           *         "id": 12034,
+           *         "name": "Свет",
+           *         "origin": "wikipedia",
+           *         "kind": "natural_object",
+           *         "largeAreas": [
+           *           "physics",
+           *           "space"
+           *         ],
+           *         "generality": 18240,
+           *         "areaNodes": [
+           *           {
+           *             "id": 3110,
+           *             "name": "Оптика"
+           *           }
+           *         ],
+           *         "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+           *         "ways": [
+           *           {
+           *             "to": 48211,
+           *             "name": "Рассеяние света",
+           *             "kind": "concept",
+           *             "family": null,
+           *             "label": null
+           *           }
+           *         ],
+           *         "fogCount": 212,
+           *         "card": null
+           *       },
+           *       "firstVisit": false
+           *     }
+           */
           'application/json': components['schemas']['Arrival'];
         };
       };
-      /** @description Conflict */
+      /** @description Nothing is behind: the trail has fewer than two steps. */
       409: {
         headers: {
           [name: string]: unknown;
