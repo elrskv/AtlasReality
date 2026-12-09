@@ -201,7 +201,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 - **Tests run on a copy of the reference database [D, §67].** Which database is the reference one, the author will decide when version 1 is released. Until then — a copy of the present database: the schemas `atlas` and `draft`, without the probe schemas.
 - **Tests do not go to the working database [D, §35].** A test that sees the working database in its connection string does not start.
 - **The main test is a whole use case:** an HTTP request to a running service (`WebApplicationFactory`), PostgreSQL with a copy of the database, the AI from `replay` files.
-- Every test sees the database as it was before it: its changes are rolled back. How the copy is made and how it is returned to the initial state is in the plan of the first spec.
+- Every test sees the database as it was before it. A test talks to the service over HTTP and they share no transaction, so changes are not rolled back but removed: tests run one at a time, before a test the largest row number of every `atlas` table is remembered, afterwards every newer row is deleted (`RowWatermark`, plan B001). Rows that were in the copy are never changed by tests. The copy is made from the pattern `atlas_seed` (`src/tools/New-Copy.ps1`).
 - A unit test is for pure logic with many cases: name reconciliation, normalisation, parsing the AI's response.
 - There are no fakes (`mock`) for `DbContext`.
 - A test is named after the behaviour: `Asking_a_question_stores_the_route`.

@@ -91,7 +91,7 @@ src/sky/
 
 - Whoever creates a GPU object (geometry, material, texture, render target) has `dispose()`; the object count in `renderer.info` does not grow after a hundred flights.
 - An error is never swallowed silently: an `api` call returns a result or an error with a human-readable text, and the game decides what to show.
-- Tuning numbers (speeds, sizes, colours, thresholds) live in named constants with units, one file per layer, not inside function bodies.
+- Numbers live in named constants with units, not inside function bodies. Numbers of the look that one will want to tune by eye (colours, sizes, speeds, thresholds, tiers) live in one file per layer (`engine/look.ts`); numbers of how an algorithm works (noise offsets, hash weights, layer counts) are constants at the top of their module.
 - Names are English, from the glossary.
 
 **Review.** After each step of the plan, the code review agent; what it finds is fixed before the next step. After implementation, the `spec-reviewer` agent.

@@ -1,0 +1,44 @@
+using Atlas.Service.Platform.Settings;
+using Microsoft.Extensions.Configuration;
+
+namespace Atlas.Service.Tests.Infrastructure;
+
+/// <summary>
+/// Settings the tests run with: the service's appsettings.json, then the test database, then environment
+/// variables. The service under test gets the same overrides, so the guard checks what the service would use.
+/// </summary>
+internal static class TestSettings
+{
+    /// <summary>The database every test uses unless the environment names another (spec B001, clarification 15).</summary>
+    public const string TestDatabase = "atlas_test";
+
+    public static IReadOnlyDictionary<string, string?> Overrides { get; } = new Dictionary<string, string?>
+    {
+        ["Atlas:Db:Database"] = TestDatabase,
+        ["Atlas:ForceDry"] = "false",
+        ["Atlas:Ai:Mode"] = nameof(AiMode.Replay),
+    };
+
+    public static string ServiceContentRoot { get; } = FindServiceContentRoot();
+
+    public static IConfiguration Build() => new ConfigurationBuilder()
+        .AddJsonFile(Path.Combine(ServiceContentRoot, "appsettings.json"), optional: false)
+        .AddInMemoryCollection(Overrides)
+        .AddEnvironmentVariables()
+        .Build();
+
+    public static DbOptions Db(IConfiguration configuration) =>
+        configuration.GetSection($"{AtlasOptions.Section}:Db").Get<DbOptions>()
+        ?? throw new InvalidOperationException("no Atlas:Db settings");
+
+    private static string FindServiceContentRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
+        {
+            var candidate = Path.Combine(dir.FullName, "Atlas.Service");
+            if (File.Exists(Path.Combine(candidate, "Atlas.Service.csproj")))
+                return candidate;
+        }
+        throw new InvalidOperationException("cannot find src/Atlas.Service above " + AppContext.BaseDirectory);
+    }
+}
