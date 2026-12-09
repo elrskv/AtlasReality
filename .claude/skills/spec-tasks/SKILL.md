@@ -21,3 +21,7 @@ During implementation:
 - Tick a task in the same commit as its code, and only after its check has passed.
 - Something the plan did not foresee goes into "Что всплыло по ходу" and, if it is work, becomes a new task. If it changes behaviour, stop and tell the author: that is a spec change.
 - When the "Завершение" group is ticked, run the `spec-reviewer` agent and report to the author.
+
+## Models (skill `orchestration`)
+
+The task list is written by Opus. Implementation: one agent with `model: "sonnet"` per task, tasks whose files do not overlap may run in parallel; you review each result before marking the task done. A task stuck after two honest attempts goes to an agent with `model: "fable"`. Every commit of code is checked by GPT automatically (skill `cross-check`).

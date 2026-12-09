@@ -161,8 +161,26 @@ def verdict():
     print(f"verdict recorded for {name}")
 
 
+def arbiter():
+    """arbiter <answer file> --finding <location> --winner gpt|claude|neither [--note text]: record Fable's ruling."""
+    ap = argparse.ArgumentParser(prog="cross_check.py arbiter")
+    ap.add_argument("answer")
+    ap.add_argument("--finding", required=True)
+    ap.add_argument("--winner", required=True, choices=["gpt", "claude", "neither"])
+    ap.add_argument("--note", default="")
+    a = ap.parse_args(sys.argv[2:])
+    OUT.mkdir(parents=True, exist_ok=True)
+    line = {"at": datetime.datetime.now().isoformat(timespec="seconds"), "answer": pathlib.Path(a.answer).name,
+            "finding": a.finding, "winner": a.winner, "note": a.note}
+    with (OUT / "arbiter.jsonl").open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(line, ensure_ascii=False) + "\n")
+    print(f"ruling recorded: {a.winner}")
+
+
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "verdict":
         verdict()
+    elif len(sys.argv) > 1 and sys.argv[1] == "arbiter":
+        arbiter()
     else:
         main()

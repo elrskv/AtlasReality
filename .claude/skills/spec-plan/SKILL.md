@@ -21,3 +21,7 @@ The author decided that work goes by spec, plan and tasks (discussion 2, section
 7. Commit: "Plan for spec XNNN". Push.
 8. Send the plan to the author with three lines: what will be built, the decisions in it that are yours to cancel, what is risky. Do not start the code until the author has answered on the plan.
 9. Then `/spec-tasks`.
+
+## Models (skill `orchestration`)
+
+The "how we build" part (structure, data access, boundaries, risks) is written by an agent with `model: "fable"`; the rest by Opus. After the commit GPT checks the plan automatically (skill `cross-check`); by the author's decision (§88) the plan does not wait for the author once the check is handled.

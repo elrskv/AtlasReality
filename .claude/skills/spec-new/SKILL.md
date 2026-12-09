@@ -16,3 +16,7 @@ description: Создать черновик новой спеки по проц
 8. Закоммить: «Add draft of spec XNNN: <name>». Отправь в GitLab.
 9. Проведи проверку на неясности — `/spec-clarify`.
 10. Пришли автору файл спеки и перечисли открытые вопросы. Реализацию не начинай. Порядок работы (решение автора, §67): черновик → уточнение → утверждение автором → план (`/spec-plan`) → задачи (`/spec-tasks`) → реализация.
+
+## Models (skill `orchestration`)
+
+The draft is written by Opus (yourself on Opus, or an agent with `model: "opus"`). Architecture inside the spec - an agent with `model: "fable"`. After the commit GPT checks the spec automatically (skill `cross-check`).

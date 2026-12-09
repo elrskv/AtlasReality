@@ -19,3 +19,7 @@ Create an ADR. The argument is the decision or the question: $ARGUMENTS
 8. If the decision changes a standard (`docs/code-design/`, `docs/db-design/`), update both language versions of the standard in the same commit.
 9. Commit: "ADR NNNN: <decision>". Push to GitLab.
 10. Tell the author in a few lines: what is decided or asked, the recommendation, and what is needed from them.
+
+## Models (skill `orchestration`)
+
+The draft of an ADR is written by an agent with `model: "fable"`; you give it the question, the constitution, the ADR register and the relevant standard, then review and commit. After the commit GPT checks the ADR automatically (skill `cross-check`); a technical disagreement goes to the Fable arbiter.

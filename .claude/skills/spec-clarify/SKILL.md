@@ -29,3 +29,7 @@ The author introduced this step (discussion 2, section 67). Its purpose: nothing
 7. Tell the author: how many ambiguities were found, how many you resolved yourself (one line each), and the questions that need them. If nothing needs the author, say that the spec is ready for `/spec-approve`.
 
 When the author answers: record their words in the discussion log, update the spec, check whether the answer is a principle (the `constitution` skill), and run the checklist once more on the changed parts.
+
+## Models (skill `orchestration`)
+
+Run the clarify-check yourself (Opus) and, in parallel, a blind GPT one: `cross_check.py --kind clarify --effort high --doc <spec> --context docs/constitution.ru.md`. Merge both lists; only rule-level questions go to the author.
