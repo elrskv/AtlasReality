@@ -3,49 +3,18 @@
 // family; the areas that are knowledge as buttons. Opening it never flies anywhere (spec F001, «Поведение»).
 
 import type { JSX } from 'preact';
-import { useCallback, useEffect, useRef } from 'preact/hooks';
+import { useCallback, useRef } from 'preact/hooks';
 import type { CardState } from '../game/cardViews';
-import type { KnowledgeId, KnowledgeView, Way } from '../game/model';
+import type { KnowledgeView, KnownStar, Way } from '../game/model';
 import { cssColour, FAMILY_COLOURS } from '../game/palette';
 import type { SkyJourney } from './SkyWindows';
 import { LARGE_AREA_NAMES, STRINGS, VERIFICATION_MARKS } from './strings';
+import { useModal } from './useModal';
 import './card.css';
 
-const FOCUSABLE = 'button:not([disabled])';
-
-/** Escape closes; Tab stays inside the window; focus goes into it and returns where it was. */
-function useModal(root: { current: HTMLElement | null }, close: () => void): void {
-  useEffect(() => {
-    const before = document.activeElement;
-    root.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        close();
-        return;
-      }
-      const inside = root.current;
-      if (event.key !== 'Tab' || inside === null) return;
-      const items = [...inside.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = items[0];
-      const last = items.at(-1);
-      if (first === undefined || last === undefined) return;
-      const edge = event.shiftKey ? first : last;
-      if (document.activeElement === edge || !inside.contains(document.activeElement)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      if (before instanceof HTMLElement) before.focus();
-    };
-  }, [root, close]);
-}
-
 interface Fly {
-  readonly fly: (to: KnowledgeId) => void;
+  /** Fly to a star; what is known of it places it if the sky does not show it. */
+  readonly fly: (to: KnownStar) => void;
 }
 
 function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.Element {
@@ -60,7 +29,7 @@ function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.El
               class="card__link"
               style={`--family: ${link.family === null ? 'var(--ink-dim)' : cssColour(FAMILY_COLOURS[link.family])}`}
               onClick={() => {
-                fly(link.to);
+                fly({ id: link.to, name: link.name, kind: link.kind });
               }}
             >
               <span class="card__link-name">{link.name}</span>
@@ -84,7 +53,7 @@ function Areas({ areas, fly }: Fly & { readonly areas: KnowledgeView['areaNodes'
               type="button"
               class="card__area"
               onClick={() => {
-                fly(area.id);
+                fly({ id: area.id, name: area.name, kind: null });
               }}
             >
               {area.name}
@@ -113,8 +82,8 @@ function Text({ view }: { readonly view: KnowledgeView }): JSX.Element {
   }
   return (
     <section class="card__section">
-      {card.description.split(/\n{2,}/).map((paragraph) => (
-        <p key={paragraph} class="card__text">
+      {card.description.split(/\n{2,}/).map((paragraph, index) => (
+        <p key={index} class="card__text">
           {paragraph}
         </p>
       ))}
@@ -125,7 +94,8 @@ function Text({ view }: { readonly view: KnowledgeView }): JSX.Element {
 
 function Shown({ view, fly }: Fly & { readonly view: KnowledgeView }): JSX.Element {
   const area = view.largeAreas[0];
-  const hasArticle = view.origin === 'wikipedia' && view.articleStart !== null;
+  // Only a knowledge the AI or the author made has no article; a Wikipedia one the service cannot read says nothing.
+  const noArticle = view.origin !== 'wikipedia';
   return (
     <>
       <header class="card__head">
@@ -135,7 +105,7 @@ function Shown({ view, fly }: Fly & { readonly view: KnowledgeView }): JSX.Eleme
         </h2>
       </header>
       <Text view={view} />
-      {!hasArticle && <p class="card__dim">{STRINGS.cardNoArticle}</p>}
+      {noArticle && <p class="card__dim">{STRINGS.cardNoArticle}</p>}
       {view.card !== null && view.card.links.length > 0 && <Links links={view.card.links} fly={fly} />}
       {view.areaNodes.length > 0 && <Areas areas={view.areaNodes} fly={fly} />}
     </>
@@ -157,15 +127,25 @@ interface FrameProps {
   readonly children: JSX.Element;
 }
 
-/** The backdrop (a tap on it closes) and the window with its close button. */
+/** The backdrop (a press that began and ended on it closes) and the window with its close button. */
 function Frame({ close, children }: FrameProps): JSX.Element {
   const root = useRef<HTMLElement | null>(null);
-  useModal(root, close);
+  // Whether the press now under way began on the backdrop: dragging a selection out of the card does not close it.
+  const pressedOnBackdrop = useRef(false);
+  useModal(root, close, true);
   return (
     <div
       class="card-backdrop"
+      onPointerDown={(event) => {
+        pressedOnBackdrop.current = event.target === event.currentTarget;
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) close();
+        if (pressedOnBackdrop.current && event.target === event.currentTarget) close();
+        pressedOnBackdrop.current = false;
+      }}
+      onContextMenu={(event) => {
+        // The menu of the page has nothing for the sky behind; over the card's text it stays (copy).
+        if (event.target === event.currentTarget) event.preventDefault();
       }}
     >
       <section class="card" role="dialog" aria-modal="true" aria-labelledby="card-title" ref={root}>
@@ -189,9 +169,9 @@ export function CardWindow({
     journey.closeCard();
   }, [journey]);
   const fly = useCallback(
-    (to: KnowledgeId) => {
+    (to: KnownStar) => {
       journey.closeCard();
-      void journey.flyTo(to);
+      void journey.flyTo(to.id, to);
     },
     [journey],
   );

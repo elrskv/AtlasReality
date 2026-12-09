@@ -1,5 +1,5 @@
 // The top line (task T21): «Назад» at the left, the name of the current star with its large area above it,
-// and «⌖» at the right. The line lets touches through to the sky except on its buttons.
+// and «⌖» at the right. «Назад» is always there: with nothing behind it draws the camera back. The line lets touches through to the sky except on its buttons.
 
 import type { JSX } from 'preact';
 import type { SkyJourney } from './SkyWindows';
@@ -14,13 +14,11 @@ interface Props {
 export function TopBar({ journey, resetView }: Props): JSX.Element {
   const view = journey.knowledge.value;
   const area = view?.largeAreas[0];
-  const canGoBack = journey.cameFrom.value !== null;
   return (
     <header class="topbar">
       <button
         type="button"
         class="topbar__button"
-        disabled={!canGoBack}
         aria-label={STRINGS.backLabel}
         onClick={() => {
           void journey.back();
@@ -30,7 +28,7 @@ export function TopBar({ journey, resetView }: Props): JSX.Element {
       </button>
       <div class="topbar__place" aria-live="polite">
         {area !== undefined && <div class="topbar__area">{LARGE_AREA_NAMES[area]}</div>}
-        <div class="topbar__name">{view?.star.name ?? ''}</div>
+        <div class="topbar__name">{journey.standingName.value}</div>
       </div>
       <button
         type="button"

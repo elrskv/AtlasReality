@@ -21,6 +21,11 @@ export class Spark {
   readonly at: MutableVec = { x: 0, y: 0, z: 0 };
   shown = false;
 
+  /** A run is under way. */
+  get flying(): boolean {
+    return this.run !== null;
+  }
+
   /** Stand at `position` without a flight. */
   place(position: Vec3): void {
     [this.at.x, this.at.y, this.at.z] = position;

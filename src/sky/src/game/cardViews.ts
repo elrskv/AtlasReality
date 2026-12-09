@@ -16,7 +16,8 @@ export type CardState =
 export class CardViews {
   private readonly known = signal<ReadonlyMap<KnowledgeId, KnowledgeView>>(new Map());
   private readonly asking = new Set<KnowledgeId>();
-  private readonly failedFor = signal<KnowledgeId | null>(null);
+  /** The cards the service could not give; each fails on its own, whichever is wanted now. */
+  private readonly failed = signal<ReadonlySet<KnowledgeId>>(new Set());
   private readonly stop: () => void;
 
   readonly state: ReadonlySignal<CardState>;
@@ -35,7 +36,7 @@ export class CardViews {
       if (id === null) return { status: 'closed' };
       const view = this.viewOf(id);
       if (view !== undefined) return { status: 'shown', view };
-      return { status: this.failedFor.value === id ? 'failed' : 'loading' };
+      return { status: this.failed.value.has(id) ? 'failed' : 'loading' };
     });
     // Asking is a reaction to the wish, not part of the state: a reopened failed card asks again.
     this.stop = effect(() => {
@@ -58,10 +59,10 @@ export class CardViews {
     // `peek`: the journey moving on must not make the effect ask again.
     const now = this.current.peek();
     if (now?.star.id === id || this.known.peek().has(id) || this.asking.has(id)) return;
-    this.failedFor.value = null;
+    this.failed.value = new Set([...this.failed.peek()].filter((other) => other !== id));
     this.asking.add(id);
     const failed = (): void => {
-      this.failedFor.value = id;
+      this.failed.value = new Set(this.failed.peek()).add(id);
     };
     void this.api
       .knowledge(id)

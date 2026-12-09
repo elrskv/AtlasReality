@@ -193,6 +193,18 @@ describe('Asking', () => {
     s.asking.closeField();
     expect(s.asking.fieldOpen.value).toBe(false);
   });
+
+  it('forgets the failure when the field is closed, and keeps the draft', async () => {
+    const s = setup({ ask: () => Promise.resolve(fail('service', 'нет', 'ai-bad-answer')) });
+    s.asking.setDraft('вопрос');
+    await s.asking.ask('вопрос');
+    expect(s.asking.failure.value).not.toBeNull();
+    s.asking.closeField();
+    expect(s.asking.failure.value).toBeNull();
+    s.asking.openField();
+    expect(s.asking.failure.value).toBeNull();
+    expect(s.asking.draft.value).toBe('вопрос');
+  });
 });
 
 describe('the answer on the sky', () => {

@@ -3,7 +3,8 @@
 // прогон»): the database transaction is rolled back, so no visit and no question is kept, but the trail
 // lives in the session and moves.
 
-import { cleanText, DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
+import { cleanQuestion } from '../src/game/pending.ts';
+import { DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
 import { KNOWLEDGE, LINKS, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 
 export interface StubReply {
@@ -127,7 +128,7 @@ export class StubService {
 
   /** A new question. Its route is drawn from the universe; «ошибка» in the text makes the AI fail. */
   ask(text: string, dry: boolean): StubReply {
-    const body = cleanText(text);
+    const body = cleanQuestion(text);
     if (body.includes('ошибка')) return aiFailed();
     return found(this.answer(...this.book.write(body, null, null, dry)));
   }

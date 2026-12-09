@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaLabels, clampLabel, LABEL_MARGIN, majorityArea, plateFor } from './labels';
+import { areaLabels, clampLabel, LABEL_MARGIN, majorityArea, onScreen, plateFor } from './labels';
 import type { LargeArea } from './model';
 import type { Star } from './stars';
 import { knowledgeView, way } from './testing';
@@ -23,6 +23,22 @@ describe('majorityArea', () => {
   it('has none where no star has an area', () => {
     expect(majorityArea([null, null])).toBeNull();
     expect(majorityArea([])).toBeNull();
+  });
+});
+
+describe('onScreen', () => {
+  const viewport = { width: 800, height: 600 };
+
+  it('holds a point inside the screen, edges included', () => {
+    expect(onScreen({ x: 400, y: 300 }, viewport)).toBe(true);
+    expect(onScreen({ x: 0, y: 600 }, viewport)).toBe(true);
+  });
+
+  it('drops a point outside it on any side', () => {
+    expect(onScreen({ x: -1, y: 300 }, viewport)).toBe(false);
+    expect(onScreen({ x: 801, y: 300 }, viewport)).toBe(false);
+    expect(onScreen({ x: 400, y: -1 }, viewport)).toBe(false);
+    expect(onScreen({ x: 400, y: 601 }, viewport)).toBe(false);
   });
 });
 

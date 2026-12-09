@@ -1,8 +1,9 @@
 // Puts the labels over the sky every frame. The text of a label is drawn by a component when what is
 // labelled changes; where it stands follows the camera and is written straight into the element's style,
-// so a frame costs no re-render and no allocation (frontend standard, section 2: «кадр»).
+// so a frame costs no re-render and no allocation (frontend standard, section 2: «кадр»). Only the plate
+// of a star is kept on the screen; an area whose constellation has left it is hidden.
 
-import { clampLabel, type Projector, type ScreenPoint } from '../game/labels';
+import { clampLabel, onScreen, type Projector, type ScreenPoint } from '../game/labels';
 import type { Vec3 } from '../game/vec';
 
 /** How a label stands by its anchor: centred over it, or below and to the right (a plate by a star). */
@@ -44,29 +45,40 @@ export class LabelPlacer {
     };
   }
 
-  /** Once a frame, after the camera has moved. */
+  /** Once a frame, after the camera has moved. Allocates nothing: no iterator, no pair per label. */
   place(): void {
+    if (this.projector === null) return;
+    this.entries.forEach(this.placeOne);
+  }
+
+  /** Bound once, so the frame creates no closure. */
+  private readonly placeOne = (entry: Entry, element: HTMLElement): void => {
     const projector = this.projector;
     if (projector === null) return;
-    for (const [element, entry] of this.entries) {
-      if (!projector.project(entry.anchor, this.point)) {
-        this.hide(element, entry);
-        continue;
-      }
-      if (entry.width === 0) {
-        entry.width = element.offsetWidth;
-        entry.height = element.offsetHeight;
-      }
-      this.stand(element, entry, projector.viewport);
+    // A plate stays on the screen by its star; an area stands over its constellation and goes with it.
+    const gone =
+      !projector.project(entry.anchor, this.point) ||
+      (entry.stance === 'above' && !onScreen(this.point, projector.viewport));
+    if (gone) {
+      this.hide(element, entry);
+      return;
     }
-  }
+    if (entry.width === 0) {
+      entry.width = element.offsetWidth;
+      entry.height = element.offsetHeight;
+    }
+    this.stand(element, entry, projector.viewport);
+  };
 
   private stand(element: HTMLElement, entry: Entry, screen: Projector['viewport']): void {
     const beside = entry.stance === 'beside';
     const centreX = beside ? this.point.x + BESIDE_GAP + entry.width / 2 : this.point.x;
     const centreY = beside ? this.point.y + BESIDE_GAP + entry.height / 2 : this.point.y - entry.height / 2;
-    const x = Math.round(clampLabel(centreX, entry.width, screen.width));
-    const y = Math.round(clampLabel(centreY, entry.height, screen.height));
+    // The plate is kept on the screen; an area is not moved, it only goes when its anchor leaves.
+    const left = beside ? clampLabel(centreX, entry.width, screen.width) : centreX - entry.width / 2;
+    const top = beside ? clampLabel(centreY, entry.height, screen.height) : centreY - entry.height / 2;
+    const x = Math.round(left);
+    const y = Math.round(top);
     if (x !== entry.x || y !== entry.y) {
       element.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
       entry.x = x;

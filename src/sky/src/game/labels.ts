@@ -71,6 +71,11 @@ export function majorityArea(areas: readonly (LargeArea | null)[]): LargeArea | 
   return best;
 }
 
+/** Whether `point` lies on the screen. */
+export function onScreen(point: ScreenPoint, viewport: Projector['viewport']): boolean {
+  return point.x >= 0 && point.x <= viewport.width && point.y >= 0 && point.y <= viewport.height;
+}
+
 /** The left or top edge of a label `size` long centred on `centre`, kept `LABEL_MARGIN` inside `limit`. */
 export function clampLabel(centre: number, size: number, limit: number): number {
   const room = limit - size - 2 * LABEL_MARGIN;

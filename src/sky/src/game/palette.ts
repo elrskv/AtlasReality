@@ -1,5 +1,5 @@
 // The colour of each link family (game design, section 6). The sky paints threads with it and the
-// windows paint the links of a card with it, so it lives here, in neither of the two layers.
+// windows paint the links of a card with it, so it lives in `game`, the layer both may import.
 
 import type { LinkFamily } from './model';
 

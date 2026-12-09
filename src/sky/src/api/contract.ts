@@ -1,5 +1,5 @@
 // The shapes of the service's answers (spec B001, section «Поведение»), checked and turned into the game's
-// words. Field names are checked against types.gen.ts, generated from src/Atlas.Service/openapi/v1.json
+// words. Field names are checked against types.gen.ts, generated from src/Atlas.Api/openapi/v1.json
 // by `npm run api`: a field the description lacks does not compile. The values are still checked at run
 // time — the description is a promise, the answer is the fact.
 // Codes of kinds and families are those of the schema (`atlas.knowledge.kind`, `atlas.link_family.code`);

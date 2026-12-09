@@ -1,15 +1,9 @@
-/* The buttons at the current star, above the line for notices at the bottom. */
+/* The buttons at the current star, and the switch of modes. Both stand in the dock (`style.css`): the
+   buttons in the column, the switch in the corner row at the right. */
 
 .ways {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: max(4.25rem, calc(env(safe-area-inset-bottom) + 3.5rem));
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0 0.5rem;
+  width: 100%;
+  margin-top: 0.5rem;
   pointer-events: none;
 }
 
@@ -57,6 +51,8 @@
   border: 1px solid rgb(142 150 184 / 35%);
   border-radius: 999px;
   background: rgb(10 12 30 / 78%);
+  /* Alone in the row (the field is open), it still stands at the right. */
+  margin-left: auto;
   pointer-events: auto;
 }
 
@@ -72,7 +68,7 @@
   cursor: pointer;
 }
 
-.ways__mode[aria-checked='true'] {
+.ways__mode[aria-pressed='true'] {
   background: rgb(255 207 138 / 18%);
   color: var(--warm);
 }

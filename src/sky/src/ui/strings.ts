@@ -18,7 +18,6 @@ export const STRINGS = {
   back: 'Назад',
   backLabel: 'Назад, к прошлой звезде',
   resetView: 'Вернуть вид к звезде',
-  noStarHere: 'звезда не выбрана',
   read: 'Читать',
   readLabel: 'Читать карточку этой звезды',
   nextOnRoute: 'Дальше по маршруту',
@@ -28,7 +27,6 @@ export const STRINGS = {
   modeExplorer: 'исследователь',
   modeAtlas: 'атлас',
   waysBar: 'Пути от звезды',
-  close: 'Закрыть',
   closeLabel: 'Закрыть карточку',
   cardLoading: 'Открываю карточку…',
   cardFailed: 'карточка не открылась: атлас не ответил',
@@ -88,5 +86,5 @@ export const VERIFICATION_MARKS: Readonly<Record<Verification, string>> = {
   ai_created: 'создано ИИ',
   ai_verified: 'создано ИИ и проверено им же',
   has_source: 'создано ИИ, есть источник',
-  human_verified: 'проверено человеком',
+  human_verified: 'создано ИИ, проверено человеком',
 };

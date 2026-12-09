@@ -19,7 +19,8 @@ interface Props {
 function PlateView({ plate, placer }: { readonly plate: Plate; readonly placer: LabelPlacer }): JSX.Element {
   const colour = plate.family === null ? undefined : cssColour(FAMILY_COLOURS[plate.family]);
   return (
-    <div class="plate" ref={placer.bind(plate.position, 'beside')} role="status">
+    // It repeats what the sky shows by the star, and the name of the star is read where it is: hidden from a reader.
+    <div class="plate" ref={placer.bind(plate.position, 'beside')} aria-hidden="true">
       <span class="plate__name">{plate.name}</span>
       {plate.caption !== null && (
         <span class="plate__caption" style={colour === undefined ? undefined : { color: colour }}>

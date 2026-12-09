@@ -6,6 +6,8 @@
   --ink-dim: #8e96b8;
   --warm: #ffcf8a;
   --space: #02030a;
+  /* Area names over the sky: lighter than --ink-dim, so they read over the nebula. */
+  --ink-label: rgb(226 230 255 / 82%);
   --font: 'Inter', system-ui, sans-serif;
   color-scheme: dark;
 }
@@ -116,11 +118,42 @@ body {
   }
 }
 
-.notice {
+/* The bottom of the screen: one column, from the top down — the line of notices, the field of the question,
+   the buttons at the star, and the corner row («Спросить» or the waiting, and the switch of modes). Each
+   part keeps its own place in the column, so none covers another at any width: the column only grows. */
+.dock {
   position: absolute;
-  left: 50%;
-  bottom: max(1.5rem, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 0 max(0.75rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
+    max(0.75rem, env(safe-area-inset-left));
+  pointer-events: none;
+}
+
+.dock__corner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 0.5rem;
+}
+
+.notice-area {
+  max-width: 100%;
+}
+
+.notice {
+  box-sizing: border-box;
+  max-width: 100%;
+  margin-top: 0.5rem;
   padding: 0.6rem 1.1rem;
   border: 1px solid rgba(255, 207, 138, 0.35);
   border-radius: 999px;

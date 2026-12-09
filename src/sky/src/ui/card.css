@@ -4,6 +4,8 @@
 .card-backdrop {
   position: absolute;
   inset: 0;
+  /* Above everything else of the overlay: the notices, the question's windows. */
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -14,7 +14,7 @@ export const SEARCH_FOR_MS = 240_000;
 /** Rows read per page of the list. */
 export const SEARCH_PAGE_SIZE = 50;
 /** The service cuts a question to this many characters (B001, `HumanText.Clean`). */
-const MAX_QUESTION = 1_000;
+export const MAX_QUESTION = 1_000;
 
 /** A question sent and not yet answered, kept in the session until the answer comes. */
 export interface PendingQuestion {

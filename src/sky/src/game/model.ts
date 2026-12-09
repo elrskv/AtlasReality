@@ -123,6 +123,13 @@ export interface KnowledgeBasics {
   readonly generality: number;
 }
 
+/** What a window knows of a knowledge the sky does not show yet: enough to put its star on the sky. */
+export interface KnownStar {
+  readonly id: KnowledgeId;
+  readonly name: string;
+  readonly kind: KnowledgeKind | null;
+}
+
 /** A knowledge as a star on the author's sky. */
 export interface StarInfo extends KnowledgeBasics {
   /** The author has been at this star: it burns. */

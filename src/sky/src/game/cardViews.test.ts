@@ -78,6 +78,27 @@ describe('CardViews', () => {
     expect(asked).toEqual([7, 7]);
   });
 
+  it('keeps each failure with its own card, whichever answers last', async () => {
+    const replies = new Map<KnowledgeId, () => void>();
+    const api = stubApi({
+      knowledge: (id) =>
+        new Promise((resolve) => {
+          replies.set(id, () => {
+            resolve(fail('offline', 'нет связи'));
+          });
+        }),
+    });
+    const wanted = signal<KnowledgeId | null>(7);
+    const views = new CardViews(api, wanted, signal(null));
+    wanted.value = 8;
+    // The card of 8 fails first and is wanted; the older call of 7 fails after it.
+    replies.get(8)?.();
+    await settle();
+    replies.get(7)?.();
+    await settle();
+    expect(views.state.value).toEqual({ status: 'failed' });
+  });
+
   it('treats a thrown call as a failure', async () => {
     const api = stubApi({ knowledge: () => Promise.reject(new Error('boom')) });
     const wanted = signal<KnowledgeId | null>(9);

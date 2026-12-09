@@ -74,7 +74,7 @@ function makeGame(api: AtlasApi): {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(api, stars, camera, browserHaptics);
-  const labels = new SkyLabels(journey, stars, camera);
+  const labels = new SkyLabels(journey, stars);
   const asking = new Asking(api, browserClock, sessionPending(window.sessionStorage), journey);
   return { stars, camera, journey, labels, placer: new LabelPlacer(), asking };
 }
@@ -193,7 +193,6 @@ async function main(): Promise<void> {
   engine = await startEngine(choice.tier, meter, query.has('meter'), (seconds) => {
     if (engine !== null) game.journey.fit(engine.aspect);
     game.journey.update(seconds);
-    game.labels.tick();
     gestures.tick(performance.now());
   });
   if (engine === null) {

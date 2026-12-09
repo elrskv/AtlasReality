@@ -71,8 +71,12 @@ export class CanvasInput {
     this.abort.abort();
   }
 
-  /** Keys move the sky only when nothing else has the focus: a field types, a button presses. */
+  /**
+   * Keys move the sky only when nothing else has the focus: a field types, a button presses. A key a window
+   * has taken (it called `preventDefault`) is the window's, not the sky's.
+   */
   private key(e: KeyboardEvent): void {
+    if (e.defaultPrevented) return;
     if (e.target !== document.body && e.target !== this.canvas) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (this.gestures.key(e.code, e.repeat)) e.preventDefault();

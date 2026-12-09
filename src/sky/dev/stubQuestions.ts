@@ -10,8 +10,6 @@ import { KNOWLEDGE, QUESTIONS } from './universe.ts';
 const ROUTE_LENGTH = 5;
 /** Step between the starts of successive made-up routes, so new questions land on different stars. */
 const ROUTE_SPREAD = 7;
-/** The service cuts a question to this many characters. */
-const MAX_QUESTION = 1_000;
 /** The page the list gives when none is asked for, as B001 `ListQuestions`. */
 export const DEFAULT_SIZE = 50;
 export const MAX_SIZE = 200;
@@ -26,13 +24,6 @@ export interface Row {
   readonly askedAt: number | null;
   readonly parentId: number | null;
 }
-
-/** As B001 `HumanText.Clean`: whitespace and control characters become one space, ends trimmed, cut. */
-export const cleanText = (text: string): string =>
-  text
-    .replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ')
-    .trim()
-    .slice(0, MAX_QUESTION);
 
 /** Three suggestions after `text`; the second has a double space, as a real suggestion may. */
 const suggestionsAfter = (text: string): string[] => [

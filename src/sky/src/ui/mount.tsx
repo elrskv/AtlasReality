@@ -20,10 +20,13 @@ import { BootScreen } from './BootScreen';
 import { Meter } from './Meter';
 import type { LabelPlacer } from './labelPlacer';
 import { NoticeLine } from './NoticeLine';
-import { SkyWindows, type SkyWindowsModel } from './SkyWindows';
+import { SkyCard, type SkyWindowsModel } from './SkyWindows';
+import { Layer } from './Layer';
 import { Reticle } from './Reticle';
 import { SkyLabels } from './SkyLabels';
-import { QuestionWindow, type QuestionModel } from './QuestionWindow';
+import { AskCorner, QuestionField, QuestionWindow, type QuestionModel } from './QuestionWindow';
+import { TopBar } from './TopBar';
+import { ModeSwitch, WaysButtons } from './WaysButtons';
 
 export interface UiModel {
   readonly phase: ReadonlySignal<BootPhase>;
@@ -53,6 +56,25 @@ export interface UiModel {
   readonly placer: LabelPlacer;
 }
 
+/**
+ * What the author does at the bottom, from the top down: the line of notices, the field of the question, the
+ * buttons at the star, and the corner row — «Спросить» (or the waiting) and the switch of modes. They stand
+ * in one column, so none can cover another whatever the width of the screen.
+ */
+function Dock({ model }: { readonly model: UiModel }): JSX.Element {
+  return (
+    <div class="dock">
+      <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
+      <QuestionField model={model.question} />
+      <WaysButtons model={model.sky} />
+      <div class="dock__corner">
+        <AskCorner model={model.question} />
+        <ModeSwitch model={model.sky} />
+      </div>
+    </div>
+  );
+}
+
 function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   return (
     <>
@@ -60,10 +82,14 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
       {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}
       {model.phase.value === 'ready' && (
         <>
-          <SkyLabels plate={model.plate} areas={model.areas} placer={model.placer} />
-          <SkyWindows model={model.sky} />
-          <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
-          <QuestionWindow model={model.question} />
+          {/* The card holds the touches and the keys: what is under it is switched off. */}
+          <Layer inert={model.sky.card.value.status !== 'closed'}>
+            <SkyLabels plate={model.plate} areas={model.areas} placer={model.placer} />
+            <TopBar journey={model.sky.journey} resetView={model.sky.resetView} />
+            <Dock model={model} />
+            <QuestionWindow model={model.question} />
+          </Layer>
+          <SkyCard model={model.sky} />
         </>
       )}
       <Reticle canvas={model.canvas} closed={model.onWay} />

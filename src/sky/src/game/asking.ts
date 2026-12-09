@@ -66,6 +66,8 @@ export class Asking {
 
   closeField(): void {
     this.open.value = false;
+    // The failure was told in the field; a field opened again starts clean.
+    this.trouble.value = null;
   }
 
   setDraft(text: string): void {

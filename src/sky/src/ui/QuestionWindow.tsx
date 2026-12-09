@@ -1,14 +1,19 @@
 // The windows of a question (task T22; spec F001, «Поведение»): the button and the field, the waiting, the
 // answer with its route, the mark and three next questions, and the failure. The sky stays alive under
 // them. They read the state of `Asking` through signals and call its actions; they never call the service.
+// At any time one of four things is on the screen — the waiting, the answer, the field, the button — and
+// three components draw them where they belong: the answer over the sky, the field above the buttons at
+// the star, the button or the waiting in the bottom corner (the dock, `question.css`).
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import { useEffect, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { AskFailure } from '../game/asking';
 import type { AnsweredQuestion } from '../game/model';
+import { MAX_QUESTION } from '../game/pending';
 import './question.css';
 import { STRINGS, VERIFICATION_MARKS } from './strings';
+import { useModal } from './useModal';
 
 /** What the windows need of asking; `Asking` fits it. */
 export interface QuestionModel {
@@ -26,8 +31,14 @@ export interface QuestionModel {
   askNext(n: 1 | 2 | 3): Promise<void>;
 }
 
-/** The longest question the service keeps. */
-const MAX_QUESTION = 1_000;
+/** What is on the screen now: the waiting first, then the answer, the field, and at last the button. */
+type Showing = 'waiting' | 'answer' | 'field' | 'button';
+
+function showing(model: QuestionModel): Showing {
+  if (model.busy.value) return 'waiting';
+  if (model.answer.value !== null) return 'answer';
+  return model.fieldOpen.value ? 'field' : 'button';
+}
 
 const failureText = (failure: AskFailure): string => {
   if (failure.reason === 'service') return failure.message;
@@ -86,6 +97,7 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
   );
 }
 
+/** Stands in the corner of the button it replaces. */
 function Waiting(): JSX.Element {
   return (
     <div class="question-window question__waiting" role="status">
@@ -109,8 +121,9 @@ function NextQuestions({
       <h3 class="question__subtitle">{STRINGS.answerNext}</h3>
       <div class="question__next">
         {next.map((text, i) => (
+          // The same suggestion may stand twice.
           <button
-            key={text}
+            key={i}
             type="button"
             class="question-button"
             onClick={() => {
@@ -132,8 +145,20 @@ function Answer({
   readonly model: QuestionModel;
   readonly answer: AnsweredQuestion;
 }): JSX.Element {
+  const root = useRef<HTMLDivElement | null>(null);
+  const close = useCallback(() => {
+    model.closeAnswer();
+  }, [model]);
+  // The answer holds the keys while it is read; the sky stays alive and takes the pointer.
+  useModal(root, close, false);
   return (
-    <div class="question-window question__answer" role="dialog" aria-label={answer.question}>
+    <div
+      class="question-window question__answer"
+      role="dialog"
+      aria-modal="true"
+      aria-label={answer.question}
+      ref={root}
+    >
       <h2 class="question__title">{answer.question}</h2>
       <p class="question__text">{answer.answer}</p>
       <h3 class="question__subtitle">{STRINGS.answerRoute}</h3>
@@ -159,11 +184,22 @@ function Answer({
   );
 }
 
+/** The answer being read. */
 export function QuestionWindow({ model }: { readonly model: QuestionModel }): JSX.Element | null {
-  if (model.busy.value) return <Waiting />;
   const answer = model.answer.value;
-  if (answer !== null) return <Answer model={model} answer={answer} />;
-  if (model.fieldOpen.value) return <Field model={model} />;
+  return showing(model) === 'answer' && answer !== null ? <Answer model={model} answer={answer} /> : null;
+}
+
+/** The field to type the question in. */
+export function QuestionField({ model }: { readonly model: QuestionModel }): JSX.Element | null {
+  return showing(model) === 'field' ? <Field model={model} /> : null;
+}
+
+/** «Спросить» in the bottom corner, or the waiting in its place while the AI answers. */
+export function AskCorner({ model }: { readonly model: QuestionModel }): JSX.Element | null {
+  const now = showing(model);
+  if (now === 'waiting') return <Waiting />;
+  if (now !== 'button') return null;
   return (
     <button
       type="button"

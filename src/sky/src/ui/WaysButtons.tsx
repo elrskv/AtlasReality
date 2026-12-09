@@ -1,5 +1,6 @@
 // The buttons at the current star (task T35): «Читать», «Дальше по маршруту», «Другие пути» with what is
-// left, and the switch between the explorer and the atlas (game design, section 8; §45).
+// left, and the switch between the explorer and the atlas (game design, section 8; §45). The buttons stand
+// above the question's field, the switch beside «Спросить» (the dock, `ways.css`).
 
 import type { JSX } from 'preact';
 import type { WaysMode } from '../game/ways';
@@ -11,8 +12,6 @@ const MODES: readonly { readonly mode: WaysMode; readonly text: string }[] = [
   { mode: 'explorer', text: STRINGS.modeExplorer },
   { mode: 'atlas', text: STRINGS.modeAtlas },
 ];
-
-type Journey = SkyWindowsModel['journey'];
 
 function Buttons({ model }: { readonly model: SkyWindowsModel }): JSX.Element {
   const { journey } = model;
@@ -64,15 +63,17 @@ function Buttons({ model }: { readonly model: SkyWindowsModel }): JSX.Element {
   );
 }
 
-function Modes({ journey }: { readonly journey: Journey }): JSX.Element {
+/** The switch between the explorer and the atlas, in the bottom corner. */
+export function ModeSwitch({ model }: { readonly model: SkyWindowsModel }): JSX.Element | null {
+  const { journey } = model;
+  if (journey.standingAt.value === null) return null;
   return (
-    <div class="ways__modes" role="radiogroup" aria-label={STRINGS.mode}>
+    <div class="ways__modes" role="group" aria-label={STRINGS.mode}>
       {MODES.map(({ mode, text }) => (
         <button
           key={mode}
           type="button"
-          role="radio"
-          aria-checked={journey.mode.value === mode}
+          aria-pressed={journey.mode.value === mode}
           class="ways__mode"
           onClick={() => {
             journey.setMode(mode);
@@ -90,7 +91,6 @@ export function WaysButtons({ model }: { readonly model: SkyWindowsModel }): JSX
   return (
     <nav class="ways" aria-label={STRINGS.waysBar}>
       <Buttons model={model} />
-      <Modes journey={model.journey} />
     </nav>
   );
 }

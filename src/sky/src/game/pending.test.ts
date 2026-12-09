@@ -80,12 +80,16 @@ describe('findAnswer', () => {
   });
 
   it('stops paging at the first row not newer than the mark', async () => {
-    const rows = [answered(3, 'x', 300), answered(1, 'old', 90), answered(2, 'older', 80)];
+    // More rows than a page, every one older than the mark: reading on would reach page 2.
+    const rows = Array.from({ length: SEARCH_PAGE_SIZE + 20 }, (_, i) =>
+      answered(i + 1, `q${String(i)}`, 90 - i),
+    );
     const reads: number[] = [];
     const clock = new InstantClock();
     const found = await findAnswer(apiOver(listOf(() => rows, reads)), clock, own('absent', 100));
     expect(found).toBeNull();
     // One page per look: the rows after the mark are not read further.
+    expect(reads.length).toBeGreaterThan(1);
     expect(new Set(reads)).toEqual(new Set([1]));
   });
 
