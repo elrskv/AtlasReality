@@ -66,7 +66,13 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
     void model.ask(model.draft.value);
   };
   return (
-    <form class="question-window question__field" onSubmit={send}>
+    <form
+      class="question-window question__field"
+      onSubmit={send}
+      onKeyDown={(event) => {
+        closeOnEscape(event, model);
+      }}
+    >
       <FailureLine model={model} />
       <textarea
         ref={input}
@@ -100,6 +106,13 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
       </div>
     </form>
   );
+}
+
+/** Escape closes the field from the text or its buttons, as it closes a window. */
+function closeOnEscape(event: KeyboardEvent, model: QuestionModel): void {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  model.closeField();
 }
 
 /** Stands in the corner of the button it replaces; read aloud by the status line of `AskCorner`. */
