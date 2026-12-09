@@ -1,9 +1,11 @@
-namespace Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Errors;
+
+namespace Atlas.Api.Platform.Errors;
 
 /// <summary>
 /// The one table "code - status, title, type" (ADR 0008). The exception handler of the API writes ProblemDetails from it.
 /// </summary>
-public static class ProblemTable
+internal static class ProblemTable
 {
     /// <summary>Status, title and type for a code; an unknown code is a programming error.</summary>
     /// <param name="code">The failure code.</param>

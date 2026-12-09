@@ -1,4 +1,3 @@
-using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Travel;
@@ -7,13 +6,13 @@ using FluentValidation;
 namespace Atlas.Application;
 
 /// <summary>
-/// Registration of everything the Application assembly brings: MediatR with its pipeline, validators, slice services, problems (ADR 0001,
+/// Registration of everything the Application assembly brings: MediatR with its pipeline, validators, slice services (ADR 0001,
 /// 0002, 0008).
 /// </summary>
 public static class ApplicationSetup
 {
     /// <summary>
-    /// Registers MediatR 12.5.0 with its pipeline, the validators, the services of the slices and errors as ProblemDetails
+    /// Registers MediatR 12.5.0 with its pipeline, the validators, the services of the slices
     /// (ADR 0002, ADR 0005, ADR 0008). Called once from <c>Program.cs</c> through the setup of the API.
     /// </summary>
     public static IServiceCollection AddAtlasApplication(this IServiceCollection services)
@@ -37,7 +36,6 @@ public static class ApplicationSetup
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
         // The trail store reaches the session of the current request through it.
         services.AddHttpContextAccessor();
-        services.AddAtlasProblems();
         // Here, not in Atlas.Api: the validation source generator describes the input types of the endpoints
         // in the assembly that calls AddValidation, and the endpoints live in this one (ADR 0008).
         services.AddValidation();

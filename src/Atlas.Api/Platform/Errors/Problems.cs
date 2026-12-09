@@ -1,6 +1,7 @@
+using Atlas.Application.Common.Errors;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Atlas.Application.Common.Errors;
+namespace Atlas.Api.Platform.Errors;
 
 /// <summary>
 /// The ProblemDetails setup of the whole app (ADR 0008): one place that decides what every failure looks like to the client.
@@ -14,8 +15,8 @@ internal static class Problems
     /// ProblemDetails for the whole app. An <see cref="AtlasException"/> is written by the exception handler of the API from
     /// <see cref="ProblemTable"/> and is left alone here; any other exception becomes <c>unexpected</c>, its details go to the log.
     /// </summary>
-    public static IServiceCollection AddAtlasProblems(this IServiceCollection services) => services.AddProblemDetails(o =>
-        o.CustomizeProblemDetails = Customize);
+    public static IServiceCollection AddAtlasProblems(this IServiceCollection services)
+        => services.AddProblemDetails(o => o.CustomizeProblemDetails = Customize);
 
     private static void Customize(ProblemDetailsContext context)
     {

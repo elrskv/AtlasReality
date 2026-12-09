@@ -4,7 +4,7 @@ using Atlas.Application.Common.Errors;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 
-namespace Atlas.Api.Platform;
+namespace Atlas.Api.Platform.Errors;
 
 /// <summary>
 /// Writes an <see cref="AtlasException"/> as ProblemDetails from <see cref="ProblemTable"/> (ADR 0008). Any other exception

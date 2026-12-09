@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
 using Atlas.Application;
 using Atlas.Application.Common;
+using Atlas.Api.Platform.Errors;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
@@ -31,6 +32,7 @@ public static class Setup
         services.AddSingleton(TimeProvider.System);
         // Expected failures (AtlasException) are written from one table; the rest is answered as unexpected (ADR 0008).
         services.AddExceptionHandler<AtlasExceptionHandler>();
+        services.AddAtlasProblems();
         // Codes go out as in the schema: natural_object, kinship_dispute (plan B001, codes and dates in answers).
         // Numbers are numbers: a string "5" for an id is invalid input, and the description says integer, not integer-or-string.
         // Applies to every Minimal API answer and body; the OpenAPI document describes the same naming and strictness.
