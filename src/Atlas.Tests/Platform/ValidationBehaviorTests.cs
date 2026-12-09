@@ -35,11 +35,37 @@ public sealed class ValidationBehaviorTests
         Assert.Equal(1, calls.Handled);
     }
 
+    [Fact]
+    public async Task A_refused_input_does_not_call_the_next_step()
+    {
+        var behavior = new ValidationBehavior<Probe, string>([new ProbeValidator()]);
+        var nextCalled = false;
+
+        await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1), _ =>
+        {
+            nextCalled = true;
+            return Task.FromResult("done");
+        }, TestContext.Current.CancellationToken));
+
+        Assert.False(nextCalled);
+    }
+
+    [Fact]
+    public async Task With_two_validators_the_first_in_registration_order_wins()
+    {
+        var behavior = new ValidationBehavior<Probe, string>([new SecondValidator(), new ProbeValidator()]);
+
+        var thrown = await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1),
+            _ => Task.FromResult("done"), TestContext.Current.CancellationToken));
+
+        Assert.Equal("other validator", thrown.Message);
+    }
+
     private static ISender Build(Calls calls)
     {
         var services = new ServiceCollection()
             .AddSingleton(calls)
-            .AddValidatorsFromAssemblyContaining<ValidationBehaviorTests>(includeInternalTypes: true)
+            .AddScoped<IValidator<Probe>, ProbeValidator>()
             .AddMediatR(cfg =>
             {
                 cfg.RegisterServicesFromAssemblyContaining<ValidationBehaviorTests>();
@@ -62,6 +88,14 @@ public sealed class ValidationBehaviorTests
         {
             RuleFor(p => p.Value).GreaterThan(0).WithMessage("first");
             RuleFor(p => p.Value).GreaterThan(5).WithMessage("second");
+        }
+    }
+
+    internal sealed class SecondValidator : AbstractValidator<Probe>
+    {
+        public SecondValidator()
+        {
+            RuleFor(p => p.Value).GreaterThan(0).WithMessage("other validator");
         }
     }
 

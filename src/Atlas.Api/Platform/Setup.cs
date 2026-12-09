@@ -1,11 +1,12 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Atlas.Application;
 using Atlas.Application.Common;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
-using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 
@@ -34,6 +35,8 @@ public static class Setup
             o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
             o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
+        // Development throws on a bad request by default; the answer must be the same 400 in every environment.
+        services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
         // Every scenario folder has its own Request, Command and Query: the schema is named with the folder,
         // AskQuestionRequest and FlyToRequest, not two schemas "Request" (ADR 0008).
         services.AddOpenApi("v1", o => o.CreateSchemaReferenceId = SchemaReferenceId);
@@ -81,7 +84,8 @@ public static class Setup
         }
 
         return id is not null && BareIds.Contains(id)
-            ? throw new InvalidOperationException($"The OpenAPI schema of {type.Type.FullName} would be named \"{id}\": put it in a scenario folder.")
+            ? throw new InvalidOperationException(
+                $"The OpenAPI schema of {type.Type.FullName} would be named \"{id}\": put it in a scenario folder.")
             : id;
     }
 }

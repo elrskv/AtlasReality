@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using Atlas.Tests.Infrastructure;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Hosting;
 
 namespace Atlas.Tests.Features;
 
@@ -30,7 +32,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     }
 
     [Fact]
-    public async Task Invalid_input_from_a_handler_question_empty_after_cleaning()
+    public async Task Invalid_input_from_the_validator_question_empty_after_cleaning()
     {
         using var client = factory.CreateClient();
 
@@ -40,7 +42,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
     }
 
     [Fact]
-    public async Task Invalid_input_from_a_handler_next_question_number()
+    public async Task Invalid_input_from_the_validator_next_question_number()
     {
         using var client = factory.CreateClient();
 
@@ -90,6 +92,35 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         var response = await client.PostAsync("/api/trail/flights?dry=true", content, Ct);
 
         await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
+    }
+
+    // The contract must not depend on the environment: Minimal API throws on a bad request in Development by default.
+    [Fact]
+    public async Task Json_binding_of_a_broken_body_is_invalid_input_in_development_too()
+    {
+        using var development = new DevelopmentFactory();
+        using var client = development.CreateClient();
+        using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
+
+        var response = await client.PostAsync("/api/questions?dry=true", content, Ct);
+
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.", ["errors", "traceId"]);
+    }
+
+    // No Content-Type the endpoint can bind: the framework answers 415, which is neither invalid input nor unexpected.
+    [Fact]
+    public async Task A_body_of_an_unsupported_media_type_keeps_its_status()
+    {
+        using var client = factory.CreateClient();
+        using var content = new StringContent("hello", Encoding.UTF8, "text/plain");
+
+        var response = await client.PostAsync("/api/questions?dry=true", content, Ct);
+
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(Ct);
+        var json = JsonElement.Parse(body);
+        Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.5.16", json.GetProperty("type").GetString());
+        Assert.Equal("Unsupported Media Type", json.GetProperty("title").GetString());
     }
 
     [Fact]
@@ -196,6 +227,16 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Internal Server Error",
             "Неожиданная ошибка сервиса. Подробности — в журнале.", ["traceId"]);
+    }
+}
+
+/// <summary>The service in the Development environment: its framework defaults differ from Test.</summary>
+internal sealed class DevelopmentFactory : AtlasFactory
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.UseEnvironment("Development");
     }
 }
 

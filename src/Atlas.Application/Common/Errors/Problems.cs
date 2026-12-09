@@ -19,12 +19,29 @@ internal static class Problems
             return;
         }
 
-        if (context.Exception is BadHttpRequestException or System.Text.Json.JsonException
-            && problem.Status == StatusCodes.Status400BadRequest)
+        if (context.Exception is BadHttpRequestException bad)
         {
-            // The body or a parameter could not be bound (broken JSON, a string where a number is expected): invalid input, not a
-            // failure. The framework answers 400 with the binding exception (BadHttpRequestException, or JsonException from the
-            // body reader); a JsonException from a handler is a 500 and does not come here.
+            // The framework could not read the request: the status is the framework's own, never a failure of the service.
+            problem.Status = bad.StatusCode;
+            if (bad.StatusCode == StatusCodes.Status400BadRequest)
+            {
+                // The body or a parameter could not be bound (broken JSON, a string where a number is expected): invalid input.
+                var info = ProblemTable.Of(ProblemCode.InvalidInput);
+                (problem.Type, problem.Title, problem.Detail) = (info.Type, info.Title, "Тело или параметр запроса не удаётся прочитать.");
+            }
+            else if (bad.StatusCode == StatusCodes.Status404NotFound)
+            {
+                var info = ProblemTable.Of(ProblemCode.NotFound);
+                (problem.Type, problem.Title) = (info.Type, info.Title);
+            }
+            // 413, 415 and the rest: no code of ours fits, the status and the type of the framework stand.
+
+            return;
+        }
+
+        if (context.Exception is System.Text.Json.JsonException && problem.Status == StatusCodes.Status400BadRequest)
+        {
+            // JsonException from the body reader of the framework; one from a handler is a 500 and does not come here.
             var info = ProblemTable.Of(ProblemCode.InvalidInput);
             (problem.Type, problem.Title, problem.Detail) = (info.Type, info.Title, "Тело или параметр запроса не удаётся прочитать.");
             return;

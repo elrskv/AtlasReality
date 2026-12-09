@@ -19,6 +19,15 @@ public sealed class ValidatorTests
         Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
     }
 
+    [Fact]
+    public void A_missing_question_is_refused_not_thrown_on()
+    {
+        var result = new Ask.Validator().Validate(new Ask.Command(null!));
+
+        Assert.False(result.IsValid);
+        Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
+    }
+
     [Theory]
     [InlineData("Почему небо голубое?")]
     [InlineData("  a  ")]
