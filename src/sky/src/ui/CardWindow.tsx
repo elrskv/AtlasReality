@@ -154,7 +154,7 @@ function Frame({ close, children }: FrameProps): JSX.Element {
           <span aria-hidden="true">×</span>
         </button>
         {/* Focusable, so a long card with no buttons in it scrolls from the keyboard. */}
-        <div class="card__scroll" tabIndex={0} role="region" aria-labelledby="card-title">
+        <div class="card__scroll" tabIndex={0} aria-label={STRINGS.cardText}>
           {children}
         </div>
       </section>

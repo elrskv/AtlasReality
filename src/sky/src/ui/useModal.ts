@@ -45,7 +45,8 @@ export function useModal(
   // The focus goes into the window when it opens, and again when the layer it stands in stops being inert.
   useEffect(() => {
     if (inert) return;
-    opener.current = document.activeElement;
+    // Once: when the card over this window closes, the focus is on the page, not on the opener.
+    if (opener.current === null) opener.current = document.activeElement;
     if (where === 'self') root.current?.focus();
     else root.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
   }, [root, where, inert]);

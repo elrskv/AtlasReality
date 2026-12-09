@@ -32,6 +32,7 @@ export const STRINGS = {
   cardFailed: 'карточка не открылась: атлас не ответил',
   cardAreas: 'Области',
   cardLinks: 'Связи',
+  cardText: 'Текст карточки',
   cardArticle: 'Начало статьи',
   cardNoCard: 'карточки пока нет',
   cardNoArticle: 'статьи в Википедии нет',

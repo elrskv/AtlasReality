@@ -3,6 +3,7 @@
 // reactions — the context menu, scrolling, text selection — are switched off over the sky.
 
 import type { Gestures, PointerKind, PointerSample } from '../game/input';
+import { skyTakesKey, type KeyTarget } from '../game/keyTarget';
 
 const KINDS: readonly PointerKind[] = ['mouse', 'touch', 'pen'];
 
@@ -10,8 +11,6 @@ const KINDS: readonly PointerKind[] = ['mouse', 'touch', 'pen'];
 const MIDDLE_BUTTON = 1;
 /** Pixels in a line of the wheel, when the browser counts the wheel in lines (Firefox). */
 const WHEEL_LINE_PIXELS = 16;
-/** The keys a focused button presses itself with. */
-const BUTTON_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
 
 export class CanvasInput {
   private readonly abort = new AbortController();
@@ -73,20 +72,22 @@ export class CanvasInput {
     this.abort.abort();
   }
 
-  /**
-   * Keys move the sky unless something else takes them: a field types, a window holds its keys, a button
-   * presses with Enter and Space. A button of the sky («Назад», ⌖, a way) keeps the focus after a click,
-   * so every other key still moves the sky. A key a window has taken (`preventDefault`) is the window's.
-   */
+  /** A key the sky takes moves it (`game/keyTarget.ts`); a key a window has taken (`preventDefault`) is the window's. */
   private key(e: KeyboardEvent): void {
     if (e.defaultPrevented) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const target = e.target;
-    if (target instanceof HTMLElement && target !== document.body && target !== this.canvas) {
-      if (!(target instanceof HTMLButtonElement) || target.closest('[role="dialog"]') !== null) return;
-      if (BUTTON_KEYS.has(e.code)) return;
-    }
+    if (!skyTakesKey(this.targetOf(e.target), e.code)) return;
     if (this.gestures.key(e.code, e.repeat)) e.preventDefault();
+  }
+
+  private targetOf(target: EventTarget | null): KeyTarget {
+    if (!(target instanceof HTMLElement) || target === document.body || target === this.canvas)
+      return { kind: 'sky', inWindow: false };
+    const inWindow = target.closest('[role="dialog"], form') !== null;
+    if (target instanceof HTMLButtonElement) return { kind: 'button', inWindow };
+    const field =
+      target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement || target.isContentEditable;
+    return { kind: field ? 'field' : 'other', inWindow };
   }
 
   private wheelPixels(e: WheelEvent): number {

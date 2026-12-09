@@ -1,21 +1,49 @@
-// The moves the author makes (flights and «Назад»), counted when made. The service answers them in the
-// order they were made (one write at a time), but the author does not wait: these rules say which late
-// answer still stands. Split from the journey to keep it short.
+// The moves the author makes (flights and «Назад»), counted when made, and where the service stands. The
+// service answers the moves in the order they were made (one write at a time), but the author does not
+// wait: these rules say which late answer still stands. Split from the journey to keep it short.
 
-import type { KnowledgeId } from './model';
+import type { Arrival, KnowledgeId } from './model';
+import { isRefusal, type Result } from './result';
+
+/** Where the service has the author, as its last answer said. */
+export interface ServiceTrail {
+  readonly standingAt: KnowledgeId | null;
+  readonly cameFrom: KnowledgeId | null;
+}
 
 export class Moves {
   private count = 0;
   /** The last flight's move number. */
   private lastFlight = 0;
-  /** The move that put the author on the current star. */
+  /** The flight that put the author on the current star; 0 when «Назад» or an undone flight did. */
   private standingBy = 0;
-  /** The star of a flight the service refused and the sky undid: a «Назад» from it is already done. */
-  private undone: KnowledgeId | null = null;
+  /** Refused flights that a «Назад» pressed on their star has not yet stood in for. */
+  private readonly refused = new Set<number>();
+  private service: ServiceTrail | null = null;
+  private writing: Promise<unknown> = Promise.resolve();
+  /** The trail or a «Назад» said nothing is behind, and no flight was made since. */
+  private empty = false;
 
   /** Whether the author has moved at all since the sky was entered. */
   get made(): boolean {
     return this.count > 0;
+  }
+
+  /** Where the service has the author; `null` when no answer has told it, or one may have been lost. */
+  get serviceTrail(): ServiceTrail | null {
+    return this.service;
+  }
+
+  /** The trail or a «Назад» said nothing is behind the author, and no flight was made since. */
+  get nothingBehind(): boolean {
+    return this.empty;
+  }
+
+  /** Run `call` after every write made before it: the service gets the moves in the order they were made. */
+  write<T>(call: () => Promise<T>): Promise<T> {
+    const turn = this.writing.then(call);
+    this.writing = turn.catch(() => undefined);
+    return turn;
   }
 
   /** A flight begins and puts the author on its star; its move number. */
@@ -23,13 +51,14 @@ export class Moves {
     this.count += 1;
     this.lastFlight = this.count;
     this.standingBy = this.count;
+    this.empty = false;
     return this.count;
   }
 
-  /** A «Назад» is pressed; its move number. */
-  back(): number {
+  /** A «Назад» is pressed: its move number, and the flight that put the author where it was pressed. */
+  back(): { readonly move: number; readonly on: number } {
     this.count += 1;
-    return this.count;
+    return { move: this.count, on: this.standingBy };
   }
 
   /** No move was made after `move`. */
@@ -42,30 +71,39 @@ export class Moves {
     return this.lastFlight > move;
   }
 
-  /** «Назад» `move` has put the author on a star. */
-  stoodBy(move: number): void {
-    this.standingBy = move;
+  /** «Назад» or an undone flight has put the author on a star. */
+  settled(): void {
+    this.standingBy = 0;
   }
 
-  /** The author stands where `move` put them. */
-  standsBy(move: number): boolean {
-    return this.standingBy === move;
+  /** Flight `move` was refused by the service. */
+  refuse(move: number): void {
+    this.refused.add(move);
   }
 
-  /** The flight to `id` was refused and undone. */
-  undo(id: KnowledgeId): void {
-    this.undone = id;
+  /** «Назад» pressed on flight `on`: true, once, when that flight was refused — the sky has gone back already. */
+  takeRefused(on: number): boolean {
+    return this.refused.delete(on);
   }
 
-  /** «Назад» pressed at `from`: true, once, when the flight to `from` has been undone meanwhile. */
-  takeUndone(from: KnowledgeId | null): boolean {
-    if (from === null || from !== this.undone) return false;
-    this.undone = null;
-    return true;
+  /** The service answered a flight: written, refused (it stays where it was), or unknown. */
+  flightAnswered(result: Result<Arrival>): void {
+    if (result.ok) this.service = result.value.trail;
+    else if (!isRefusal(result.error)) this.service = null;
   }
 
-  /** The author has left for another star: an undone flight is behind. */
-  left(): void {
-    this.undone = null;
+  /** The service answered a «Назад»; an answer the sky drops still says where the service is. */
+  backAnswered(result: Result<Arrival>): void {
+    const nothing = !result.ok && result.error.code === 'nothing-behind';
+    if (result.ok) this.service = result.value.trail;
+    else if (nothing && this.service !== null) this.service = { ...this.service, cameFrom: null };
+    else if (!nothing) this.service = null;
+    this.empty = nothing || (result.ok && result.value.trail.cameFrom === null);
+  }
+
+  /** The trail was read. */
+  learned(trail: ServiceTrail): void {
+    this.service = trail;
+    this.empty = trail.cameFrom === null;
   }
 }

@@ -11,13 +11,21 @@ beforeEach(() => {
   bench = new Bench();
 });
 
-/** A service that keeps the trail as a list: a flight adds a star, «Назад» takes the last one off. */
-function trailService(): { journey: Journey; backs: () => number } {
+/**
+ * A service that keeps the trail as a list: a flight adds a star, «Назад» takes the last one off. A flight
+ * to a knowledge in `refused` is refused (404).
+ */
+function trailService(refused: readonly KnowledgeId[] = []): {
+  journey: Journey;
+  backs: () => number;
+  trail: KnowledgeId[];
+} {
   const trail: KnowledgeId[] = [];
   let backs = 0;
   const journey = bench.make(
     stubApi({
       fly: (to) => {
+        if (refused.includes(to)) return Promise.resolve(fail('service', 'нет', 'not-found', 404));
         trail.push(to);
         return Promise.resolve(ok(arrival(to, trail.at(-2) ?? null)));
       },
@@ -31,7 +39,7 @@ function trailService(): { journey: Journey; backs: () => number } {
       },
     }),
   );
-  return { journey, backs: () => backs };
+  return { journey, backs: () => backs, trail };
 }
 
 describe('«Назад» pressed again before the service answered', () => {
@@ -113,5 +121,65 @@ describe('a refused flight', () => {
     expect(journey.notice.value).toBe('flight-refused');
     expect(journey.standingAt.value).toBe(1);
     expect(bench.stars.get(2)).toBeDefined();
+  });
+});
+
+describe('a refused flight among other moves', () => {
+  const made = { name: 'Область', kind: null };
+
+  it('after a «Назад» it was pressed behind: the traveller stands where the service is', async () => {
+    const { journey, trail } = trailService([99]);
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    await journey.flyTo(3);
+    land(journey);
+    void journey.back();
+    void journey.flyTo(99, { id: 99, ...made });
+    await flush();
+    expect(trail).toEqual([1, 2]);
+    expect(journey.standingAt.value).toBe(2);
+    expect(journey.cameFrom.value).toBe(1);
+  });
+
+  it('with a «Назад» and another flight pressed behind it: the «Назад» asks nothing', async () => {
+    const { journey, trail, backs } = trailService([99]);
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    land(journey);
+    void journey.flyTo(99, { id: 99, ...made });
+    void journey.back();
+    void journey.flyTo(3);
+    await flush();
+    expect(backs()).toBe(0);
+    expect(trail).toEqual([1, 2, 3]);
+    expect(journey.standingAt.value).toBe(3);
+    expect(journey.cameFrom.value).toBe(2);
+  });
+
+  it('twice in a row: the traveller does not stay on the first refused star', async () => {
+    const { journey } = trailService([98, 99]);
+    journey.enter(sky);
+    await journey.flyTo(1);
+    land(journey);
+    void journey.flyTo(99, { id: 99, ...made });
+    void journey.flyTo(98, { id: 98, ...made });
+    await flush();
+    expect(journey.standingAt.value).toBe(1);
+    expect(bench.stars.get(98)).toBeUndefined();
+    expect(bench.stars.get(99)).toBeUndefined();
+  });
+
+  it('to a star the sky shows takes back only its own thread', async () => {
+    const { journey } = trailService([3]);
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    // The route of the sky joins 2 and 3 too: only the trail's own thread is counted.
+    const joins = (): number => bench.stars.threads().filter((t) => t.from === 2 && t.to === 3).length;
+    const route = joins();
+    await journey.flyTo(3);
+    expect(joins()).toBe(route);
   });
 });

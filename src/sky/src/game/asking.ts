@@ -8,7 +8,7 @@ import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
 import { findAnswer, type PendingQuestion, type PendingStore } from './pending';
 import type { AtlasApi, Clock } from './ports';
-import { isRefusal, type Failure, type Result } from './result';
+import { isAiFailure, isRefusal, type Failure, type Result } from './result';
 
 /** Why there is no answer, in the game's words: the UI turns it into text for the author. */
 export type AskFailure =
@@ -125,9 +125,9 @@ export class Asking {
     this.pending.save(waiting);
     const result = await call();
     if (result.ok) await this.finish(result.value);
-    // Only a refusal or an error the service named is final. An answer that could not be read, or a crash
-    // of the service, may come after the question was written: it is looked for, not asked again.
-    else if (isRefusal(result.error) || result.error.code !== null) this.fail(result.error, 'not-sent');
+    // Only a refusal or a failure of the AI is final: nothing was written. An answer that could not be
+    // read, or a crash of the service, may come after the question was written: it is looked for.
+    else if (isRefusal(result.error) || isAiFailure(result.error)) this.fail(result.error, 'not-sent');
     else await this.recover(waiting);
   }
 

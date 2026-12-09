@@ -6,6 +6,12 @@ import type { Spark } from './spark';
 import type { Star } from './stars';
 import type { Vec3 } from './vec';
 
+/** What a flight drew on the trail: a star made up for it, a thread of its own. */
+export interface Drawn {
+  readonly created: boolean;
+  readonly threaded: boolean;
+}
+
 export interface Before {
   readonly at: KnowledgeId | null;
   readonly came: KnowledgeId | null;
@@ -35,16 +41,18 @@ export const putBack = (before: Before, spark: Spark, framing: Framing): void =>
 };
 
 /**
- * Back to the star the flight left, or — with none on the sky — the spark and the camera as they were.
- * The star returned to, to be looked at again; `null` when there is none.
+ * Back to the star `at` (where the service has the author), or — with no such star on the sky — the spark
+ * and the camera as they were before the flight. The star returned to, to be looked at again; `null` when
+ * there is none.
  */
 export const returnTo = (
+  at: KnowledgeId | null,
   before: Before,
   stars: { get(id: KnowledgeId): Star | undefined },
   spark: Spark,
   framing: Framing,
 ): KnowledgeId | null => {
-  const from = before.at === null ? undefined : stars.get(before.at);
+  const from = at === null ? undefined : stars.get(at);
   if (from === undefined) {
     putBack(before, spark, framing);
     return null;

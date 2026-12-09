@@ -13,14 +13,26 @@ export class TrailMarks {
 
   constructor(private readonly store: StarStore) {}
 
-  /** The author went from `from` to `to` by a way of `family`; `to` is placed if the sky lacks it. */
-  pass(from: KnowledgeId | null, to: Star, family: LinkFamily | null): void {
+  /**
+   * The author went from `from` to `to` by a way of `family`; `to` is placed if the sky lacks it. Whether a
+   * new thread was drawn.
+   */
+  pass(from: KnowledgeId | null, to: Star, family: LinkFamily | null): boolean {
     this.ids.add(to.id);
     const known = (a: KnowledgeId, b: KnowledgeId): boolean =>
       this.threads.some((t) => (t.from === a && t.to === b) || (t.from === b && t.to === a));
-    if (from !== null && from !== to.id && !known(from, to.id))
-      this.threads.push({ from, to: to.id, family });
+    const drawn = from !== null && from !== to.id && !known(from, to.id);
+    if (drawn) this.threads.push({ from, to: to.id, family });
     this.put(to);
+    return drawn;
+  }
+
+  /** The thread `pass` drew from `from` to `to` goes: the service refused that flight. */
+  unpass(from: KnowledgeId | null, to: KnowledgeId): void {
+    const at = this.threads.findIndex((t) => t.from === from && t.to === to);
+    if (at < 0) return;
+    this.threads.splice(at, 1);
+    this.put(null);
   }
 
   /** The star `from` turned out to be `to` (a merged knowledge): the trail passes `to` instead. */
