@@ -1,0 +1,26 @@
+using Atlas.Service.Platform.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+
+namespace Atlas.Service.Data;
+
+public static class DataSetup
+{
+    /// <summary>The write and the read context on the database named in <c>Atlas:Db</c> (ADR 0003).</summary>
+    public static IServiceCollection AddAtlasData(this IServiceCollection services)
+    {
+        services.AddDbContext<AtlasDbContext>((sp, options) => Configure(sp, options));
+        services.AddDbContext<AtlasReadDbContext>((sp, options) =>
+            Configure(sp, options).UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking));
+        return services;
+    }
+
+    private static DbContextOptionsBuilder Configure(IServiceProvider sp, DbContextOptionsBuilder options)
+    {
+        var db = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.Db;
+        var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
+        return options
+            .UseNpgsql(db.ConnectionString(root), npgsql => npgsql.MigrationsHistoryTable("ef_migrations_history", "atlas"))
+            .UseSnakeCaseNamingConvention();
+    }
+}

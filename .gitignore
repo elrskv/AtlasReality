@@ -1,5 +1,5 @@
 .claude/settings.local.json
-data/
+/data/
 __pycache__/
 .vs/
 .omc/

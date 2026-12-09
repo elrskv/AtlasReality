@@ -1,0 +1,40 @@
+using System.Collections.Frozen;
+using System.Text;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+
+namespace Atlas.Service.Data;
+
+/// <summary>
+/// Stores a code as text in snake_case (<c>NaturalObject</c> - <c>natural_object</c>), the form the schema and the
+/// API use (database standard, section 3). Plain <c>HasConversion&lt;string&gt;</c> would store the C# name.
+/// </summary>
+internal sealed class SnakeCaseEnumConverter<TEnum>() : ValueConverter<TEnum, string>(
+    value => Of(value),
+    code => Parse(code))
+    where TEnum : struct, Enum
+{
+    private static readonly FrozenDictionary<TEnum, string> ToCode =
+        Enum.GetValues<TEnum>().ToFrozenDictionary(v => v, v => Code(v.ToString()));
+
+    private static readonly FrozenDictionary<string, TEnum> FromCode =
+        ToCode.ToFrozenDictionary(p => p.Value, p => p.Key, StringComparer.Ordinal);
+
+    /// <summary>Codes in declaration order, for check constraints.</summary>
+    public static IEnumerable<string> Codes => Enum.GetValues<TEnum>().Select(v => ToCode[v]);
+
+    public static string Of(TEnum value) => ToCode[value];
+
+    public static TEnum Parse(string code) => FromCode[code];
+
+    private static string Code(string name)
+    {
+        var code = new StringBuilder(name.Length + 4);
+        for (var i = 0; i < name.Length; i++)
+        {
+            if (char.IsUpper(name[i]) && i > 0)
+                code.Append('_');
+            code.Append(char.ToLowerInvariant(name[i]));
+        }
+        return code.ToString();
+    }
+}

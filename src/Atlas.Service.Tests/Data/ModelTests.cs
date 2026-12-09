@@ -1,0 +1,68 @@
+using Atlas.Service.Data;
+using Atlas.Service.Domain.Codes;
+using Atlas.Service.Tests.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Atlas.Service.Tests.Data;
+
+/// <summary>The EF Core model reads the copy of the working database (spec B001, task T09).</summary>
+public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IClassFixture<AtlasFactory>, IAsyncLifetime
+{
+    private AsyncServiceScope _scope;
+
+    private AtlasReadDbContext Read => _scope.ServiceProvider.GetRequiredService<AtlasReadDbContext>();
+
+    public ValueTask InitializeAsync()
+    {
+        Assert.NotEqual(WorkingDatabaseGuard.WorkingDatabase, database.Name);
+        _scope = factory.Services.CreateAsyncScope();
+        return ValueTask.CompletedTask;
+    }
+
+    public ValueTask DisposeAsync() => _scope.DisposeAsync();
+
+    [Fact]
+    public async Task A_knowledge_is_read_with_its_article()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var light = await Read.Knowledge
+            .Where(k => k.Title == "Свет")
+            .Join(Read.Articles, k => k.Id, a => a.KnowledgeId, (k, a) => new { k.Id, k.Origin, a.Lead })
+            .SingleAsync(ct);
+
+        Assert.Equal(KnowledgeOrigin.Wikipedia, light.Origin);
+        Assert.False(string.IsNullOrWhiteSpace(light.Lead));
+    }
+
+    [Fact]
+    public async Task Every_code_in_the_authors_layer_reads_back()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var origins = await Read.Knowledge.Select(k => k.Origin).Distinct().ToListAsync(ct);
+        var verifications = await Read.Descriptions.Select(d => d.Verification).Distinct().ToListAsync(ct);
+        var outcomes = await Read.Reconciliations.Select(r => r.Outcome).Distinct().ToListAsync(ct);
+        var families = await Read.LinkFamilies.OrderBy(f => f.Position).Select(f => f.Code).ToListAsync(ct);
+
+        Assert.Contains(KnowledgeOrigin.Wikipedia, origins);
+        Assert.NotEmpty(verifications);
+        Assert.NotEmpty(outcomes);
+        Assert.Equal(["structure", "cause", "explanation", "history", "application", "kinship_dispute"], families);
+    }
+
+    [Fact]
+    public async Task Names_are_found_through_the_lookup_view()
+    {
+        var ct = TestContext.Current.CancellationToken;
+
+        var found = await Read.NameLookup.Where(n => n.Norm == "свет").Select(n => n.KnowledgeId).ToListAsync(ct);
+
+        Assert.NotEmpty(found);
+    }
+
+    [Fact]
+    public void The_read_context_never_saves() =>
+        Assert.Throws<InvalidOperationException>(() => Read.SaveChanges());
+}

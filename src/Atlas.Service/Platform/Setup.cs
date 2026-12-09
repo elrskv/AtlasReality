@@ -1,3 +1,4 @@
+using Atlas.Service.Data;
 using Atlas.Service.Platform.Errors;
 using Atlas.Service.Platform.Pipeline;
 using Atlas.Service.Platform.Settings;
@@ -23,6 +24,7 @@ public static class Setup
             cfg.AddOpenBehavior(typeof(DryRunBehavior<,>));
         });
 
+        services.AddAtlasData();
         services.AddSingleton(TimeProvider.System);
         services.AddAtlasProblems();
         services.AddOpenApi("v1");
