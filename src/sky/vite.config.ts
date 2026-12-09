@@ -8,23 +8,35 @@ import { stubApiPlugin } from './dev/stubPlugin.ts';
  * The product service the dev server forwards `/api` to: by default 5091, over the test copy of the base,
  * which cannot write (plan of spec F001, article 25). The working 5090 only when named in `ATLAS_API`.
  * Mode `stub` answers from the made-up universe instead (task T06).
+ *
+ * The service refuses a write whose Origin is not its own (spec B002, clarification 8). A page of this dev
+ * server sends the dev server's origin, so the proxy presents it as the service's own: Host and Origin of
+ * the target. Only the dev server's own origin is rewritten: a request from another site keeps its Origin
+ * and the service refuses it, so the dev server is no back door for writes. Vite has already checked Host.
  */
-const apiTarget = process.env['ATLAS_API'] ?? 'http://127.0.0.1:5091';
-
-/**
- * The service refuses a write whose Origin is not its own (spec B002, clarification 8). The browser sends the
- * dev server's origin, so the proxy presents the request as the service's own: Origin and Host of the target.
- * The dev server listens on 127.0.0.1 only, so this lets in nothing from outside the PC.
- */
-const apiProxy: ProxyOptions = {
-  target: apiTarget,
-  changeOrigin: true,
-  headers: { origin: new URL(apiTarget).origin },
-};
+function apiProxy(): ProxyOptions {
+  const target = process.env['ATLAS_API'] || 'http://127.0.0.1:5091';
+  const url = new URL(target);
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    throw new Error(`ATLAS_API must be an http(s) address, got "${target}"`);
+  }
+  return {
+    target,
+    changeOrigin: true,
+    configure: (proxy) => {
+      proxy.on('proxyReq', (outgoing, incoming) => {
+        const { origin, host } = incoming.headers;
+        if (origin !== undefined && host !== undefined && origin === `http://${host}`) {
+          outgoing.setHeader('origin', url.origin);
+        }
+      });
+    },
+  };
+}
 
 export default defineConfig(({ mode }) => {
   const stub = mode === 'stub';
-  const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': apiProxy };
+  const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': apiProxy() };
   return {
     plugins: stub ? [preact(), observeThreePlugin(), stubApiPlugin()] : [preact(), observeThreePlugin()],
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
