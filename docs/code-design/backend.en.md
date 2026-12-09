@@ -51,7 +51,7 @@ src/
 - References: Domain depends on nothing of ours; Application → Domain; Infrastructure → Application, Domain; Api → Application, Infrastructure. A violation does not compile.
 - Application does not know PostgreSQL SQL or Npgsql: LINQ over `DbSet` goes through `IAtlasDb` and `IAtlasReadDb`; everything that writes SQL by hand goes into `Infrastructure/Readers`.
 - A slice does not reference another slice. Shared code of a feature lies in the feature's folder (`Features/Questions/QuestionView.cs`); code shared by all features goes to `Application/Common`. A reader two slices use (`IKnowledgeReader` — knowledge and the flight) is an interface in Application; its implementation with SQL is in `Infrastructure/Readers`. The trail (`ITrailStore` — the flight and the sky) is a session, not SQL: its interface and implementation are in `Application/Features/Travel`.
-- The contract between assemblies (an interface that one declares and another implements; exceptions; `IDryRunScope`) is `public`; implementations are `internal`. Each assembly registers itself: `AddAtlasApplication()` (handlers, endpoints, input validation — `AddValidation()` is here, because the validation generator sees only the endpoints of its own assembly), `AddAtlasInfrastructure()` (contexts, readers, AI); `Atlas.Api` only calls them.
+- `public` is the contract between assemblies (an interface that one declares and another implements; exceptions) and what the host and tools need: types that a public interface returns (`QuestionView`, `SkySnapshot`), the registration of an assembly (`DataSetup`, `AiSetup`), the EF Core contexts (the `migrate` command and the migration tool take them). The rest is `internal`; tests see `internal` through `InternalsVisibleTo`, `public` is not added for the tests' sake. Each assembly registers itself: `AddAtlasApplication()` (handlers, endpoints, input validation — `AddValidation()` is here, because the validation generator sees only the endpoints of its own assembly), `AddAtlasInfrastructure()` (contexts, readers, AI); `Atlas.Api` only calls them.
 - A read that a command's write depends on goes through the writing entry point (a flight: whether a visit row already exists — under the star lock). The shared readers (`KnowledgeReader`, `NameReconciler`) go through `AtlasReadDbContext` today, which leads to the main database. A write depends on them: `KnowledgeReader` resolves merges and gives the knowledge number the flight locks and writes the visit for, and reconciliation decides whether to make a new knowledge. So before a replica is connected they move to the writing entry point (ADR 0002, Consequences); only the answer's fields may be read from a replica, after the number for the write is settled.
 - `Application/Common` is not a dumping ground: only what every slice uses and what knows nothing about the domain goes there.
 - There are no `Helpers`, `Utils`, `Services`, `Managers` folders.
@@ -67,7 +67,7 @@ A sketch of a query:
 namespace Atlas.Application.Features.Questions.GetQuestion;
 
 /// <summary>Reads an asked question with its route and next questions.</summary>
-public sealed record Query(int Id) : IQuery<QuestionView>;
+internal sealed record Query(int Id) : IQuery<QuestionView>;
 
 // Features/Questions/GetQuestion/Handler.cs
 /// <summary>Reads the question through the shared reader; a missing one is 404 not-found.</summary>
@@ -108,7 +108,8 @@ internal sealed class Endpoint : IEndpoint
 Our own marker interfaces on top of the mediator library ([ADR 0002](../adr/0002-mediator-and-cqrs.en.md)):
 
 ```csharp
-public interface ICommand<out TResponse> : IRequest<TResponse>;
+public interface ICommandBase;   // the marker DryRunBehavior tests: a command, whatever its response
+public interface ICommand<out TResponse> : IRequest<TResponse>, ICommandBase;
 public interface IQuery<out TResponse> : IRequest<TResponse>;
 
 public interface ICommandHandler<in TCommand, TResponse> : IRequestHandler<TCommand, TResponse>
@@ -239,7 +240,7 @@ Excluded **[D, §63]**. The list is the assistant's proposal.
 
 | We do not do | Instead |
 |---|---|
-| A generic repository and a "unit of work" on top of EF Core | `DbContext` in the handler |
+| A generic repository and a "unit of work" on top of EF Core | `IAtlasDb` or `IAtlasReadDb` in the handler — the `DbContext` behind an interface (§7) |
 | A pass-through `XxxService` that only forwards the call | The handler does the work itself |
 | AutoMapper and the like | An explicit projection in `Select` |
 | An interface to a write, a response or a pure utility | An interface on a service — on the thing that does the work and has dependencies [D, §97] |

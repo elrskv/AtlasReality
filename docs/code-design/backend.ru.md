@@ -51,7 +51,7 @@ src/
 - Ссылки: Domain — ни на что своё; Application → Domain; Infrastructure → Application, Domain; Api → Application, Infrastructure. Нарушение не соберётся.
 - Application не знает SQL PostgreSQL и Npgsql: LINQ по `DbSet` — через `IAtlasDb` и `IAtlasReadDb`, всё, что пишет SQL руками, — в `Infrastructure/Readers`.
 - Срез не ссылается на другой срез. Общее фичи лежит в папке фичи (`Features/Questions/QuestionView.cs`); общее всех фич — в `Application/Common`. Читатель, которым пользуются два среза (`IKnowledgeReader` — знание и перелёт), — интерфейс в Application, реализация с SQL — в `Infrastructure/Readers`. След (`ITrailStore` — перелёт и небо) — сессия, не SQL: интерфейс и реализация в `Application/Features/Travel`.
-- Контракт между сборками (интерфейс, который одна объявляет, а другая реализует; исключения) — `public`; реализации — `internal`. Каждая сборка регистрирует себя сама: `AddAtlasApplication()` (обработчики, адреса, проверка входа — `AddValidation()` здесь, потому что генератор проверки видит адреса только своей сборки), `AddAtlasInfrastructure()` (контексты, читатели, ИИ); `Atlas.Api` только зовёт их.
+- `public` — контракт между сборками (интерфейс, который одна объявляет, а другая реализует; исключения) и то, что нужно хосту и инструментам: типы, которые возвращает публичный интерфейс (`QuestionView`, `SkySnapshot`), регистрация сборки (`DataSetup`, `AiSetup`), контексты EF Core (их берут команда `migrate` и инструмент миграций). Остальное — `internal`; тестам `internal` открыт через `InternalsVisibleTo`, ради тестов `public` не ставится. Каждая сборка регистрирует себя сама: `AddAtlasApplication()` (обработчики, адреса, проверка входа — `AddValidation()` здесь, потому что генератор проверки видит адреса только своей сборки), `AddAtlasInfrastructure()` (контексты, читатели, ИИ); `Atlas.Api` только зовёт их.
 - Чтение, от которого зависит запись команды, идёт через пишущий вход (перелёт: есть ли уже строка посещения — под замком звезды). Общие читатели (`KnowledgeReader`, `NameReconciler`) сегодня ходят через `AtlasReadDbContext`, который ведёт в основную базу. От них зависит запись: `KnowledgeReader` разрешает слияние и даёт номер знания, на который перелёт берёт замок и пишет посещение, сверка решает, заводить ли новое знание. Поэтому до подключения реплики они переходят на пишущий вход (ADR 0002, «Следствия»); с реплики можно читать только поля ответа, после того как номер для записи уже определён.
 - `Application/Common` — не свалка: туда попадает только то, чем пользуются все срезы и что не знает о предметной области.
 - Папок `Helpers`, `Utils`, `Services`, `Managers` нет.
@@ -67,7 +67,7 @@ src/
 namespace Atlas.Application.Features.Questions.GetQuestion;
 
 /// <summary>Reads an asked question with its route and next questions.</summary>
-public sealed record Query(int Id) : IQuery<QuestionView>;
+internal sealed record Query(int Id) : IQuery<QuestionView>;
 
 // Features/Questions/GetQuestion/Handler.cs
 /// <summary>Reads the question through the shared reader; a missing one is 404 not-found.</summary>
@@ -108,7 +108,8 @@ internal sealed class Endpoint : IEndpoint
 Свои метки поверх библиотеки посредника ([ADR 0002](../adr/0002-mediator-and-cqrs.ru.md)):
 
 ```csharp
-public interface ICommand<out TResponse> : IRequest<TResponse>;
+public interface ICommandBase;   // the marker DryRunBehavior tests: a command, whatever its response
+public interface ICommand<out TResponse> : IRequest<TResponse>, ICommandBase;
 public interface IQuery<out TResponse> : IRequest<TResponse>;
 
 public interface ICommandHandler<in TCommand, TResponse> : IRequestHandler<TCommand, TResponse>
@@ -239,7 +240,7 @@ public interface IEndpoint
 
 | Не делаем | Вместо этого |
 |---|---|
-| Обобщённый репозиторий и «единица работы» поверх EF Core | `DbContext` в обработчике |
+| Обобщённый репозиторий и «единица работы» поверх EF Core | `IAtlasDb` или `IAtlasReadDb` в обработчике — `DbContext` за интерфейсом (§7) |
 | Служба-прокладка `XxxService`, которая только передаёт вызов | Обработчик делает работу сам |
 | AutoMapper и подобные | Явная проекция в `Select` |
 | Интерфейс к записи, ответу или чистой утилите | Интерфейс у службы — у того, что делает работу и имеет зависимости [Р, §97] |

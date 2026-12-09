@@ -23,7 +23,7 @@ Hypotheses until the author approves them. The schema rules are in [`../db-desig
 - **A migration is not applied at service startup.** It is applied by a separate command, after a backup of the author's layer, first on a copy restored from the backup.
 - **Names in the database are `snake_case`** through the `EFCore.NamingConventions` package (version 11.0.0 has been released).
 - **Reading:** a LINQ query projected straight into the response, without tracking. Where LINQ does not fit — parameterised SQL: graph traversal, recursive queries, calls to database functions, heavy joins with the draft. The SQL lives in the slice that uses it.
-- **No generic repository.** `DbContext` is already both a repository and a unit of work; the handler uses it directly.
+- **No generic repository.** `DbContext` is already both a repository and a unit of work; the handler uses it directly. *(Superseded by [ADR 0008](0008-backend-assemblies-and-style.en.md): the handler takes `DbContext` through the interfaces `IAtlasDb` and `IAtlasReadDb`; there is still no generic repository.)*
 - **Asynchronous calls only.**
 
 ## What was turned down
