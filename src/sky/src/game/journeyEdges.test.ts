@@ -61,6 +61,33 @@ describe('merged knowledge', () => {
   });
 });
 
+describe('a late answer merged into a star already on the sky', () => {
+  it('lights that star though the author has flown on', async () => {
+    const answers: ((arrival: Arrival) => void)[] = [];
+    const journey = make(
+      stubApi({
+        fly: () =>
+          new Promise<Result<Arrival>>((resolve) => {
+            answers.push((a) => {
+              resolve(ok(a));
+            });
+          }),
+      }),
+    );
+    journey.enter({ constellations: [], stars: sky.stars, standingAt: null });
+    const x = journey.flyTo(2);
+    const y = journey.flyTo(3);
+    await flush();
+    expect(stars.get(4)?.visited).toBe(false);
+    answers[0]?.(arrival(4, null, []));
+    await flush();
+    expect(stars.get(4)?.visited).toBe(true);
+    expect(journey.standingAt.value).toBe(3);
+    answers[1]?.(arrival(3, 4, []));
+    await Promise.all([x, y]);
+  });
+});
+
 describe('a trail standing off the sky', () => {
   it('asks for the star and stands there', async () => {
     const journey = make(stubApi({ knowledge: (id) => Promise.resolve(ok(knowledgeView(id))) }));

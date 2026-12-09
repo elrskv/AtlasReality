@@ -262,6 +262,8 @@ export class Journey {
   private renameInTrail(asked: Star, view: KnowledgeView): Star {
     const landed = this.store.get(view.star.id) ?? { ...asked, ...view.star, visited: true };
     this.marks.rename(asked.id, landed);
+    // The author was there, whichever flight is the latest now.
+    this.store.kindle(landed.id);
     return this.store.get(landed.id) ?? landed;
   }
 
