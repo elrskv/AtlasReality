@@ -12,14 +12,18 @@ internal static class TestSettings
     /// <summary>The database every test uses unless the environment names another (spec B001, clarification 15).</summary>
     public const string TestDatabase = "atlas_test";
 
+    public static string ServiceContentRoot { get; } = FindServiceContentRoot();
+
+    /// <summary>Answers of the AI recorded for the tests (plan B001, the AI).</summary>
+    public static string ReplayDir { get; } = Path.GetFullPath(Path.Combine(ServiceContentRoot, "..", "Atlas.Service.Tests", "replay"));
+
     public static IReadOnlyDictionary<string, string?> Overrides { get; } = new Dictionary<string, string?>
     {
         ["Atlas:Db:Database"] = TestDatabase,
         ["Atlas:ForceDry"] = "false",
         ["Atlas:Ai:Mode"] = nameof(AiMode.Replay),
+        ["Atlas:Ai:ReplayDir"] = ReplayDir,
     };
-
-    public static string ServiceContentRoot { get; } = FindServiceContentRoot();
 
     public static IConfiguration Build() => new ConfigurationBuilder()
         .AddJsonFile(Path.Combine(ServiceContentRoot, "appsettings.json"), optional: false)

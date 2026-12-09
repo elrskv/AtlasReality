@@ -1,3 +1,4 @@
+using Atlas.Service.Ai;
 using Atlas.Service.Data;
 using Atlas.Service.Platform.Errors;
 using Atlas.Service.Platform.Pipeline;
@@ -25,6 +26,7 @@ public static class Setup
         });
 
         services.AddAtlasData();
+        services.AddAtlasAi();
         services.AddSingleton(TimeProvider.System);
         services.AddAtlasProblems();
         services.AddOpenApi("v1");
