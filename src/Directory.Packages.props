@@ -16,6 +16,8 @@
     <PackageVersion Include="EFCore.NamingConventions" Version="11.0.0" />
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.ApiDescription.Server" Version="11.0.1" />
+    <!-- Only the Swagger UI page, not the Swashbuckle generator (the document comes from Microsoft.AspNetCore.OpenApi). 11.0.1 is the latest stable release, MIT (nuspec license expression); pinned exactly like MediatR so a major update is a decision (spec B001, TD-06). -->
+    <PackageVersion Include="Swashbuckle.AspNetCore.SwaggerUI" Version="[11.0.1]" />
     <PackageVersion Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>

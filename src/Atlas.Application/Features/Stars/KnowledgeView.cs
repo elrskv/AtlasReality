@@ -17,6 +17,24 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="Ways">The card's links first, then the first candidates (probe 018).</param>
 /// <param name="FogCount">Candidates not among the ways.</param>
 /// <param name="Card">The card the AI wrote; null until one is written (writing a card is a later spec).</param>
+/// <example>
+/// {
+///   "id": 12034,
+///   "name": "Свет",
+///   "origin": "wikipedia",
+///   "kind": "natural_object",
+///   "largeAreas": ["physics", "space"],
+///   "generality": 18240,
+///   "areaNodes": [ { "id": 3110, "name": "Оптика" } ],
+///   "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+///   "ways": [
+///     { "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": "explanation", "label": "почему небо голубое" },
+///     { "to": 3110, "name": "Оптика", "kind": "concept", "family": null, "label": null }
+///   ],
+///   "fogCount": 212,
+///   "card": null
+/// }
+/// </example>
 public sealed record KnowledgeView(
     int Id,
     string Name,

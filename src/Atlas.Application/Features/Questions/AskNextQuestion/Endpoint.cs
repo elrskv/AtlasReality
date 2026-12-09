@@ -29,7 +29,7 @@ internal sealed class Endpoint : IEndpoint
     /// </summary>
     /// <param name="id">The question the suggestion came with.</param>
     /// <param name="n">Number of the suggestion, 1 to 3.</param>
-    /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database (section 55).</param>
+    /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database.</param>
     /// <param name="mode">The write mode of this request; <c>dry</c> is recorded in it.</param>
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>

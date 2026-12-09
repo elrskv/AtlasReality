@@ -10,11 +10,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Asks suggested question number n of the answer id: the answer, the route and three more questions.",
         "operationId": "AskNextQuestion",
         "parameters": [
           {
             "name": "id",
             "in": "path",
+            "description": "The question the suggestion came with.",
             "required": true,
             "schema": {
               "type": "integer",
@@ -24,6 +26,7 @@
           {
             "name": "n",
             "in": "path",
+            "description": "Number of the suggestion, 1 to 3.",
             "required": true,
             "schema": {
               "type": "integer",
@@ -33,6 +36,7 @@
           {
             "name": "dry",
             "in": "query",
+            "description": "True for a dry run: everything is done and answered, nothing stays in the database.",
             "schema": {
               "type": "boolean"
             }
@@ -40,17 +44,52 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The question with its answer, route and next questions.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionView"
+                },
+                "example": {
+                  "id": 7,
+                  "question": "Почему небо голубое?",
+                  "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+                  "verification": "ai_created",
+                  "route": [
+                    {
+                      "knowledgeId": 12034,
+                      "name": "Свет",
+                      "said": "Свет",
+                      "why": "Солнечный свет состоит из волн разной длины.",
+                      "outcome": "found"
+                    },
+                    {
+                      "knowledgeId": 48211,
+                      "name": "Рассеяние света",
+                      "said": "Рэлеевское рассеяние",
+                      "why": "Короткие волны рассеиваются сильнее длинных.",
+                      "outcome": "synonym"
+                    },
+                    {
+                      "knowledgeId": 9102,
+                      "name": "Атмосфера Земли",
+                      "said": "Атмосфера",
+                      "why": "Рассеивают свет молекулы её газов.",
+                      "outcome": "found"
+                    }
+                  ],
+                  "next": [
+                    "Почему закат красный?",
+                    "Из чего состоит атмосфера Земли?",
+                    "Почему космос чёрный?"
+                  ],
+                  "askedAt": "2026-12-09T10:15:30.123456+00:00"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "The number is not from 1 to 3.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -60,7 +99,7 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "There is no such asked question or no such suggestion.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -70,7 +109,7 @@
             }
           },
           "502": {
-            "description": "Bad Gateway",
+            "description": "The AI could not be reached or answered in a wrong form.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -80,7 +119,7 @@
             }
           },
           "504": {
-            "description": "Gateway Timeout",
+            "description": "The AI did not answer in time.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -97,11 +136,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Asks a question and gets the answer, a route of knowledge and three next questions; everything is written.",
         "operationId": "AskQuestion",
         "parameters": [
           {
             "name": "dry",
             "in": "query",
+            "description": "True for a dry run: everything is done and answered, nothing stays in the database.",
             "schema": {
               "type": "boolean"
             }
@@ -112,6 +153,9 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AskQuestionRequest"
+              },
+              "example": {
+                "question": "Почему небо голубое?"
               }
             }
           },
@@ -119,17 +163,52 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The question with its answer, route and next questions.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionView"
+                },
+                "example": {
+                  "id": 7,
+                  "question": "Почему небо голубое?",
+                  "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+                  "verification": "ai_created",
+                  "route": [
+                    {
+                      "knowledgeId": 12034,
+                      "name": "Свет",
+                      "said": "Свет",
+                      "why": "Солнечный свет состоит из волн разной длины.",
+                      "outcome": "found"
+                    },
+                    {
+                      "knowledgeId": 48211,
+                      "name": "Рассеяние света",
+                      "said": "Рэлеевское рассеяние",
+                      "why": "Короткие волны рассеиваются сильнее длинных.",
+                      "outcome": "synonym"
+                    },
+                    {
+                      "knowledgeId": 9102,
+                      "name": "Атмосфера Земли",
+                      "said": "Атмосфера",
+                      "why": "Рассеивают свет молекулы её газов.",
+                      "outcome": "found"
+                    }
+                  ],
+                  "next": [
+                    "Почему закат красный?",
+                    "Из чего состоит атмосфера Земли?",
+                    "Почему космос чёрный?"
+                  ],
+                  "askedAt": "2026-12-09T10:15:30.123456+00:00"
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "The question is empty or too long.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -139,7 +218,7 @@
             }
           },
           "502": {
-            "description": "Bad Gateway",
+            "description": "The AI could not be reached or answered in a wrong form.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -149,7 +228,7 @@
             }
           },
           "504": {
-            "description": "Gateway Timeout",
+            "description": "The AI did not answer in time.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -164,11 +243,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Lists the asked questions, newest first, by pages; suggested but not asked questions are not in it.",
         "operationId": "ListQuestions",
         "parameters": [
           {
             "name": "page",
             "in": "query",
+            "description": "Page number from 1; 1 when absent.",
             "schema": {
               "maximum": 2147483647,
               "minimum": 1,
@@ -179,6 +260,7 @@
           {
             "name": "size",
             "in": "query",
+            "description": "Page size from 1 to 200; 50 when absent.",
             "schema": {
               "maximum": 200,
               "minimum": 1,
@@ -189,7 +271,7 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "One page of questions.",
             "content": {
               "application/json": {
                 "schema": {
@@ -197,12 +279,19 @@
                   "items": {
                     "$ref": "#/components/schemas/QuestionSummary"
                   }
-                }
+                },
+                "example": [
+                  {
+                    "id": 7,
+                    "question": "Почему небо голубое?",
+                    "askedAt": "2026-12-09T10:15:30.123456+00:00"
+                  }
+                ]
               }
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "The page or the size is out of range.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -219,11 +308,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Returns an asked question with its answer, route and next questions.",
         "operationId": "GetQuestion",
         "parameters": [
           {
             "name": "id",
             "in": "path",
+            "description": "The question id.",
             "required": true,
             "schema": {
               "type": "integer",
@@ -233,17 +324,52 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The question with its answer, route and next questions.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionView"
+                },
+                "example": {
+                  "id": 7,
+                  "question": "Почему небо голубое?",
+                  "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+                  "verification": "ai_created",
+                  "route": [
+                    {
+                      "knowledgeId": 12034,
+                      "name": "Свет",
+                      "said": "Свет",
+                      "why": "Солнечный свет состоит из волн разной длины.",
+                      "outcome": "found"
+                    },
+                    {
+                      "knowledgeId": 48211,
+                      "name": "Рассеяние света",
+                      "said": "Рэлеевское рассеяние",
+                      "why": "Короткие волны рассеиваются сильнее длинных.",
+                      "outcome": "synonym"
+                    },
+                    {
+                      "knowledgeId": 9102,
+                      "name": "Атмосфера Земли",
+                      "said": "Атмосфера",
+                      "why": "Рассеивают свет молекулы её газов.",
+                      "outcome": "found"
+                    }
+                  ],
+                  "next": [
+                    "Почему закат красный?",
+                    "Из чего состоит атмосфера Земли?",
+                    "Почему космос чёрный?"
+                  ],
+                  "askedAt": "2026-12-09T10:15:30.123456+00:00"
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "There is no such asked question.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -260,14 +386,55 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Returns the sky of the author: constellations of asked questions, their stars and the visited ones, and where the traveller stands.",
         "operationId": "GetSky",
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The sky snapshot.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SkySnapshot"
+                },
+                "example": {
+                  "constellations": [
+                    {
+                      "questionId": 7,
+                      "question": "Почему небо голубое?",
+                      "steps": [
+                        12034,
+                        48211,
+                        9102
+                      ]
+                    }
+                  ],
+                  "stars": [
+                    {
+                      "id": 12034,
+                      "name": "Свет",
+                      "kind": "natural_object",
+                      "largeArea": "physics",
+                      "generality": 18240,
+                      "visited": true
+                    },
+                    {
+                      "id": 48211,
+                      "name": "Рассеяние света",
+                      "kind": "concept",
+                      "largeArea": "physics",
+                      "generality": 310,
+                      "visited": false
+                    },
+                    {
+                      "id": 9102,
+                      "name": "Атмосфера Земли",
+                      "kind": "natural_object",
+                      "largeArea": "earth",
+                      "generality": 5120,
+                      "visited": false
+                    }
+                  ],
+                  "standingAt": 12034
                 }
               }
             }
@@ -280,11 +447,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Returns a knowledge with its kind, areas, article start, ways, fog and card.",
         "operationId": "GetKnowledge",
         "parameters": [
           {
             "name": "id",
             "in": "path",
+            "description": "The knowledge number.",
             "required": true,
             "schema": {
               "type": "integer",
@@ -294,17 +463,53 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The knowledge.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/KnowledgeView"
+                },
+                "example": {
+                  "id": 12034,
+                  "name": "Свет",
+                  "origin": "wikipedia",
+                  "kind": "natural_object",
+                  "largeAreas": [
+                    "physics",
+                    "space"
+                  ],
+                  "generality": 18240,
+                  "areaNodes": [
+                    {
+                      "id": 3110,
+                      "name": "Оптика"
+                    }
+                  ],
+                  "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+                  "ways": [
+                    {
+                      "to": 48211,
+                      "name": "Рассеяние света",
+                      "kind": "concept",
+                      "family": "explanation",
+                      "label": "почему небо голубое"
+                    },
+                    {
+                      "to": 3110,
+                      "name": "Оптика",
+                      "kind": "concept",
+                      "family": null,
+                      "label": null
+                    }
+                  ],
+                  "fogCount": 212,
+                  "card": null
                 }
               }
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "There is no such knowledge.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -321,11 +526,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Flies to a knowledge: returns the trail and the knowledge, and writes a visit when it is the first entry.",
         "operationId": "FlyTo",
         "parameters": [
           {
             "name": "dry",
             "in": "query",
+            "description": "True for a dry run: the visit is written and rolled back; the session trail still moves (spec B001, \"След\").",
             "schema": {
               "type": "boolean"
             }
@@ -336,6 +543,9 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/FlyToRequest"
+              },
+              "example": {
+                "to": 12034
               }
             }
           },
@@ -343,17 +553,53 @@
         },
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The trail after the flight and the knowledge arrived at.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Arrival"
+                },
+                "example": {
+                  "trail": {
+                    "standingAt": 12034,
+                    "cameFrom": null
+                  },
+                  "knowledge": {
+                    "id": 12034,
+                    "name": "Свет",
+                    "origin": "wikipedia",
+                    "kind": "natural_object",
+                    "largeAreas": [
+                      "physics",
+                      "space"
+                    ],
+                    "generality": 18240,
+                    "areaNodes": [
+                      {
+                        "id": 3110,
+                        "name": "Оптика"
+                      }
+                    ],
+                    "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+                    "ways": [
+                      {
+                        "to": 48211,
+                        "name": "Рассеяние света",
+                        "kind": "concept",
+                        "family": null,
+                        "label": null
+                      }
+                    ],
+                    "fogCount": 212,
+                    "card": null
+                  },
+                  "firstVisit": false
                 }
               }
             }
           },
           "400": {
-            "description": "Bad Request",
+            "description": "The body is missing or unreadable.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -363,7 +609,7 @@
             }
           },
           "404": {
-            "description": "Not Found",
+            "description": "There is no such knowledge.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -380,14 +626,19 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Returns the trail of this session: where the traveller stands and where they came from.",
         "operationId": "GetTrail",
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The two top steps of the trail; both null before the first flight.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/TrailView"
+                },
+                "example": {
+                  "standingAt": 48211,
+                  "cameFrom": 12034
                 }
               }
             }
@@ -400,11 +651,13 @@
         "tags": [
           "Atlas.Api"
         ],
+        "summary": "Goes back to the star the traveller came from; writes only the session trail.",
         "operationId": "GoBack",
         "parameters": [
           {
             "name": "dry",
             "in": "query",
+            "description": "Accepted like on every write address and ignored: nothing here is written to the database.",
             "schema": {
               "type": "boolean"
             }
@@ -412,17 +665,53 @@
         ],
         "responses": {
           "200": {
-            "description": "OK",
+            "description": "The trail after the step and the knowledge arrived at.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Arrival"
+                },
+                "example": {
+                  "trail": {
+                    "standingAt": 12034,
+                    "cameFrom": null
+                  },
+                  "knowledge": {
+                    "id": 12034,
+                    "name": "Свет",
+                    "origin": "wikipedia",
+                    "kind": "natural_object",
+                    "largeAreas": [
+                      "physics",
+                      "space"
+                    ],
+                    "generality": 18240,
+                    "areaNodes": [
+                      {
+                        "id": 3110,
+                        "name": "Оптика"
+                      }
+                    ],
+                    "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+                    "ways": [
+                      {
+                        "to": 48211,
+                        "name": "Рассеяние света",
+                        "kind": "concept",
+                        "family": null,
+                        "label": null
+                      }
+                    ],
+                    "fogCount": 212,
+                    "card": null
+                  },
+                  "firstVisit": false
                 }
               }
             }
           },
           "409": {
-            "description": "Conflict",
+            "description": "Nothing is behind: the trail has fewer than two steps.",
             "content": {
               "application/problem+json": {
                 "schema": {

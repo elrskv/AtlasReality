@@ -40,6 +40,13 @@ app.UseStatusCodePages();
 app.UseSession();
 // Serves the OpenAPI document at /openapi/v1.json; the same document is written to openapi/v1.json at build time (the contract).
 app.MapOpenApi();
+// The documentation page: it has no description of its own and reads the document above (spec B001, clarification 1, criterion 8a).
+// Open in every environment, like the document; the page is served from /swagger.
+app.UseSwaggerUI(o =>
+{
+    o.RoutePrefix = "swagger";
+    o.SwaggerEndpoint("/openapi/v1.json", "Atlas API v1");
+});
 // Maps every IEndpoint of the Application assembly (the sender.Send(...) calls inside them are MediatR, see EndpointRegistration).
 app.MapEndpoints();
 await app.RunAsync();

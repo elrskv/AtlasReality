@@ -45,11 +45,20 @@ public static class Setup
         services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
         // Every scenario folder has its own Request, Command and Query: the schema is named with the folder,
         // AskQuestionRequest and FlyToRequest, not two schemas "Request" (ADR 0008).
-        services.AddOpenApi("v1", o => o.CreateSchemaReferenceId = SchemaReferenceId);
+        // The summaries, parameter and response descriptions and examples come from the XML comments (spec B001, criterion 8a).
+        services.AddSingleton<IXmlDocs, XmlDocs>();
+        services.AddOpenApi("v1", o =>
+        {
+            o.CreateSchemaReferenceId = SchemaReferenceId;
+            o.AddOperationTransformer<XmlDocsOperationTransformer>();
+        });
         // A nullable code is described as oneOf [null, the code]; null inside the code's own enum would match both branches.
         // ConfigureAll: the transformer applies to every OpenAPI document, not only "v1".
         services.ConfigureAll<OpenApiOptions>(o => o.AddSchemaTransformer((schema, _, _) =>
         {
+            // The generator of Microsoft turns the <example> of a type into "examples" of its schema; the examples of the contract are
+            // the ones on the media type (XmlDocsOperationTransformer), schemas stay as they were (spec B001, clarification 1).
+            schema.Examples = null;
             if (schema.Enum is { Count: > 0 } values)
             {
                 for (int i = values.Count - 1; i >= 0; i--)

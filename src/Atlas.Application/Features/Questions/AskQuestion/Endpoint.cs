@@ -19,7 +19,7 @@ internal sealed class Endpoint : IEndpoint
 
     /// <summary>Asks a question and gets the answer, a route of knowledge and three next questions; everything is written.</summary>
     /// <param name="request">The question text.</param>
-    /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database (section 55).</param>
+    /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database.</param>
     /// <param name="mode">The write mode of this request; <c>dry</c> is recorded in it.</param>
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
