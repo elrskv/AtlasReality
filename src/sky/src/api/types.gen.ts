@@ -138,13 +138,19 @@ export interface components {
   schemas: {
     /** @description A knowledge that is an area of another (`draft.area_tie`). */
     AreaNodeView: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge number of the area.
+       */
       id: number;
+      /** @description Its title. */
       name: string;
     };
     /** @description The answer to a flight or a step back: the trail after it and the knowledge arrived at. */
     Arrival: {
+      /** @description Where the traveller stands now and where they came from. */
       trail: components['schemas']['TrailView'];
+      /** @description The knowledge arrived at. */
       knowledge: components['schemas']['KnowledgeView'];
       /** @description True when this flight is the first entry into the knowledge: the visit row was written now. */
       firstVisit: boolean;
@@ -154,16 +160,23 @@ export interface components {
     };
     /** @description The card the AI wrote: the current description and the links it chose. */
     CardView: {
+      /** @description The card text, Russian. */
       description: string;
       /** @description Verification step of the description (constitution, article 10). */
       verification: components['schemas']['Verification'];
+      /** @description The links the AI chose, as ways. */
       links: components['schemas']['Way'][];
     };
     /** @description The route of an asked question as a constellation: its knowledge in route order. */
     ConstellationInfo: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The asked question the route answers.
+       */
       questionId: number;
+      /** @description The question text. */
       question: string;
+      /** @description Knowledge numbers in route order. */
       steps: number[];
     };
     FlyToRequest: {
@@ -189,8 +202,12 @@ export interface components {
     KnowledgeOrigin: 'wikipedia' | 'ai' | 'author';
     /** @description A knowledge as the sky shows it when the traveller stands on it (plan B001, "Знание"). */
     KnowledgeView: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge number (after a merge, of the knowledge it went into).
+       */
       id: number;
+      /** @description The title. */
       name: string;
       /**
        * @description Where the knowledge comes from: `wikipedia`, or `ai` for one the AI named that no article has
@@ -228,27 +245,43 @@ export interface components {
     };
     /** @description A line of the list of asked questions. */
     QuestionSummary: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The question id.
+       */
       id: number;
+      /** @description The question text. */
       question: string;
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @description When it was asked.
+       */
       askedAt: string;
     };
     /** @description An asked question: the answer, the route and the next questions. The same form for asking and for reading it back. */
     QuestionView: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The question id.
+       */
       id: number;
+      /** @description The question text as cleaned. */
       question: string;
+      /** @description The short answer, 2-4 sentences, Russian. */
       answer: string;
       /**
        * @description Verification step of the answer and the route (constitution, article 10: AI content is marked as such). The AI writes
        *     them in one pass without a second check, so it is always `ai_created` for now.
        */
       verification: components['schemas']['Verification'];
+      /** @description Knowledge in the order that leads to the answer. */
       route: components['schemas']['RouteStepView'][];
       /** @description Three questions suggested after the answer. Questions asked by the probe before the product may have none. */
       next: string[];
-      /** Format: date-time */
+      /**
+       * Format: date-time
+       * @description When the question was asked.
+       */
       askedAt: string;
     };
     /**
@@ -258,13 +291,18 @@ export interface components {
     ReconciliationOutcome: 'found' | 'synonym' | 'ambiguous' | 'created';
     /** @description A step of the route: the knowledge, how the AI named it and how the name was reconciled. */
     RouteStepView: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge number; the star to fly to.
+       */
       knowledgeId: number;
       /** @description Title of the knowledge. */
       name: string;
       /** @description The name as the AI wrote it. */
       said: string;
+      /** @description One sentence from the AI on why this step is in the route. */
       why: string;
+      /** @description How the name was reconciled: found, synonym, ambiguous or created. */
       outcome: components['schemas']['ReconciliationOutcome'];
     };
     /** @description Everything the sky draws on entry: constellations of asked questions, their stars and the visited ones, where the traveller stands. */
@@ -281,8 +319,12 @@ export interface components {
     };
     /** @description A star of the sky: a knowledge of a route or a visited one. */
     StarInfo: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge number.
+       */
       id: number;
+      /** @description Its title. */
       name: string;
       kind: null | components['schemas']['KnowledgeKind'];
       /** @description The main large area (`draft.large_area.code`); null when unknown. */
@@ -292,13 +334,20 @@ export interface components {
        * @description How many articles link to the knowledge.
        */
       generality: number;
+      /** @description True when the author has entered the star. */
       visited: boolean;
     };
     /** @description Where the traveller stands and where they came from; both null before the first flight. */
     TrailView: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge the traveller stands on.
+       */
       standingAt: null | number;
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge before it in the trail.
+       */
       cameFrom: null | number;
     };
     /**
