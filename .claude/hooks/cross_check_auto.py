@@ -189,6 +189,8 @@ def on_commit(data):
         msg.append("GPT cross-check started in the background for " + "; ".join(started) + ". The findings will be handed to this session before it ends its turn.")
     if skipped:
         msg.append("Cross-check skipped: " + "; ".join(skipped) + ".")
+        if any("daily cap" in x for x in skipped):
+            msg.append("GPT limit spent (author's rule, section 99): review this commit with an agent model fable instead; if Fable is out of its limit, model opus; if Opus is out too, wait and do not accept the work. Mark it 'not checked by GPT' for a re-check after the reset (skill cross-check).")
     if msg:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": " ".join(msg)}}))
 

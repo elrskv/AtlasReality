@@ -60,6 +60,8 @@ The ChatGPT Plus subscription ($20) has small limits, so GPT reads and checks, a
 
 **Automatically (§90).** Project hooks run a check after the session's commit and hand the findings to the same session before the end of its turn; the author writes no prompts. Specs, plans, tasks, ADRs, standards and migrations are checked; code in `src/` is checked by the changes in the commit; English versions are checked against the Russian ones (from §91). Limits (§91): a document is checked up to three times a day (the circle of edits is rechecked, no looping), no more than 25 checks a day in total; no more than three rounds of findings per message of the author (a code fix is also a commit and is also checked; without this cap a session can loop); the next message of the author resets the count. Details are in the `cross-check` skill.
 
+**When the GPT limit is spent (§99).** Fable does the review; when Fable is out of its limit, Opus; when Opus is out too, the work waits for the check (it is not accepted and does not move to the next step). A check by a Claude model is not blind, so the document or the debt register gets the mark "not checked by GPT"; once the limit resets, GPT checks again and the mark is removed.
+
 **Not given to GPT:** writing code and documents, long independent passes, and search across the whole repository. These eat the Plus limit and give two writing agents the same files. Every call is recorded (what was checked, how many tokens, what was found). From these records, probe 023 counts whether the check pays off.
 
 ## How it is built into the work (§92)
