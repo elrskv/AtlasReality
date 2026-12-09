@@ -3,6 +3,8 @@ using Atlas.Domain.Codes;
 namespace Atlas.Application.Features.Stars;
 
 /// <summary>A knowledge as the sky shows it when the traveller stands on it (plan B001, "Знание").</summary>
+/// <param name="Id">The knowledge number (after a merge, of the knowledge it went into).</param>
+/// <param name="Name">The title.</param>
 /// <param name="Origin">
 /// Where the knowledge comes from: <c>wikipedia</c>, or <c>ai</c> for one the AI named that no article has
 /// (constitution, article 10: what the AI made is marked as such).
@@ -14,6 +16,7 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="ArticleStart">The start of the article; null for a knowledge without one.</param>
 /// <param name="Ways">The card's links first, then the first candidates (probe 018).</param>
 /// <param name="FogCount">Candidates not among the ways.</param>
+/// <param name="Card">The card the AI wrote; null until one is written (writing a card is a later spec).</param>
 public sealed record KnowledgeView(
     int Id,
     string Name,

@@ -4,11 +4,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions.ListQuestions;
 
+/// <summary>Handler of <see cref="Query"/>: one paged LINQ query over the read context.</summary>
 internal sealed class Handler(IAtlasReadDb db) : IQueryHandler<Query, IReadOnlyList<QuestionSummary>>
 {
+    /// <summary>Returns one page of asked questions.</summary>
+    /// <param name="query">The page and its size.</param>
+    /// <param name="ct">Cancels the read.</param>
     public async Task<IReadOnlyList<QuestionSummary>> Handle(Query query, CancellationToken ct) => await db.Questions
+        // A question without AskedAt is a suggestion nobody asked.
         .Where(q => q.AskedAt != null)
         .OrderByDescending(q => q.AskedAt)
+        // The id breaks a tie of equal times, so the pages never shift between requests.
         .ThenByDescending(q => q.Id)
         .Skip((query.Page - 1) * query.Size)
         .Take(query.Size)

@@ -11,11 +11,13 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
     /// <summary>Ways shown before the fog (plan B001: <c>draft.first_ways(knowledge, 12)</c>).</summary>
     public const int FirstWays = 12;
 
+    // A merge chain is followed at most this far: a cycle made by mistake in merged_into_id must not hang a request.
     private const int MaxMergeHops = 8;
 
     /// <inheritdoc />
     public async Task<KnowledgeView?> ReadAsync(int id, CancellationToken ct)
     {
+        // A merged knowledge is read as the one it went into (the trail and the sky keep that one, see IKnowledgeReader).
         var knowledge = await db.Knowledge.Where(k => k.Id == id).Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId }).SingleOrDefaultAsync(ct);
         for (var hop = 0; knowledge?.MergedIntoId is { } into && hop < MaxMergeHops; hop++)
             knowledge = await db.Knowledge.Where(k => k.Id == into).Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId }).SingleOrDefaultAsync(ct);
@@ -23,25 +25,34 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
             return null;
         id = knowledge.Id;
 
+        // The kind of the author's layer wins over the draft's; the draft fills the gap (section 51). The queries below are one per piece:
+        // each is by key and takes a millisecond (probe 008), and a join of all of them would multiply rows.
         var draftKind = await db.Kinds.Where(k => k.KnowledgeId == id).Select(k => k.Kind).SingleOrDefaultAsync(ct);
         var lead = await db.Articles.Where(a => a.KnowledgeId == id).Select(a => a.Lead).SingleOrDefaultAsync(ct);
         var area = await db.Areas.Where(a => a.KnowledgeId == id).Select(a => new { a.Area, a.SecondArea }).SingleOrDefaultAsync(ct);
+        // The areas of the knowledge are its first four ties (probe 020; the card shows at most four).
         var areaNodes = await db.AreaTies
             .Where(t => t.KnowledgeId == id && t.Rank <= 4)
             .OrderBy(t => t.Rank)
             .Join(db.Knowledge, t => t.NodeId, k => k.Id, (t, k) => new AreaNodeView(k.Id, k.Title))
             .ToListAsync(ct);
+        // Generality: how many articles link here. Counted from the candidates, which hold the article links of the draft.
         var generality = await db.Candidates.CountAsync(c => c.ToId == id, ct);
 
         var card = await ReadCardAsync(id, ct);
         var shown = card?.Links.Select(l => l.To).ToHashSet() ?? [];
+        // Raw SQL: draft.first_ways is a database function made by probe 018 (the first ways before a card exists); EF Core cannot call it.
+        // The "Value" alias is what SqlQuery<int> reads the column by.
         var first = await db.Database
             .SqlQuery<int>($"SELECT w.to_id AS \"Value\" FROM draft.first_ways({id}, {FirstWays}) w ORDER BY w.score DESC, w.to_id")
             .ToListAsync(ct);
+        // The card's links come first; the candidates fill the rest up to FirstWays, skipping stars the card already shows.
         var candidates = first.Where(shown.Add).Take(Math.Max(0, FirstWays - (card?.Links.Count ?? 0))).ToList();
         var ways = (card?.Links ?? []).Concat(await WaysToAsync(candidates, ct)).ToList();
 
         // The rest of the candidates first_ways chooses from: articles about a thing, not Wikimedia pages.
+        // The fog is the number of candidates that are not among the ways. Raw SQL: it must count by the same rule first_ways uses
+        // (articles about a thing, record_kind 0; not the Wikimedia service pages, kind 'service').
         var shownIds = ways.Select(w => w.To).ToArray();
         var fog = await db.Database.SqlQuery<int>($"""
             SELECT count(*)::int AS "Value"
@@ -56,6 +67,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
             knowledge.Title,
             knowledge.Origin,
             knowledge.Kind ?? SnakeCaseEnumConverter<KnowledgeKind>.TryParse(draftKind),
+            // Large areas: the main one first, the second only when the draft found one.
             area is null ? [] : area.SecondArea is null ? [area.Area] : [area.Area, area.SecondArea],
             generality,
             areaNodes,
@@ -65,6 +77,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
             card);
     }
 
+    /// <summary>The current description and the live links the AI chose; null when no card was written.</summary>
     private async Task<CardView?> ReadCardAsync(int id, CancellationToken ct)
     {
         var description = await db.Descriptions
@@ -75,6 +88,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
         if (description is null)
             return null;
 
+        // Retired links are withdrawn, not deleted; they are not shown. Ordered by the compass: family position, then age.
         var links = await db.Links
             .Where(l => l.FromId == id && l.RetiredAt == null)
             .OrderBy(l => l.Kind!.Family!.Position)
@@ -82,9 +96,11 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
             .Select(l => new { l.ToId, Family = l.Kind!.Family!.Code, l.Kind.Label })
             .ToListAsync(ct);
         var targets = await DetailsAsync([.. links.Select(l => l.ToId)], ct);
+        // One way per target star: two links to the same star (different kinds) show once, the first by the order above.
         return new CardView(description.Body, description.Verification, [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })]);
     }
 
+    /// <summary>Ways without a link for the given stars, in the given order; a star that cannot be read is skipped.</summary>
     private async Task<IEnumerable<Way>> WaysToAsync(IReadOnlyList<int> ids, CancellationToken ct)
     {
         var details = await DetailsAsync(ids, ct);

@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
 
+/// <summary>Handler of <see cref="Command"/>: one AI call outside any transaction, then a short transaction that writes the answer (backend standard, section 7).</summary>
 internal sealed class Handler(
     IQuestionAnswering answering, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
     : ICommandHandler<Command, QuestionView>
@@ -13,13 +14,19 @@ internal sealed class Handler(
     /// <summary>First key of the advisory lock on one suggested question (the second is its number); visits use 1, test runs 2.</summary>
     private const int SuggestionLock = 3;
 
+    /// <summary>Answers the suggested question and writes the answer, the route and the next questions.</summary>
+    /// <param name="command">Which suggestion to ask.</param>
+    /// <param name="ct">Cancels the work; the endpoint passes the application-stopping token (section 60).</param>
+    /// <exception cref="NotFoundException">The parent question is not asked, or the suggestion does not exist.</exception>
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
+        // Only an asked question has suggestions worth following; a bare suggestion is not a parent.
         if (!await db.Questions.AnyAsync(q => q.Id == command.QuestionId && q.AskedAt != null, ct))
         {
             throw new NotFoundException($"Вопроса {command.QuestionId} нет.");
         }
 
+        // The suggestions are the children of the question; their ids give the stable order that N counts in.
         var suggested = await db.Questions
             .Where(q => q.ParentId == command.QuestionId)
             .OrderBy(q => q.Id)
@@ -30,20 +37,25 @@ internal sealed class Handler(
             throw new NotFoundException($"У вопроса {command.QuestionId} нет следующего вопроса {command.N}.");
         }
 
+        // The slow part (seconds) runs before the transaction opens: a connection and a lock are never held while the AI answers (backend standard, section 7).
         var answered = await answering.AnswerAsync(suggested.Body, ct);
 
         // What was read before the AI answered may be stale: two requests for the same suggestion can both find it
         // not asked. Under a lock of the suggestion it is read again, and the second request becomes a separate question.
+        // Disposing without Commit rolls back, so any failure below leaves nothing; in a dry run Commit does nothing and the dry run rolls back.
         await using var transaction = await transactions.BeginAsync(ct);
         await transaction.LockAsync(SuggestionLock, suggested.Id, ct);
+        // Reload, not a new query: the entity is already tracked and must show the state another request committed.
         await db.Entry(suggested).ReloadAsync(ct);
 
         var question = suggested;
+        // Somebody asked it while the AI was answering: this answer becomes a new question with the same text (clarification 6).
         if (suggested.AskedAt is not null)
         {
             question = new Question { Body = suggested.Body, ParentId = command.QuestionId };
             db.Questions.Add(question);
         }
+        // Everything is added to the context and written by one SaveChanges: the answer is all or nothing.
         var steps = answering.Attach(db, question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

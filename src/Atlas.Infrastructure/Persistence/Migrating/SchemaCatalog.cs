@@ -8,6 +8,9 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// </summary>
 public static class SchemaCatalog
 {
+    // Raw SQL on the system catalog: EF Core does not model it. One row per object: kind, table, name, definition.
+    // Indexes behind a constraint are left out (the constraint carries them); index names are cut from the definition
+    // so that two names for one index compare equal in Key.
     private const string Sql = """
         WITH t AS (
             SELECT c.oid, c.relname, c.relkind FROM pg_class c
@@ -43,6 +46,10 @@ public static class SchemaCatalog
         ORDER BY 1, 2, 3
         """;
 
+    /// <summary>Reads the catalog of schema atlas.</summary>
+    /// <param name="connection">An open connection.</param>
+    /// <param name="transaction">The transaction to read in, or null.</param>
+    /// <param name="ct">Cancels the read.</param>
     public static async Task<IReadOnlyList<CatalogItem>> ReadAsync(
         NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct)
     {
@@ -55,6 +62,8 @@ public static class SchemaCatalog
     }
 
     /// <summary>Lines of what is only in one of the two, by name and definition. Empty - the schemas are the same.</summary>
+    /// <param name="actual">The database being checked.</param>
+    /// <param name="expected">What the migrations create.</param>
     public static IReadOnlyList<string> Differences(IReadOnlyList<CatalogItem> actual, IReadOnlyList<CatalogItem> expected)
     {
         var actualSet = actual.Select(i => i.ToString()).ToHashSet(StringComparer.Ordinal);

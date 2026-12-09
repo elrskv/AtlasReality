@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <!-- The XML comments of the answers become the descriptions in OpenAPI; not every member needs one. -->
+    <!-- The XML comments of the answers become the descriptions in OpenAPI; CS1591 (missing comment on a public member) is an error, TD-05. CS1573 stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
     <!-- What Microsoft.NET.Sdk.Web turns on: the generated input checks of Minimal API intercept the Map calls here. -->
     <InterceptorsNamespaces>$(InterceptorsNamespaces);Microsoft.AspNetCore.Http.Generated;Microsoft.Extensions.Validation.Generated</InterceptorsNamespaces>
   </PropertyGroup>

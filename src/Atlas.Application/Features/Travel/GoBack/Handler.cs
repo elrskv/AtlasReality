@@ -4,11 +4,17 @@ using Atlas.Application.Features.Stars;
 
 namespace Atlas.Application.Features.Travel.GoBack;
 
+/// <summary>Handler of <see cref="Command"/>: pops the top of the session trail and reads the star behind it.</summary>
 internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICommandHandler<Command, Arrival>
 {
+    /// <summary>Takes one step back.</summary>
+    /// <param name="command">No parameters.</param>
+    /// <param name="ct">Cancels the work.</param>
+    /// <exception cref="NothingBehindException">The trail has fewer than two steps.</exception>
     public async Task<Arrival> Handle(Command command, CancellationToken ct)
     {
         var trail = await store.LoadAsync(ct);
+        // Below two steps there is no star behind the one we stand on.
         if (trail.Count < 2)
         {
             throw new NothingBehindException("Позади ничего нет.");

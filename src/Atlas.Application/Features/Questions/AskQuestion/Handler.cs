@@ -5,18 +5,24 @@ using Atlas.Domain;
 
 namespace Atlas.Application.Features.Questions.AskQuestion;
 
+/// <summary>Handler of <see cref="Command"/>: one AI call, reconciliation of the route names, then one write of everything (spec B001, scenarios 1 and 2).</summary>
 internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimeProvider time)
     : ICommandHandler<Command, QuestionView>
 {
+    /// <summary>Asks the AI, reconciles the names it gave and writes the question with its answer, route and next questions.</summary>
+    /// <param name="command">The question.</param>
+    /// <param name="ct">Cancels the work; the endpoint passes the application-stopping token (section 60).</param>
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
         // The validator has already refused a question that is empty after cleaning.
         var text = HumanText.Clean(command.Question, QuestionAnswering.MaxQuestion);
 
+        // No transaction yet: the AI takes seconds and nothing may be held open meanwhile (backend standard, section 7).
         var answered = await answering.AnswerAsync(text, ct);
 
         var question = new Question { Body = text };
         db.Questions.Add(question);
+        // One SaveChanges is one implicit transaction: the question, the generation, the route and the new knowledge are all or nothing.
         var steps = answering.Attach(db, question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         return answering.View(question, answered, steps);

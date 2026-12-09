@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
 
+/// <summary>Address <c>POST /api/questions/{id}/next/{n}</c>: asks one of the three questions suggested after an answer (spec B001, "Адреса").</summary>
 internal sealed class Endpoint : IEndpoint
 {
+    /// <inheritdoc />
     public static void Map(IEndpointRouteBuilder app) => app
         .MapPost("/api/questions/{id:int}/next/{n:int}", AskAsync)
         .WithName(nameof(AskNextQuestion))
@@ -16,6 +18,18 @@ internal sealed class Endpoint : IEndpoint
             StatusCodes.Status502BadGateway,
             StatusCodes.Status504GatewayTimeout);
 
+    /// <summary>Asks suggested question number <paramref name="n"/> of the answer <paramref name="id"/>: the answer, the route and three more questions.</summary>
+    /// <param name="id">The question the suggestion came with.</param>
+    /// <param name="n">Number of the suggestion, 1 to 3.</param>
+    /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database (section 55).</param>
+    /// <param name="mode">The write mode of this request; <c>dry</c> is recorded in it.</param>
+    /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
+    /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
+    /// <response code="200">The question with its answer, route and next questions.</response>
+    /// <response code="400">The number is not from 1 to 3.</response>
+    /// <response code="404">There is no such asked question or no such suggestion.</response>
+    /// <response code="502">The AI could not be reached or answered in a wrong form.</response>
+    /// <response code="504">The AI did not answer in time.</response>
     private static async Task<Ok<QuestionView>> AskAsync(
         int id, int n, bool? dry, WriteMode mode, ISender sender, IHostApplicationLifetime lifetime)
     {

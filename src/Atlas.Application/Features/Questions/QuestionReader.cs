@@ -10,6 +10,7 @@ internal sealed class QuestionReader(IAtlasReadDb db) : IQuestionReader
     /// <inheritdoc />
     public async Task<QuestionView?> ReadAsync(int id, CancellationToken ct)
     {
+        // AskedAt filters out suggestions: only an asked question can be read back.
         var question = await db.Questions
             .Where(q => q.Id == id && q.AskedAt != null)
             .Select(q => new { q.Id, q.Body, q.Answer, AskedAt = q.AskedAt!.Value })
@@ -35,6 +36,7 @@ internal sealed class QuestionReader(IAtlasReadDb db) : IQuestionReader
             .Select(q => q.Body)
             .ToListAsync(ct);
 
+        // Nothing is stored for verification of the answer yet, so it is the first rung (see QuestionView).
         return new QuestionView(question.Id, question.Body, question.Answer ?? "", Verification.AiCreated, route, next, question.AskedAt);
     }
 }

@@ -3,10 +3,16 @@ namespace Atlas.Application.Common.Errors;
 /// <summary>Kinds of expected failure. The code is the <c>type</c> of the answer: clients tell failures apart by it.</summary>
 public enum ProblemCode
 {
+    /// <summary>The input is wrong (400).</summary>
     InvalidInput,
+    /// <summary>There is no such question or knowledge (404).</summary>
     NotFound,
+    /// <summary>The AI did not answer in time (504).</summary>
     AiTimeout,
+    /// <summary>The AI answered in a form that cannot be read (502).</summary>
     AiBadAnswer,
+    /// <summary>The AI cannot be reached (502).</summary>
     AiUnavailable,
+    /// <summary>A step back along an empty trail (409).</summary>
     NothingBehind,
 }

@@ -10,9 +10,12 @@ internal static class HumanText
     public static string Clean(string text, int max)
     {
         var builder = new StringBuilder(Math.Min(text.Length, max));
+        // A pending space is written only before the next visible character: no leading or trailing space, runs collapse.
         var space = false;
+        // Runes, not chars: cutting by chars could leave half of a surrogate pair.
         foreach (var rune in text.EnumerateRunes())
         {
+            // Format characters (zero-width joiners, direction marks) are invisible and are treated as blanks too.
             var blank = Rune.IsWhiteSpace(rune) || Rune.GetUnicodeCategory(rune) is UnicodeCategory.Control or UnicodeCategory.Format;
             if (blank)
             {

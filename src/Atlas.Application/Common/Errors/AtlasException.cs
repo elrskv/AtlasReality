@@ -6,5 +6,6 @@ namespace Atlas.Application.Common.Errors;
 /// </summary>
 public abstract class AtlasException(ProblemCode code, string detail) : Exception(detail)
 {
+    /// <summary>Which failure it is; <see cref="ProblemTable"/> turns it into status, title and type.</summary>
     public ProblemCode Code { get; } = code;
 }

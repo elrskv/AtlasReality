@@ -11,8 +11,13 @@ namespace Atlas.Application.Common.Pipeline;
 internal sealed class DryRunBehavior<TRequest, TResponse>(WriteMode mode, IEnumerable<IDryRunScope> scopes)
     : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {
+    /// <summary>Runs the handler; for a command in a dry run, rolls back every write scope afterwards, success or failure.</summary>
+    /// <param name="request">The command or query being handled.</param>
+    /// <param name="next">The rest of the pipeline and the handler.</param>
+    /// <param name="cancellationToken">Cancels the handler.</param>
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
+        // Queries never write, and a normal run keeps its writes: only a command in a dry run is rolled back (section 55).
         if (request is not ICommandBase || !mode.IsDry)
             return await next(cancellationToken);
         try
@@ -21,6 +26,8 @@ internal sealed class DryRunBehavior<TRequest, TResponse>(WriteMode mode, IEnume
         }
         finally
         {
+            // In finally: a failed handler must not leave its half-written rows behind either. CancellationToken.None: the rollback
+            // must run even if the request was cancelled, otherwise the transaction stays open until the connection drops.
             foreach (var scope in scopes)
                 await scope.RollBackAsync(CancellationToken.None);
         }

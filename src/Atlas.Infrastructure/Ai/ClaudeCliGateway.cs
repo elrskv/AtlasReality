@@ -15,10 +15,15 @@ namespace Atlas.Infrastructure.Ai;
 internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, IClaudeCommand claude, ILogger<ClaudeCliGateway> logger)
     : IAiGateway, IDisposable
 {
+    // At most two claude processes at once: every call spends the author's subscription, which is shared with their work.
     private readonly SemaphoreSlim _gate = new(2);
     private readonly AiOptions _ai = options.Value.Ai;
+    // Looked up on the first call, not at start: a missing command must fail the call (502), not the service, and a dry-run instance never needs it.
     private readonly Lazy<string?> _command = new(() => claude.Find(options.Value.Ai.Command));
 
+    /// <inheritdoc />
+    /// <exception cref="AiUnavailableException">There is no <c>claude</c> command, it failed or printed an error.</exception>
+    /// <exception cref="AiTimeoutException">The command ran past <c>Atlas:Ai:TimeoutSeconds</c>.</exception>
     public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
         if (_command.Value is not { } command)
@@ -27,6 +32,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
                 "Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.");
         }
 
+        // The wait is cancellable: a call queued behind two others leaves the queue when the application stops.
         await _gate.WaitAsync(ct);
         try
         {
@@ -38,8 +44,10 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
     }
 
+    /// <summary>Releases the semaphore that limits parallel calls.</summary>
     public void Dispose() => _gate.Dispose();
 
+    // One process per call. Prompt through stdin, not an argument: a long question must not hit the command line limit.
     private async Task<AiReply> RunAsync(string command, AiRequest request, CancellationToken ct)
     {
         var started = Stopwatch.GetTimestamp();
@@ -51,6 +59,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
 
         await process.StandardInput.WriteAsync(request.Prompt.AsMemory(), ct);
         process.StandardInput.Close();
+        // Both streams are read while the process runs: if one pipe fills up the process blocks and never exits.
         var stdout = process.StandardOutput.ReadToEndAsync(ct);
         var stderr = process.StandardError.ReadToEndAsync(ct);
         await WaitForExitAsync(process, ct);
@@ -71,6 +80,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
     }
 
+    // Flags: no tools, no MCP, no slash commands, no saved session - the AI only writes text and cannot touch the PC or spend more than the call.
     private ProcessStartInfo StartInfo(string command, AiRequest request)
     {
         var start = new ProcessStartInfo(command)
@@ -97,6 +107,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     /// <summary>Waits for the command; past the time limit it is killed and the call is <see cref="AiTimeoutException"/>.</summary>
     private async Task WaitForExitAsync(Process process, CancellationToken ct)
     {
+        // Linked: the caller's token (application stopping) and the time limit both end the wait, and the two are told apart below.
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(_ai.TimeoutSeconds));
         try
@@ -105,13 +116,19 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
         catch (OperationCanceledException)
         {
+            // The whole tree: claude starts helper processes that would keep running and keep spending the subscription.
             process.Kill(entireProcessTree: true);
+            // If the caller's token ended the wait, it is a cancellation, not a timeout.
             ct.ThrowIfCancellationRequested();
             throw new AiTimeoutException($"ИИ не ответил за {_ai.TimeoutSeconds} с.");
         }
     }
 
     /// <summary>The envelope <c>claude -p --output-format json</c> prints, read into a reply. Pure: no process, no log.</summary>
+    /// <param name="raw">What the command printed on stdout.</param>
+    /// <param name="model">The model that was asked for.</param>
+    /// <param name="durationMs">How long the call took.</param>
+    /// <exception cref="AiUnavailableException">The output is not the JSON envelope or reports an error.</exception>
     internal static AiReply Parse(string raw, string model, int durationMs)
     {
         JsonDocument document;
@@ -151,6 +168,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
     }
 
+    // Output for the log is cut so one bad call cannot write a megabyte of it.
     private static string Cut(string text) => text.Length > 2000 ? text[..2000] + "…" : text;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "claude exit {ExitCode} gave no answer. stdout: {Stdout} stderr: {Stderr}")]

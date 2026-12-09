@@ -446,10 +446,12 @@
         "properties": {
           "id": {
             "type": "integer",
+            "description": "The knowledge number of the area.",
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Its title."
           }
         },
         "description": "A knowledge that is an area of another (`draft.area_tie`)."
@@ -463,9 +465,11 @@
         "type": "object",
         "properties": {
           "trail": {
+            "description": "Where the traveller stands now and where they came from.",
             "$ref": "#/components/schemas/TrailView"
           },
           "knowledge": {
+            "description": "The knowledge arrived at.",
             "$ref": "#/components/schemas/KnowledgeView"
           },
           "firstVisit": {
@@ -495,7 +499,8 @@
         "type": "object",
         "properties": {
           "description": {
-            "type": "string"
+            "type": "string",
+            "description": "The card text, Russian."
           },
           "verification": {
             "description": "Verification step of the description (constitution, article 10).",
@@ -505,7 +510,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Way"
-            }
+            },
+            "description": "The links the AI chose, as ways."
           }
         },
         "description": "The card the AI wrote: the current description and the links it chose."
@@ -520,17 +526,20 @@
         "properties": {
           "questionId": {
             "type": "integer",
+            "description": "The asked question the route answers.",
             "format": "int32"
           },
           "question": {
-            "type": "string"
+            "type": "string",
+            "description": "The question text."
           },
           "steps": {
             "type": "array",
             "items": {
               "type": "integer",
               "format": "int32"
-            }
+            },
+            "description": "Knowledge numbers in route order."
           }
         },
         "description": "The route of an asked question as a constellation: its knowledge in route order."
@@ -587,10 +596,12 @@
         "properties": {
           "id": {
             "type": "integer",
+            "description": "The knowledge number (after a merge, of the knowledge it went into).",
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "The title."
           },
           "origin": {
             "description": "Where the knowledge comes from: `wikipedia`, or `ai` for one the AI named that no article has\r\n(constitution, article 10: what the AI made is marked as such).",
@@ -651,6 +662,7 @@
                 "type": "null"
               },
               {
+                "description": "The card the AI wrote; null until one is written (writing a card is a later spec).",
                 "$ref": "#/components/schemas/CardView"
               }
             ]
@@ -704,13 +716,16 @@
         "properties": {
           "id": {
             "type": "integer",
+            "description": "The question id.",
             "format": "int32"
           },
           "question": {
-            "type": "string"
+            "type": "string",
+            "description": "The question text."
           },
           "askedAt": {
             "type": "string",
+            "description": "When it was asked.",
             "format": "date-time"
           }
         },
@@ -730,13 +745,16 @@
         "properties": {
           "id": {
             "type": "integer",
+            "description": "The question id.",
             "format": "int32"
           },
           "question": {
-            "type": "string"
+            "type": "string",
+            "description": "The question text as cleaned."
           },
           "answer": {
-            "type": "string"
+            "type": "string",
+            "description": "The short answer, 2-4 sentences, Russian."
           },
           "verification": {
             "description": "Verification step of the answer and the route (constitution, article 10: AI content is marked as such). The AI writes\r\nthem in one pass without a second check, so it is always `ai_created` for now.",
@@ -746,7 +764,8 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RouteStepView"
-            }
+            },
+            "description": "Knowledge in the order that leads to the answer."
           },
           "next": {
             "type": "array",
@@ -757,6 +776,7 @@
           },
           "askedAt": {
             "type": "string",
+            "description": "When the question was asked.",
             "format": "date-time"
           }
         },
@@ -783,6 +803,7 @@
         "properties": {
           "knowledgeId": {
             "type": "integer",
+            "description": "The knowledge number; the star to fly to.",
             "format": "int32"
           },
           "name": {
@@ -794,9 +815,11 @@
             "description": "The name as the AI wrote it."
           },
           "why": {
-            "type": "string"
+            "type": "string",
+            "description": "One sentence from the AI on why this step is in the route."
           },
           "outcome": {
+            "description": "How the name was reconciled: found, synonym, ambiguous or created.",
             "$ref": "#/components/schemas/ReconciliationOutcome"
           }
         },
@@ -848,10 +871,12 @@
         "properties": {
           "id": {
             "type": "integer",
+            "description": "The knowledge number.",
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Its title."
           },
           "kind": {
             "oneOf": [
@@ -859,6 +884,7 @@
                 "type": "null"
               },
               {
+                "description": "Its kind; null when unknown.",
                 "$ref": "#/components/schemas/KnowledgeKind"
               }
             ]
@@ -876,7 +902,8 @@
             "format": "int32"
           },
           "visited": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "True when the author has entered the star."
           }
         },
         "description": "A star of the sky: a knowledge of a route or a visited one."
@@ -893,6 +920,7 @@
               "null",
               "integer"
             ],
+            "description": "The knowledge the traveller stands on.",
             "format": "int32"
           },
           "cameFrom": {
@@ -900,6 +928,7 @@
               "null",
               "integer"
             ],
+            "description": "The knowledge before it in the trail.",
             "format": "int32"
           }
         },

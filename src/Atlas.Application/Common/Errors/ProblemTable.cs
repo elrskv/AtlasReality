@@ -5,6 +5,8 @@ namespace Atlas.Application.Common.Errors;
 /// </summary>
 public static class ProblemTable
 {
+    /// <summary>Status, title and type for a code; an unknown code is a programming error.</summary>
+    /// <param name="code">The failure code.</param>
     public static ProblemInfo Of(ProblemCode code) => code switch
     {
         ProblemCode.InvalidInput => new(StatusCodes.Status400BadRequest, "Invalid input", "invalid-input"),

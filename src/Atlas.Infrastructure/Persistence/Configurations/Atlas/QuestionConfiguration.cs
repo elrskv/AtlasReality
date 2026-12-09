@@ -4,8 +4,11 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
 namespace Atlas.Infrastructure.Persistence.Configurations.Atlas;
 
+/// <summary>Maps <c>Question</c> to <c>atlas.question</c> exactly as the baseline migration made it (spec B001, T15; database standard).</summary>
 internal sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
 {
+    /// <summary>Table, keys, defaults, codes, indexes and foreign keys of <c>atlas.question</c>.</summary>
+    /// <param name="builder">The builder of the entity.</param>
     public void Configure(EntityTypeBuilder<Question> builder)
     {
         builder.ToTable("question", "atlas", t => t.HasComment("The author's question and its short answer. Follow-up questions suggested after an answer live here too"));

@@ -8,8 +8,11 @@ namespace Atlas.Infrastructure.Readers;
 /// <summary>Reads the stars of the sky for <c>GetSky</c>; the SQL joins the author's layer with the draft.</summary>
 internal sealed class SkyReader(AtlasReadDbContext db) : ISkyReader
 {
+    /// <inheritdoc />
     public async Task<IReadOnlyList<StarInfo>> ReadStarsAsync(CancellationToken ct)
     {
+        // Raw SQL: stars are a union of two sources (routes of asked questions, visits) joined with the draft's kind, area and
+        // generality; one statement is simpler than the pieces. The columns are aliased to StarRow members.
         var stars = await db.Database.SqlQuery<StarRow>($"""
             WITH star AS (
                 SELECT s.knowledge_id AS id FROM atlas.route_step s JOIN atlas.question q ON q.id = s.question_id
@@ -28,6 +31,7 @@ internal sealed class SkyReader(AtlasReadDbContext db) : ISkyReader
         return [.. stars.Select(s => new StarInfo(
             s.Id,
             s.Title,
+            // The author's layer first, then the draft's code; a code outside the schema's list ('service') becomes no kind.
             SnakeCaseEnumConverter<KnowledgeKind>.TryParse(s.Kind) ?? SnakeCaseEnumConverter<KnowledgeKind>.TryParse(s.DraftKind),
             s.LargeArea,
             s.Generality,

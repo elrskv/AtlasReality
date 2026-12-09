@@ -13,15 +13,20 @@ namespace Atlas.Application.Features.Questions;
 /// </summary>
 internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read) : IQuestionAnswering
 {
+    /// <summary>Longest question in characters; the attribute on the request, the validator and the cleaning use the same number.</summary>
     public const int MaxQuestion = 1000;
 
     /// <inheritdoc />
     public async Task<Answered> AnswerAsync(string question, CancellationToken ct)
     {
+        // The route comes from the AI's memory without looking at the base; the base is consulted only afterwards (section 37).
         var reply = await ai.AskAsync(RoutePrompt.For(question), ct);
+        // The reply is untrusted: a form error throws AiBadAnswerException here, before anything is resolved or written.
         var route = RouteAnswerParser.Parse(reply.Text);
 
+        // Reads only: unknown names come back without an id and are created by Attach in the writing transaction.
         var resolutions = await reconciler.ResolveAsync([.. route.Route.Select(s => s.Name)], ct);
+        // Titles of existing knowledge are read here, before the write, so View needs no query afterwards.
         var ids = resolutions.Where(r => r.KnowledgeId is not null).Select(r => r.KnowledgeId!.Value).Distinct().ToArray();
         var titles = await read.Knowledge.Where(k => ids.Contains(k.Id)).ToDictionaryAsync(k => k.Id, k => k.Title, ct);
         return new Answered(reply, route, resolutions, titles);
@@ -31,6 +36,7 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
     public IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
         IAtlasDb db, Question question, Answered answered, DateTimeOffset now)
     {
+        // Everything below points at this one generation row: the question, the reconciliations, the next questions.
         var generation = new Generation
         {
             Purpose = GenerationPurpose.Route,
@@ -45,11 +51,13 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
         // PostgreSQL keeps microseconds: the answer shows the moment as it is stored.
         question.AskedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
 
+        // The same unknown name twice in one route is one new knowledge, not two.
         var created = new Dictionary<string, Knowledge>(StringComparer.Ordinal);
         var steps = new List<(RouteStep, Reconciliation)>();
         for (var i = 0; i < answered.Resolutions.Count; i++)
         {
             var resolution = answered.Resolutions[i];
+            // fresh stays null for an existing knowledge: the step then holds only its id.
             Knowledge? fresh = null;
             if (resolution.Outcome == ReconciliationOutcome.Created && !created.TryGetValue(resolution.Name, out fresh))
             {
@@ -83,6 +91,7 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
             steps.Add((step, reconciliation));
         }
 
+        // The three suggestions are rows with no AskedAt: they become questions when the author asks one (AskNextQuestion).
         foreach (var next in answered.Route.Next)
             db.Questions.Add(new Question { Body = next, Parent = question, Generation = generation });
         return steps;
@@ -93,9 +102,11 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
         question.Id,
         question.Body,
         answered.Route.Answer,
+        // The AI wrote the answer and nobody checked it: the lowest rung of the ladder (constitution, article 10).
         Verification.AiCreated,
         [.. steps.Select(s =>
         {
+            // A knowledge created just now has no id before SaveChanges; after it, the entity carries it.
             var id = s.Step.Knowledge?.Id ?? s.Step.KnowledgeId!.Value;
             var name = s.Step.Knowledge?.Title ?? answered.Titles[id];
             return new RouteStepView(id, name, s.Reconciliation.Said, s.Step.Why ?? "", s.Reconciliation.Outcome);

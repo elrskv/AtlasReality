@@ -8,9 +8,12 @@ namespace Atlas.Application.Common.Persistence;
 /// </summary>
 public interface IAtlasReadDb
 {
+    /// <summary>Knowledge registry (<c>atlas.knowledge</c>), not tracked.</summary>
     IQueryable<Knowledge> Knowledge { get; }
 
+    /// <summary>Questions and answers (<c>atlas.question</c>), not tracked.</summary>
     IQueryable<Question> Questions { get; }
 
+    /// <summary>Route steps (<c>atlas.route_step</c>), not tracked.</summary>
     IQueryable<RouteStep> RouteSteps { get; }
 }

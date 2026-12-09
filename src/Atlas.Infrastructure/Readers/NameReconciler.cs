@@ -16,6 +16,8 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
     /// <inheritdoc />
     public async Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, CancellationToken ct)
     {
+        // byName: the settled resolution of each cleaned name; open: names the first look could not settle; neighbours: the knowledge
+        // already settled unambiguously, which the open names are judged against (rule point 5).
         var byName = new Dictionary<string, Resolution>(StringComparer.Ordinal);
         var open = new List<(string Said, string Name, FirstLook Look)>();
         var neighbours = new HashSet<int>();
@@ -25,11 +27,13 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         var norms = await db.Database
             .SqlQuery<NameNorm>($"SELECT s.name AS name, atlas.norm(s.name) AS norm FROM unnest({cleaned}) s(name)")
             .ToDictionaryAsync(n => n.Name, n => n.Norm, StringComparer.Ordinal, ct);
+        // The names are matched in one round trip; the rule itself (ReconciliationRule) is pure and runs here on what came back.
         var matches = (await MatchesAsync(cleaned, ct)).ToLookup(m => m.Name, m => m.Match, StringComparer.Ordinal);
 
         foreach (var said in names)
         {
             var name = ReconciliationRule.Clean(said);
+            // The same name twice resolves once, the same way (see INameReconciler).
             if (byName.ContainsKey(name) || open.Exists(o => o.Name == name))
                 continue;
             var look = ReconciliationRule.Look([.. matches[name]]);
@@ -56,10 +60,12 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         })];
     }
 
+    /// <summary>Settles one name left open by the first look, using the neighbours of the route (rule point 5).</summary>
     private async Task<Resolution> SettleAsync(string said, string name, FirstLook look, HashSet<int> neighbours, CancellationToken ct)
     {
         var near = neighbours.ToArray();
         IReadOnlyList<int> options;
+        // Only a disambiguation page has the name: choose among its meanings; if none are found, among the pages themselves.
         if (look.Disambiguation)
         {
             options = await MeaningsAsync(name, [.. look.Options.Select(o => o.KnowledgeId)], ct);
@@ -68,20 +74,25 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         }
         else
         {
+            // An option found only by a Wikidata alias stays if a neighbour links to it (section 58); the rest are dropped.
             var aliasOnly = look.Options.Where(o => o.AliasOnly).Select(o => o.KnowledgeId).ToArray();
             var backed = aliasOnly.Length == 0 ? [] : await LinkedFromAsync(aliasOnly, near, ct);
             var kept = ReconciliationRule.KeepBacked(look.Options, backed);
             if (kept is null)
                 return new Resolution(said, name, ReconciliationOutcome.Created, null);
+            // One option and it was backed: a synonym of that knowledge, no choice to make.
             if (look.Options.Count == 1)
                 return new Resolution(said, name, ReconciliationOutcome.Synonym, kept[0].KnowledgeId);
             options = [.. kept.Select(o => o.KnowledgeId)];
         }
 
+        // Scored by links with the neighbours both ways, then by the article length; ties are settled by id (ReconciliationRule.Choose).
         var choice = ReconciliationRule.Choose(await ScoresAsync([.. options], near, ct));
         return new Resolution(said, name, ReconciliationOutcome.Ambiguous, choice);
     }
 
+    // Raw SQL: matching on atlas.norm over both layers, with merged knowledge replaced by the one it went into, is not LINQ.
+    // The query text carries its own comment on why the lookup is per name. The names go as one array parameter.
     private async Task<IReadOnlyList<NamedMatch>> MatchesAsync(string[] names, CancellationToken ct) =>
         await db.Database.SqlQuery<NamedMatch>($"""
             WITH said AS (SELECT s.name, atlas.norm(s.name) AS norm FROM unnest({names}) s(name))
@@ -112,6 +123,8 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
     // The meanings of a disambiguation page: where it links, and articles titled "name (...)".
     private async Task<IReadOnlyList<int>> MeaningsAsync(string name, int[] pages, CancellationToken ct)
     {
+        // LIKE with a prefix "name (": the articles titled "name (...)" are the meanings of a bare name. The name is escaped so that its
+        // own % or _ do not turn into wildcards.
         var prefix = Escape(name) + " (%";
         return await db.Database.SqlQuery<int>($"""
             SELECT c.to_id AS "Value" FROM draft.candidate c JOIN draft.article a ON a.knowledge_id = c.to_id
@@ -122,6 +135,7 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
             """).ToListAsync(ct);
     }
 
+    // Raw SQL: two counts per option (links to and from the neighbours) and the article length, the inputs of ReconciliationRule.Choose.
     private async Task<IReadOnlyList<NameScore>> ScoresAsync(int[] ids, int[] near, CancellationToken ct) =>
         await db.Database.SqlQuery<NameScore>($"""
             SELECT o.id AS knowledge_id,
@@ -131,6 +145,7 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
             FROM unnest({ids}) o(id) LEFT JOIN draft.article a ON a.knowledge_id = o.id
             """).ToListAsync(ct);
 
+    // Escapes the characters LIKE treats specially; the backslash first, so the escapes added later are not escaped again.
     private static string Escape(string text) =>
         text.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("%", @"\%", StringComparison.Ordinal).Replace("_", @"\_", StringComparison.Ordinal);
 }

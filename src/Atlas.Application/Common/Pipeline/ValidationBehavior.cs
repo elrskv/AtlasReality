@@ -11,6 +11,11 @@ namespace Atlas.Application.Common.Pipeline;
 internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators)
     : IPipelineBehavior<TRequest, TResponse> where TRequest : notnull
 {
+    /// <summary>Validates the request, then runs the rest of the pipeline.</summary>
+    /// <param name="request">The command or query being handled.</param>
+    /// <param name="next">The rest of the pipeline and the handler.</param>
+    /// <param name="cancellationToken">Cancels validation and the handler.</param>
+    /// <exception cref="InvalidInputException">A validator refused the request.</exception>
     public async Task<TResponse> Handle(TRequest request, RequestHandlerDelegate<TResponse> next, CancellationToken cancellationToken)
     {
         var context = new ValidationContext<TRequest>(request);
@@ -19,6 +24,7 @@ internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValid
             var result = await validator.ValidateAsync(context, cancellationToken);
             if (!result.IsValid)
             {
+                // Only the first message goes out: the client fixes one thing at a time, and the text is for a person (section 101).
                 throw new InvalidInputException(result.Errors[0].ErrorMessage);
             }
         }

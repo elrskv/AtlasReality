@@ -6,6 +6,9 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// <summary>Rows in every table of schema atlas, printed before and after migrating (criterion 5). The migrations history is not counted.</summary>
 public static class RowCounts
 {
+    /// <summary>Counts the rows of every table of schema atlas except the history.</summary>
+    /// <param name="connection">An open connection to the database.</param>
+    /// <param name="ct">Cancels the counting.</param>
     public static async Task<IReadOnlyDictionary<string, long>> ReadAsync(NpgsqlConnection connection, CancellationToken ct)
     {
         var tables = new List<string>();
@@ -28,6 +31,10 @@ public static class RowCounts
         return counts;
     }
 
+    /// <summary>Writes the counts, with the change when <paramref name="after"/> is given.</summary>
+    /// <param name="output">Where the lines go.</param>
+    /// <param name="before">Counts before.</param>
+    /// <param name="after">Counts after; null prints only the first.</param>
     public static void Print(TextWriter output, IReadOnlyDictionary<string, long> before, IReadOnlyDictionary<string, long>? after)
     {
         var tables = before.Keys.Union(after?.Keys ?? []).Order(StringComparer.Ordinal);

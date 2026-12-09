@@ -9,6 +9,7 @@ internal sealed class ClaudeCommand : IClaudeCommand
     /// <inheritdoc />
     public string? Find(string? configured)
     {
+        // A path in the settings wins; if it points nowhere that is a wrong setting, so the search does not go on silently.
         if (!string.IsNullOrWhiteSpace(configured))
         {
             return File.Exists(configured) ? configured : null;
@@ -24,6 +25,7 @@ internal sealed class ClaudeCommand : IClaudeCommand
             return fromPath;
         }
 
+        // Last resort on the author's PC (see the summary).
         var data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Claude-Data");
         if (!Directory.Exists(data))
         {
@@ -33,6 +35,7 @@ internal sealed class ClaudeCommand : IClaudeCommand
             .EnumerateFiles(data, "claude.exe",
                 new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true })
             .Where(f => f.Contains("claude-code", StringComparison.OrdinalIgnoreCase))
+            // Newest file = newest installed version of the app's Claude Code.
             .OrderByDescending(File.GetLastWriteTimeUtc)
             .FirstOrDefault();
     }

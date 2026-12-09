@@ -8,6 +8,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// </summary>
 public sealed class ScratchDatabase : IAsyncDisposable
 {
+    // A fixed prefix: a scratch database left behind by a crash is easy to recognise and drop.
     private const string Prefix = "atlas_migrate_scratch_";
     private readonly string _server;
 
@@ -18,16 +19,23 @@ public sealed class ScratchDatabase : IAsyncDisposable
         ConnectionString = new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString;
     }
 
+    /// <summary>Name of the scratch database.</summary>
     public string Name { get; }
 
+    /// <summary>Connection string of the scratch database.</summary>
     public string ConnectionString { get; }
 
+    /// <summary>Creates the scratch database on the server of the target.</summary>
+    /// <param name="targetConnectionString">The database being compared; its server and the shape of <c>draft.name</c> are used.</param>
+    /// <param name="ct">Cancels the creation.</param>
     public static async Task<ScratchDatabase> CreateAsync(string targetConnectionString, CancellationToken ct)
     {
         var server = new NpgsqlConnectionStringBuilder(targetConnectionString) { Database = "postgres" }.ConnectionString;
         var scratch = new ScratchDatabase(server, Prefix + Guid.NewGuid().ToString("N")[..12]);
+        // ICU ru-RU and template0: the same collation as the real database, so the sort order of names in the baseline is the same.
         await ExecuteAsync(server, $"CREATE DATABASE {scratch.Name} TEMPLATE template0 LOCALE_PROVIDER icu ICU_LOCALE 'ru-RU' LOCALE 'C'", ct);
 
+        // The view atlas.name_lookup reads draft.name, so it must exist (empty) for the baseline to run; its columns are copied from the target.
         string columns;
         await using (var target = new NpgsqlConnection(targetConnectionString))
         {
@@ -42,8 +50,10 @@ public sealed class ScratchDatabase : IAsyncDisposable
         return scratch;
     }
 
+    /// <summary>Drops the scratch database.</summary>
     public async ValueTask DisposeAsync()
     {
+        // Pooled connections keep the database busy; DROP ... WITH (FORCE) below also ends any that remain.
         NpgsqlConnection.ClearAllPools();
         await ExecuteAsync(_server, $"DROP DATABASE IF EXISTS {Name} WITH (FORCE)", CancellationToken.None);
     }

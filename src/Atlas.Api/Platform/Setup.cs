@@ -12,11 +12,13 @@ using Microsoft.Extensions.Options;
 
 namespace Atlas.Api.Platform;
 
+/// <summary>Wires the platform of the service: everything the scenarios rely on and none of them owns (ADR 0001, 0008).</summary>
 public static class Setup
 {
     /// <summary>
     /// Everything every use case relies on: settings, mediator and its pipeline, errors, OpenAPI, the session that holds the trail.
     /// </summary>
+    /// <param name="builder">The builder of the host.</param>
     public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder)
     {
         var services = builder.Services;
@@ -24,23 +26,29 @@ public static class Setup
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
 
+        // Scoped: one mode per request. ForceDry makes an instance that cannot write (section 55), whatever the caller asks.
         services.AddScoped(sp => new WriteMode { IsDry = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.ForceDry });
+        // Time comes from TimeProvider, never DateTime.Now (backend standard, section 11), so tests can fake it.
         services.AddSingleton(TimeProvider.System);
         // Expected failures (AtlasException) are written from one table; the rest is answered as unexpected (ADR 0008).
         services.AddExceptionHandler<AtlasExceptionHandler>();
         // Codes go out as in the schema: natural_object, kinship_dispute (plan B001, codes and dates in answers).
         // Numbers are numbers: a string "5" for an id is invalid input, and the description says integer, not integer-or-string.
+        // Applies to every Minimal API answer and body; the OpenAPI document describes the same naming and strictness.
         services.ConfigureHttpJsonOptions(o =>
         {
             o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
             o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
         // Development throws on a bad request by default; the answer must be the same 400 in every environment.
+        // Library workaround: ThrowOnBadRequest defaults to true in Development, so a bad request would take the exception path there and
+        // the status path elsewhere. Off, Minimal API writes the 400 itself everywhere; Problems.Customize gives it the invalid-input type.
         services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
         // Every scenario folder has its own Request, Command and Query: the schema is named with the folder,
         // AskQuestionRequest and FlyToRequest, not two schemas "Request" (ADR 0008).
         services.AddOpenApi("v1", o => o.CreateSchemaReferenceId = SchemaReferenceId);
         // A nullable code is described as oneOf [null, the code]; null inside the code's own enum would match both branches.
+        // ConfigureAll: the transformer applies to every OpenAPI document, not only "v1".
         services.ConfigureAll<OpenApiOptions>(o => o.AddSchemaTransformer((schema, _, _) =>
         {
             if (schema.Enum is { Count: > 0 } values)
@@ -55,6 +63,8 @@ public static class Setup
         }));
 
         // The trail lives in the session on top of IDistributedCache: memory now, Redis later (ADR 0004, section 52).
+        // The session cookie is the author's key to the trail (decision section 52): HttpOnly, a long idle time so a trail survives days.
+        // SecurePolicy SameAsRequest: the service is plain HTTP on the home network.
         services.AddDistributedMemoryCache();
         services.AddSession(o =>
         {
@@ -68,6 +78,7 @@ public static class Setup
         return builder;
     }
 
+    // Names that would collide between scenario folders; SchemaReferenceId refuses them.
     private static readonly string[] BareIds = ["Request", "Response", "Command", "Query"];
 
     /// <summary>
@@ -75,8 +86,10 @@ public static class Setup
     /// A bare <c>Request</c>, <c>Response</c>, <c>Command</c> or <c>Query</c> would be one schema for several folders: the document
     /// is not built then.
     /// </summary>
+    /// <param name="type">The type OpenAPI is naming a schema for.</param>
     private static string? SchemaReferenceId(JsonTypeInfo type)
     {
+        // Start from the default so framework types (generics, ProblemDetails) keep their usual names; only scenario types are renamed.
         var id = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
         if (id is not null && ScenarioName.Of(type.Type) is { } scenario)
         {

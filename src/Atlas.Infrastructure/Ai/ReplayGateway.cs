@@ -15,6 +15,8 @@ namespace Atlas.Infrastructure.Ai;
 /// </summary>
 internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnvironment environment) : IAiGateway
 {
+    /// <inheritdoc />
+    /// <exception cref="AiUnavailableException">The replay folder or an answer for the key is missing.</exception>
     public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
         var started = Stopwatch.GetTimestamp();
@@ -24,6 +26,7 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
             throw new AiUnavailableException($"Нет папки записанных ответов {dir}.");
         }
 
+        // Files are read in name order so the choice among several matches does not depend on the file system; an exact key beats "*".
         Recorded? fallback = null;
         foreach (var file in Directory.EnumerateFiles(dir, request.Purpose + "*.json").Order(StringComparer.Ordinal))
         {
@@ -43,6 +46,7 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
 
     private static async Task<AiReply> AnswerAsync(Recorded recorded, long started, CancellationToken ct)
     {
+        // The recorded delay imitates the seconds a real answer takes: it lets a test show that an answer outlives a client that left (section 60).
         if (recorded.DelayMs > 0)
             await Task.Delay(recorded.DelayMs, ct);
         var durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;

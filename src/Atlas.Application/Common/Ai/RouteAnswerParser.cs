@@ -9,18 +9,24 @@ namespace Atlas.Application.Common.Ai;
 /// </summary>
 internal static class RouteAnswerParser
 {
+    /// <summary>Most steps a route may have; more is treated as a bad answer, not trimmed.</summary>
     public const int MaxSteps = 10;
     private const int MaxText = 4000;
     private const int MaxName = 300;
 
+    /// <summary>Reads the text the AI returned into an answer, a route and three follow-up questions.</summary>
+    /// <param name="text">What the model wrote; may carry a code fence or words around the JSON object.</param>
+    /// <exception cref="AiBadAnswerException">The text does not have the required form.</exception>
     public static RouteAnswer Parse(string text)
     {
+        // Take everything from the first { to the last }: this forgives a code fence or a sentence around the object (see the summary).
         int start = text.IndexOf('{', StringComparison.Ordinal), end = text.LastIndexOf('}');
         if (start < 0 || end <= start)
         {
             throw Bad("в нём нет объекта JSON");
         }
 
+        // JsonDocument is disposed by the using below; the parse itself is outside it because the catch must wrap only parsing.
         JsonDocument document;
         try
         {
@@ -72,6 +78,7 @@ internal static class RouteAnswerParser
             throw Bad("нет следующих вопросов (next)");
         }
 
+        // Exactly three: the prompt asks for exactly three (RoutePrompt); fewer or more means the AI did not follow the form.
         var questions = next.EnumerateArray()
             .Select(q => q.ValueKind == JsonValueKind.String ? q.GetString()!.Trim() : "")
             .ToList();
@@ -82,11 +89,13 @@ internal static class RouteAnswerParser
         return questions;
     }
 
+    // A string property, trimmed; null when absent, not a string, empty or over the limit (the caller decides what that means).
     private static string? Text(JsonElement element, string property, int max) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.String
         && value.GetString()!.Trim() is { Length: > 0 } text && text.Length <= max
             ? text
             : null;
 
+    // Message for a person, in Russian: it reaches the client as the detail of the 502 problem.
     private static AiBadAnswerException Bad(string why) => new("ИИ ответил не по форме: " + why + ".");
 }

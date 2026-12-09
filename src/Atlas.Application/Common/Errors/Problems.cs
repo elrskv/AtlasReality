@@ -1,7 +1,9 @@
 namespace Atlas.Application.Common.Errors;
 
+/// <summary>The ProblemDetails setup of the whole app (ADR 0008): one place that decides what every failure looks like to the client.</summary>
 internal static class Problems
 {
+    /// <summary>The <c>type</c> of every failure nobody expected: the client sees no details, the log has them.</summary>
     public const string Unexpected = "unexpected";
 
     /// <summary>
@@ -14,6 +16,7 @@ internal static class Problems
     private static void Customize(ProblemDetailsContext context)
     {
         var problem = context.ProblemDetails;
+        // The exception handler already filled the problem from ProblemTable; do not overwrite it.
         if (context.Exception is AtlasException)
         {
             return;
@@ -47,6 +50,7 @@ internal static class Problems
             return;
         }
 
+        // Anything else with a 500 is a bug: hide its text from the client (the handler logs it) and give it the fixed type.
         var unexplained = problem.Status == StatusCodes.Status500InternalServerError && problem.Type is null or "" or "about:blank";
         if (context.Exception is not null || unexplained)
         {
@@ -65,6 +69,7 @@ internal static class Problems
         }
     }
 
+    // The framework fills type with "about:blank" or an RFC link when it has no code of its own.
     private static bool IsDefaultType(string? type) =>
         type is null or "" or "about:blank" || type.StartsWith("https://tools.ietf.org/", StringComparison.Ordinal);
 }

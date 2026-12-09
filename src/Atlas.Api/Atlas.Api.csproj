@@ -5,9 +5,9 @@
     <!-- The OpenAPI description is written at build time and kept in git: the contract of spec B001 for the sky. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name v1</OpenApiGenerateDocumentsOptions>
-    <!-- The XML comments of the answers become the descriptions in OpenAPI; not every member needs one. -->
+    <!-- The XML comments of the answers become the descriptions in OpenAPI; CS1591 (missing comment on a public member) is an error, TD-05. CS1573 stays off. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
+    <NoWarn>$(NoWarn);CS1573</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Atlas.Tests" />

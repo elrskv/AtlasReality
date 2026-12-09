@@ -7,12 +7,16 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// </summary>
 public static class SchemaAdoption
 {
+    /// <summary>The <c>ALTER ... RENAME</c> statements that bring the names of an old schema to the standard.</summary>
+    /// <param name="actual">The catalog of the database being adopted.</param>
+    /// <param name="expected">The catalog the baseline migration creates.</param>
     public static IReadOnlyList<string> Renames(IReadOnlyList<CatalogItem> actual, IReadOnlyList<CatalogItem> expected)
     {
         var actualNames = actual.Select(i => (i.Kind, i.Table, i.Name)).ToHashSet();
         var expectedByKey = expected
             .Where(i => i.Kind is "constraint" or "index")
             .GroupBy(i => i.Key)
+            // A key shared by several expected objects cannot say which to rename to: left alone, and the comparison reports it.
             .Where(g => g.Count() == 1)
             .ToDictionary(g => g.Key, g => g.Single(), StringComparer.Ordinal);
 
@@ -20,6 +24,7 @@ public static class SchemaAdoption
         foreach (var item in actual.Where(i => i.Kind is "constraint" or "index"))
         {
             if (!expectedByKey.TryGetValue(item.Key, out var target) || target.Name == item.Name
+                // Never rename onto a name the database already has.
                 || actualNames.Contains((target.Kind, target.Table, target.Name)))
                 continue;
 
