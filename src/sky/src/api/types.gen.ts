@@ -164,7 +164,9 @@ export interface components {
       /** @description True when this flight is the first entry into the knowledge: the visit row was written now. */
       firstVisit: boolean;
     };
+    /** @description Body of `POST /api/questions`. */
     AskQuestionRequest: {
+      /** @description What the author asks; up to 1000 characters. */
       question: string;
     };
     /** @description The card the AI wrote: the current description and the links it chose. */
@@ -188,8 +190,12 @@ export interface components {
       /** @description Knowledge numbers in route order. */
       steps: number[];
     };
+    /** @description Body of `POST /api/trail/flights`. */
     FlyToRequest: {
-      /** Format: int32 */
+      /**
+       * Format: int32
+       * @description The knowledge number to fly to.
+       */
       to: number;
     };
     /** @enum {unknown} */
