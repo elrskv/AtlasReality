@@ -26,7 +26,7 @@ internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, TimePro
         var question = new Question { Body = text };
         db.Questions.Add(question);
         // One SaveChanges is one implicit transaction: the question, the generation, the route and the new knowledge are all or nothing.
-        IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(db, question, answered, time.GetUtcNow());
+        IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         return answering.View(question, answered, steps);
     }

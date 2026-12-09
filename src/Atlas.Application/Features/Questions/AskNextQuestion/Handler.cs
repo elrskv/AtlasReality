@@ -61,7 +61,7 @@ internal sealed class Handler(
             db.Questions.Add(question);
         }
         // Everything is added to the context and written by one SaveChanges: the answer is all or nothing.
-        IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(db, question, answered, time.GetUtcNow());
+        IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return answering.View(question, answered, steps);

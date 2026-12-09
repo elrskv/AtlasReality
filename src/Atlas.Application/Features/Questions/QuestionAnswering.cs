@@ -11,7 +11,7 @@ namespace Atlas.Application.Features.Questions;
 /// What asking a question and asking a next question share (plan B001, "Вопрос"): one AI call and reconciliation outside any
 /// transaction, then rows added to the write context for one <c>SaveChanges</c> (backend standard, sections 7-8).
 /// </summary>
-internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read) : IQuestionAnswering
+internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read, IAtlasDb db) : IQuestionAnswering
 {
     /// <summary>Longest question in characters; the attribute on the request, the validator and the cleaning use the same number.</summary>
     public const int MaxQuestion = 1000;
@@ -34,7 +34,7 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
 
     /// <inheritdoc />
     public IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
-        IAtlasDb db, Question question, Answered answered, DateTimeOffset now)
+        Question question, Answered answered, DateTimeOffset now)
     {
         // Everything below points at this one generation row: the question, the reconciliations, the next questions.
         var generation = new Generation
@@ -103,19 +103,25 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
 
     /// <inheritdoc />
     public QuestionView View(
-        Question question, Answered answered, IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps) => new(
-        question.Id,
-        question.Body,
-        answered.Route.Answer,
-        // The AI wrote the answer and nobody checked it: the lowest rung of the ladder (constitution, article 10).
-        Verification.AiCreated,
-        [.. steps.Select(s =>
-        {
-            // A knowledge created just now has no id before SaveChanges; after it, the entity carries it.
-            int id = s.Step.Knowledge?.Id ?? s.Step.KnowledgeId!.Value;
-            string name = s.Step.Knowledge?.Title ?? answered.Titles[id];
-            return new RouteStepView(id, name, s.Reconciliation.Said, s.Step.Why ?? "", s.Reconciliation.Outcome);
-        })],
-        answered.Route.Next,
-        question.AskedAt!.Value);
+        Question question, Answered answered, IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps)
+    {
+        QuestionView view = new(
+            question.Id,
+            question.Body,
+            answered.Route.Answer,
+            // The AI wrote the answer and nobody checked it: the lowest rung of the ladder (constitution, article 10).
+            Verification.AiCreated,
+            [.. steps.Select(s => StepView(s.Step, s.Reconciliation, answered))],
+            answered.Route.Next,
+            question.AskedAt!.Value);
+        return view;
+    }
+
+    private static RouteStepView StepView(RouteStep step, Reconciliation reconciliation, Answered answered)
+    {
+        // A knowledge created just now has no id before SaveChanges; after it, the entity carries it.
+        int id = step.Knowledge?.Id ?? step.KnowledgeId!.Value;
+        string name = step.Knowledge?.Title ?? answered.Titles[id];
+        return new RouteStepView(id, name, reconciliation.Said, step.Why ?? "", reconciliation.Outcome);
+    }
 }

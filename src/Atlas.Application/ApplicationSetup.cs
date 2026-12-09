@@ -35,7 +35,6 @@ public static class ApplicationSetup
         // Scoped: they share the request's DbContext and the session (the trail lives in the session, section 52).
         services.AddScoped<ITrailStore, TrailStore>();
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
-        services.AddScoped<IQuestionReader, QuestionReader>();
         // The trail store reaches the session of the current request through it.
         services.AddHttpContextAccessor();
         services.AddAtlasProblems();
