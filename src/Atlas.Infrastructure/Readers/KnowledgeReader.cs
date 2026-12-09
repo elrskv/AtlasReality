@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Infrastructure.Readers;
 
-/// <summary>Reads a knowledge for <see cref="GetKnowledge"/> and for the arrival of a flight.</summary>
+/// <summary>Reads a knowledge for <see cref="GetKnowledge.Query"/> and for the arrival of a flight.</summary>
 internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
 {
     /// <summary>Ways shown before the fog (plan B001: <c>draft.first_ways(knowledge, 12)</c>).</summary>

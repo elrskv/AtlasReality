@@ -11,7 +11,7 @@ namespace Atlas.Infrastructure.Readers;
 /// a knowledge to be created comes back without an id, and the command that writes makes it in its own transaction.
 /// Names are compared by <c>atlas.norm</c> over the names of both layers.
 /// </summary>
-public sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
+internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, CancellationToken ct)

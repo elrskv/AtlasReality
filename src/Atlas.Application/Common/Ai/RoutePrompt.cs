@@ -5,7 +5,7 @@ namespace Atlas.Application.Common.Ai;
 /// instructions, Russian content (section 32), strict JSON. The route comes from the AI's memory and is reconciled with the
 /// base afterwards (section 37).
 /// </summary>
-public static class RoutePrompt
+internal static class RoutePrompt
 {
     public const string Purpose = "route";
 

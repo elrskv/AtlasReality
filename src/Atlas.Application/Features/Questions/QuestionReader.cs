@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions;
 
-/// <summary>Reads an asked question back, for <see cref="GetQuestion"/>.</summary>
+/// <summary>Reads an asked question back, for <see cref="GetQuestion.Query"/>.</summary>
 internal static class QuestionReader
 {
     public static async Task<QuestionView?> ReadAsync(IAtlasReadDb db, int id, CancellationToken ct)

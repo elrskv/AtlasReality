@@ -7,7 +7,7 @@ namespace Atlas.Application.Common.Ai;
 /// Strict reading of the AI's answer to a question: it is untrusted input (backend standard, section 8). Anything off the
 /// form is <c>ai-bad-answer</c>, never a crash. Only a code fence or stray words around the object are forgiven.
 /// </summary>
-public static class RouteAnswerParser
+internal static class RouteAnswerParser
 {
     public const int MaxSteps = 10;
     private const int MaxText = 4000;

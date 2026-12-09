@@ -4,7 +4,7 @@ using System.Text;
 namespace Atlas.Application.Common.Input;
 
 /// <summary>Text typed by a person, cleaned once at the entrance (backend standard, section 6).</summary>
-public static class HumanText
+internal static class HumanText
 {
     /// <summary>Control characters become spaces, spaces are collapsed, the text is cut to <paramref name="max"/> characters without splitting a surrogate pair.</summary>
     public static string Clean(string text, int max)

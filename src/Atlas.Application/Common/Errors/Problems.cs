@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Atlas.Application.Common.Errors;
 
-public static class Problems
+internal static class Problems
 {
     public const string Unexpected = "unexpected";
 

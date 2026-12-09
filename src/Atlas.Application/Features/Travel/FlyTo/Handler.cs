@@ -1,0 +1,44 @@
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Features.Stars;
+using Atlas.Domain;
+using Microsoft.EntityFrameworkCore;
+
+namespace Atlas.Application.Features.Travel.FlyTo;
+
+internal sealed class Handler(IKnowledgeReader reader, TrailStore store, IAtlasDb db, IWriteTransactions transactions)
+    : ICommandHandler<Command, Result<Arrival>>
+{
+    /// <summary>First key of the advisory lock on the visit of one knowledge (the second is the knowledge).</summary>
+    private const int VisitLock = 1;
+
+    public async Task<Result<Arrival>> Handle(Command command, CancellationToken ct)
+    {
+        // A merged knowledge is read as the one it was merged into: the trail keeps that one.
+        if (await reader.ReadAsync(command.To, ct) is not { } knowledge)
+            return new Failure(ProblemCode.NotFound, $"Знания {command.To} нет.");
+
+        var trail = await store.LoadAsync(ct);
+        int? from = trail.Count > 0 ? trail[^1] : null;
+        // One row per star (decision §52) without a unique index in the schema: two flights at once wait for each other
+        // on a lock of this knowledge, and the second sees the row of the first.
+        await using var transaction = await transactions.BeginAsync(ct);
+        await transaction.LockAsync(VisitLock, knowledge.Id, ct);
+        var first = !await db.Visits.AnyAsync(v => v.KnowledgeId == knowledge.Id, ct);
+        if (first)
+        {
+            var via = from is null
+                ? null
+                : await db.Links.Where(l => l.FromId == from && l.ToId == knowledge.Id && l.RetiredAt == null).Select(l => (int?)l.Id).FirstOrDefaultAsync(ct);
+            db.Visits.Add(new Visit { KnowledgeId = knowledge.Id, FromKnowledgeId = from, ViaLinkId = via });
+            await db.SaveChangesAsync(ct);
+        }
+        await transaction.CommitAsync(ct);
+
+        if (from != knowledge.Id)
+            trail.Add(knowledge.Id);
+        await store.SaveAsync(trail, ct);
+        return new Arrival(TrailStore.View(trail), knowledge, first);
+    }
+}

@@ -4,6 +4,7 @@ using Atlas.Infrastructure;
 using Atlas.Infrastructure.Settings;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.Options;
 
@@ -28,11 +29,9 @@ public static class Setup
             o.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower));
             o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
         });
-        // Nested types are named with their slice: AskQuestionRequest and FlyToRequest, not two schemas "Request".
-        services.AddOpenApi("v1", o => o.CreateSchemaReferenceId = type =>
-            type.Type is { IsNested: true, DeclaringType: { } slice } nested && OpenApiOptions.CreateDefaultSchemaReferenceId(type) is { } id
-                ? slice.Name + id
-                : OpenApiOptions.CreateDefaultSchemaReferenceId(type));
+        // Every scenario folder has its own Request, Command and Query: the schema is named with the folder,
+        // AskQuestionRequest and FlyToRequest, not two schemas "Request" (ADR 0008).
+        services.AddOpenApi("v1", o => o.CreateSchemaReferenceId = SchemaReferenceId);
         // A nullable code is described as oneOf [null, the code]; null inside the code's own enum would match both branches.
         services.ConfigureAll<OpenApiOptions>(o => o.AddSchemaTransformer((schema, _, _) =>
         {
@@ -59,5 +58,21 @@ public static class Setup
             o.IdleTimeout = TimeSpan.FromDays(30);
         });
         return builder;
+    }
+
+    private static readonly string FeaturesNamespace = typeof(ApplicationSetup).Namespace + ".Features.";
+
+    /// <summary>The default schema name; for a type of a scenario folder (<c>Features.Questions.AskQuestion</c>) the folder name goes first.</summary>
+    private static string? SchemaReferenceId(JsonTypeInfo type)
+    {
+        var id = OpenApiOptions.CreateDefaultSchemaReferenceId(type);
+        if (id is null || type.Type.Namespace is not { } ns || !ns.StartsWith(FeaturesNamespace, StringComparison.Ordinal))
+        {
+            return id;
+        }
+
+        // Features.<Feature>.<Scenario>: two segments after the prefix. Types shared by a feature sit one level up.
+        var path = ns[FeaturesNamespace.Length..].Split('.');
+        return path.Length == 2 ? path[1] + id : id;
     }
 }

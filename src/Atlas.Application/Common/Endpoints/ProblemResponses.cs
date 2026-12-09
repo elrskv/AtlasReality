@@ -1,7 +1,7 @@
 namespace Atlas.Application.Common.Endpoints;
 
 /// <summary>Declares the failures of an address in the OpenAPI description: every one is a <c>ProblemDetails</c>.</summary>
-public static class ProblemResponses
+internal static class ProblemResponses
 {
     public static RouteHandlerBuilder ProducesProblems(this RouteHandlerBuilder builder, params int[] statuses)
     {
