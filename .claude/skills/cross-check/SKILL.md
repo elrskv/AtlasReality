@@ -29,3 +29,13 @@ Output: JSON with `summary` and `findings` (`location`, `severity` blocker/major
 3. Record the verdict in the log line (`verdict`: how many findings were right, wrong, already known) — this is the data of probe 023 (does the check pay for its limit).
 4. A substantive disagreement that stays (a rule-level question, or you and GPT disagree on something that changes behaviour): technical ones go to Fable as arbiter; rule-level ones go to the author as one line — what the dispute is and what each side proposes. Never send the author the whole list.
 5. Mention in the commit message that the document passed a cross-check.
+
+## Automatic mode (§90)
+
+Project hooks (`.claude/hooks/cross_check_auto.py`, registered in `.claude/settings.json`) do this without anyone asking:
+
+- After a `git commit` made by this session that contains a spec, plan, tasks, ADR, standard (`.ru.md`) or a migration, the check starts in the background, addressed to this session.
+- Before the session ends its turn, the Stop hook waits for its pending checks (up to 9 minutes) and hands it the findings. Then follow "After the answer" above; record the verdict with `cross_check.py verdict <answer file> --right N --wrong N --known N --note "..."`.
+- Findings go only to the session that made the commit, never to another session.
+- Limits: a document at most once in 12 hours; at most 6 automatic runs a day. `[no-cross-check]` in the commit message skips it (use only for typo-level commits).
+- Manual runs (the command above) are still right for documents of another session or for a second opinion; findings for another session's documents go to the author, who passes them on.

@@ -56,7 +56,27 @@ def main():
     ap.add_argument("--effort", default="medium", choices=["low", "medium", "high", "xhigh"])
     ap.add_argument("--model", help="Codex model; default is the CLI default")
     ap.add_argument("--note", default="", help="free text for the log")
+    ap.add_argument("--owner", help="session id to deliver the answer to ('*' = the session that worked on the documents)")
+    ap.add_argument("--exclude", action="append", default=[], help="session id that must not receive it")
+    ap.add_argument("--pending", help="pending marker to remove when done")
     a = ap.parse_args()
+    try:
+        run_check(a)
+    finally:
+        if a.pending:
+            pathlib.Path(a.pending).unlink(missing_ok=True)
+
+
+def deliver(a, answer, result, log):
+    """Put the answer into the inbox; the Stop hook hands it to the owning session."""
+    box = OUT / "inbox"
+    box.mkdir(parents=True, exist_ok=True)
+    item = {"owner": a.owner, "exclude": a.exclude, "kind": a.kind, "docs": a.doc + ([f"git diff {a.diff}"] if a.diff else []),
+            "answer": answer.name, "result": result, "error": None if result else f"no structured answer (exit {log['exit']})"}
+    (box / f"{answer.stem}.json").write_text(json.dumps(item, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def run_check(a):
 
     parts = [block("document", p) for p in a.doc] + [block("context", p) for p in a.context]
     if a.diff:
@@ -68,6 +88,9 @@ def main():
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     answer = OUT / f"{stamp}-{a.kind}.json"
     codex = shutil.which("codex") or shutil.which("codex.cmd")
+    npm = pathlib.Path(os.environ.get("APPDATA", "")) / "npm" / "codex.cmd"
+    if not codex and npm.exists():
+        codex = str(npm)
     if not codex:
         sys.exit("codex CLI not found")
     cmd = [codex, "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
@@ -108,11 +131,36 @@ def main():
     with (OUT / "log.jsonl").open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(log, ensure_ascii=False) + "\n")
 
+    if a.owner:
+        deliver(a, answer, result, log)
     if result is None:
         sys.stderr.write(run.stderr[-3000:])
         sys.exit(f"no structured answer (exit {run.returncode})")
     print(json.dumps({"log": log, "result": result}, ensure_ascii=False, indent=1))
 
 
+def verdict():
+    """verdict <answer file> --right N --wrong N [--known N] [--note text]: record the judgement of a run."""
+    ap = argparse.ArgumentParser(prog="cross_check.py verdict")
+    ap.add_argument("answer")
+    ap.add_argument("--right", type=int, required=True)
+    ap.add_argument("--wrong", type=int, required=True)
+    ap.add_argument("--known", type=int, default=0)
+    ap.add_argument("--note", default="")
+    a = ap.parse_args(sys.argv[2:])
+    name = pathlib.Path(a.answer).name
+    path = OUT / "log.jsonl"
+    lines = [json.loads(x) for x in path.read_text(encoding="utf-8").splitlines() if x.strip()]
+    hit = [x for x in lines if x.get("answer") == name]
+    if not hit:
+        sys.exit(f"no log line for {name}")
+    hit[-1]["verdict"] = {"right": a.right, "wrong": a.wrong, "known": a.known, "note": a.note}
+    path.write_text("".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lines), encoding="utf-8")
+    print(f"verdict recorded for {name}")
+
+
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) > 1 and sys.argv[1] == "verdict":
+        verdict()
+    else:
+        main()
