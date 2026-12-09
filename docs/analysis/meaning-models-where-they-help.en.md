@@ -41,7 +41,7 @@ The map of meaning also answers your question "are we turning the data into a co
 - **Three coordinates from 384 numbers** come from UMAP reduction. On 2 million points this takes tens of minutes on the CPU. For the probe, a sample of 100–200 thousand is enough.
 - **AI remains the judge.** The model offers many candidates quickly and for free, and Claude chooses among them. This keeps the accuracy and saves the subscription limit.
 
-## Proposal: probe 023 "map of meaning"
+## Proposal: probe 024 "map of meaning"
 
 1. Start the stopped container with the vectors, read-only. The probe does not touch the working base.
 2. Reduce the small model's vectors to three coordinates. The sample is the knowledge items already on your sky and their neighbours, about 100 thousand.
