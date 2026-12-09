@@ -754,7 +754,7 @@
           },
           "answer": {
             "type": "string",
-            "description": "The short answer, 2-4 sentences, Russian."
+            "description": "The answer the AI wrote (the prompt asks for 2-4 Russian sentences); empty when there is none."
           },
           "verification": {
             "description": "Verification step of the answer and the route (constitution, article 10: AI content is marked as such). The AI writes\r\nthem in one pass without a second check, so it is always `ai_created` for now.",
@@ -816,7 +816,7 @@
           },
           "why": {
             "type": "string",
-            "description": "One sentence from the AI on why this step is in the route."
+            "description": "The AI's reason for the step; may be empty."
           },
           "outcome": {
             "description": "How the name was reconciled: found, synonym, ambiguous or created.",

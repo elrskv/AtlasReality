@@ -5,7 +5,10 @@ using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace Atlas.Application.Features.Questions.ListQuestions;
 
-/// <summary>Address <c>GET /api/questions</c>: the asked questions, newest first (spec B001, "Адреса").</summary>
+/// <summary>
+/// Address <c>GET /api/questions</c>: the asked questions, newest first (spec B001, "Адреса").
+/// The sky finds an answer written after the client left here, by the question text (section 60).
+/// </summary>
 internal sealed class Endpoint : IEndpoint
 {
     /// <summary>Page size when the client names none.</summary>

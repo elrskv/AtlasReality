@@ -5,7 +5,7 @@ namespace Atlas.Application.Features.Questions;
 /// <summary>An asked question: the answer, the route and the next questions. The same form for asking and for reading it back.</summary>
 /// <param name="Id">The question id.</param>
 /// <param name="Question">The question text as cleaned.</param>
-/// <param name="Answer">The short answer, 2-4 sentences, Russian.</param>
+/// <param name="Answer">The answer the AI wrote (the prompt asks for 2-4 Russian sentences); empty when there is none.</param>
 /// <param name="Verification">
 /// Verification step of the answer and the route (constitution, article 10: AI content is marked as such). The AI writes
 /// them in one pass without a second check, so it is always <c>ai_created</c> for now.

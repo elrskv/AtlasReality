@@ -31,10 +31,13 @@ public interface IAtlasDb
     /// <summary>Steps of the routes that answer questions (<c>atlas.route_step</c>).</summary>
     DbSet<RouteStep> RouteSteps { get; }
 
-    /// <summary>The author's trail (<c>atlas.visit</c>).</summary>
+    /// <summary>
+/// Opened stars: one row per knowledge, written on the first entry (section 52); the trail itself lives in the session
+/// (<c>atlas.visit</c>).
+/// </summary>
     DbSet<Visit> Visits { get; }
 
-    /// <summary>Change-tracker entry of a tracked entity; handlers use it to reach state that has no property on the entity.</summary>
+    /// <summary>Used by AskNextQuestion to reload a suggestion after taking its lock.</summary>
     EntityEntry Entry(object entity);
 
     /// <summary>Writes the tracked changes; in a dry run the write transaction is rolled back afterwards, not committed.</summary>

@@ -1,9 +1,12 @@
 namespace Atlas.Domain;
 
-/// <summary>The author's trail: where they went, when and from where. The sky shows only this. Table <c>atlas.visit</c>.</summary>
+/// <summary>
+/// Opened stars: one row per knowledge, written on the first entry (section 52); the trail itself lives in the session.
+/// Table <c>atlas.visit</c>.
+/// </summary>
 public sealed class Visit
 {
-    /// <summary>Database-issued key of the visit (the trail grows fastest, hence bigint).</summary>
+    /// <summary>bigint as in the baseline schema.</summary>
     public long Id { get; private set; }
 
     /// <summary>The knowledge that was entered.</summary>
@@ -15,7 +18,7 @@ public sealed class Visit
     /// <summary>When the star was first entered; set by the database.</summary>
     public DateTimeOffset VisitedAt { get; private set; }
 
-    /// <summary>The knowledge the author flew from; null for a first star of a route.</summary>
+    /// <summary>The star the author came from; null when the session trail was empty.</summary>
     public int? FromKnowledgeId { get; set; }
 
     /// <summary>Navigation to <see cref="FromKnowledgeId"/>.</summary>

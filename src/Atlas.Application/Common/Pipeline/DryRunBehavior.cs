@@ -29,8 +29,9 @@ internal sealed class DryRunBehavior<TRequest, TResponse>(WriteMode mode, IEnume
         }
         finally
         {
-            // In finally: a failed handler must not leave its half-written rows behind either. CancellationToken.None: the rollback
-            // must run even if the request was cancelled, otherwise the transaction stays open until the connection drops.
+            // In finally: a failed handler must not leave its half-written rows behind either. CancellationToken.None: a cancelled
+            // rollback would throw from finally and hide the handler's exception; disposing the context at the end of the scope
+            // rolls back anyway.
             foreach (IDryRunScope scope in scopes)
             {
                 await scope.RollBackAsync(CancellationToken.None);

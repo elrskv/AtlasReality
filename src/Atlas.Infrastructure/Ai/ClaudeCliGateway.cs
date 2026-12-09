@@ -18,8 +18,8 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     // At most two claude processes at once: every call spends the author's subscription, which is shared with their work.
     private readonly SemaphoreSlim _gate = new(2);
     private readonly AiOptions _ai = options.Value.Ai;
-    // Looked up on the first call, not at start: a missing command must fail the call (502), not the service, and a dry-run instance never
-    // needs it.
+    // Looked up on the first call, not at start: a missing command must fail the call (502), not the start of the service.
+    // A replay instance never resolves this gateway (AiSetup).
     private readonly Lazy<string?> _command = new(() => claude.Find(options.Value.Ai.Command));
 
     /// <inheritdoc />

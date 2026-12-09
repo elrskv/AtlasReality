@@ -25,7 +25,7 @@ internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValid
             ValidationResult result = await validator.ValidateAsync(context, cancellationToken);
             if (!result.IsValid)
             {
-                // Only the first message goes out: the client fixes one thing at a time, and the text is for a person (section 101).
+                // Only the first message goes out, so the body is the same 400 the handler gave before (ADR 0008, addendum 1).
                 throw new InvalidInputException(result.Errors[0].ErrorMessage);
             }
         }

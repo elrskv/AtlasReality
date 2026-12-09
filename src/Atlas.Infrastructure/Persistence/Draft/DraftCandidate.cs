@@ -9,9 +9,12 @@ public sealed class DraftCandidate
     /// <summary>The knowledge the link leads to.</summary>
     public int ToId { get; init; }
 
-    /// <summary>Order of the link in the text of the article (the first ones are the first ways, probe 018).</summary>
+    /// <summary>
+/// Where in the article the link stands: 1 lead, 2 infobox or template, 3 body (the lead weighs most in draft.first_ways,
+/// probe 018).
+/// </summary>
     public short Place { get; init; }
 
-    /// <summary>How often readers followed the link; null when unknown.</summary>
+    /// <summary>Reader transitions per month; null means fewer than ten.</summary>
     public int? Clicks { get; init; }
 }

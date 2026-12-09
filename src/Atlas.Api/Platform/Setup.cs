@@ -63,9 +63,9 @@ public static class Setup
             return Task.CompletedTask;
         }));
 
-        // The trail lives in the session on top of IDistributedCache: memory now, Redis later (ADR 0004, section 52).
-        // The session cookie is the author's key to the trail (decision section 52): HttpOnly, a long idle time so a trail survives days.
-        // SecurePolicy SameAsRequest: the service is plain HTTP on the home network.
+        // The trail lives in the session over IDistributedCache (section 52). 30 days of idle time is the assistant's choice; the
+        // cache is in memory, so a trail does not survive a restart (spec B001, Behaviour). Secure is not set: the product listens on
+        // 127.0.0.1:5090 and the sky reaches it through the same origin or the Vite proxy (plan B001, Trail).
         services.AddDistributedMemoryCache();
         services.AddSession(o =>
         {
