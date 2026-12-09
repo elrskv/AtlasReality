@@ -1,7 +1,7 @@
 # Spec B001 — data model and service skeleton
 
 - **Version:** 1.2
-- **Status:** approved
+- **Status:** accepted
 - **Date:** 9 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
 
@@ -225,3 +225,4 @@ The clarity check was passed on 9 December 2026 for version 0.2; after §74 the 
 | 1.0 | 09.12.2026 | Approved by the author: "spec approved. continuing". Together with it — agreement to three changes to the `atlas` schema of the working database and to the probe moving to the copy `atlas_proto` | approved |
 | 1.1 | 09.12.2026 | Per §102: the API documentation goes through Swagger. Clarification 1 no longer forbids an interface: a Swagger UI page over the same OpenAPI description, descriptions, parameters, codes and examples from XML comments; new criterion 8a checks the descriptions and the page. The contract, responses and `.http` do not change; descriptions and examples are added to `v1.json` — the sky session regenerates `types.gen.ts` (`npm run api`) in its own commit. Approved by the author: "spec approved" (§103) | approved |
 | 1.2 | 09.12.2026 | Per §105: the question length limit is the service setting `Atlas:Questions:MaxLength` (default 1000, from 1 to 10 000), not a number in the code; closes TD-16 for the question length. The FluentValidation check and `maxLength` in the OpenAPI description take the value from the setting; a question that is too long gets 400 `invalid-input` with the limit in `detail`. Clarification 9a, criterion 8b. Contract: `AskQuestionRequest.question` gets `maxLength`; `v1.json` in the repository shows the default value. The sky keeps its own input-box limit (F001); a setting above 1000 is not visible in the game until F001 changes it. Clarity check — the assistant; blind review by Fable (GPT over its daily cap), 10 findings applied. Approved by the author: "approve" (§106) | approved |
+| 1.2 | 09.12.2026 | Accepted by the author: "looked at it already, approve" (§106) — the `/swagger` page (criterion 8a), criteria 9–11 with the `.http` file. Criterion 8b checked by tests after the 1.2 code (511fac3, 3aceee7; 156 tests); code review by Fable, not checked by GPT (cap) | accepted |
