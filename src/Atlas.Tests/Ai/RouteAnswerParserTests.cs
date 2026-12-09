@@ -15,15 +15,14 @@ public sealed class RouteAnswerParserTests
     {
         var result = RouteAnswerParser.Parse(Good);
 
-        Assert.True(result.IsOk);
-        Assert.Equal("Ответ.", result.Value.Answer);
-        Assert.Equal([new RouteAnswerStep("Свет", "Начало."), new RouteAnswerStep("Фотон", "")], result.Value.Route);
-        Assert.Equal(3, result.Value.Next.Count);
+        Assert.Equal("Ответ.", result.Answer);
+        Assert.Equal([new RouteAnswerStep("Свет", "Начало."), new RouteAnswerStep("Фотон", "")], result.Route);
+        Assert.Equal(3, result.Next.Count);
     }
 
     [Fact]
     public void A_code_fence_around_the_object_is_forgiven() =>
-        Assert.True(RouteAnswerParser.Parse("```json\n" + Good + "\n```").IsOk);
+        Assert.Equal("Ответ.", RouteAnswerParser.Parse("```json\n" + Good + "\n```").Answer);
 
     [Theory]
     [InlineData("Конечно! Вот ответ.")]
@@ -36,9 +35,8 @@ public sealed class RouteAnswerParserTests
     [InlineData("{\"answer\": 5, \"route\": [{\"name\": \"Свет\"}], \"next\": [\"1\", \"2\", \"3\"]}")]
     public void An_answer_off_the_form_is_ai_bad_answer(string text)
     {
-        var result = RouteAnswerParser.Parse(text);
+        var error = Assert.Throws<AiBadAnswerException>(() => RouteAnswerParser.Parse(text));
 
-        Assert.False(result.IsOk);
-        Assert.Equal(ProblemCode.AiBadAnswer, result.Failure!.Code);
+        Assert.Equal(ProblemCode.AiBadAnswer, error.Code);
     }
 }

@@ -15,12 +15,14 @@ namespace Atlas.Infrastructure.Ai;
 /// </summary>
 internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnvironment environment) : IAiGateway
 {
-    public async Task<Result<AiReply>> AskAsync(AiRequest request, CancellationToken ct)
+    public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
         var started = Stopwatch.GetTimestamp();
         var dir = Path.GetFullPath(options.Value.Ai.ReplayDir ?? "replay", environment.ContentRootPath);
         if (!Directory.Exists(dir))
-            return new Failure(ProblemCode.AiUnavailable, $"Нет папки записанных ответов {dir}.");
+        {
+            throw new AiUnavailableException($"Нет папки записанных ответов {dir}.");
+        }
 
         Recorded? fallback = null;
         foreach (var file in Directory.EnumerateFiles(dir, request.Purpose + "*.json").Order(StringComparer.Ordinal))
@@ -32,12 +34,14 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
                 return await AnswerAsync(recorded, started, ct);
         }
 
-        return fallback is null
-            ? new Failure(ProblemCode.AiUnavailable, $"Нет записанного ответа на «{request.ReplayKey}».")
-            : await AnswerAsync(fallback, started, ct);
+        if (fallback is null)
+        {
+            throw new AiUnavailableException($"Нет записанного ответа на «{request.ReplayKey}».");
+        }
+        return await AnswerAsync(fallback, started, ct);
     }
 
-    private static async Task<Result<AiReply>> AnswerAsync(Recorded recorded, long started, CancellationToken ct)
+    private static async Task<AiReply> AnswerAsync(Recorded recorded, long started, CancellationToken ct)
     {
         if (recorded.DelayMs > 0)
             await Task.Delay(recorded.DelayMs, ct);

@@ -3,7 +3,6 @@ using Atlas.Application.Common.Persistence;
 using Atlas.Domain;
 using Atlas.Domain.Codes;
 using Atlas.Domain.Reconciling;
-using Atlas.Application.Common.Errors;
 using Microsoft.EntityFrameworkCore;
 
 namespace Atlas.Application.Features.Questions;
@@ -17,19 +16,15 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
     public const int MaxQuestion = 1000;
 
     /// <inheritdoc />
-    public async Task<Result<Answered>> AnswerAsync(string question, CancellationToken ct)
+    public async Task<Answered> AnswerAsync(string question, CancellationToken ct)
     {
         var reply = await ai.AskAsync(RoutePrompt.For(question), ct);
-        if (!reply.IsOk)
-            return reply.Failure!;
-        var route = RouteAnswerParser.Parse(reply.Value.Text);
-        if (!route.IsOk)
-            return route.Failure!;
+        var route = RouteAnswerParser.Parse(reply.Text);
 
-        var resolutions = await reconciler.ResolveAsync([.. route.Value.Route.Select(s => s.Name)], ct);
+        var resolutions = await reconciler.ResolveAsync([.. route.Route.Select(s => s.Name)], ct);
         var ids = resolutions.Where(r => r.KnowledgeId is not null).Select(r => r.KnowledgeId!.Value).Distinct().ToArray();
         var titles = await read.Knowledge.Where(k => ids.Contains(k.Id)).ToDictionaryAsync(k => k.Id, k => k.Title, ct);
-        return new Answered(reply.Value, route.Value, resolutions, titles);
+        return new Answered(reply, route, resolutions, titles);
     }
 
     /// <inheritdoc />

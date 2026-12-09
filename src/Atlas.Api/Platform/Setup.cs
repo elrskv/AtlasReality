@@ -22,6 +22,8 @@ public static class Setup
 
         services.AddScoped(sp => new WriteMode { IsDry = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.ForceDry });
         services.AddSingleton(TimeProvider.System);
+        // Expected failures (AtlasException) are written from one table; the rest is answered as unexpected (ADR 0008).
+        services.AddExceptionHandler<AtlasExceptionHandler>();
         // Codes go out as in the schema: natural_object, kinship_dispute (plan B001, codes and dates in answers).
         // Numbers are numbers: a string "5" for an id is invalid input, and the description says integer, not integer-or-string.
         services.ConfigureHttpJsonOptions(o =>

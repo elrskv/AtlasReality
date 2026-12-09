@@ -8,16 +8,18 @@ using Microsoft.EntityFrameworkCore;
 namespace Atlas.Application.Features.Travel.FlyTo;
 
 internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, IAtlasDb db, IWriteTransactions transactions)
-    : ICommandHandler<Command, Result<Arrival>>
+    : ICommandHandler<Command, Arrival>
 {
     /// <summary>First key of the advisory lock on the visit of one knowledge (the second is the knowledge).</summary>
     private const int VisitLock = 1;
 
-    public async Task<Result<Arrival>> Handle(Command command, CancellationToken ct)
+    public async Task<Arrival> Handle(Command command, CancellationToken ct)
     {
         // A merged knowledge is read as the one it was merged into: the trail keeps that one.
         if (await reader.ReadAsync(command.To, ct) is not { } knowledge)
-            return new Failure(ProblemCode.NotFound, $"Знания {command.To} нет.");
+        {
+            throw new NotFoundException($"Знания {command.To} нет.");
+        }
 
         var trail = await store.LoadAsync(ct);
         int? from = trail.Count > 0 ? trail[^1] : null;

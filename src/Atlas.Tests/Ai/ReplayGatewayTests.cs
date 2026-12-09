@@ -18,8 +18,7 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     {
         var reply = await Gateway.AskAsync(RoutePrompt.For("Вопрос, на который ИИ отвечает не по форме"), TestContext.Current.CancellationToken);
 
-        Assert.True(reply.IsOk);
-        Assert.Equal(ProblemCode.AiBadAnswer, RouteAnswerParser.Parse(reply.Value.Text).Failure?.Code);
+        Assert.Equal(ProblemCode.AiBadAnswer, Assert.Throws<AiBadAnswerException>(() => RouteAnswerParser.Parse(reply.Text)).Code);
     }
 
     [Fact]
@@ -27,7 +26,7 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     {
         var reply = await Gateway.AskAsync(RoutePrompt.For("Отчего бывают приливы?"), TestContext.Current.CancellationToken);
 
-        Assert.Equal("replay", reply.Value.Model);
-        Assert.Equal("Прилив и отлив", RouteAnswerParser.Parse(reply.Value.Text).Value.Route[0].Name);
+        Assert.Equal("replay", reply.Model);
+        Assert.Equal("Прилив и отлив", RouteAnswerParser.Parse(reply.Text).Route[0].Name);
     }
 }

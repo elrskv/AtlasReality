@@ -1,5 +1,4 @@
 using Atlas.Application.Common.Endpoints;
-using Atlas.Application.Common.Errors;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -12,8 +11,6 @@ internal sealed class Endpoint : IEndpoint
         .WithName(nameof(GetKnowledge))
         .ProducesProblems(StatusCodes.Status404NotFound);
 
-    private static async Task<Results<Ok<KnowledgeView>, ProblemHttpResult>> GetAsync(int id, ISender sender, CancellationToken ct) =>
-        await sender.Send(new Query(id), ct) is { } knowledge
-            ? TypedResults.Ok(knowledge)
-            : new Failure(ProblemCode.NotFound, $"Знания {id} нет.").ToProblem();
+    private static async Task<Ok<KnowledgeView>> GetAsync(int id, ISender sender, CancellationToken ct) =>
+        TypedResults.Ok(await sender.Send(new Query(id), ct));
 }

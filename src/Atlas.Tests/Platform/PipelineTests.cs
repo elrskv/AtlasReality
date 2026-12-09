@@ -1,3 +1,4 @@
+using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Pipeline;
 using MediatR;
@@ -21,6 +22,16 @@ public sealed class PipelineTests
         var result = await sender.Send(new Write(), TestContext.Current.CancellationToken);
 
         Assert.Equal("written", result);
+        Assert.Equal(1, recorder.RolledBack);
+    }
+
+    [Fact]
+    public async Task A_dry_command_that_throws_is_still_rolled_back()
+    {
+        var (sender, recorder) = Build(dry: true);
+
+        await Assert.ThrowsAsync<NotFoundException>(() => sender.Send(new Fail(), TestContext.Current.CancellationToken));
+
         Assert.Equal(1, recorder.RolledBack);
     }
 
@@ -65,6 +76,13 @@ public sealed class PipelineTests
     internal sealed record Write : ICommand<string>;
 
     internal sealed record Read : IQuery<string>;
+
+    internal sealed record Fail : ICommand<string>;
+
+    internal sealed class FailHandler : ICommandHandler<Fail, string>
+    {
+        public Task<string> Handle(Fail request, CancellationToken cancellationToken) => throw new NotFoundException("нет");
+    }
 
     internal sealed class WriteHandler : ICommandHandler<Write, string>
     {

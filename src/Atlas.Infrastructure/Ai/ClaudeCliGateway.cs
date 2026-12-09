@@ -18,10 +18,12 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     private readonly AiOptions _ai = options.Value.Ai;
     private readonly Lazy<string?> _command = new(() => claude.Find(options.Value.Ai.Command));
 
-    public async Task<Result<AiReply>> AskAsync(AiRequest request, CancellationToken ct)
+    public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
         if (_command.Value is not { } command)
-            return new Failure(ProblemCode.AiUnavailable, "Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.");
+        {
+            throw new AiUnavailableException("Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.");
+        }
 
         await _gate.WaitAsync(ct);
         try
@@ -36,9 +38,29 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
 
     public void Dispose() => _gate.Dispose();
 
-    private async Task<Result<AiReply>> RunAsync(string command, AiRequest request, CancellationToken ct)
+    private async Task<AiReply> RunAsync(string command, AiRequest request, CancellationToken ct)
     {
         var started = Stopwatch.GetTimestamp();
+        using var process = Process.Start(StartInfo(command, request));
+        if (process is null)
+        {
+            throw new AiUnavailableException("Не удалось запустить команду claude.");
+        }
+
+        await process.StandardInput.WriteAsync(request.Prompt.AsMemory(), ct);
+        process.StandardInput.Close();
+        var stdout = process.StandardOutput.ReadToEndAsync(ct);
+        var stderr = process.StandardError.ReadToEndAsync(ct);
+        await WaitForExitAsync(process, ct);
+
+        var raw = await stdout;
+        var durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+        LogCall(logger, request.Purpose, durationMs, process.ExitCode);
+        return Read(raw, await stderr, durationMs);
+    }
+
+    private ProcessStartInfo StartInfo(string command, AiRequest request)
+    {
         var start = new ProcessStartInfo(command)
         {
             RedirectStandardInput = true,
@@ -54,17 +76,15 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         };
         foreach (var argument in (string[])["-p", "--output-format", "json", "--tools", "", "--strict-mcp-config",
                      "--disable-slash-commands", "--no-session-persistence", "--system-prompt", request.System, "--model", _ai.Model])
+        {
             start.ArgumentList.Add(argument);
+        }
+        return start;
+    }
 
-        using var process = Process.Start(start);
-        if (process is null)
-            return new Failure(ProblemCode.AiUnavailable, "Не удалось запустить команду claude.");
-
-        await process.StandardInput.WriteAsync(request.Prompt.AsMemory(), ct);
-        process.StandardInput.Close();
-        var stdout = process.StandardOutput.ReadToEndAsync(ct);
-        var stderr = process.StandardError.ReadToEndAsync(ct);
-
+    /// <summary>Waits for the command; past the time limit it is killed and the call is <see cref="AiTimeoutException"/>.</summary>
+    private async Task WaitForExitAsync(Process process, CancellationToken ct)
+    {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(_ai.TimeoutSeconds));
         try
@@ -75,16 +95,11 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         {
             process.Kill(entireProcessTree: true);
             ct.ThrowIfCancellationRequested();
-            return new Failure(ProblemCode.AiTimeout, $"ИИ не ответил за {_ai.TimeoutSeconds} с.");
+            throw new AiTimeoutException($"ИИ не ответил за {_ai.TimeoutSeconds} с.");
         }
-
-        var raw = await stdout;
-        var durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        LogCall(logger, request.Purpose, durationMs, process.ExitCode);
-        return Read(raw, await stderr, durationMs);
     }
 
-    private Result<AiReply> Read(string raw, string stderr, int durationMs)
+    private AiReply Read(string raw, string stderr, int durationMs)
     {
         JsonDocument document;
         try
@@ -93,7 +108,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
         catch (JsonException)
         {
-            return new Failure(ProblemCode.AiUnavailable, "Команда claude ответила не JSON: " + Cut(raw + stderr));
+            throw new AiUnavailableException("Команда claude ответила не JSON: " + Cut(raw + stderr));
         }
 
         using (document)
@@ -101,7 +116,9 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
             var root = document.RootElement;
             var text = root.TryGetProperty("result", out var result) && result.ValueKind == JsonValueKind.String ? result.GetString()! : "";
             if (root.TryGetProperty("is_error", out var error) && error.ValueKind == JsonValueKind.True)
-                return new Failure(ProblemCode.AiUnavailable, "Claude Code сообщил об ошибке: " + Cut(text));
+            {
+                throw new AiUnavailableException("Claude Code сообщил об ошибке: " + Cut(text));
+            }
 
             // The command also lists a small helper model; the one asked for wrote the answer.
             var model = root.TryGetProperty("modelUsage", out var usage) && usage.ValueKind == JsonValueKind.Object

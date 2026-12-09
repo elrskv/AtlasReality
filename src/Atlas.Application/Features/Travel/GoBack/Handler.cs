@@ -4,13 +4,15 @@ using Atlas.Application.Features.Stars;
 
 namespace Atlas.Application.Features.Travel.GoBack;
 
-internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICommandHandler<Command, Result<Arrival>>
+internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICommandHandler<Command, Arrival>
 {
-    public async Task<Result<Arrival>> Handle(Command command, CancellationToken ct)
+    public async Task<Arrival> Handle(Command command, CancellationToken ct)
     {
         var trail = await store.LoadAsync(ct);
         if (trail.Count < 2)
-            return new Failure(ProblemCode.NothingBehind, "Позади ничего нет.");
+        {
+            throw new NothingBehindException("Позади ничего нет.");
+        }
 
         trail.RemoveAt(trail.Count - 1);
         await store.SaveAsync(trail, ct);
