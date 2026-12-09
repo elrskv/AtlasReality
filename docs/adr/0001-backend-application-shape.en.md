@@ -4,6 +4,7 @@
 - **Date:** 8 December 2026
 - **Basis:** the author's words (discussion 2, §63); the stack .NET + PostgreSQL + web interface was approved earlier (29 November)
 - **Russian version:** [`0001-backend-application-shape.ru.md`](0001-backend-application-shape.ru.md)
+- **Partly superseded:** the assistant's proposals "one runnable project" and "Clean Architecture with four projects — rejected" are superseded by [ADR 0008](0008-backend-assemblies-and-style.en.md) by the author's decision (§97). Feature slices and Minimal API stay.
 
 ## Context
 

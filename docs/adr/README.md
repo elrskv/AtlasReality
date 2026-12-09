@@ -39,3 +39,4 @@ A spec links to ADRs and standards and does not retell them.
 | [0005](0005-mediator-library-license.en.md) | The mediator library: MediatR 12.5.0, the last one under Apache 2.0 | accepted (§67) | 08.12.2026 |
 | [0006](0006-frontend-stack.en.md) | The client stays on the web; the stack of the sky | **accepted** for the platform and the rendering stack (§69); windows on Preact are the assistant's choice | 08.12.2026 |
 | [0007](0007-database-outside-docker.en.md) | The database outside Docker: PostgreSQL as a Windows service, data as a folder on drive D | **accepted** (§86), done | 09.12.2026 |
+| [0008](0008-backend-assemblies-and-style.en.md) | The service is four assemblies (Domain, Application, Infrastructure, Api); a scenario is a folder, one type per file; services behind interfaces; errors are exceptions | **accepted** (§96–97); the design was written by Opus instead of Fable, awaits a Fable review and a GPT check | 09.12.2026 |
