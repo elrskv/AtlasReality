@@ -7,6 +7,7 @@
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { CameraRig, MutableVec } from './camera';
+import { putBack, remember, type Before } from './flightMemory';
 import { Framing } from './framing';
 import { Hint } from './hint';
 import type { PointerKind } from './input';
@@ -24,6 +25,7 @@ import type {
 import type { AtlasApi, Haptics } from './ports';
 import { areaOnSky, nameOnSky, placedNear, positionsOf } from './placing';
 import { Spark } from './spark';
+import { isRefusal } from './result';
 import type { Star, StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
 import type { Vec3 } from './vec';
@@ -176,14 +178,13 @@ export class Journey {
 
   /**
    * Fly from the open card to a link of it, and close the card. A knowledge the sky does not show is placed
-   * beside the star of the card; if nothing could be placed the card stays open. Returns whether it flew.
+   * beside the star of the card (or the spark, or where the camera looks).
    */
-  flyFromCard(to: KnownStar): boolean {
+  flyFromCard(to: KnownStar): void {
     const star = this.store.get(to.id) ?? this.placeNear(to, this.cardOf.value);
-    if (star === undefined) return false;
+    if (star === undefined) return;
     this.cardOf.value = null;
     void this.go(star);
-    return true;
   }
 
   /** The flight to `star`, which the sky may not have yet. */
@@ -197,15 +198,16 @@ export class Journey {
     }
     this.moves += 1;
     const move = this.moves;
-    const before = { at: this.standing.value, came: this.came.value };
+    const before = remember(this.standing.value, this.came.value, this.spark, this.framing);
     this.travel(star, familyTo(this.view.value, id));
     const result = await this.write(() => this.api.fly(id));
     if (!result.ok) {
       // The flight stays on the screen; the author is told even if they have flown on since.
-      const offline = result.error.kind === 'offline';
-      this.problem.value = offline ? 'flight-not-written' : 'flight-refused';
+      // Only a refusal by the service is final; no answer, a gateway or a failure of the service is not.
+      const refused = isRefusal(result.error);
+      this.problem.value = refused ? 'flight-refused' : 'flight-not-written';
       // A star made up for the flight is no star of the atlas when the service refuses it.
-      if (created && !offline) this.undo(id, before, move);
+      if (created && refused) this.undo(id, before, move);
       else if (this.standing.value === id) await this.look(id);
       return;
     }
@@ -220,17 +222,18 @@ export class Journey {
   }
 
   /** The service refused the flight to a star made up for it: off the trail, and the traveller back where it was. */
-  private undo(
-    id: KnowledgeId,
-    before: { at: KnowledgeId | null; came: KnowledgeId | null },
-    move: number,
-  ): void {
+  private undo(id: KnowledgeId, before: Before, move: number): void {
+    // The author has flown on and back to this star since: it is on the trail by that later flight.
+    if (this.moves !== move && this.standing.value === id) return;
     this.marks.forget(id);
     if (this.moves !== move || this.standing.value !== id) return;
     this.standing.value = before.at;
     this.came.value = before.came;
     const from = before.at === null ? undefined : this.store.get(before.at);
-    if (from === undefined) return;
+    if (from === undefined) {
+      putBack(before, this.spark, this.framing);
+      return;
+    }
     this.spark.place(from.position);
     this.framing.star(from.position);
     void this.look(from.id);

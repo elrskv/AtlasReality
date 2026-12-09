@@ -10,6 +10,12 @@ import type { Vec3 } from './vec';
 import { constellationOrbit, levelAt, skyOrbit, starOrbit, type Level } from './views';
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 
+/** Where the camera was and what it was sent to, to put it back. */
+export interface ViewMemory {
+  readonly orbit: Orbit;
+  readonly aim: { readonly level: Level; readonly distance: number };
+}
+
 export class Framing {
   /** The distance the camera was last sent to, and at what level: a wide constellation is not the sky. */
   private aim: { level: Level; distance: number } = { level: 'sky', distance: 0 };
@@ -48,7 +54,22 @@ export class Framing {
     if (position !== undefined && this.atStar) this.star(position);
   }
 
-  /** The camera is on its way to a view of a star, or has come to it and the hand has not moved it. */
+  /** The view the camera has now, to come back to with `restore`. */
+  remember(): ViewMemory {
+    return { orbit: this.camera.orbit(), aim: this.aim };
+  }
+
+  /** Send the camera back to a view `remember` took. */
+  restore(memory: ViewMemory): void {
+    this.aim = memory.aim;
+    this.levelNow.value = memory.aim.level;
+    this.camera.flyTo(memory.orbit);
+  }
+
+  /**
+   * The camera is on its way to a view of a star: true only while its spring runs (a flight, and also the
+   * ⌖ glide back to the star), false once it has settled or the hand has taken it over.
+   */
   get gliding(): boolean {
     return this.aim.level === 'star' && this.camera.gliding;
   }

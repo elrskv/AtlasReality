@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { MAX_DISTANCE, type CameraRig } from './camera';
 import type { Journey } from './journey';
-import { arrival, Bench, flush, flyingApi, flyOk, land, sky } from './journeyTesting';
+import { arrival, Bench, flush, flyingApi, land, sky } from './journeyTesting';
 import type { SkySnapshot } from './model';
 import type { AtlasApi } from './ports';
 import { fail, ok } from './result';
@@ -10,6 +10,12 @@ import { distance } from './vec';
 import { emptySky, knowledgeView, starInfo, stubApi } from './testing';
 
 let bench: Bench;
+
+/** The camera looks far from every star, so a test can tell the spark from the camera. */
+const farCamera = (journey: Journey): void => {
+  bench.camera.flyTo({ target: [900, 0, 0], distance: 100, yaw: 0, pitch: 0 });
+  land(journey);
+};
 const make = (api: AtlasApi): Journey => bench.make(api);
 
 beforeEach(() => {
@@ -56,12 +62,15 @@ describe('a flight to a knowledge the sky does not show', () => {
 
   it('flies from nowhere too: the star stands where the spark is, or where the camera looks', async () => {
     const journey = make(flyingApi);
-    // A fresh sky with a route: the traveller's spark stands at its first star.
+    // A fresh sky with a route: the traveller's spark stands at its first star; the camera is far away.
     journey.enter(sky);
+    farCamera(journey);
     const spark = bench.stars.get(1)?.position ?? [0, 0, 0];
     await journey.flyTo(98, { id: 98, name: 'x', kind: null });
     expect(journey.standingAt.value).toBe(98);
-    expect(distance(bench.stars.get(98)?.position ?? [0, 0, 0], spark)).toBeLessThan(200);
+    const placed = bench.stars.get(98)?.position ?? [0, 0, 0];
+    expect(distance(placed, spark)).toBeLessThan(200);
+    expect(distance(placed, bench.camera.lookingAt())).toBeGreaterThan(300);
     // An empty sky: the camera's target.
     const empty = new Bench();
     const lone = empty.make(flyingApi);
@@ -76,7 +85,7 @@ describe('a flight to a knowledge the sky does not show', () => {
     journey.enter(sky);
     await journey.flyTo(1);
     journey.openCard(4);
-    expect(journey.flyFromCard({ id: 99, name: 'Область', kind: null })).toBe(true);
+    journey.flyFromCard({ id: 99, name: 'Область', kind: null });
     expect(journey.card.value).toBeNull();
     const placed = bench.stars.get(99)?.position ?? [0, 0, 0];
     const cardStar = bench.stars.get(4)?.position ?? [0, 0, 0];
@@ -85,41 +94,16 @@ describe('a flight to a knowledge the sky does not show', () => {
     expect(distance(placed, cardStar)).toBeLessThan(distance(placed, standing));
   });
 
-  it('flies from a card with no star under it: the link is placed by the spark', () => {
+  it('flies from a card with no star under it: the link is placed by the spark, not where the camera looks', () => {
     const journey = make(flyingApi);
     journey.enter(sky);
+    farCamera(journey);
     journey.openCard(null);
-    expect(journey.flyFromCard({ id: 99, name: 'Область', kind: null })).toBe(true);
+    journey.flyFromCard({ id: 99, name: 'Область', kind: null });
     expect(journey.standingAt.value).toBe(99);
-  });
-
-  it('takes the made-up star off the trail when the service refuses the flight', async () => {
-    const journey = make(
-      stubApi({
-        fly: (to) => (to === 99 ? Promise.resolve(fail('service', 'нет', 'not-found')) : flyOk(to)),
-      }),
-    );
-    journey.enter(sky);
-    await journey.flyTo(1);
-    land(journey);
-    await journey.flyTo(99, { id: 99, name: 'Область', kind: null });
-    expect(journey.notice.value).toBe('flight-refused');
-    expect(bench.stars.get(99)).toBeUndefined();
-    expect(bench.stars.threads().some((t) => t.from === 99 || t.to === 99)).toBe(false);
-    expect(journey.standingAt.value).toBe(1);
-    expect(journey.travellerShown).toBe(true);
-  });
-
-  it('keeps the made-up star when only the connection failed: the flight stays on the screen', async () => {
-    const journey = make(
-      stubApi({ fly: (to) => (to === 99 ? Promise.resolve(fail('offline', 'нет связи')) : flyOk(to)) }),
-    );
-    journey.enter(sky);
-    await journey.flyTo(1);
-    await journey.flyTo(99, { id: 99, name: 'Область', kind: null });
-    expect(journey.notice.value).toBe('flight-not-written');
-    expect(bench.stars.get(99)).toBeDefined();
-    expect(journey.standingAt.value).toBe(99);
+    const placed = bench.stars.get(99)?.position ?? [0, 0, 0];
+    expect(distance(placed, bench.stars.get(1)?.position ?? [0, 0, 0])).toBeLessThan(200);
+    expect(distance(placed, bench.camera.lookingAt())).toBeGreaterThan(300);
   });
 });
 

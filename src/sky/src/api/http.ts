@@ -76,7 +76,7 @@ const readText = async (response: Response): Promise<string | null> => {
 const failed = <T>(status: number, text: string): Result<T> => {
   const problem = readProblem(text);
   if (problem.code === null && GATEWAY_STATUSES.has(status)) return fail('offline', API_TEXT.offline);
-  return fail('service', problem.detail ?? API_TEXT.serviceError, problem.code);
+  return fail('service', problem.detail ?? API_TEXT.serviceError, problem.code, status);
 };
 
 const decoded = <T>(path: string, text: string, decode: Decoder<T, unknown>): Result<T> => {

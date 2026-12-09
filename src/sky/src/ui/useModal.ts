@@ -1,7 +1,8 @@
 // What a window that holds the keys does (card, answer): focus goes into it and returns where it was,
 // Escape closes it, Tab stays inside it. Its keys never reach the sky behind (spec F001, «Поведение»).
 
-import { useEffect, useState } from 'preact/hooks';
+import { useContext, useEffect, useRef, useState } from 'preact/hooks';
+import { InertContext } from './Layer';
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled])';
 
@@ -25,9 +26,39 @@ export function useModal(
   const { blocking, focus: where } = options;
   // Read while the window renders for the first time: the opener has the focus still, and is not inert yet.
   const [opener] = useState(() => document.activeElement);
+  // A window that opens under another one (an answer that arrives while the card is open) is inert at first.
+  const inert = useContext(InertContext);
+  // `close` is kept in a ref: a new function from the caller must not re-run the effects below.
+  const closeRef = useRef(close);
   useEffect(() => {
+    closeRef.current = close;
+  }, [close]);
+  // The focus goes into the window when it opens, and again when the layer it stands in stops being inert.
+  useEffect(() => {
+    if (inert) return;
     if (where === 'self') root.current?.focus();
     else root.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus();
+  }, [root, where, inert]);
+  useKeys(root, closeRef, blocking);
+  // Only when the window goes away: the focus returns to the opener. The layer under the window is still
+  // inert while this runs, so it waits a microtask.
+  useEffect(
+    () => () => {
+      queueMicrotask(() => {
+        if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      });
+    },
+    [opener],
+  );
+}
+
+/** Escape closes the window, Tab stays inside it; with `blocking`, no key reaches the sky behind. */
+function useKeys(
+  root: { current: HTMLElement | null },
+  close: { current: () => void },
+  blocking: boolean,
+): void {
+  useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
       const inside = root.current;
       // A window under another one (the answer under the card) leaves the keys to the one above.
@@ -39,7 +70,7 @@ export function useModal(
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
-        close();
+        close.current();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -56,10 +87,6 @@ export function useModal(
     document.addEventListener('keydown', onKey);
     return () => {
       document.removeEventListener('keydown', onKey);
-      // The layer under the window is still inert while this runs: the focus goes back once it is not.
-      queueMicrotask(() => {
-        if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
-      });
     };
-  }, [root, close, blocking, where, opener]);
+  }, [root, blocking]);
 }

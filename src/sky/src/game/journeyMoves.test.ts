@@ -163,6 +163,24 @@ describe('«Назад»', () => {
     expect(levelAt(camera.distance)).toBe('constellation');
   });
 
+  it('tells «Назад» failed offline after a flight, even if the trail showed nothing behind before it', async () => {
+    const journey = make(
+      stubApi({
+        fly: flyOk,
+        knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
+        trail: () => Promise.resolve(ok({ standingAt: 2, cameFrom: null })),
+        back: () => Promise.resolve(fail('offline', 'нет связи')),
+      }),
+    );
+    journey.enter({ ...sky, standingAt: 2 });
+    await flush();
+    await journey.flyTo(3);
+    land(journey);
+    await journey.back();
+    expect(journey.notice.value).toBe('back-failed');
+    expect(journey.standingAt.value).toBe(3);
+  });
+
   it('places the previous star beside the current one when the sky lacks it', async () => {
     const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(ok(arrival(77, null))) }));
     journey.enter(sky);

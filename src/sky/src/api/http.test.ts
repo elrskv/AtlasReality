@@ -55,7 +55,7 @@ describe('call', () => {
     );
     expect(result).toEqual({
       ok: false,
-      error: { kind: 'service', message: API_TEXT.serviceError, code: null },
+      error: { kind: 'service', message: API_TEXT.serviceError, code: null, status: 500 },
     });
   });
 

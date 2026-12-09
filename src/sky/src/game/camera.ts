@@ -85,6 +85,17 @@ export class CameraRig {
     return this.pose[DISTANCE] ?? 0;
   }
 
+  /** The pose the camera is at, or going to when a flight is under way; a new object (for events, not frames). */
+  orbit(): Orbit {
+    const p = this.flying ? this.goal : this.pose;
+    return {
+      target: [p[X] ?? 0, p[Y] ?? 0, p[Z] ?? 0],
+      distance: p[DISTANCE] ?? 0,
+      yaw: p[YAW] ?? 0,
+      pitch: p[PITCH] ?? 0,
+    };
+  }
+
   /** The point looked at, as a new vector (for events, not frames). */
   lookingAt(): Vec3 {
     return [this.pose[X] ?? 0, this.pose[Y] ?? 0, this.pose[Z] ?? 0];

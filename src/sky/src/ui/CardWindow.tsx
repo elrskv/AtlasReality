@@ -170,7 +170,6 @@ export function CardWindow({
   }, [journey]);
   const fly = useCallback(
     (to: KnownStar) => {
-      // The card closes once the star is placed; with nowhere to place it, the card stays.
       journey.flyFromCard(to);
     },
     [journey],

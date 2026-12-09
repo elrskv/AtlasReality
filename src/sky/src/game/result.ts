@@ -16,14 +16,25 @@ export interface Failure {
    * `ai-bad-answer`…; `null` when the service gave none. The game tells errors apart by it, never by text.
    */
   readonly code: string | null;
+  /** The HTTP status of an error answer, when there was one. */
+  readonly status?: number;
 }
+
+/** The service understood the call and said no (a 4xx answer): unlike a failure on its side, that is final. */
+export const isRefusal = (error: Failure): boolean =>
+  error.kind === 'service' && error.status !== undefined && error.status >= 400 && error.status < 500;
 
 export type Result<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: Failure };
 
 export const ok = <T>(value: T): Result<T> => ({ ok: true, value });
 
-export const fail = <T>(kind: FailureKind, message: string, code: string | null = null): Result<T> => ({
+export const fail = <T>(
+  kind: FailureKind,
+  message: string,
+  code: string | null = null,
+  status?: number,
+): Result<T> => ({
   ok: false,
-  error: { kind, message, code },
+  error: status === undefined ? { kind, message, code } : { kind, message, code, status },
 });

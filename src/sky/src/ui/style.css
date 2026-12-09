@@ -138,6 +138,8 @@ body {
   /* On a phone held sideways the column may be taller than what is left under the top line: it scrolls. */
   max-height: calc(100% - var(--topbar-height));
   overflow-y: auto;
+  /* A scroll container takes touches for itself: the body's `none` does not reach the buttons in it. */
+  touch-action: pan-y;
   padding: 0 max(0.75rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom))
     max(0.75rem, env(safe-area-inset-left));
   pointer-events: none;
@@ -154,7 +156,12 @@ body {
   margin-top: 0.5rem;
 }
 
+/* The line of notices sticks to the top of the dock's scroll: a notice that arrives while the column is
+   scrolled down is still seen. */
 .notice-area {
+  position: sticky;
+  top: 0;
+  z-index: 1;
   max-width: 100%;
 }
 

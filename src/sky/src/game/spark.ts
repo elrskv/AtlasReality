@@ -26,6 +26,17 @@ export class Spark {
     return this.run !== null;
   }
 
+  /** Where the spark is, as a new vector (for events, not frames). */
+  position(): Vec3 {
+    return [this.at.x, this.at.y, this.at.z];
+  }
+
+  /** Stop being drawn: the traveller stands nowhere. */
+  hide(): void {
+    this.run = null;
+    this.shown = false;
+  }
+
   /** Stand at `position` without a flight. */
   place(position: Vec3): void {
     [this.at.x, this.at.y, this.at.z] = position;

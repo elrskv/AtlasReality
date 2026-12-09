@@ -166,7 +166,7 @@ describe('flights', () => {
   it('tells when the atlas refused the flight, and still shows the star', async () => {
     const journey = make(
       stubApi({
-        fly: () => Promise.resolve(fail('service', 'ошибка', 'unexpected')),
+        fly: () => Promise.resolve(fail('service', 'ошибка', 'unexpected', 422)),
         knowledge: (id) => Promise.resolve(ok(knowledgeView(id, [way(10, 'cause')]))),
       }),
     );
