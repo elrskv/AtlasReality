@@ -58,7 +58,7 @@ src/
 
 ## 3. A slice
 
-A use case is a folder, a type is a file **[D, §97]**. The folder name is a verb and a noun: `AskQuestion`, `GetKnowledge`, `WriteCard`. In the folder — `Command.cs` or `Query.cs`, `Handler.cs`, `Endpoint.cs`, `Request.cs` (if the endpoint has a body) and a response, if it is needed only by this use case.
+A use case is a folder, a type is a file **[D, §97]**. The folder name is a verb and a noun: `AskQuestion`, `GetKnowledge`, `WriteCard`. In the folder — `Command.cs` or `Query.cs`, `Handler.cs`, `Endpoint.cs`, `Request.cs` (if the endpoint has a body), `Validator.cs` (if the command has input rules, §6) and a response, if it is needed only by this use case.
 
 A sketch of a query:
 
@@ -153,7 +153,7 @@ public interface IEndpoint
 - **One exception handler** in `Atlas.Api` (`IExceptionHandler`) turns them into `ProblemDetails` with the same `type` and `detail`; an unknown exception becomes 500 `unexpected`, goes to the log in full, and outward without details. A `catch (Exception)` that swallows the error is forbidden.
 - An outcome that is not an error (the first entry into a star or not) is a value in the response.
 - AI errors (B001, clarification 5): unavailable — 502 `ai-unavailable`, answered in the wrong shape — 502 `ai-bad-answer`, no answer within 180 seconds — 504 `ai-timeout`; anything else unexpected — 500 `unexpected`.
-- The shape of the input (required, length, range) is validated on entry to the endpoint, by the built-in Minimal API validation. Domain rules are in the handler.
+- Input is checked in three layers, each with its own job. Shape (required, length, range) — attributes on entry to the endpoint, the built-in Minimal API validation; they also shape the OpenAPI schema. Rules of the command that need no database (the question is not empty after cleaning, the number is in range) — `Validator.cs` on FluentValidation **[D, §101]**; a validator sees only what the attributes let through. Rules that need the database (no such knowledge, nothing behind) — in the handler. A body that cannot be read is 400 `invalid-input` too, in every environment.
 - Text from a human is cleaned once, on input: control characters, truncation by length without splitting a surrogate pair (a finding of probe 017).
 
 ## 7. EF Core
