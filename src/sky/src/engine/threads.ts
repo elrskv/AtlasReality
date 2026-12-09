@@ -1,0 +1,82 @@
+// Threads between stars: the routes of questions and the ways of a star in the colour of their family
+// (game design, section 6). Thin lines, added to the light; batches like the stars, buffers reused.
+
+import { vec4, attribute } from 'three/tsl';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  LineBasicNodeMaterial,
+  LineSegments,
+  type Object3D,
+} from 'three/webgpu';
+import type { Thread } from '../game/layout';
+import { FAMILY_COLOURS, ROUTE_COLOUR, THREAD_BRIGHTNESS } from './look';
+
+const FIRST_CAPACITY = 256;
+const VERTICES_PER_THREAD = 2;
+const FLOATS_PER_VERTEX = 3;
+
+export class Threads {
+  private readonly batches = new Map<string, readonly Thread[]>();
+  private readonly material = new LineBasicNodeMaterial();
+  private readonly lines: LineSegments;
+  private capacity = FIRST_CAPACITY;
+
+  constructor() {
+    this.material.colorNode = vec4(attribute<'vec3'>('colour', 'vec3').mul(THREAD_BRIGHTNESS), 1);
+    this.material.transparent = true;
+    this.material.depthWrite = false;
+    this.material.blending = AdditiveBlending;
+    this.lines = new LineSegments(this.makeGeometry(this.capacity), this.material);
+    this.lines.frustumCulled = false;
+  }
+
+  get object(): Object3D {
+    return this.lines;
+  }
+
+  setBatch(id: string, threads: readonly Thread[]): void {
+    this.batches.set(id, threads);
+    this.rebuild();
+  }
+
+  removeBatch(id: string): void {
+    if (this.batches.delete(id)) this.rebuild();
+  }
+
+  dispose(): void {
+    this.lines.geometry.dispose();
+    this.material.dispose();
+  }
+
+  private makeGeometry(capacity: number): BufferGeometry {
+    const size = capacity * VERTICES_PER_THREAD * FLOATS_PER_VERTEX;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(new Float32Array(size), FLOATS_PER_VERTEX));
+    geometry.setAttribute('colour', new BufferAttribute(new Float32Array(size), FLOATS_PER_VERTEX));
+    return geometry;
+  }
+
+  private rebuild(): void {
+    const threads = [...this.batches.values()].flat();
+    if (threads.length > this.capacity) {
+      while (this.capacity < threads.length) this.capacity *= 2;
+      this.lines.geometry.dispose();
+      this.lines.geometry = this.makeGeometry(this.capacity);
+    }
+    const positions = this.lines.geometry.getAttribute('position');
+    const colours = this.lines.geometry.getAttribute('colour');
+    threads.forEach((thread, i) => {
+      const colour = thread.family === null ? ROUTE_COLOUR : FAMILY_COLOURS[thread.family];
+      const at = i * VERTICES_PER_THREAD;
+      positions.setXYZ(at, ...thread.from);
+      positions.setXYZ(at + 1, ...thread.to);
+      colours.setXYZ(at, ...colour);
+      colours.setXYZ(at + 1, ...colour);
+    });
+    positions.needsUpdate = true;
+    colours.needsUpdate = true;
+    this.lines.geometry.setDrawRange(0, threads.length * VERTICES_PER_THREAD);
+  }
+}

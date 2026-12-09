@@ -6,8 +6,9 @@ import { detectAbilities } from './engine/abilities';
 import { Engine } from './engine/engine';
 import { Boot } from './game/boot';
 import { FrameMeter } from './game/frameStats';
+import { layoutSky, startView } from './game/layout';
 import type { Clock } from './game/ports';
-import { chooseTier } from './game/quality';
+import { chooseTier, type QualityTier } from './game/quality';
 import { mountUi } from './ui/mount';
 
 const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
@@ -16,6 +17,9 @@ const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
   return found;
 };
 
+/** Frames drawn back to back by the meter's «замерить». */
+const MEASURED_FRAMES = 30;
+
 const browserClock: Clock = {
   now: () => Date.now(),
   wait: (ms) =>
@@ -23,6 +27,29 @@ const browserClock: Clock = {
       setTimeout(resolve, ms);
     }),
 };
+
+/** Create the renderer and build its shaders; on failure free what was made and return `null`. */
+async function startEngine(tier: QualityTier, meter: FrameMeter, timeGpu: boolean): Promise<Engine | null> {
+  let engine: Engine | null = null;
+  try {
+    engine = await Engine.create(
+      element('sky', HTMLCanvasElement),
+      { tier, timeGpu },
+      {
+        update: () => undefined,
+        reportFrame: (stats) => {
+          meter.report(stats);
+        },
+      },
+    );
+    await engine.prepare();
+    return engine;
+  } catch (error: unknown) {
+    console.error('The renderer failed to start:', error);
+    engine?.dispose();
+    return null;
+  }
+}
 
 async function main(): Promise<void> {
   const query = new URLSearchParams(window.location.search);
@@ -34,6 +61,12 @@ async function main(): Promise<void> {
     phase: boot.phase,
     tier: boot.tier,
     frameStats: meter.stats,
+    measurement: meter.measurement,
+    measure: () => {
+      meter.measure().catch((error: unknown) => {
+        console.warn('The frame could not be measured:', error);
+      });
+    },
     problem: boot.problem,
     showMeter: query.has('meter'),
   });
@@ -44,22 +77,20 @@ async function main(): Promise<void> {
     boot.graphicsUnsupported();
     return;
   }
-  try {
-    const engine = await Engine.create(element('sky', HTMLCanvasElement), choice.tier, {
-      update: () => undefined,
-      reportFrame: (stats) => {
-        meter.report(stats);
-      },
-    });
-    await engine.prepare();
-    boot.graphicsReady(engine.tier);
-    engine.start();
-  } catch (error: unknown) {
-    console.error('The renderer failed to start:', error);
+  const engine = await startEngine(choice.tier, meter, query.has('meter'));
+  if (engine === null) {
     boot.graphicsFailed();
     return;
   }
+  meter.attach(() => engine.measureFrame(MEASURED_FRAMES));
+  boot.graphicsReady(engine.tier);
+  engine.start();
   await skyLoaded;
+  const sky = boot.sky.value;
+  if (sky === null) return;
+  const layout = layoutSky(sky);
+  engine.showSky(layout);
+  engine.setView(startView(layout, query.get('view') === 'star' ? 'star' : 'sky'));
 }
 
 main().catch((error: unknown) => {

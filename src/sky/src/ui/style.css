@@ -90,6 +90,18 @@ body {
   color: var(--ink-dim);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  align-items: center;
+  pointer-events: auto;
+}
+
+.meter__button {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid currentcolor;
+  border-radius: 0.3rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
 }
 
 @keyframes breathe {

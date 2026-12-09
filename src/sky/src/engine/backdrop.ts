@@ -1,0 +1,133 @@
+// The backdrop: a far sphere of small stars, thicker in the band of a galaxy, twinkling and turning
+// slowly (task T08). Every star is an instance of one sprite; positions, colours and sizes are made once
+// from a fixed seed, so the sky is the same on every visit.
+
+import { exp, float, instancedBufferAttribute, sin, uniform, uv, vec4 } from 'three/tsl';
+import {
+  AdditiveBlending,
+  Group,
+  InstancedBufferAttribute,
+  Sprite,
+  SpriteNodeMaterial,
+  type Object3D,
+  type Vector3,
+} from 'three/webgpu';
+import { BACKDROP } from './look';
+import { gaussian, seededRandom } from './random';
+
+const SEED = 20_261_209;
+/** How sharply a star's light falls off from its centre. */
+const CORE_FALLOFF = 18;
+/** Transparent objects draw by `renderOrder`: the backdrop first, so the nebula's gas covers it. */
+const BACKDROP_ORDER = -2;
+/** Star colours from cool to warm, linear RGB: blue-white, white, yellow, orange. */
+const TEMPERATURES = [
+  [0.75, 0.85, 1.25],
+  [1.0, 1.0, 1.05],
+  [1.15, 1.0, 0.8],
+  [1.2, 0.8, 0.55],
+] as const;
+/** Brightness spread: most stars are faint, a few are bright. */
+const BRIGHTNESS_POWER = 3;
+const MIN_BRIGHTNESS = 0.25;
+const MAX_BRIGHTNESS = 2.4;
+
+interface StarData {
+  readonly positions: Float32Array;
+  readonly colours: Float32Array;
+  /** Per star: size in pixels, twinkle phase. */
+  readonly shapes: Float32Array;
+}
+
+/** A point on the sphere: in the band around a tilted great circle, or anywhere. */
+function direction(random: () => number, inBand: boolean): [number, number, number] {
+  const longitude = random() * 2 * Math.PI;
+  const latitude = inBand ? gaussian(random) * BACKDROP.bandWidth : Math.asin(2 * random() - 1);
+  const x = Math.cos(latitude) * Math.cos(longitude);
+  const y = Math.sin(latitude);
+  const z = Math.cos(latitude) * Math.sin(longitude);
+  const tilt = BACKDROP.bandTilt;
+  return [x, y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)];
+}
+
+function makeStars(count: number): StarData {
+  const random = seededRandom(SEED);
+  const positions = new Float32Array(count * 3);
+  const colours = new Float32Array(count * 3);
+  const shapes = new Float32Array(count * 2);
+  for (let i = 0; i < count; i++) {
+    const [x, y, z] = direction(random, random() < BACKDROP.bandShare);
+    positions.set([x * BACKDROP.radius, y * BACKDROP.radius, z * BACKDROP.radius], i * 3);
+    const shine = random() ** BRIGHTNESS_POWER;
+    const brightness = MIN_BRIGHTNESS + shine * (MAX_BRIGHTNESS - MIN_BRIGHTNESS);
+    const tone = TEMPERATURES[Math.floor(random() * TEMPERATURES.length)] ?? TEMPERATURES[1];
+    colours.set([tone[0] * brightness, tone[1] * brightness, tone[2] * brightness], i * 3);
+    const size = BACKDROP.minPixels + shine * (BACKDROP.maxPixels - BACKDROP.minPixels);
+    shapes.set([size, random() * 2 * Math.PI], i * 2);
+  }
+  return { positions, colours, shapes };
+}
+
+export class Backdrop {
+  private readonly group = new Group();
+  private readonly material = new SpriteNodeMaterial();
+  private readonly elapsed = uniform(0);
+  /** Radians of view per pixel of the screen: sizes in pixels become sizes on the sky. */
+  private readonly pixelAngle = uniform(0);
+  private readonly attributes: readonly InstancedBufferAttribute[];
+
+  constructor(count: number) {
+    const stars = makeStars(count);
+    const positions = new InstancedBufferAttribute(stars.positions, 3);
+    const colours = new InstancedBufferAttribute(stars.colours, 3);
+    const shapes = new InstancedBufferAttribute(stars.shapes, 2);
+    this.attributes = [positions, colours, shapes];
+    const position = instancedBufferAttribute<'vec3'>(positions, 'vec3');
+    const colour = instancedBufferAttribute<'vec3'>(colours, 'vec3');
+    const shape = instancedBufferAttribute<'vec2'>(shapes, 'vec2');
+
+    const twinkle = float(1).add(
+      sin(this.elapsed.mul(BACKDROP.twinkleSpeed).add(shape.y)).mul(BACKDROP.twinkleDepth),
+    );
+    const centre = uv().sub(0.5).length().mul(2);
+    const light = exp(centre.mul(centre).mul(-CORE_FALLOFF));
+
+    this.material.positionNode = position;
+    this.material.scaleNode = shape.x.mul(this.pixelAngle);
+    this.material.sizeAttenuation = false;
+    // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.
+    this.material.colorNode = vec4(colour.mul(twinkle).mul(light), 1);
+    this.material.transparent = true;
+    this.material.depthWrite = false;
+    this.material.blending = AdditiveBlending;
+
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
+    const sprite = new Sprite(this.material);
+    sprite.count = count;
+    sprite.frustumCulled = false;
+    sprite.renderOrder = BACKDROP_ORDER;
+    this.group.add(sprite);
+  }
+
+  get object(): Object3D {
+    return this.group;
+  }
+
+  /** The screen changed: `radiansPerPixel` is the vertical field of view over the height in pixels. */
+  setPixelAngle(radiansPerPixel: number): void {
+    this.pixelAngle.value = radiansPerPixel;
+  }
+
+  /** Advance the twinkle and the turn; the sphere stays centred on the camera, as far things do. */
+  update(seconds: number, camera: Vector3): void {
+    this.elapsed.value += seconds;
+    this.group.rotation.y += seconds * BACKDROP.turnSpeed;
+    this.group.position.copy(camera);
+  }
+
+  dispose(): void {
+    this.material.dispose();
+    for (const attribute of this.attributes) attribute.dispose();
+    this.group.clear();
+  }
+}

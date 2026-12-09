@@ -13,7 +13,11 @@ export const STRINGS = {
   unsupported: 'этот браузер не умеет трёхмерную графику',
   unsupportedHint: 'Откройте атлас в свежем Chrome, Edge или Safari',
   meterFrame: 'кадр',
-  meterCost: 'цена',
+  meterCost: 'процессор',
+  meterMeasure: 'замерить',
+  meterMeasuring: 'меряю…',
+  meterMeasured: 'кадр с видеокартой, медиана:',
+  meterNoWait: 'браузер не даёт дождаться видеокарты',
   meterTier: { full: 'полный', simple: 'простой' },
   ms: 'мс',
 } as const;
