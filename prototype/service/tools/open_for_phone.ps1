@@ -4,7 +4,8 @@
 #   a firewall rule allows incoming TCP <port> from the home subnet only, in the Private profile only.
 # The home subnet is the IPv4 subnet of the network Windows counts as Private (not 0.0.0.0, not any
 # "local subnet" of a public Wi-Fi). With no such network, or with more than one, nothing is opened.
-# The network category (Public / Private) is not touched and nothing else is opened.
+# The rule is bound to that network's adapter. The network category (Public / Private) is not touched,
+# nothing else is opened, and older rules for other ports are not removed: -Show lists them.
 #
 # See what would be done, without administrator rights and without changing anything:
 #   powershell -ExecutionPolicy Bypass -File prototype\service\tools\open_for_phone.ps1 -Port 5090 -Show
@@ -29,6 +30,11 @@ function Get-HomeSubnet {
     }
     $bytes = ([Net.IPAddress]$ip[0].IPAddress).GetAddressBytes()
     $bits = $ip[0].PrefixLength
+    # A home network is /16 to /30: wider would open far more than the home; narrower no phone can match.
+    if ($bits -lt 16 -or $bits -gt 30) {
+        Write-Host "Prefix /$bits on '$($private[0].Name)' is not a home subnet: nothing is opened."
+        return $null
+    }
     for ($i = 0; $i -lt 4; $i++) {
         $keep = [Math]::Max(0, [Math]::Min(8, $bits - 8 * $i))
         $bytes[$i] = $bytes[$i] -band ((0xFF -shl (8 - $keep)) -band 0xFF)
@@ -37,7 +43,38 @@ function Get-HomeSubnet {
         Subnet  = "$([Net.IPAddress]::new($bytes))/$bits"
         Address = $ip[0].IPAddress
         Network = $private[0].Name
+        Alias   = $private[0].InterfaceAlias
     }
+}
+
+# Every enabled inbound allow rule that covers TCP $Port: by the port itself, a range or any port
+# (a program rule usually allows any port).
+function Show-OpenRules {
+    $covers = {
+        param($ports)
+        foreach ($p in $ports) {
+            if ($p -eq 'Any' -or $p -eq "$Port") { return $true }
+            if ($p -match '^(\d+)-(\d+)$' -and $Port -ge [int]$Matches[1] -and $Port -le [int]$Matches[2]) { return $true }
+        }
+        $false
+    }
+    # Rule by rule: reading every port filter at once needs administrator rights.
+    Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
+        ForEach-Object {
+            $pf = $_ | Get-NetFirewallPortFilter
+            if ($pf.Protocol -in 'TCP', 'Any' -and (& $covers $pf.LocalPort)) {
+                [pscustomobject]@{
+                    Name      = $_.DisplayName
+                    Profile   = $_.Profile
+                    LocalPort = $pf.LocalPort -join ','
+                    Remote    = ($_ | Get-NetFirewallAddressFilter).RemoteAddress -join ','
+                    Program   = ($_ | Get-NetFirewallApplicationFilter).Program
+                }
+            }
+        } | Format-Table -AutoSize -Wrap
+    Get-NetFirewallRule -DisplayName 'Atlas service * (home network)' -ErrorAction SilentlyContinue |
+        Where-Object { $_.Profile -ne 'Private' } |
+        ForEach-Object { Write-Warning "An older, wider rule is still there: $($_.DisplayName) (profile $($_.Profile))" }
 }
 
 if ($Show) {
@@ -46,9 +83,7 @@ if ($Show) {
         Write-Host "Would allow TCP $Port from $($net.Subnet) (network '$($net.Network)'), profile Private."
         Write-Host "On the phone, in the same Wi-Fi: http://$($net.Address):$Port/"
     }
-    Get-NetFirewallRule -Direction Inbound -Action Allow -Enabled True -ErrorAction SilentlyContinue |
-        Where-Object { ($_ | Get-NetFirewallPortFilter).LocalPort -contains "$Port" } |
-        Format-Table DisplayName, Profile -AutoSize
+    Show-OpenRules
     return
 }
 
@@ -68,7 +103,7 @@ if ($Undo) {
     $net = Get-HomeSubnet
     if ($null -ne $net) {
         New-NetFirewallRule -DisplayName $rule -Direction Inbound -Action Allow -Protocol TCP -LocalPort $Port `
-            -RemoteAddress $net.Subnet -Profile Private | Out-Null
+            -RemoteAddress $net.Subnet -Profile Private -InterfaceAlias $net.Alias | Out-Null
         Write-Host "On the phone, in the same Wi-Fi: http://$($net.Address):$Port/"
     }
 }
