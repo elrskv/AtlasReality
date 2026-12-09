@@ -10,6 +10,17 @@ const AI_DELAY_MS = 2_500;
 /** How long any other call takes on the wire, ms. */
 const NETWORK_DELAY_MS = 120;
 
+/**
+ * three.js announces each renderer and scene it creates to `__THREE_DEVTOOLS__` when that exists. The stub
+ * page collects them in `__observed`, so a check in the browser can read `renderer.info` (task T33) without
+ * the product code exposing anything. A real three.js devtools extension, if present, is left alone.
+ */
+const OBSERVE_THREE = `if (window.__THREE_DEVTOOLS__ === undefined) {
+  window.__observed = [];
+  window.__THREE_DEVTOOLS__ = new EventTarget();
+  window.__THREE_DEVTOOLS__.addEventListener('observe', (event) => { window.__observed.push(event.detail); });
+}`;
+
 const delay = (ms: number): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, ms);
@@ -41,6 +52,7 @@ export function stubApiPlugin(): Plugin {
   const service = new StubService();
   return {
     name: 'atlas-stub-api',
+    transformIndexHtml: () => [{ tag: 'script', children: OBSERVE_THREE, injectTo: 'head-prepend' }],
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const url = new URL(request.url ?? '/', 'http://stub');
