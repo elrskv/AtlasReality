@@ -29,6 +29,10 @@ public static class Setup
         });
 
         services.AddAtlasData();
+        // Readers that two slices share (backend standard, section 2).
+        services.AddScoped<Features.Stars.KnowledgeReader>();
+        services.AddScoped<Features.Travel.TrailStore>();
+        services.AddHttpContextAccessor();
         services.AddAtlasAi();
         services.AddSingleton(TimeProvider.System);
         services.AddAtlasProblems();
@@ -45,6 +49,19 @@ public static class Setup
             type.Type is { IsNested: true, DeclaringType: { } slice } nested && OpenApiOptions.CreateDefaultSchemaReferenceId(type) is { } id
                 ? slice.Name + id
                 : OpenApiOptions.CreateDefaultSchemaReferenceId(type));
+        // A nullable code is described as oneOf [null, the code]; null inside the code's own enum would match both branches.
+        services.ConfigureAll<OpenApiOptions>(o => o.AddSchemaTransformer((schema, _, _) =>
+        {
+            if (schema.Enum is { Count: > 0 } values)
+            {
+                for (var i = values.Count - 1; i >= 0; i--)
+                {
+                    if (values[i] is null)
+                        values.RemoveAt(i);
+                }
+            }
+            return Task.CompletedTask;
+        }));
 
         // The trail lives in the session on top of IDistributedCache: memory now, Redis later (ADR 0004, section 52).
         services.AddDistributedMemoryCache();

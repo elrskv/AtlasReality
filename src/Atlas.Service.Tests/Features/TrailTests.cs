@@ -9,7 +9,7 @@ using Atlas.Service.Tests.Infrastructure;
 namespace Atlas.Service.Tests.Features;
 
 /// <summary>Scenarios 4 and 5 (criterion 11): flights, the step back, the visit row and the sky.</summary>
-public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory)
+public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
 {
     [Fact]
     public async Task A_new_session_stands_nowhere_and_has_nothing_behind()
@@ -37,6 +37,20 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
         Assert.False(back.FirstVisit);
         Assert.Equal(1, await VisitsOfAsync(light));
         Assert.Equal(new TrailView(light, again.Knowledge.Id), back.Trail);
+    }
+
+    [Fact]
+    public async Task Two_flights_at_once_to_a_new_star_write_one_visit()
+    {
+        var star = await UnvisitedAsync();
+        using var other = Factory.CreateClient();
+
+        var arrivals = await Task.WhenAll(
+            ReadAsync<Arrival>(await Client.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct)),
+            ReadAsync<Arrival>(await other.PostAsJsonAsync("/api/trail/flights", new { to = star }, Ct)));
+
+        Assert.Single(arrivals, a => a.FirstVisit);
+        Assert.Equal(1, await VisitsOfAsync(star));
     }
 
     [Fact]

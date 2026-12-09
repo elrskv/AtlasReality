@@ -3,6 +3,10 @@ using Atlas.Service.Domain.Codes;
 namespace Atlas.Service.Features.Stars;
 
 /// <summary>A knowledge as the sky shows it when the traveller stands on it (plan B001, "Знание").</summary>
+/// <param name="Origin">
+/// Where the knowledge comes from: <c>wikipedia</c>, or <c>ai</c> for one the AI named that no article has
+/// (constitution, article 10: what the AI made is marked as such).
+/// </param>
 /// <param name="Kind">From the author's layer, otherwise from the draft; null when neither knows.</param>
 /// <param name="LargeAreas">Codes of <c>draft.large_area</c>, the main one first; at most two.</param>
 /// <param name="Generality">How many articles link to the knowledge.</param>
@@ -13,6 +17,7 @@ namespace Atlas.Service.Features.Stars;
 public sealed record KnowledgeView(
     int Id,
     string Name,
+    KnowledgeOrigin Origin,
     KnowledgeKind? Kind,
     IReadOnlyList<string> LargeAreas,
     int Generality,

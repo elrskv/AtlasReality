@@ -5,57 +5,41 @@ using Atlas.Service.Tests.Infrastructure;
 
 namespace Atlas.Service.Tests.Features;
 
-/// <summary>Criterion 14: a dry run answers as usual and leaves no rows; the trail still moves.</summary>
-public sealed class DryRunTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory)
+/// <summary>
+/// Criterion 14: a dry run answers as usual and leaves no rows - neither new ones nor changed ones; the trail still moves.
+/// Every write address is driven to its write: a new question, the first asking of a suggested one (it updates its row),
+/// the first entry into a star.
+/// </summary>
+public sealed class DryRunTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
 {
     [Fact]
-    public async Task Writes_with_dry_leave_no_rows()
-    {
-        var before = await AtlasRowsAsync();
+    public async Task Writes_with_dry_leave_no_rows() => await DryWritesAsync(this, "?dry=true");
 
-        var asked = await ReadAsync<QuestionView>(await Client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Вопрос с выдуманным знанием" }, Ct));
-        var next = await Client.PostAsync($"/api/questions/{asked.Id}/next/1?dry=true", null, Ct);
-        // The invented knowledge was rolled back with the question; "Свет" was not.
-        var light = asked.Route[1].KnowledgeId;
-        var flight = await ReadAsync<Arrival>(await Client.PostAsJsonAsync("/api/trail/flights?dry=true", new { to = light }, Ct));
+    /// <summary>The three writes; <paramref name="dry"/> is the query that asks for a dry run, empty on an instance that cannot write.</summary>
+    internal static async Task DryWritesAsync(ScenarioTest test, string dry)
+    {
+        var before = await test.AtlasRows();
+        var (question, n, suggestion) = await test.UnaskedSuggestion();
+        var star = await test.Unvisited();
+
+        var asked = await ReadAsync<QuestionView>(await test.Http.PostAsJsonAsync($"/api/questions{dry}", new { question = "Вопрос с выдуманным знанием" }, Ct));
+        var next = await ReadAsync<QuestionView>(await test.Http.PostAsync($"/api/questions/{question}/next/{n}{dry}", null, Ct));
+        var flight = await ReadAsync<Arrival>(await test.Http.PostAsJsonAsync($"/api/trail/flights{dry}", new { to = star }, Ct));
 
         Assert.Equal(3, asked.Next.Count);
-        Assert.Equal(light, flight.Knowledge.Id);
-        Assert.Equal(light, (await ReadAsync<TrailView>(await Client.GetAsync("/api/trail", Ct))).StandingAt);
-        Assert.Equal("not-found", await ProblemTypeAsync(next));
-        Assert.Equal(before, await AtlasRowsAsync());
+        Assert.Equal(suggestion, next.Id);
+        Assert.NotEmpty(next.Route);
+        Assert.True(flight.FirstVisit);
+        Assert.Equal(star, (await ReadAsync<TrailView>(await test.Http.GetAsync("/api/trail", Ct))).StandingAt);
+        Assert.Equal(before, await test.AtlasRows());
+        Assert.True(await test.Scalar<bool>($"SELECT asked_at IS NULL AND answer IS NULL AND generation_id IS NULL FROM atlas.question WHERE id = {suggestion}"));
+        Assert.Equal(0, await test.Visits(star));
     }
 }
 
 /// <summary>Criterion 14 for an instance with <c>Atlas:ForceDry=true</c>: no write address can write.</summary>
-public sealed class ForceDryTests(TestDatabase database, ForceDryFactory factory) : IClassFixture<ForceDryFactory>, IAsyncLifetime
+public sealed class ForceDryTests(TestDatabase database, ForceDryFactory factory) : ScenarioTest(database, factory), IClassFixture<ForceDryFactory>
 {
-    private readonly ScenarioOn _scenario = new(database, factory);
-
-    public ValueTask InitializeAsync() => _scenario.InitializeAsync();
-
-    public ValueTask DisposeAsync() => _scenario.DisposeAsync();
-
     [Fact]
-    public async Task Every_write_is_rolled_back()
-    {
-        var before = await _scenario.RowsAsync();
-        var client = _scenario.HttpClient;
-        var ct = TestContext.Current.CancellationToken;
-
-        var asked = await client.PostAsJsonAsync("/api/questions", new { question = "Отчего бывают приливы?" }, ct);
-        var flight = await client.PostAsJsonAsync("/api/trail/flights", new { to = 1 }, ct);
-
-        Assert.True(asked.IsSuccessStatusCode, await asked.Content.ReadAsStringAsync(ct));
-        Assert.True(flight.IsSuccessStatusCode || flight.StatusCode == System.Net.HttpStatusCode.NotFound);
-        Assert.Equal(before, await _scenario.RowsAsync());
-    }
-
-    /// <summary>The scenario base on another factory.</summary>
-    private sealed class ScenarioOn(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory)
-    {
-        public HttpClient HttpClient => Client;
-
-        public Task<IReadOnlyDictionary<string, long>> RowsAsync() => AtlasRowsAsync();
-    }
+    public async Task Every_write_is_rolled_back() => await DryRunTests.DryWritesAsync(this, "");
 }

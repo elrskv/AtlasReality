@@ -8,7 +8,7 @@ using Atlas.Service.Tests.Infrastructure;
 namespace Atlas.Service.Tests.Features;
 
 /// <summary>Scenario 3 (criterion 10): a knowledge as the sky shows it.</summary>
-public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory)
+public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
 {
     [Fact]
     public async Task A_knowledge_without_a_card_shows_the_first_ways_from_the_fog()
@@ -16,6 +16,7 @@ public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) 
         var light = await GetAsync(await IdOfAsync("Свет"));
 
         Assert.Equal("Свет", light.Name);
+        Assert.Equal(KnowledgeOrigin.Wikipedia, light.Origin);
         Assert.NotNull(light.Kind);
         Assert.NotEmpty(light.LargeAreas);
         Assert.InRange(light.AreaNodes.Count, 0, 4);
@@ -35,6 +36,7 @@ public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) 
 
         Assert.NotNull(entropy.Card);
         Assert.NotEmpty(entropy.Card.Description);
+        Assert.Equal(Verification.AiCreated, entropy.Card.Verification);
         Assert.NotEmpty(entropy.Card.Links);
         Assert.All(entropy.Card.Links, l => Assert.False(string.IsNullOrEmpty(l.Family)));
         Assert.Equal(entropy.Card.Links, entropy.Ways.Take(entropy.Card.Links.Count));
@@ -51,6 +53,7 @@ public sealed class KnowledgeTests(TestDatabase database, AtlasFactory factory) 
         var knowledge = await GetAsync(invented.KnowledgeId);
 
         Assert.Equal(invented.Name, knowledge.Name);
+        Assert.Equal(KnowledgeOrigin.Ai, knowledge.Origin);
         Assert.Null(knowledge.Kind);
         Assert.Null(knowledge.ArticleStart);
         Assert.Empty(knowledge.Ways);

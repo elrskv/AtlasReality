@@ -5,6 +5,9 @@
     <!-- The OpenAPI description is written at build time and kept in git: the contract of spec B001 for the sky. -->
     <OpenApiDocumentsDirectory>$(MSBuildProjectDirectory)/openapi</OpenApiDocumentsDirectory>
     <OpenApiGenerateDocumentsOptions>--file-name v1</OpenApiGenerateDocumentsOptions>
+    <!-- The XML comments of the answers become the descriptions in OpenAPI; not every member needs one. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Atlas.Service.Tests" />

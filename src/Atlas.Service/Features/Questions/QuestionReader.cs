@@ -1,3 +1,4 @@
+using Atlas.Service.Domain.Codes;
 using Atlas.Service.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,6 +32,6 @@ internal static class QuestionReader
             .Select(q => q.Body)
             .ToListAsync(ct);
 
-        return new QuestionView(question.Id, question.Body, question.Answer ?? "", route, next, question.AskedAt);
+        return new QuestionView(question.Id, question.Body, question.Answer ?? "", Verification.AiCreated, route, next, question.AskedAt);
     }
 }

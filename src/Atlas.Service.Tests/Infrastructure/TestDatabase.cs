@@ -6,10 +6,17 @@ namespace Atlas.Service.Tests.Infrastructure;
 
 /// <summary>
 /// The database of the test run, one per assembly. Refuses the working database before connecting
-/// and names the database in the output of <c>dotnet test</c> (spec B001, criteria 2 and 3).
+/// and names the database in the output of <c>dotnet test</c> (spec B001, criteria 2 and 3). Holds a lock on the
+/// database for the whole run: a second run at the same time (another session, an agent) would delete the rows of this
+/// one with its clean-up, so it stops at once instead.
 /// </summary>
-public sealed class TestDatabase
+public sealed class TestDatabase : IAsyncLifetime
 {
+    /// <summary>First key of the advisory lock of a test run (the service uses 1 for visits).</summary>
+    private const int RunLock = 2;
+
+    private NpgsqlConnection? _lock;
+
     public TestDatabase(IMessageSink diagnostics)
     {
         var db = TestSettings.Db(TestSettings.Build());
@@ -23,6 +30,22 @@ public sealed class TestDatabase
     }
 
     public string Name { get; }
+
+    public async ValueTask InitializeAsync()
+    {
+        // Not from the pool: a session lock on a pooled connection would outlive the run.
+        _lock = new NpgsqlConnection(new NpgsqlConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString);
+        await _lock.OpenAsync();
+        await using var command = new NpgsqlCommand($"SELECT pg_try_advisory_lock({RunLock}, 0)", _lock);
+        if (await command.ExecuteScalarAsync() is not true)
+            throw new InvalidOperationException($"Another test run is going on {Name}: wait for it to end.");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_lock is not null)
+            await _lock.DisposeAsync();
+    }
 
     public string ConnectionString { get; }
 

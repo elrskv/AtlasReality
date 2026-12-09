@@ -18,12 +18,19 @@ public sealed class NameReconciler(AtlasReadDbContext db)
         var open = new List<(string Said, string Name, FirstLook Look)>();
         var neighbours = new HashSet<int>();
 
+        // One query for all names of the route; only what stays open after it asks again, one name at a time (at most ten).
+        var cleaned = names.Select(ReconciliationRule.Clean).Distinct(StringComparer.Ordinal).ToArray();
+        var norms = await db.Database
+            .SqlQuery<NameNorm>($"SELECT s.name AS name, atlas.norm(s.name) AS norm FROM unnest({cleaned}) s(name)")
+            .ToDictionaryAsync(n => n.Name, n => n.Norm, StringComparer.Ordinal, ct);
+        var matches = (await MatchesAsync(cleaned, ct)).ToLookup(m => m.Name, m => m.Match, StringComparer.Ordinal);
+
         foreach (var said in names)
         {
             var name = ReconciliationRule.Clean(said);
             if (byName.ContainsKey(name) || open.Exists(o => o.Name == name))
                 continue;
-            var look = ReconciliationRule.Look(await MatchesAsync(name, ct));
+            var look = ReconciliationRule.Look([.. matches[name]]);
             if (!look.IsSettled)
             {
                 open.Add((said, name, look));
@@ -38,15 +45,14 @@ public sealed class NameReconciler(AtlasReadDbContext db)
         foreach (var (said, name, look) in open)
             byName[name] = await SettleAsync(said, name, look, neighbours, ct);
 
-        foreach (var (name, created) in byName.Where(p => p.Value.Outcome == ReconciliationOutcome.Created).ToList())
-            byName[name] = created with { Norm = await NormAsync(name, ct) };
-
-        return [.. names.Select(said => byName[ReconciliationRule.Clean(said)] with { Said = said })];
+        // A created knowledge gets its name with the same norm the schema uses, so it is found next time.
+        return [.. names.Select(said =>
+        {
+            var name = ReconciliationRule.Clean(said);
+            var resolution = byName[name] with { Said = said };
+            return resolution.Outcome == ReconciliationOutcome.Created ? resolution with { Norm = norms[name] } : resolution;
+        })];
     }
-
-    // The same function the schema uses for every norm column, so the new name is found next time.
-    private async Task<string> NormAsync(string name, CancellationToken ct) =>
-        await db.Database.SqlQuery<string>($"SELECT atlas.norm({name}) AS \"Value\"").SingleAsync(ct);
 
     private async Task<Resolution> SettleAsync(string said, string name, FirstLook look, HashSet<int> neighbours, CancellationToken ct)
     {
@@ -74,20 +80,25 @@ public sealed class NameReconciler(AtlasReadDbContext db)
         return new Resolution(said, name, ReconciliationOutcome.Ambiguous, choice);
     }
 
-    private async Task<IReadOnlyList<NameMatch>> MatchesAsync(string name, CancellationToken ct) =>
-        await db.Database.SqlQuery<NameMatch>($"""
-            SELECT k.id AS knowledge_id,
-                   coalesce(max(a.record_kind), 0)::smallint AS record_kind,
-                   atlas.norm(k.title) = atlas.norm({name}) AS is_title,
-                   bool_and(n.alias) AS alias_only,
-                   coalesce(max(a.text_bytes), 0) AS text_bytes
-            FROM (SELECT knowledge_id, source = 3 AS alias FROM draft.name WHERE norm = atlas.norm({name})
-                  UNION ALL
-                  SELECT knowledge_id, false FROM atlas.name WHERE norm = atlas.norm({name})) n
-            JOIN atlas.knowledge named ON named.id = n.knowledge_id
-            JOIN atlas.knowledge k ON k.id = coalesce(named.merged_into_id, named.id)
-            LEFT JOIN draft.article a ON a.knowledge_id = k.id
-            GROUP BY k.id, k.title
+    private async Task<IReadOnlyList<NamedMatch>> MatchesAsync(string[] names, CancellationToken ct) =>
+        await db.Database.SqlQuery<NamedMatch>($"""
+            WITH said AS (SELECT s.name, atlas.norm(s.name) AS norm FROM unnest({names}) s(name))
+            SELECT said.name AS name, m.knowledge_id, m.record_kind, m.is_title, m.alias_only, m.text_bytes
+            FROM said
+            -- Per name, so every lookup goes by index: a join over all names at once reads every knowledge (0.5 s).
+            CROSS JOIN LATERAL (
+                SELECT k.id AS knowledge_id,
+                       coalesce(max(a.record_kind), 0)::smallint AS record_kind,
+                       atlas.norm(k.title) = said.norm AS is_title,
+                       bool_and(n.alias) AS alias_only,
+                       coalesce(max(a.text_bytes), 0) AS text_bytes
+                FROM (SELECT knowledge_id, source = 3 AS alias FROM draft.name WHERE norm = said.norm
+                      UNION ALL
+                      SELECT knowledge_id, false FROM atlas.name WHERE norm = said.norm) n
+                JOIN atlas.knowledge named ON named.id = n.knowledge_id
+                JOIN atlas.knowledge k ON k.id = coalesce(named.merged_into_id, named.id)
+                LEFT JOIN draft.article a ON a.knowledge_id = k.id
+                GROUP BY k.id, k.title) m
             """).ToListAsync(ct);
 
     // Only a link from a neighbour counts: an article's own links lead to hubs ("Луна") and prove nothing.

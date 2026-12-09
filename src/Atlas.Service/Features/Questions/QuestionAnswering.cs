@@ -100,6 +100,7 @@ internal sealed class QuestionAnswering(IAiGateway ai, NameReconciler reconciler
         question.Id,
         question.Body,
         answered.Route.Answer,
+        Verification.AiCreated,
         [.. steps.Select(s =>
         {
             var id = s.Step.Knowledge?.Id ?? s.Step.KnowledgeId!.Value;

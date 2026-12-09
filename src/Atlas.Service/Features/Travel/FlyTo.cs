@@ -33,8 +33,12 @@ public static class FlyTo
             .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
     }
 
-    internal sealed class Handler(KnowledgeReader reader, TrailStore store, AtlasDbContext db) : ICommandHandler<Command, Result<Arrival>>
+    internal sealed class Handler(KnowledgeReader reader, TrailStore store, AtlasDbContext db, DryRunInterceptor transactions)
+        : ICommandHandler<Command, Result<Arrival>>
     {
+        /// <summary>First key of the advisory lock on the visit of one knowledge (the second is the knowledge).</summary>
+        private const int VisitLock = 1;
+
         public async Task<Result<Arrival>> Handle(Command command, CancellationToken ct)
         {
             // A merged knowledge is read as the one it was merged into: the trail keeps that one.
@@ -43,6 +47,10 @@ public static class FlyTo
 
             var trail = await store.LoadAsync(ct);
             int? from = trail.Count > 0 ? trail[^1] : null;
+            // One row per star (decision §52) without a unique index in the schema: two flights at once wait for each other
+            // on a lock of this knowledge, and the second sees the row of the first.
+            await using var transaction = await transactions.BeginAsync(db, ct);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({VisitLock}, {knowledge.Id})", ct);
             var first = !await db.Visits.AnyAsync(v => v.KnowledgeId == knowledge.Id, ct);
             if (first)
             {
@@ -52,6 +60,8 @@ public static class FlyTo
                 db.Visits.Add(new Visit { KnowledgeId = knowledge.Id, FromKnowledgeId = from, ViaLinkId = via });
                 await db.SaveChangesAsync(ct);
             }
+            if (transaction is not null)
+                await transaction.CommitAsync(ct);
 
             if (from != knowledge.Id)
                 trail.Add(knowledge.Id);

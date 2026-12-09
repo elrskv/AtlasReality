@@ -15,9 +15,9 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db)
     /// <summary>The knowledge, or the one it was merged into; null when there is none.</summary>
     public async Task<KnowledgeView?> ReadAsync(int id, CancellationToken ct)
     {
-        var knowledge = await db.Knowledge.Where(k => k.Id == id).Select(k => new { k.Id, k.Title, k.Kind, k.MergedIntoId }).SingleOrDefaultAsync(ct);
+        var knowledge = await db.Knowledge.Where(k => k.Id == id).Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId }).SingleOrDefaultAsync(ct);
         for (var hop = 0; knowledge?.MergedIntoId is { } into && hop < MaxMergeHops; hop++)
-            knowledge = await db.Knowledge.Where(k => k.Id == into).Select(k => new { k.Id, k.Title, k.Kind, k.MergedIntoId }).SingleOrDefaultAsync(ct);
+            knowledge = await db.Knowledge.Where(k => k.Id == into).Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId }).SingleOrDefaultAsync(ct);
         if (knowledge is null)
             return null;
         id = knowledge.Id;
@@ -53,6 +53,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db)
         return new KnowledgeView(
             id,
             knowledge.Title,
+            knowledge.Origin,
             knowledge.Kind ?? SnakeCaseEnumConverter<KnowledgeKind>.TryParse(draftKind),
             area is null ? [] : area.SecondArea is null ? [area.Area] : [area.Area, area.SecondArea],
             generality,
@@ -68,7 +69,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db)
         var description = await db.Descriptions
             .Where(d => d.KnowledgeId == id && d.IsCurrent)
             .OrderByDescending(d => d.Id)
-            .Select(d => d.Body)
+            .Select(d => new { d.Body, d.Verification })
             .FirstOrDefaultAsync(ct);
         if (description is null)
             return null;
@@ -80,7 +81,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db)
             .Select(l => new { l.ToId, Family = l.Kind!.Family!.Code, l.Kind.Label })
             .ToListAsync(ct);
         var targets = await DetailsAsync([.. links.Select(l => l.ToId)], ct);
-        return new CardView(description, [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })]);
+        return new CardView(description.Body, description.Verification, [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })]);
     }
 
     private async Task<IEnumerable<Way>> WaysToAsync(IReadOnlyList<int> ids, CancellationToken ct)

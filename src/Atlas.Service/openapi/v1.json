@@ -451,7 +451,8 @@
           "name": {
             "type": "string"
           }
-        }
+        },
+        "description": "A knowledge that is an area of another (`draft.area_tie`)."
       },
       "Arrival": {
         "required": [
@@ -468,9 +469,11 @@
             "$ref": "#/components/schemas/KnowledgeView"
           },
           "firstVisit": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "True when this flight is the first entry into the knowledge: the visit row was written now."
           }
-        }
+        },
+        "description": "The answer to a flight or a step back: the trail after it and the knowledge arrived at."
       },
       "AskQuestionRequest": {
         "required": [
@@ -486,6 +489,7 @@
       "CardView": {
         "required": [
           "description",
+          "verification",
           "links"
         ],
         "type": "object",
@@ -493,13 +497,18 @@
           "description": {
             "type": "string"
           },
+          "verification": {
+            "description": "Verification step of the description (constitution, article 10).",
+            "$ref": "#/components/schemas/Verification"
+          },
           "links": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Way"
             }
           }
-        }
+        },
+        "description": "The card the AI wrote: the current description and the links it chose."
       },
       "ConstellationInfo": {
         "required": [
@@ -523,7 +532,8 @@
               "format": "int32"
             }
           }
-        }
+        },
+        "description": "The route of an asked question as a constellation: its knowledge in route order."
       },
       "FlyToRequest": {
         "required": [
@@ -548,14 +558,22 @@
           "artifact",
           "concept",
           "overview",
-          "fictional",
-          null
+          "fictional"
         ]
+      },
+      "KnowledgeOrigin": {
+        "enum": [
+          "wikipedia",
+          "ai",
+          "author"
+        ],
+        "description": "Where a knowledge came from. Stored as text in snake_case: `wikipedia`, `ai`, `author`."
       },
       "KnowledgeView": {
         "required": [
           "id",
           "name",
+          "origin",
           "kind",
           "largeAreas",
           "generality",
@@ -574,12 +592,17 @@
           "name": {
             "type": "string"
           },
+          "origin": {
+            "description": "Where the knowledge comes from: `wikipedia`, or `ai` for one the AI named that no article has\r\n(constitution, article 10: what the AI made is marked as such).",
+            "$ref": "#/components/schemas/KnowledgeOrigin"
+          },
           "kind": {
             "oneOf": [
               {
                 "type": "null"
               },
               {
+                "description": "From the author's layer, otherwise from the draft; null when neither knows.",
                 "$ref": "#/components/schemas/KnowledgeKind"
               }
             ]
@@ -588,32 +611,38 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Codes of `draft.large_area`, the main one first; at most two."
           },
           "generality": {
             "type": "integer",
+            "description": "How many articles link to the knowledge.",
             "format": "int32"
           },
           "areaNodes": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/AreaNodeView"
-            }
+            },
+            "description": "The knowledge it belongs to as areas, the strongest first; at most four."
           },
           "articleStart": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The start of the article; null for a knowledge without one."
           },
           "ways": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Way"
-            }
+            },
+            "description": "The card's links first, then the first candidates (probe 018)."
           },
           "fogCount": {
             "type": "integer",
+            "description": "Candidates not among the ways.",
             "format": "int32"
           },
           "card": {
@@ -626,7 +655,8 @@
               }
             ]
           }
-        }
+        },
+        "description": "A knowledge as the sky shows it when the traveller stands on it (plan B001, \"Знание\")."
       },
       "ProblemDetails": {
         "type": "object",
@@ -683,13 +713,15 @@
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "description": "A line of the list of asked questions."
       },
       "QuestionView": {
         "required": [
           "id",
           "question",
           "answer",
+          "verification",
           "route",
           "next",
           "askedAt"
@@ -706,6 +738,10 @@
           "answer": {
             "type": "string"
           },
+          "verification": {
+            "description": "Verification step of the answer and the route (constitution, article 10: AI content is marked as such). The AI writes\r\nthem in one pass without a second check, so it is always `ai_created` for now.",
+            "$ref": "#/components/schemas/Verification"
+          },
           "route": {
             "type": "array",
             "items": {
@@ -716,13 +752,15 @@
             "type": "array",
             "items": {
               "type": "string"
-            }
+            },
+            "description": "Three questions suggested after the answer. Questions asked by the probe before the product may have none."
           },
           "askedAt": {
             "type": "string",
             "format": "date-time"
           }
-        }
+        },
+        "description": "An asked question: the answer, the route and the next questions. The same form for asking and for reading it back."
       },
       "ReconciliationOutcome": {
         "enum": [
@@ -730,7 +768,8 @@
           "synonym",
           "ambiguous",
           "created"
-        ]
+        ],
+        "description": "What a name the AI wrote resolved to. Stored as text in snake_case: `found`, `synonym`, `ambiguous`, `created`."
       },
       "RouteStepView": {
         "required": [
@@ -747,10 +786,12 @@
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Title of the knowledge."
           },
           "said": {
-            "type": "string"
+            "type": "string",
+            "description": "The name as the AI wrote it."
           },
           "why": {
             "type": "string"
@@ -758,7 +799,8 @@
           "outcome": {
             "$ref": "#/components/schemas/ReconciliationOutcome"
           }
-        }
+        },
+        "description": "A step of the route: the knowledge, how the AI named it and how the name was reconciled."
       },
       "SkySnapshot": {
         "required": [
@@ -772,22 +814,26 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ConstellationInfo"
-            }
+            },
+            "description": "By the time of the question, oldest first: the last one is the question asked last."
           },
           "stars": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StarInfo"
-            }
+            },
+            "description": "Stars of the routes and the visited ones, each once, by number."
           },
           "standingAt": {
             "type": [
               "null",
               "integer"
             ],
+            "description": "The star the traveller stands on; null before the first flight of the session.",
             "format": "int32"
           }
-        }
+        },
+        "description": "Everything the sky draws on entry: constellations of asked questions, their stars and the visited ones, where the traveller stands."
       },
       "StarInfo": {
         "required": [
@@ -821,16 +867,19 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "The main large area (`draft.large_area.code`); null when unknown."
           },
           "generality": {
             "type": "integer",
+            "description": "How many articles link to the knowledge.",
             "format": "int32"
           },
           "visited": {
             "type": "boolean"
           }
-        }
+        },
+        "description": "A star of the sky: a knowledge of a route or a visited one."
       },
       "TrailView": {
         "required": [
@@ -853,7 +902,17 @@
             ],
             "format": "int32"
           }
-        }
+        },
+        "description": "Where the traveller stands and where they came from; both null before the first flight."
+      },
+      "Verification": {
+        "enum": [
+          "ai_created",
+          "ai_verified",
+          "has_source",
+          "human_verified"
+        ],
+        "description": "Verification step of a description or a claim. Stored as text in snake_case: `ai_created`, `ai_verified`, `has_source`, `human_verified`."
       },
       "Way": {
         "required": [
@@ -867,10 +926,12 @@
         "properties": {
           "to": {
             "type": "integer",
+            "description": "The knowledge the way leads to.",
             "format": "int32"
           },
           "name": {
-            "type": "string"
+            "type": "string",
+            "description": "Its title."
           },
           "kind": {
             "oneOf": [
@@ -878,6 +939,7 @@
                 "type": "null"
               },
               {
+                "description": "Its kind; null when unknown.",
                 "$ref": "#/components/schemas/KnowledgeKind"
               }
             ]
@@ -886,15 +948,18 @@
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "Family of the link (`atlas.link_family.code`); null for a candidate the AI has not chosen."
           },
           "label": {
             "type": [
               "null",
               "string"
-            ]
+            ],
+            "description": "How the card names the link; null for a candidate."
           }
-        }
+        },
+        "description": "A way from a knowledge to another: a link of its card or a candidate from the article."
       }
     }
   },

@@ -2,12 +2,13 @@ using System.Net;
 using System.Net.Http.Json;
 using Atlas.Service.Domain.Codes;
 using Atlas.Service.Features.Questions;
+using Atlas.Service.Features.Sky;
 using Atlas.Service.Tests.Infrastructure;
 
 namespace Atlas.Service.Tests.Features;
 
 /// <summary>Scenarios 1 and 2 (criteria 9, 12, 13): asking, next questions, the list, a question by its number.</summary>
-public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory)
+public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) : ScenarioTest(database, factory), IClassFixture<AtlasFactory>
 {
     private const string Tides = "Отчего бывают приливы?";
 
@@ -22,6 +23,7 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
         Assert.Equal(["Прилив и отлив", "Гравитация", "Приливные силы", "Луна", "Сизигия"], asked.Route.Select(s => s.Said));
         Assert.All(asked.Route, s => Assert.True(s.KnowledgeId > 0));
         Assert.Equal(3, asked.Next.Count);
+        Assert.Equal(Verification.AiCreated, asked.Verification);
 
         var after = await AtlasRowsAsync();
         Assert.Equal(before["generation"] + 1, after["generation"]);
@@ -100,6 +102,11 @@ public sealed class QuestionTests(TestDatabase database, AtlasFactory factory) :
         Assert.Equal(next.Question, again.Question);
         Assert.NotEqual(next.Id, again.Id);
         Assert.Equal(first.Next, (await ReadAsync<QuestionView>(await Client.GetAsync($"/api/questions/{first.Id}", Ct))).Next);
+
+        // Each answered next question is a constellation of its own on the sky.
+        var sky = await ReadAsync<SkySnapshot>(await Client.GetAsync("/api/sky", Ct));
+        foreach (var answered in new[] { next, again })
+            Assert.Equal(answered.Route.Select(s => s.KnowledgeId), Assert.Single(sky.Constellations, c => c.QuestionId == answered.Id).Steps);
     }
 
     [Theory]

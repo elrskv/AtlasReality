@@ -1,6 +1,6 @@
 # Code design of the service
 
-- **Version:** 0.1
+- **Version:** 0.2
 - **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]** with a reference to the discussion paragraph; the rest are hypotheses
 - **Date:** 8 December 2026
 - **Russian version:** [`backend.ru.md`](backend.ru.md)
@@ -51,7 +51,7 @@ src/
 ```
 
 - One runnable project ([ADR 0001](../adr/0001-backend-application-shape.en.md)). The name `Atlas.Service` is a working name.
-- A slice does not reference another slice. Shared things go to `Domain`, `Data`, `Ai` or `Platform`.
+- A slice does not reference another slice. Shared things go to `Domain`, `Data`, `Ai` or `Platform`. The exception is a reader two slices use (in B001: `Stars/KnowledgeReader` for the knowledge and the flight, `Travel/TrailStore` for the trail and the sky): it lives in the owning slice, the other slice takes only the reader and its answer, and `Platform/Setup` registers it. Otherwise one read would be repeated or moved to `Domain` together with its SQL.
 - `Platform` is not a dumping ground: only what every slice uses and what knows nothing about the domain goes there.
 - There are no `Helpers`, `Utils`, `Common`, `Services`, `Managers` folders.
 
@@ -161,7 +161,7 @@ The schema rules are in the database standard. Here — only code.
 - Hand-written SQL is `FromSql` or `SqlQuery<T>` with interpolation (it yields parameters). `FromSqlRaw` with string concatenation is forbidden.
 - No lazy loading. A query in a loop is an error.
 - `async` only; the `CancellationToken` reaches every database call.
-- The command's transaction is one `SaveChangesAsync` call at the end of the handler: EF Core wraps it in a transaction itself. The pipeline does not open a transaction around the whole handler — it would be held while the AI answers (section 8). The dry run is a pipeline behavior that gives the handler a write that rolls back instead of committing.
+- The command's transaction is one `SaveChangesAsync` call at the end of the handler: EF Core wraps it in a transaction itself. The pipeline does not open a transaction around the whole handler — it would be held while the AI answers (section 8). The dry run is a pipeline behavior that gives the handler a write that rolls back instead of committing. If a write needs more than one statement (a flight: a lock on the star, a check, an insert), the handler takes the transaction from `DryRunInterceptor.BeginAsync`: in a dry run it is the rollback transaction, and the handler cannot commit it — the method returns null.
 
 ## 8. The AI call
 
@@ -176,7 +176,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 ## 9. Cache
 
 - Only through `IDistributedCache` **[D, §52, §63]** ([ADR 0004](../adr/0004-distributed-cache.en.md)).
-- Keys are built in one place (`Platform/CacheKeys`), with a prefix and a version: `atlas:v1:trail:<session>`.
+- Keys are built in one place (`Platform/CacheKeys`), with a prefix and a version: `atlas:v1:<what>:<whose>` — when the code writes to the cache itself. The trail lives in the ASP.NET Core session, and the session stores itself in `IDistributedCache` under its own keys; the key inside the session is `trail`.
 - Every entry has a lifetime. The cache can be lost at any second without harm to the data.
 - Query responses are not cached in advance: measure first.
 
@@ -191,7 +191,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 - **One type per file [D, §85].** The exception is a use case file: next to the handler lie its command or query, its response and helper records. Tests likewise: next to a test, its stand-in types.
 - The namespace follows the folder and is file-scoped; `sealed` and `internal` by default, `record` for messages.
 - `Nullable` is enabled, warnings are errors.
-- Time goes through `TimeProvider`, not `DateTime.Now`. A point in time written to the database is set by the database itself.
+- Time goes through `TimeProvider`, not `DateTime.Now`. A point in time written to the database is set by the database itself. The exception is a moment the answer returns right after the write (`atlas.question.asked_at`): it is set through `TimeProvider` to the microsecond, as PostgreSQL stores it, so the answer matches what was written without reading it again.
 - The log is structured: a template and parameters, no string interpolation.
 - A comment explains "why", not "what". A reference to a decision is by ADR number or paragraph number.
 - Formatting is `.editorconfig` and `dotnet format`; there is no need to argue about style.

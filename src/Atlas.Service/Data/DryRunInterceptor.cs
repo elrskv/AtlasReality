@@ -27,6 +27,18 @@ internal sealed class DryRunInterceptor(WriteMode mode) : SaveChangesInterceptor
             ? throw new InvalidOperationException("A dry run writes only through SaveChangesAsync.")
             : result;
 
+    /// <summary>
+    /// A transaction a handler needs for more than one statement (a lock, then a write). In a dry run it is the one this
+    /// interceptor rolls back, and null comes back: the handler must not commit it. Otherwise the handler commits the one returned.
+    /// </summary>
+    public async Task<IDbContextTransaction?> BeginAsync(DbContext context, CancellationToken ct)
+    {
+        if (!mode.IsDry)
+            return await context.Database.BeginTransactionAsync(ct);
+        _transaction ??= await context.Database.BeginTransactionAsync(ct);
+        return null;
+    }
+
     public async Task RollBackAsync(CancellationToken ct)
     {
         if (_transaction is null)

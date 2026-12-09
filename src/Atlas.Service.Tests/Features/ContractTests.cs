@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Atlas.Service.Tests.Infrastructure;
 
@@ -21,15 +22,15 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
     ];
 
     [Fact]
-    public async Task The_description_has_the_nine_addresses_and_matches_the_file_in_git()
+    public async Task The_description_has_the_nine_addresses_and_matches_the_file()
     {
         using var client = factory.CreateClient();
         var served = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
         var inGit = await File.ReadAllTextAsync(Path.Combine(TestSettings.ServiceContentRoot, "openapi", "v1.json"), TestContext.Current.CancellationToken);
 
         Assert.Equal(Addresses.Order(), Operations(served).Order());
-        Assert.Equal(Operations(inGit).Order(), Operations(served).Order());
-        Assert.Equal(Schemas(inGit), Schemas(served));
+        // The whole document but the server address. The build writes the file anew: a contract change shows in git status.
+        Assert.True(JsonNode.DeepEquals(WithoutServers(inGit), WithoutServers(served)), "openapi/v1.json differs from what the service serves: rebuild and commit it");
     }
 
     [Fact]
@@ -47,7 +48,12 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         JsonElement.Parse(json).GetProperty("paths").EnumerateObject()
             .SelectMany(p => p.Value.EnumerateObject().Select(o => $"{o.Name.ToUpperInvariant()} {p.Name}"));
 
-    private static string Schemas(string json) => JsonElement.Parse(json).GetProperty("components").GetRawText();
+    private static JsonObject WithoutServers(string json)
+    {
+        var node = JsonNode.Parse(json)!.AsObject();
+        node.Remove("servers");
+        return node;
+    }
 
     [GeneratedRegex(@"^(GET|POST) \{\{host\}\}(\S+)", RegexOptions.Multiline)]
     private static partial Regex RequestLine();
