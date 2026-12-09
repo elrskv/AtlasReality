@@ -19,8 +19,12 @@ public static class DataSetup
     {
         var db = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.Db;
         var root = sp.GetRequiredService<IHostEnvironment>().ContentRootPath;
-        return options
-            .UseNpgsql(db.ConnectionString(root), npgsql => npgsql.MigrationsHistoryTable("ef_migrations_history", "atlas"))
-            .UseSnakeCaseNamingConvention();
+        return options.UseAtlas(db.ConnectionString(root));
     }
+
+    /// <summary>Npgsql, snake_case names, migrations history in schema atlas.</summary>
+    public static DbContextOptionsBuilder UseAtlas(this DbContextOptionsBuilder options, string connectionString) =>
+        options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("ef_migrations_history", "atlas"))
+            .UseSnakeCaseNamingConvention();
 }
