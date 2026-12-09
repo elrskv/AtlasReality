@@ -71,11 +71,10 @@ The standard writes down what has already taken shape in the probe 010 schema an
 ## 7. Queries
 
 - Parameters only. Concatenating strings with user input is forbidden.
-- SQL is written by hand where LINQ does not fit: graph traversal, recursion, database functions, heavy joins with the draft ([ADR 0003](../adr/0003-data-access-ef-core.en.md)). Such SQL lives in the slice that uses it.
+- SQL is written by hand where LINQ does not fit: graph traversal, recursion, database functions, heavy joins with the draft ([ADR 0003](../adr/0003-data-access-ef-core.en.md)). Such SQL lives in `Atlas.Infrastructure/Readers` behind an interface from `Atlas.Application` ([ADR 0008](../adr/0008-backend-assemblies-and-style.en.md)).
 - A read query returns exactly the columns the response needs.
 - A query in a loop ("N+1") is an error: one join or one query with a list of ids.
 - A rule shared by the loading and the service lives in the database as a function (`atlas.norm`, `draft.first_ways`) and is not repeated anywhere in the code.
-- The database container has 64 MB of shared memory: a heavy query is given `set max_parallel_workers_per_gather = 0`.
 
 ## 8. Migrations of the author's layer
 

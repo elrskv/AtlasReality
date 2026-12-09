@@ -216,7 +216,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 - A method — up to 30 lines; a longer one is split into named steps.
 - A LINQ chain and an endpoint-mapping chain — one call per line.
 - An expression body (`=>`) — only if the body fits on one line.
-- `var` — when the type is visible on the right; otherwise the type is written.
+- `var` — when the type is visible on the right; otherwise the type is written. Built-in types (`int`, `string`, `bool`…) are always written, even when visible on the right (the build checks this, `src/.editorconfig`).
 - A boolean argument — with a name: `Load(trail, includeFog: true)`.
 - `!` (null suppression) — only with a comment on why the value is not empty.
 - A line — up to 140 characters.
