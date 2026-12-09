@@ -781,198 +781,248 @@ partial class AtlasDbContextModelSnapshot : ModelSnapshot
 
         modelBuilder.Entity("Atlas.Domain.Claim", b =>
             {
-                b.HasOne("Atlas.Domain.Generation", null)
+                b.HasOne("Atlas.Domain.Generation", "Generation")
                     .WithMany()
                     .HasForeignKey("GenerationId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_claim_generation_generation_id");
 
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_claim_knowledge_knowledge_id");
 
-                b.HasOne("Atlas.Domain.Link", null)
+                b.HasOne("Atlas.Domain.Link", "Link")
                     .WithMany()
                     .HasForeignKey("LinkId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_claim_link_link_id");
+
+                b.Navigation("Generation");
+
+                b.Navigation("Knowledge");
+
+                b.Navigation("Link");
             });
 
         modelBuilder.Entity("Atlas.Domain.Description", b =>
             {
-                b.HasOne("Atlas.Domain.Generation", null)
+                b.HasOne("Atlas.Domain.Generation", "Generation")
                     .WithMany()
                     .HasForeignKey("GenerationId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_description_generation_generation_id");
 
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_description_knowledge_knowledge_id");
+
+                b.Navigation("Generation");
+
+                b.Navigation("Knowledge");
             });
 
         modelBuilder.Entity("Atlas.Domain.Generation", b =>
             {
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_generation_knowledge_knowledge_id");
+
+                b.Navigation("Knowledge");
             });
 
         modelBuilder.Entity("Atlas.Domain.Knowledge", b =>
             {
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "MergedInto")
                     .WithMany()
                     .HasForeignKey("MergedIntoId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_knowledge_knowledge_merged_into_id");
+
+                b.Navigation("MergedInto");
             });
 
         modelBuilder.Entity("Atlas.Domain.KnowledgeName", b =>
             {
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_name_knowledge_knowledge_id");
+
+                b.Navigation("Knowledge");
             });
 
         modelBuilder.Entity("Atlas.Domain.Link", b =>
             {
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "From")
                     .WithMany()
                     .HasForeignKey("FromId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_link_knowledge_from_id");
 
-                b.HasOne("Atlas.Domain.Generation", null)
+                b.HasOne("Atlas.Domain.Generation", "Generation")
                     .WithMany()
                     .HasForeignKey("GenerationId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_link_generation_generation_id");
 
-                b.HasOne("Atlas.Domain.LinkKind", null)
+                b.HasOne("Atlas.Domain.LinkKind", "Kind")
                     .WithMany()
                     .HasForeignKey("KindId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_link_link_kind_kind_id");
 
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "To")
                     .WithMany()
                     .HasForeignKey("ToId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_link_knowledge_to_id");
+
+                b.Navigation("From");
+
+                b.Navigation("Generation");
+
+                b.Navigation("Kind");
+
+                b.Navigation("To");
             });
 
         modelBuilder.Entity("Atlas.Domain.LinkKind", b =>
             {
-                b.HasOne("Atlas.Domain.LinkFamily", null)
+                b.HasOne("Atlas.Domain.LinkFamily", "Family")
                     .WithMany()
                     .HasForeignKey("FamilyId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_link_kind_link_family_family_id");
 
-                b.HasOne("Atlas.Domain.LinkKind", null)
+                b.HasOne("Atlas.Domain.LinkKind", "SameAs")
                     .WithMany()
                     .HasForeignKey("SameAsId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_link_kind_link_kind_same_as_id");
+
+                b.Navigation("Family");
+
+                b.Navigation("SameAs");
             });
 
         modelBuilder.Entity("Atlas.Domain.Question", b =>
             {
-                b.HasOne("Atlas.Domain.Generation", null)
+                b.HasOne("Atlas.Domain.Generation", "Generation")
                     .WithMany()
                     .HasForeignKey("GenerationId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_question_generation_generation_id");
 
-                b.HasOne("Atlas.Domain.Question", null)
+                b.HasOne("Atlas.Domain.Question", "Parent")
                     .WithMany()
                     .HasForeignKey("ParentId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_question_question_parent_id");
+
+                b.Navigation("Generation");
+
+                b.Navigation("Parent");
             });
 
         modelBuilder.Entity("Atlas.Domain.Reconciliation", b =>
             {
-                b.HasOne("Atlas.Domain.Generation", null)
+                b.HasOne("Atlas.Domain.Generation", "Generation")
                     .WithMany()
                     .HasForeignKey("GenerationId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_reconciliation_generation_generation_id");
 
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_reconciliation_knowledge_knowledge_id");
+
+                b.Navigation("Generation");
+
+                b.Navigation("Knowledge");
             });
 
         modelBuilder.Entity("Atlas.Domain.RouteStep", b =>
             {
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_route_step_knowledge_knowledge_id");
 
-                b.HasOne("Atlas.Domain.Question", null)
+                b.HasOne("Atlas.Domain.Question", "Question")
                     .WithMany()
                     .HasForeignKey("QuestionId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_route_step_question_question_id");
 
-                b.HasOne("Atlas.Domain.Reconciliation", null)
+                b.HasOne("Atlas.Domain.Reconciliation", "Reconciliation")
                     .WithMany()
                     .HasForeignKey("ReconciliationId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_route_step_reconciliation_reconciliation_id");
+
+                b.Navigation("Knowledge");
+
+                b.Navigation("Question");
+
+                b.Navigation("Reconciliation");
             });
 
         modelBuilder.Entity("Atlas.Domain.Visit", b =>
             {
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "FromKnowledge")
                     .WithMany()
                     .HasForeignKey("FromKnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_visit_knowledge_from_knowledge_id");
 
-                b.HasOne("Atlas.Domain.Knowledge", null)
+                b.HasOne("Atlas.Domain.Knowledge", "Knowledge")
                     .WithMany()
                     .HasForeignKey("KnowledgeId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .IsRequired()
                     .HasConstraintName("fk_visit_knowledge_knowledge_id");
 
-                b.HasOne("Atlas.Domain.Question", null)
+                b.HasOne("Atlas.Domain.Question", "Question")
                     .WithMany()
                     .HasForeignKey("QuestionId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_visit_question_question_id");
 
-                b.HasOne("Atlas.Domain.Link", null)
+                b.HasOne("Atlas.Domain.Link", "ViaLink")
                     .WithMany()
                     .HasForeignKey("ViaLinkId")
                     .OnDelete(DeleteBehavior.NoAction)
                     .HasConstraintName("fk_visit_link_via_link_id");
+
+                b.Navigation("FromKnowledge");
+
+                b.Navigation("Knowledge");
+
+                b.Navigation("Question");
+
+                b.Navigation("ViaLink");
             });
 #pragma warning restore 612, 618
     }
