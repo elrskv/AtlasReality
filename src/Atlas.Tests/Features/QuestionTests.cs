@@ -97,6 +97,16 @@ public sealed class QuestionTests(
         Assert.Equal("invalid-input", await ProblemTypeAsync(response));
     }
 
+    [Fact]
+    public async Task A_page_whose_offset_does_not_fit_an_int_is_an_empty_page()
+    {
+        // (page - 1) * size is above int.MaxValue: it used to overflow into a negative OFFSET and a 500.
+        HttpResponseMessage response = await Client.GetAsync("/api/questions?page=10737420&size=200", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Empty(await ReadAsync<List<QuestionSummary>>(response));
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData(" \t ")]
