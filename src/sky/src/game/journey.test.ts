@@ -163,7 +163,7 @@ describe('flights', () => {
     expect(camera.lookingAt()).toEqual(stars.get(3)?.position);
   });
 
-  it('tells when the atlas refused the flight, and still shows the star', async () => {
+  it('tells when the atlas refused the flight, and the traveller stays where it was; the star stays', async () => {
     const journey = make(
       stubApi({
         fly: () => Promise.resolve(fail('service', 'ошибка', 'unexpected', 422)),
@@ -173,8 +173,8 @@ describe('flights', () => {
     journey.enter(sky);
     await journey.flyTo(2);
     expect(journey.notice.value).toBe('flight-refused');
-    expect(journey.knowledge.value?.star.id).toBe(2);
-    expect(stars.get(10)).toBeDefined();
+    expect(journey.standingAt.value).toBeNull();
+    expect(stars.get(2)).toBeDefined();
   });
 
   it('tells about a failed flight even after flying on', async () => {

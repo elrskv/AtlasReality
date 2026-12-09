@@ -22,8 +22,9 @@ function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.El
     <section class="card__section">
       <h3 class="card__heading">{STRINGS.cardLinks}</h3>
       <ul class="card__list">
-        {links.map((link) => (
-          <li key={link.to}>
+        {links.map((link, i) => (
+          // Two links may lead to the same knowledge under different captions.
+          <li key={`${String(link.to)}:${String(i)}`}>
             <button
               type="button"
               class="card__link"
@@ -152,7 +153,10 @@ function Frame({ close, children }: FrameProps): JSX.Element {
         <button type="button" class="card__close" aria-label={STRINGS.closeLabel} onClick={close}>
           <span aria-hidden="true">×</span>
         </button>
-        <div class="card__scroll">{children}</div>
+        {/* Focusable, so a long card with no buttons in it scrolls from the keyboard. */}
+        <div class="card__scroll" tabIndex={0} role="region" aria-labelledby="card-title">
+          {children}
+        </div>
       </section>
     </div>
   );

@@ -10,6 +10,8 @@ const KINDS: readonly PointerKind[] = ['mouse', 'touch', 'pen'];
 const MIDDLE_BUTTON = 1;
 /** Pixels in a line of the wheel, when the browser counts the wheel in lines (Firefox). */
 const WHEEL_LINE_PIXELS = 16;
+/** The keys a focused button presses itself with. */
+const BUTTON_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space']);
 
 export class CanvasInput {
   private readonly abort = new AbortController();
@@ -72,13 +74,18 @@ export class CanvasInput {
   }
 
   /**
-   * Keys move the sky only when nothing else has the focus: a field types, a button presses. A key a window
-   * has taken (it called `preventDefault`) is the window's, not the sky's.
+   * Keys move the sky unless something else takes them: a field types, a window holds its keys, a button
+   * presses with Enter and Space. A button of the sky («Назад», ⌖, a way) keeps the focus after a click,
+   * so every other key still moves the sky. A key a window has taken (`preventDefault`) is the window's.
    */
   private key(e: KeyboardEvent): void {
     if (e.defaultPrevented) return;
-    if (e.target !== document.body && e.target !== this.canvas) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target;
+    if (target instanceof HTMLElement && target !== document.body && target !== this.canvas) {
+      if (!(target instanceof HTMLButtonElement) || target.closest('[role="dialog"]') !== null) return;
+      if (BUTTON_KEYS.has(e.code)) return;
+    }
     if (this.gestures.key(e.code, e.repeat)) e.preventDefault();
   }
 

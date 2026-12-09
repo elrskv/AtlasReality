@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaLabels, clampLabel, LABEL_MARGIN, majorityArea, onScreen, plateFor } from './labels';
-import type { LargeArea } from './model';
+import type { Card, LargeArea } from './model';
 import type { Star } from './stars';
 import { knowledgeView, way } from './testing';
 
@@ -105,6 +105,12 @@ describe('plateFor', () => {
   it('names a star that is no way by its name alone', () => {
     expect(plateFor(12, view, { get }, 'earth')).toMatchObject({ caption: null, area: null, isWay: false });
     expect(plateFor(12, null, { get }, null)?.isWay).toBe(false);
+  });
+
+  it('names a link of the card the ways do not repeat (the «атлас» mode shows it)', () => {
+    const card: Card = { description: 'd', verification: 'ai_created', links: [way(12, 'structure')] };
+    const withCard = knowledgeView(1, [way(10, 'cause')], card);
+    expect(plateFor(12, withCard, { get }, null)).toMatchObject({ family: 'structure', isWay: true });
   });
 
   it('has no plate for nothing or for a star the sky does not show', () => {

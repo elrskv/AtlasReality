@@ -7,7 +7,7 @@
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { CameraRig, MutableVec } from './camera';
-import { putBack, remember, type Before } from './flightMemory';
+import { remember, returnTo, type Before } from './flightMemory';
 import { Framing } from './framing';
 import { Hint } from './hint';
 import type { PointerKind } from './input';
@@ -30,6 +30,7 @@ import type { Star, StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
 import type { Vec3 } from './vec';
 import type { Level } from './views';
+import { Moves } from './moves';
 import { WaysView } from './waysView';
 import { familyTo, nextOnRoute, type WaysMode, type WaysShown } from './ways';
 
@@ -53,8 +54,7 @@ export class Journey {
   private readonly marks: TrailMarks;
   private readonly hint: Hint;
   private writing: Promise<unknown> = Promise.resolve();
-  /** Moves the author made (flights and «Назад»), counted when made: a late answer to an older one is dropped. */
-  private moves = 0;
+  private readonly moves = new Moves();
   /** The trail was read and has nothing behind the current star, and no move was made since. */
   private nothingBehind = false;
 
@@ -196,8 +196,7 @@ export class Journey {
       this.framing.star(star.position);
       return;
     }
-    this.moves += 1;
-    const move = this.moves;
+    const move = this.moves.flight();
     const before = remember(this.standing.value, this.came.value, this.spark, this.framing);
     this.travel(star, familyTo(this.view.value, id));
     const result = await this.write(() => this.api.fly(id));
@@ -206,8 +205,7 @@ export class Journey {
       // Only a refusal by the service is final; no answer, a gateway or a failure of the service is not.
       const refused = isRefusal(result.error);
       this.problem.value = refused ? 'flight-refused' : 'flight-not-written';
-      // A star made up for the flight is no star of the atlas when the service refuses it.
-      if (created && refused) this.undo(id, before, move);
+      if (refused) this.undo(id, before, move, created);
       else if (this.standing.value === id) await this.look(id);
       return;
     }
@@ -215,28 +213,27 @@ export class Journey {
     // The trail takes the knowledge landed on even when the author has moved on since.
     const landed = knowledge.star.id === id ? star : this.marks.renameTo(star, knowledge);
     // A move made after this one is the author's latest wish (the same star may be asked twice).
-    if (this.moves !== move) return;
+    if (!this.moves.isLatest(move)) return;
     if (landed.id !== id) this.standOn(landed, star);
     this.came.value = trail.cameFrom;
     this.show(knowledge);
   }
 
-  /** The service refused the flight to a star made up for it: off the trail, and the traveller back where it was. */
-  private undo(id: KnowledgeId, before: Before, move: number): void {
-    // The author has flown on and back to this star since: it is on the trail by that later flight.
-    if (this.moves !== move && this.standing.value === id) return;
-    this.marks.forget(id);
-    if (this.moves !== move || this.standing.value !== id) return;
+  /**
+   * The service refused the flight to `id`: the traveller goes back where it was, and a star made up for
+   * the flight leaves the trail — it is no star of the atlas.
+   */
+  private undo(id: KnowledgeId, before: Before, move: number, created: boolean): void {
+    // The author has come to this star again since: it is on the trail by that later move.
+    if (!this.moves.standsBy(move) && this.standing.value === id) return;
+    if (created) this.marks.forget(id);
+    // The author has gone elsewhere since: that stays.
+    if (!this.moves.standsBy(move)) return;
+    this.moves.undo(id);
     this.standing.value = before.at;
     this.came.value = before.came;
-    const from = before.at === null ? undefined : this.store.get(before.at);
-    if (from === undefined) {
-      putBack(before, this.spark, this.framing);
-      return;
-    }
-    this.spark.place(from.position);
-    this.framing.star(from.position);
-    void this.look(from.id);
+    const at = returnTo(before, this.store, this.spark, this.framing);
+    if (at !== null) void this.look(at);
   }
 
   /** «Назад» (use case 9): the previous star, or one distance back when there is none. */
@@ -247,20 +244,28 @@ export class Journey {
       this.drawBack(level);
       return;
     }
-    this.moves += 1;
-    const move = this.moves;
+    const from = this.standing.value;
+    const move = this.moves.back();
     await this.write(async () => {
+      // The flight to `from` was refused while this waited, and the traveller is back already.
+      if (this.moves.takeUndone(from)) return;
       const result = await this.api.back();
-      // A move made after this one is the author's latest wish; the service has it queued behind.
-      if (this.moves !== move) return;
+      // A flight made after this is the author's latest wish. A later «Назад» goes on from here: it waits
+      // behind this one at the service too.
+      if (this.moves.flownSince(move)) return;
       if (!result.ok) {
         // The trail was read before and has nothing behind: with no word from the service, that stands.
         const empty = result.error.kind === 'offline' && this.nothingBehind;
-        if (result.error.code === 'nothing-behind' || empty) this.drawBack('star');
-        else this.problem.value = 'back-failed';
+        if (result.error.code === 'nothing-behind' || empty) {
+          this.came.value = null;
+          this.nothingBehind = true;
+          this.drawBack('star');
+        } else this.problem.value = 'back-failed';
         return;
       }
-      this.arriveBack(result.value.trail.standingAt, result.value.trail.cameFrom, result.value.knowledge);
+      const { trail, knowledge } = result.value;
+      this.arriveBack(trail.standingAt, trail.cameFrom, knowledge);
+      this.moves.stoodBy(move);
     });
   }
 
@@ -340,7 +345,7 @@ export class Journey {
   private async restore(id: KnowledgeId): Promise<void> {
     const result = await this.api.knowledge(id);
     // The author has moved meanwhile, or the knowledge is not to be had: the sky stays as it is.
-    if (!result.ok || this.moves > 0 || this.standing.value !== null) return;
+    if (!result.ok || this.moves.made || this.standing.value !== null) return;
     const view = result.value;
     const lone = { constellations: [], stars: [{ ...view.star, visited: true }], standingAt: null };
     this.store.put(RESTORED_BATCH, skyBatch(lone));
@@ -366,7 +371,7 @@ export class Journey {
   /** The trail knows where the author came from; the sky shows only where they stand. Failure is no matter. */
   private async learnTrail(at: KnowledgeId): Promise<void> {
     const result = await this.api.trail();
-    if (!result.ok || this.moves > 0 || result.value.standingAt !== at) return;
+    if (!result.ok || this.moves.made || result.value.standingAt !== at) return;
     this.came.value = result.value.cameFrom;
     this.nothingBehind = result.value.cameFrom === null;
   }
@@ -381,6 +386,7 @@ export class Journey {
     this.standing.value = star.id;
     this.came.value = fromId;
     this.nothingBehind = false;
+    this.moves.left();
     this.view.value = null;
     this.problem.value = null;
     this.marks.pass(fromId, star, family);

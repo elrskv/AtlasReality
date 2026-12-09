@@ -3,6 +3,7 @@
 import type { Framing, ViewMemory } from './framing';
 import type { KnowledgeId } from './model';
 import type { Spark } from './spark';
+import type { Star } from './stars';
 import type { Vec3 } from './vec';
 
 export interface Before {
@@ -31,4 +32,24 @@ export const putBack = (before: Before, spark: Spark, framing: Framing): void =>
   if (before.spark === null) spark.hide();
   else spark.place(before.spark);
   framing.restore(before.view);
+};
+
+/**
+ * Back to the star the flight left, or — with none on the sky — the spark and the camera as they were.
+ * The star returned to, to be looked at again; `null` when there is none.
+ */
+export const returnTo = (
+  before: Before,
+  stars: { get(id: KnowledgeId): Star | undefined },
+  spark: Spark,
+  framing: Framing,
+): KnowledgeId | null => {
+  const from = before.at === null ? undefined : stars.get(before.at);
+  if (from === undefined) {
+    putBack(before, spark, framing);
+    return null;
+  }
+  spark.place(from.position);
+  framing.star(from.position);
+  return from.id;
 };

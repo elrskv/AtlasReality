@@ -45,8 +45,17 @@ const failureText = (failure: AskFailure): string => {
   return failure.reason === 'lost' ? STRINGS.askLost : STRINGS.askNotSent;
 };
 
-function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
+/** Why the last question got no answer, when it did not. */
+function FailureLine({ model }: { readonly model: QuestionModel }): JSX.Element | null {
   const failure = model.failure.value;
+  return failure === null ? null : (
+    <p class="question__failure" role="alert">
+      {failureText(failure)}
+    </p>
+  );
+}
+
+function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
   const input = useRef<HTMLTextAreaElement | null>(null);
   // The field opens to be typed in: the keys go to it, not to the sky.
   useEffect(() => {
@@ -58,11 +67,7 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
   };
   return (
     <form class="question-window question__field" onSubmit={send}>
-      {failure !== null && (
-        <p class="question__failure" role="alert">
-          {failureText(failure)}
-        </p>
-      )}
+      <FailureLine model={model} />
       <textarea
         ref={input}
         class="question__input"
@@ -97,10 +102,10 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
   );
 }
 
-/** Stands in the corner of the button it replaces. */
+/** Stands in the corner of the button it replaces; read aloud by the status line of `AskCorner`. */
 function Waiting(): JSX.Element {
   return (
-    <div class="question-window question__waiting" role="status">
+    <div class="question-window question__waiting" aria-hidden="true">
       <span class="question__pulse">{STRINGS.waiting}</span>
       <span class="question__hint">{STRINGS.waitingHint}</span>
     </div>
@@ -170,6 +175,7 @@ function Answer({
         ))}
       </ol>
       <p class="question__mark">{VERIFICATION_MARKS[answer.verification]}</p>
+      <FailureLine model={model} />
       <NextQuestions model={model} next={answer.next} />
       <button
         type="button"
@@ -196,19 +202,26 @@ export function QuestionField({ model }: { readonly model: QuestionModel }): JSX
 }
 
 /** «Спросить» in the bottom corner, or the waiting in its place while the AI answers. */
-export function AskCorner({ model }: { readonly model: QuestionModel }): JSX.Element | null {
+export function AskCorner({ model }: { readonly model: QuestionModel }): JSX.Element {
   const now = showing(model);
-  if (now === 'waiting') return <Waiting />;
-  if (now !== 'button') return null;
   return (
-    <button
-      type="button"
-      class="question-button question__open"
-      onClick={() => {
-        model.openField();
-      }}
-    >
-      {STRINGS.ask}
-    </button>
+    <>
+      {/* Always in the page: a screen reader tells a status line only when its text changes. */}
+      <span class="question__status" role="status">
+        {now === 'waiting' ? `${STRINGS.waiting} ${STRINGS.waitingHint}` : ''}
+      </span>
+      {now === 'waiting' && <Waiting />}
+      {now === 'button' && (
+        <button
+          type="button"
+          class="question-button question__open"
+          onClick={() => {
+            model.openField();
+          }}
+        >
+          {STRINGS.ask}
+        </button>
+      )}
+    </>
   );
 }

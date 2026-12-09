@@ -41,7 +41,10 @@ export class LabelPlacer {
       if (bound !== null) this.entries.delete(bound);
       bound = element;
       if (element === null) return;
-      this.entries.set(element, { anchor, stance, width: 0, height: 0, x: NaN, y: NaN, shown: false });
+      // Preact binds the same element anew on every render: whether it is shown is read from it, so a
+      // label that leaves the screen on that frame is still hidden.
+      const shown = element.style.visibility === 'visible';
+      this.entries.set(element, { anchor, stance, width: 0, height: 0, x: NaN, y: NaN, shown });
     };
   }
 

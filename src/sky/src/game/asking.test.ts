@@ -168,6 +168,32 @@ describe('Asking', () => {
     expect(s.asking.answer.value?.question).toBe('two  spaced');
   });
 
+  it('brings back the answer being read when its suggested question fails, with the failure over it', async () => {
+    const s = setup({ askNext: () => Promise.resolve(fail('service', 'ИИ не успел', 'ai-timeout', 504)) });
+    await s.asking.ask('вопрос');
+    await s.asking.askNext(2);
+    expect(s.asking.answer.value?.id).toBe(1);
+    expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'ИИ не успел' });
+    expect(s.asking.fieldOpen.value).toBe(false);
+    s.asking.closeAnswer();
+    expect(s.asking.failure.value).toBeNull();
+  });
+
+  it('looks for the answer when the service answered but the answer could not be read', async () => {
+    const rows = [answered(1, 'old', 700)];
+    const s = setup(
+      {
+        ask: (text) => {
+          rows.push(answered(2, text, 900));
+          return Promise.resolve(fail('service', 'не по форме'));
+        },
+      },
+      rows,
+    );
+    await s.asking.ask('вопрос');
+    expect(s.asking.answer.value?.id).toBe(2);
+  });
+
   it('has nothing to continue when no answer is open or the old question has no suggestions', async () => {
     const s = setup({ ask: (text) => Promise.resolve(ok(answered(1, text, 1, []))) });
     await s.asking.askNext(1);

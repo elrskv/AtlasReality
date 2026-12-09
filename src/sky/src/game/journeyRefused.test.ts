@@ -103,6 +103,8 @@ describe('a flight to a made-up star that the service does not take', () => {
     void journey.flyTo(99, { id: 99, name: 'Область', kind: null });
     void journey.flyTo(2);
     void journey.flyTo(99);
+    // The first flight is sent once the write queue reaches it; the others wait behind it.
+    await flush();
     refuse(fail<Arrival>('service', 'нет', 'not-found', 404));
     await flush();
     expect(journey.standingAt.value).toBe(99);

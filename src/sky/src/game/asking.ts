@@ -8,7 +8,7 @@ import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
 import { findAnswer, type PendingQuestion, type PendingStore } from './pending';
 import type { AtlasApi, Clock } from './ports';
-import type { Failure, Result } from './result';
+import { isRefusal, type Failure, type Result } from './result';
 
 /** Why there is no answer, in the game's words: the UI turns it into text for the author. */
 export type AskFailure =
@@ -30,6 +30,8 @@ export class Asking {
   private readonly reply = signal<AnsweredQuestion | null>(null);
   private readonly trouble = signal<AskFailure | null>(null);
   private readonly typed = signal('');
+  /** The answer that was read when a suggested question of it was asked: it comes back if that fails. */
+  private readBefore: AnsweredQuestion | null = null;
 
   /** The field of the question is on the screen. */
   readonly fieldOpen: ReadonlySignal<boolean> = this.open;
@@ -56,7 +58,7 @@ export class Asking {
     if (sky.constellations.length === 0) this.open.value = true;
     const waiting = this.pending.load();
     if (waiting === null) return;
-    this.begin();
+    this.begin(null);
     await this.recover(waiting);
   }
 
@@ -76,6 +78,8 @@ export class Asking {
 
   closeAnswer(): void {
     this.reply.value = null;
+    // A failure told over the answer goes with it.
+    this.trouble.value = null;
   }
 
   dismissFailure(): void {
@@ -97,7 +101,9 @@ export class Asking {
     await this.send('next', suggestion, () => this.api.askNext(from.id, n));
   }
 
-  private begin(): void {
+  /** A question is on its way; `read` — the answer it was suggested by, to come back if it fails. */
+  private begin(read: AnsweredQuestion | null): void {
+    this.readBefore = read;
     this.working.value = true;
     this.trouble.value = null;
     this.reply.value = null;
@@ -108,7 +114,7 @@ export class Asking {
     text: string,
     call: () => Promise<Result<AnsweredQuestion>>,
   ): Promise<void> {
-    this.begin();
+    this.begin(kind === 'next' ? this.reply.value : null);
     // The newest question before this one, by the service's clock: the answer is the first newer.
     const newest = await this.api.questions(1, 1);
     if (!newest.ok) {
@@ -119,7 +125,9 @@ export class Asking {
     this.pending.save(waiting);
     const result = await call();
     if (result.ok) await this.finish(result.value);
-    else if (result.error.kind === 'service') this.fail(result.error, 'not-sent');
+    // Only a refusal or an error the service named is final. An answer that could not be read, or a crash
+    // of the service, may come after the question was written: it is looked for, not asked again.
+    else if (isRefusal(result.error) || result.error.code !== null) this.fail(result.error, 'not-sent');
     else await this.recover(waiting);
   }
 
@@ -139,15 +147,22 @@ export class Asking {
     this.typed.value = '';
     this.open.value = false;
     this.working.value = false;
+    this.readBefore = null;
     this.reply.value = answer;
   }
 
-  /** The question is over without an answer: a failure of the service is told in its own words. */
+  /**
+   * The question is over without an answer: a failure of the service is told in its own words. A suggested
+   * question fails over the answer it came from, which comes back to be read and asked from again; the
+   * author's own question fails in the field, with the text kept.
+   */
   private fail(error: Failure | null, otherwise: 'not-sent' | 'lost'): void {
     this.pending.clear();
     this.trouble.value =
       error?.kind === 'service' ? { reason: 'service', message: error.message } : { reason: otherwise };
     this.working.value = false;
-    this.open.value = true;
+    this.reply.value = this.readBefore;
+    this.open.value = this.readBefore === null;
+    this.readBefore = null;
   }
 }

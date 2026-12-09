@@ -112,7 +112,8 @@ export function plateFor(
 ): Plate | null {
   const star = id === null ? undefined : stars.get(id);
   if (id === null || star === undefined) return null;
-  const way = view?.ways.find((w) => w.to === id);
+  // A way of the star, or a link of its card (the «атлас» mode shows those).
+  const way = [...(view?.ways ?? []), ...(view?.card?.links ?? [])].find((w) => w.to === id);
   return {
     id,
     name: star.name,
