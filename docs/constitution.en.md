@@ -1,8 +1,8 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.5
+- **Version:** 0.6
 - **Date:** 9 December 2026
-- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74 and §78. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
+- **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74, §78 and §88. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
 
 ## What this is
@@ -52,9 +52,9 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 
 ### IV. Work
 
-18. **The author approves, the assistant proposes and builds.** The author reads documents and approves ideas; proposals and all implementation are on the assistant (§20).
+18. **The author approves, the assistant proposes and builds.** Proposals and all implementation are on the assistant (§20). The author decides the product's goals, the constitution and what goes into a spec, and accepts work by its result. Standards, technical ADRs, plans and tasks the assistant accepts itself after a blind check by a model from another vendor; only substantive disagreements go to the author. What the author has not read stands until the author cancels it (§87, §88; [delegation](process/delegation.ru.md), Russian).
 19. **The assistant is a partner, not an executor.** It assesses ideas critically and keeps the author's decisions apart from its own hypotheses (context v0.1). What the assistant proposed stays a hypothesis until the author approves it.
-20. **The work goes by spec, plan and tasks.** "we work by spec, plan, tasks" (§67). Product code is written only by an approved spec; only the author approves and accepts ([SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). Before approval a spec passes a check for ambiguities — the clarify-check (§67). What is judged by eye and by hand goes as a probe. Backend and frontend specs are separate — their own folder, registry and numbering; a spec describes one side, a feature on both sides is two specs linked by the API contract (§78).
+20. **The work goes by spec, plan and tasks.** "we work by spec, plan, tasks" (§67). Product code is written only by an approved spec; only the author approves the spec and accepts the work, plans and tasks do not wait for the author's word (§88; [SDD process 1.0](process/sdd.ru.md), Russian; approved on 29 November 2026). Before approval a spec passes a check for ambiguities — the clarify-check (§67). What is judged by eye and by hand goes as a probe. Backend and frontend specs are separate — their own folder, registry and numbering; a spec describes one side, a feature on both sides is two specs linked by the API contract (§78).
 21. **Everything is kept in documents.** The stage, plans, features, ideas and decisions are written down in `docs/` and do not stay in the chat (§21).
 27. **The prototype is for ideas, the product is written from scratch.** "let's write the service from scratch. our prototype is not fit. let the prototype develop for ideas. the real service will develop here" (§74). Prototype code is not carried into the product. The author's working layer belongs to the product; the prototype runs on its own copy of the database (§74). The front is written from scratch too; the prototype is referenced for its graphics, not for its code: "it was a prototype, anything could be done there" (§82).
 
@@ -109,6 +109,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.6 | 09.12.2026 | Articles 18 and 20: the author decides goals, the constitution and the scope of a spec and accepts by result; standards, technical ADRs, plans and tasks are accepted by the assistant after a blind check by another model; what is unread stands until the author cancels it | §88 |
 | 0.5 | 09.12.2026 | Article 27: the front is from scratch too, the prototype is referenced for its graphics, not its code. Article 23: the front is written with an emphasis on code quality | §82 |
 | 0.4 | 09.12.2026 | Article 20: backend and frontend specs are separate | §78 |
 | 0.3 | 09.12.2026 | New article 27 (in "Work"): the prototype is for ideas, the product is written from scratch; the prototype runs on its own copy of the database | §74 |
