@@ -13,9 +13,11 @@ import type { ReadonlySignal } from '@preact/signals';
 import { render, type JSX } from 'preact';
 import type { BootPhase } from '../game/boot';
 import type { FrameStats, Measurement } from '../game/frameStats';
+import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
 import { BootScreen } from './BootScreen';
 import { Meter } from './Meter';
+import { NoticeLine } from './NoticeLine';
 
 export interface UiModel {
   readonly phase: ReadonlySignal<BootPhase>;
@@ -26,6 +28,9 @@ export interface UiModel {
   readonly measurement: ReadonlySignal<Measurement>;
   /** Measure the video card's time per frame now. */
   readonly measure: () => void;
+  /** What did not reach the atlas; touching the line hides it. */
+  readonly notice: ReadonlySignal<Notice | null>;
+  readonly dismissNotice: () => void;
   /** `?meter` in the address. */
   readonly showMeter: boolean;
 }
@@ -34,6 +39,7 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   return (
     <>
       <BootScreen phase={model.phase} problem={model.problem} />
+      <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
       {model.showMeter && (
         <Meter
           stats={model.frameStats}

@@ -1,0 +1,190 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { CameraRig } from './camera';
+import type { Journey } from './journey';
+import { arrival, Bench, flush, flyingApi, flyOk, land, sky } from './journeyTesting';
+import type { Arrival } from './model';
+import type { AtlasApi } from './ports';
+import { fail, ok } from './result';
+import type { StarStore } from './stars';
+import { knowledgeView, stubApi, way } from './testing';
+import { levelAt } from './views';
+
+let bench: Bench;
+let stars: StarStore;
+let camera: CameraRig;
+const make = (api: AtlasApi): Journey => bench.make(api);
+
+beforeEach(() => {
+  bench = new Bench();
+  ({ stars, camera } = bench);
+});
+
+describe('taps and hints', () => {
+  it('flies on a click; on the phone the first tap names the star, the second flies', () => {
+    const journey = make(flyingApi);
+    journey.enter(sky);
+    journey.tap(2, 'touch');
+    expect(journey.hinted.value).toBe(2);
+    expect(journey.standingAt.value).toBeNull();
+    journey.tap(2, 'touch');
+    expect(journey.standingAt.value).toBe(2);
+    journey.tap(3, 'mouse');
+    expect(journey.standingAt.value).toBe(3);
+    journey.hover(1);
+    expect(journey.hinted.value).toBe(1);
+    journey.tap(null, 'touch');
+    expect(journey.hinted.value).toBeNull();
+  });
+
+  it('opens and closes the card of a star or of the current one', async () => {
+    const journey = make(flyingApi);
+    journey.enter(sky);
+    journey.openCard(null);
+    expect(journey.card.value).toBeNull();
+    await journey.flyTo(2);
+    journey.openCard(null);
+    expect(journey.card.value).toBe(2);
+    journey.openCard(3);
+    expect(journey.card.value).toBe(3);
+    journey.closeCard();
+    expect(journey.card.value).toBeNull();
+  });
+});
+
+describe('the area of a way from the fog', () => {
+  it('is asked on hover and shown while the way is named', async () => {
+    const journey = make(
+      stubApi({
+        fly: (to) =>
+          Promise.resolve(
+            ok({ ...arrival(to, null), knowledge: knowledgeView(to, [way(10), way(11, 'cause')]) }),
+          ),
+        knowledge: (id) => Promise.resolve(ok({ ...knowledgeView(id), largeAreas: ['space'] as const })),
+      }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(1);
+    journey.hover(10);
+    expect(journey.hintedArea.value).toBeNull();
+    await flush();
+    expect(journey.hintedArea.value).toBe('space');
+    journey.hover(11);
+    expect(journey.hintedArea.value).toBeNull();
+  });
+});
+
+describe('ways', () => {
+  it('pages three at a time and switches to the atlas mode', async () => {
+    const many = [way(10), way(11), way(12), way(13), way(14)];
+    const links = [way(20, 'cause'), way(21, 'history'), way(22, 'structure'), way(23, 'application')];
+    const journey = make(
+      stubApi({
+        fly: (to) =>
+          Promise.resolve(
+            ok({ ...arrival(to, null), knowledge: knowledgeView(to, many, { description: 'd', links }) }),
+          ),
+      }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(1);
+    expect(journey.ways.value?.remaining).toBe(2);
+    journey.moreWays();
+    expect(journey.ways.value?.ways.map((w) => w.to)).toEqual([13, 14]);
+    expect(stars.get(13)).toBeDefined();
+    expect(stars.get(10)).toBeUndefined();
+    journey.setMode('atlas');
+    expect(journey.mode.value).toBe('atlas');
+    expect(stars.get(23)).toBeDefined();
+  });
+});
+
+describe('«Назад»', () => {
+  it('returns to the previous star', async () => {
+    const journey = make(
+      stubApi({
+        fly: (to) => Promise.resolve(ok(arrival(to, null))),
+        back: () => Promise.resolve(ok(arrival(1, null))),
+      }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    land(journey);
+    await journey.back();
+    expect(journey.standingAt.value).toBe(1);
+    expect(journey.knowledge.value?.star.id).toBe(1);
+  });
+
+  it('draws back star → constellation → sky when nothing is behind', async () => {
+    const journey = make(
+      stubApi({
+        fly: (to) => Promise.resolve(ok(arrival(to, null))),
+        back: () => Promise.resolve(fail('service', 'Позади ничего нет', 'nothing-behind')),
+      }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(2);
+    land(journey);
+    await journey.back();
+    land(journey);
+    expect(levelAt(camera.distance)).toBe('constellation');
+    await journey.back();
+    land(journey);
+    expect(levelAt(camera.distance)).toBe('sky');
+  });
+
+  it('tells when «Назад» failed for another reason', async () => {
+    const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(fail('offline', 'нет связи')) }));
+    journey.enter(sky);
+    await journey.flyTo(2);
+    land(journey);
+    await journey.back();
+    expect(journey.notice.value).toBe('back-failed');
+    expect(journey.standingAt.value).toBe(2);
+  });
+
+  it('places the previous star beside the current one when the sky lacks it', async () => {
+    const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(ok(arrival(77, null))) }));
+    journey.enter(sky);
+    await journey.flyTo(4);
+    land(journey);
+    await journey.back();
+    expect(journey.standingAt.value).toBe(77);
+    expect(stars.get(77)).toBeDefined();
+  });
+
+  it('ignores a late answer to «Назад» when the author flew on', async () => {
+    let answer: (value: ReturnType<typeof ok<Arrival>>) => void = () => undefined;
+    const journey = make(
+      stubApi({
+        fly: flyOk,
+        back: () =>
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+      }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    land(journey);
+    const back = journey.back();
+    await Promise.resolve();
+    void journey.flyTo(3);
+    answer(ok(arrival(1, null)));
+    await back;
+    expect(journey.standingAt.value).toBe(3);
+  });
+
+  it('judges the distance by where the camera is going', async () => {
+    const journey = make(
+      stubApi({ fly: flyOk, back: () => Promise.resolve(fail('service', 'x', 'nothing-behind')) }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(2);
+    // The camera has only just set off from the constellation; «Назад» still means «from the star».
+    await journey.back();
+    land(journey);
+    expect(levelAt(camera.distance)).toBe('constellation');
+  });
+});

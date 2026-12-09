@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { StarStore, type Star } from './stars';
+
+const star = (id: number, position: Star['position'] = [id, 0, 0], visited = false): Star => ({
+  id,
+  name: `star ${String(id)}`,
+  kind: null,
+  largeArea: null,
+  generality: 1,
+  position,
+  visited,
+});
+
+describe('StarStore', () => {
+  it('shows the stars and threads of a batch and moves the revision', () => {
+    const store = new StarStore();
+    const before = store.revision.value;
+    store.put('sky', { stars: [star(1), star(2)], threads: [{ from: 1, to: 2, family: null }] });
+    expect(store.all().map((s) => s.id)).toEqual([1, 2]);
+    expect(store.threads()).toEqual([{ from: 1, to: 2, family: null }]);
+    expect(store.revision.value).toBeGreaterThan(before);
+    expect(store.shows('sky', 2)).toBe(true);
+    expect(store.shows('ways', 2)).toBe(false);
+  });
+
+  it('keeps a known star where it stands and burning once it burned', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [star(1, [5, 5, 5], true)], threads: [] });
+    store.put('ways', { stars: [star(1, [9, 9, 9], false)], threads: [] });
+    expect(store.get(1)).toMatchObject({ position: [5, 5, 5], visited: true });
+  });
+
+  it('replaces a batch and forgets stars no batch shows', () => {
+    const store = new StarStore();
+    store.put('ways', { stars: [star(1), star(2)], threads: [] });
+    store.put('ways', { stars: [star(3)], threads: [] });
+    expect(store.all().map((s) => s.id)).toEqual([3]);
+  });
+
+  it('keeps a star shown by another batch when one batch goes', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [star(1)], threads: [] });
+    store.put('ways', { stars: [star(1), star(2)], threads: [{ from: 1, to: 2, family: 'history' }] });
+    store.remove('ways');
+    expect(store.all().map((s) => s.id)).toEqual([1]);
+    expect(store.threads()).toEqual([]);
+  });
+
+  it('ignores removing a batch it does not hold', () => {
+    const store = new StarStore();
+    const before = store.revision.value;
+    store.remove('nothing');
+    expect(store.revision.value).toBe(before);
+  });
+
+  it('draws a thread once even when two batches hold it, and drops threads to hidden stars', () => {
+    const store = new StarStore();
+    const thread = { from: 1, to: 2, family: null };
+    store.put('a', { stars: [star(1), star(2)], threads: [thread, { from: 2, to: 9, family: null }] });
+    store.put('b', { stars: [star(2)], threads: [thread] });
+    expect(store.threads()).toEqual([thread]);
+  });
+
+  it('kindles a star once', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [star(1)], threads: [] });
+    store.kindle(1);
+    const after = store.revision.value;
+    store.kindle(1);
+    store.kindle(42);
+    expect(store.get(1)?.visited).toBe(true);
+    expect(store.revision.value).toBe(after);
+  });
+});

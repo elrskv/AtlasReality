@@ -28,7 +28,7 @@ export default defineConfig(({ mode }) => {
       coverage: {
         provider: 'v8',
         include: ['src/game/**'],
-        exclude: ['src/game/**/*.test.ts', 'src/game/testing.ts'],
+        exclude: ['src/game/**/*.test.ts', 'src/game/testing.ts', 'src/game/journeyTesting.ts'],
         thresholds: { lines: 80 },
       },
     },

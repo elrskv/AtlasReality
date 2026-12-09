@@ -1,5 +1,6 @@
 // Threads between stars: the routes of questions and the ways of a star in the colour of their family
-// (game design, section 6). Thin lines, added to the light; batches like the stars, buffers reused.
+// (game design, section 6). Thin lines, added to the light. The game keeps them in batches with the stars;
+// here they are one buffer, rewritten when the sky changes and grown only when it outgrows it.
 
 import { vec4, attribute } from 'three/tsl';
 import {
@@ -10,15 +11,22 @@ import {
   LineSegments,
   type Object3D,
 } from 'three/webgpu';
-import type { Thread } from '../game/layout';
+import type { LinkFamily } from '../game/model';
+import type { Vec3 } from '../game/vec';
 import { FAMILY_COLOURS, ROUTE_COLOUR, THREAD_BRIGHTNESS } from './look';
 
 const FIRST_CAPACITY = 256;
 const VERTICES_PER_THREAD = 2;
 const FLOATS_PER_VERTEX = 3;
 
+/** A thread with its ends placed: a way in its family's colour, or a route step when `family` is null. */
+export interface ThreadLine {
+  readonly from: Vec3;
+  readonly to: Vec3;
+  readonly family: LinkFamily | null;
+}
+
 export class Threads {
-  private readonly batches = new Map<string, readonly Thread[]>();
   private readonly material = new LineBasicNodeMaterial();
   private readonly lines: LineSegments;
   private capacity = FIRST_CAPACITY;
@@ -36,15 +44,6 @@ export class Threads {
     return this.lines;
   }
 
-  setBatch(id: string, threads: readonly Thread[]): void {
-    this.batches.set(id, threads);
-    this.rebuild();
-  }
-
-  removeBatch(id: string): void {
-    if (this.batches.delete(id)) this.rebuild();
-  }
-
   dispose(): void {
     this.lines.geometry.dispose();
     this.material.dispose();
@@ -58,8 +57,8 @@ export class Threads {
     return geometry;
   }
 
-  private rebuild(): void {
-    const threads = [...this.batches.values()].flat();
+  /** Draw exactly `threads`. */
+  show(threads: readonly ThreadLine[]): void {
     if (threads.length > this.capacity) {
       while (this.capacity < threads.length) this.capacity *= 2;
       this.lines.geometry.dispose();

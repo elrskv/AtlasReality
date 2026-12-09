@@ -30,7 +30,7 @@ import {
   known,
   nullable,
   str,
-  triple,
+  noneOrThree,
   type Decoder,
 } from './decode';
 
@@ -120,7 +120,7 @@ export const decodeAnswer: Decoder<AnsweredQuestion> = (value, path) => {
     question: f.get('question', str),
     answer: f.get('answer', str),
     route: f.get('route', array(routeStep)),
-    next: f.get('next', triple(str)),
+    next: f.get('next', noneOrThree(str)),
     askedAt: f.get('askedAt', instant),
   };
 };

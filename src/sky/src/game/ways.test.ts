@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { fail, ok } from './result';
+import { knowledgeView, stubApi, way } from './testing';
+import { AreaMemory, nextOnRoute, waysShown } from './ways';
+
+const view = knowledgeView(1, [way(2), way(3), way(4), way(5), way(6), way(7), way(8)]);
+
+describe('waysShown', () => {
+  it('shows three at a time, counting what is left, and starts over', () => {
+    expect(waysShown(view, 'explorer', 0)).toEqual({
+      ways: view.ways.slice(0, 3),
+      remaining: 4,
+      canPage: true,
+    });
+    expect(waysShown(view, 'explorer', 1).remaining).toBe(1);
+    expect(waysShown(view, 'explorer', 2)).toEqual({ ways: view.ways.slice(6), remaining: 0, canPage: true });
+    expect(waysShown(view, 'explorer', 3).ways).toEqual(view.ways.slice(0, 3));
+  });
+
+  it('has nothing to page through with three ways or fewer', () => {
+    expect(waysShown(knowledgeView(1, [way(2)]), 'explorer', 0).canPage).toBe(false);
+    expect(waysShown(knowledgeView(1), 'explorer', 5)).toEqual({ ways: [], remaining: 0, canPage: false });
+  });
+
+  it('shows every link of the card in the atlas mode', () => {
+    const links = [way(9, 'cause'), way(10, 'history'), way(11, 'structure'), way(12, 'application')];
+    const carded = knowledgeView(1, view.ways, { description: 'd', links });
+    expect(waysShown(carded, 'atlas', 0)).toEqual({ ways: links, remaining: 0, canPage: false });
+  });
+
+  it('falls back to the explorer without a card', () => {
+    expect(waysShown(view, 'atlas', 0).ways).toHaveLength(3);
+  });
+});
+
+describe('nextOnRoute', () => {
+  const routes = [
+    { questionId: 1, question: 'a', steps: [1, 2, 3] },
+    { questionId: 2, question: 'b', steps: [5, 2, 6] },
+  ];
+
+  it('follows the route the author came along', () => {
+    expect(nextOnRoute(routes, 2, 1)).toBe(3);
+    expect(nextOnRoute(routes, 2, 5)).toBe(6);
+  });
+
+  it('takes the latest route when the author came from elsewhere', () => {
+    expect(nextOnRoute(routes, 2, null)).toBe(6);
+    expect(nextOnRoute(routes, 2, 99)).toBe(6);
+  });
+
+  it('has no next step at the end of a route or off routes', () => {
+    expect(nextOnRoute(routes, 3, 2)).toBeNull();
+    expect(nextOnRoute(routes, 42, null)).toBeNull();
+  });
+});
+
+describe('AreaMemory', () => {
+  it('asks once per knowledge', async () => {
+    let asked = 0;
+    const memory = new AreaMemory(
+      stubApi({
+        knowledge: (id) => {
+          asked += 1;
+          return Promise.resolve(ok({ ...knowledgeView(id), largeAreas: ['physics', 'math'] as const }));
+        },
+      }),
+    );
+    expect(await memory.areaOf(4)).toBe('physics');
+    expect(await memory.areaOf(4)).toBe('physics');
+    expect(asked).toBe(1);
+  });
+
+  it('answers null for no area', async () => {
+    const memory = new AreaMemory(stubApi({ knowledge: (id) => Promise.resolve(ok(knowledgeView(id))) }));
+    expect(await memory.areaOf(4)).toBeNull();
+  });
+
+  it('asks again after a failure', async () => {
+    let asked = 0;
+    const memory = new AreaMemory(
+      stubApi({
+        knowledge: () => {
+          asked += 1;
+          return Promise.resolve(fail('offline', 'нет связи'));
+        },
+      }),
+    );
+    expect(await memory.areaOf(4)).toBeNull();
+    expect(await memory.areaOf(4)).toBeNull();
+    expect(asked).toBe(2);
+  });
+});

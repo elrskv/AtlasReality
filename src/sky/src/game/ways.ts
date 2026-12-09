@@ -1,0 +1,78 @@
+// The ways of the current star (task T20; game design, section 8; §45). The explorer sees three ways at
+// a time and pages through the rest, the counter falling; the atlas mode shows every link of the card at
+// once. One step of a route is always offered on its own: «дальше по маршруту». The area of a way from
+// the fog is asked once per knowledge and remembered until the page reloads (spec F001, clarification 4).
+
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea, Way } from './model';
+import type { AtlasApi } from './ports';
+
+/** How many ways the explorer sees at a time. */
+export const WAYS_PER_PAGE = 3;
+
+export type WaysMode = 'explorer' | 'atlas';
+
+/** The ways the star shows now. */
+export interface WaysShown {
+  readonly ways: readonly Way[];
+  /** Ways not yet shown by «Другие пути»; 0 when the button starts over or there is nothing more. */
+  readonly remaining: number;
+  /** Whether «Другие пути» has anything to show. */
+  readonly canPage: boolean;
+}
+
+/** The ways of `view` in `mode`, page `page` (from 0; wraps around). */
+export function waysShown(view: KnowledgeView, mode: WaysMode, page: number): WaysShown {
+  if (mode === 'atlas' && view.card !== null) {
+    return { ways: view.card.links, remaining: 0, canPage: false };
+  }
+  const all = view.ways;
+  const pages = Math.max(Math.ceil(all.length / WAYS_PER_PAGE), 1);
+  const at = ((page % pages) + pages) % pages;
+  const start = at * WAYS_PER_PAGE;
+  return {
+    ways: all.slice(start, start + WAYS_PER_PAGE),
+    remaining: Math.max(all.length - start - WAYS_PER_PAGE, 0),
+    canPage: pages > 1,
+  };
+}
+
+/**
+ * The next step of the route the author is on: the route that holds `current` and, when the author came
+ * from a star, the one where that star is the step before. `null` at the end of a route or off routes.
+ */
+export function nextOnRoute(
+  constellations: readonly ConstellationInfo[],
+  current: KnowledgeId,
+  cameFrom: KnowledgeId | null,
+): KnowledgeId | null {
+  const candidates = constellations.flatMap((c) =>
+    c.steps.flatMap((id, i) => (id === current && i + 1 < c.steps.length ? [{ c, i }] : [])),
+  );
+  const followed = candidates.find(({ c, i }) => cameFrom !== null && c.steps[i - 1] === cameFrom);
+  const chosen = followed ?? candidates.at(-1);
+  return chosen === undefined ? null : (chosen.c.steps[chosen.i + 1] ?? null);
+}
+
+/** Large areas of the knowledge ways lead to, asked once each (spec F001, clarification 4). */
+export class AreaMemory {
+  private readonly known = new Map<KnowledgeId, Promise<LargeArea | null>>();
+
+  constructor(private readonly api: AtlasApi) {}
+
+  /** The main large area of `id`; `null` when it has none or the service could not tell. */
+  areaOf(id: KnowledgeId): Promise<LargeArea | null> {
+    const asked = this.known.get(id);
+    if (asked !== undefined) return asked;
+    const forget = (): null => {
+      // Not remembered: the next hover asks again.
+      this.known.delete(id);
+      return null;
+    };
+    const answer = this.api
+      .knowledge(id)
+      .then((result) => (result.ok ? (result.value.largeAreas[0] ?? null) : forget()))
+      .catch(forget);
+    this.known.set(id, answer);
+    return answer;
+  }
+}

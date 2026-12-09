@@ -35,6 +35,11 @@ export interface AtlasApi {
   back(): Promise<Result<Arrival>>;
 }
 
+/** The device's short buzz on arrival (spec F001: on the phone); does nothing where there is none. */
+export interface Haptics {
+  arrive(): void;
+}
+
 /** Time, injected so that the rules can be tested without waiting. */
 export interface Clock {
   /** Milliseconds since the epoch. */

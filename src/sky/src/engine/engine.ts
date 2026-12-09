@@ -10,12 +10,14 @@ import {
   TimestampQuery,
   WebGPURenderer,
 } from 'three/webgpu';
+import type { MutableVec } from '../game/camera';
 import type { FrameStats } from '../game/frameStats';
-import type { SkyLayout, View } from '../game/layout';
+import type { KnowledgeId } from '../game/model';
 import type { QualityTier } from '../game/quality';
+import type { StarStore } from '../game/stars';
 import { Backdrop } from './backdrop';
 import { FrameChain } from './frame';
-import { KnowledgeStars } from './knowledgeStars';
+import { KnowledgeStars, starRadius } from './knowledgeStars';
 import {
   EXPOSURE,
   FAR_PLANE,
@@ -27,10 +29,20 @@ import {
 } from './look';
 import { FrameClock } from './meter';
 import { Nebula } from './nebula';
-import { Threads } from './threads';
+import { Picker, type PickTarget } from './pick';
+import { Threads, type ThreadLine } from './threads';
+import { Traveller } from './traveller';
 
-/** The batch of the author's sky: constellations and visited stars. */
-const SKY_BATCH = 'sky';
+/** What the engine draws, as the game keeps it; read every frame, never written. */
+export interface World {
+  readonly stars: StarStore;
+  /** Where the eye stands and what it looks at. */
+  readonly eye: MutableVec;
+  readonly target: MutableVec;
+  /** The spark of the traveller and whether it is shown. */
+  readonly traveller: MutableVec;
+  readonly travellerShown: () => boolean;
+}
 
 export interface EngineHooks {
   /** Advance the game by `seconds`; called once per frame before drawing. */
@@ -55,6 +67,12 @@ export class Engine {
   private readonly stars: KnowledgeStars;
   private readonly nebula: Nebula;
   private readonly threads = new Threads();
+  private readonly traveller = new Traveller();
+  private readonly picker = new Picker();
+  private world: World | null = null;
+  /** The revision of the star store last drawn; `-1` — nothing drawn yet. */
+  private drawnRevision = -1;
+  private targets: readonly PickTarget[] = [];
   private pixelRatioQuery: MediaQueryList | null = null;
   private disposed = false;
   private readonly onPixelRatioChange = (): void => {
@@ -76,7 +94,13 @@ export class Engine {
     this.backdrop = new Backdrop(look.backdropStars);
     this.stars = new KnowledgeStars(look.starSegments);
     this.nebula = new Nebula(look);
-    this.scene.add(this.backdrop.object, this.nebula.object, this.threads.object, this.stars.object);
+    this.scene.add(
+      this.backdrop.object,
+      this.nebula.object,
+      this.threads.object,
+      this.stars.object,
+      this.traveller.object,
+    );
     this.chain = new FrameChain(renderer, this.scene, this.camera, look.msaaSamples);
     this.clock = new FrameClock(hooks.reportFrame);
     this.resizeObserver = new ResizeObserver(() => {
@@ -120,16 +144,16 @@ export class Engine {
     this.chain.render();
   }
 
-  /** Show the author's sky: its stars and route threads, as one batch. */
-  showSky(layout: SkyLayout): void {
-    this.stars.setBatch(SKY_BATCH, layout.stars);
-    this.threads.setBatch(SKY_BATCH, layout.threads);
+  /** Draw `world` from now on. */
+  show(world: World): void {
+    this.world = world;
+    this.drawnRevision = -1;
   }
 
-  /** Look from `view.eye` at `view.target`. */
-  setView(view: View): void {
-    this.camera.position.set(...view.eye);
-    this.camera.lookAt(...view.target);
+  /** The knowledge whose star is under `x`, `y` (CSS pixels from the canvas's top left), or `null`. */
+  pick(x: number, y: number): KnowledgeId | null {
+    const screen = { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
+    return this.picker.pick(this.targets, this.camera, screen, x, y);
   }
 
   /**
@@ -173,6 +197,7 @@ export class Engine {
     this.stars.dispose();
     this.nebula.dispose();
     this.threads.dispose();
+    this.traveller.dispose();
     this.chain.dispose();
     void this.renderer.dispose();
   }
@@ -180,12 +205,38 @@ export class Engine {
   private frame(startedAt: number): void {
     const seconds = this.clock.tick(startedAt);
     this.hooks.update(seconds);
+    this.follow(seconds);
     this.backdrop.update(seconds, this.camera.position);
     this.stars.update(seconds);
     this.nebula.update(seconds);
     const before = performance.now();
     this.chain.render();
     this.clock.cost(startedAt, performance.now() - before);
+  }
+
+  /** Take the camera, the traveller and — when the sky changed — the stars and threads from the world. */
+  private follow(seconds: number): void {
+    const world = this.world;
+    if (world === null) return;
+    this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
+    this.camera.lookAt(world.target.x, world.target.y, world.target.z);
+    this.camera.updateMatrixWorld();
+    this.traveller.update(seconds, world.traveller, world.travellerShown());
+    const revision = world.stars.revision.peek();
+    if (revision === this.drawnRevision) return;
+    this.drawnRevision = revision;
+    const stars = world.stars.all();
+    this.stars.show(stars);
+    this.targets = stars.map((star) => ({ star, radius: starRadius(star.generality) }));
+    const lines: ThreadLine[] = [];
+    for (const thread of world.stars.threads()) {
+      const from = world.stars.get(thread.from);
+      const to = world.stars.get(thread.to);
+      if (from !== undefined && to !== undefined) {
+        lines.push({ from: from.position, to: to.position, family: thread.family });
+      }
+    }
+    this.threads.show(lines);
   }
 
   private resize(): void {

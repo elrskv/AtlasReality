@@ -1,137 +1,201 @@
-// Where the stars of the author's sky stand. Provisional (step 2 of the plan): constellations on arcs in
-// their own directions, other stars on a spiral around them. Step 3 replaces it with the placement of the
-// game design (sections 6–7) — ways towards their family, depth by generality, no overlaps.
+// Where stars stand (task T14; game design, sections 6–7). The sky is a sphere: general knowledge lies
+// near the core, particular knowledge near the surface. Each question's constellation is an arc in its
+// own direction; a way from a star lies on the side of its family's compass; no star lands on another.
+// The author will set the rule of placement later (decision of 30 November, probe 003); until then this
+// rule is the assistant's, from the game design.
 
-import type { KnowledgeId, LargeArea, LinkFamily, SkySnapshot, StarInfo } from './model';
+import type { KnowledgeId, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
+import type { Batch, Star, StarThread } from './stars';
+import { add, cross, distance, dot, normalize, scale, sub, UP, type Vec3 } from './vec';
 
-export type Vec3 = readonly [number, number, number];
+/** Depth: the most general knowledge stands this far from the centre, the most particular this far. */
+const CORE_RADIUS = 160;
+const SURFACE_RADIUS = 520;
+/** Generality (articles linking in) at which a knowledge counts as the most general. */
+const GENERALITY_FOR_CORE = 2_000;
+/** Angle between neighbouring steps of a route, radians, and the bow of its arc at the middle. */
+const STEP_ANGLE = 0.13;
+const ARC_BOW = 0.06;
+/** A way stands this far from its star, world units; ways of one family fan out by this angle. */
+const WAY_DISTANCE = 70;
+const FAN_DEGREES = 22;
+/** Ways alternate a little in and out of the sphere, so the star's neighbourhood has depth. */
+const WAY_DEPTH = 14;
+/** No two stars stand closer than this, world units; this many tries to find room. */
+export const MIN_GAP = 24;
+const ROOM_TRIES = 64;
+/**
+ * Directions on the sky are fixed points picked by number, so a new question or a new visited star
+ * does not move the others: a constellation takes one of these many by its question's number, any
+ * other star one of those many by its knowledge's number.
+ */
+const ROUTE_DIRECTIONS = 89;
+const STAR_DIRECTIONS = 997;
+/**
+ * Neighbouring numbers would take neighbouring points, all near one pole; stepping by about N/φ² (prime
+ * to N) through the points scatters them over the whole sphere.
+ */
+const ROUTE_STRIDE = 34;
+const STAR_STRIDE = 381;
 
-/** A camera pose: where it stands and what it looks at. */
-export interface View {
-  readonly eye: Vec3;
-  readonly target: Vec3;
-}
-
-export interface PlacedStar {
-  readonly id: KnowledgeId;
-  readonly position: Vec3;
-  readonly largeArea: LargeArea | null;
-  readonly visited: boolean;
-  readonly generality: number;
-}
-
-/** A thread between two stars: a way in the colour of its family, or a route when `family` is null. */
-export interface Thread {
-  readonly from: Vec3;
-  readonly to: Vec3;
-  readonly family: LinkFamily | null;
-}
-
-export interface SkyLayout {
-  readonly stars: readonly PlacedStar[];
-  readonly threads: readonly Thread[];
-}
-
-/** Distance of the constellations from the centre of the sky, world units. */
-const SKY_RADIUS = 420;
-/** Distance between neighbouring steps of a route, world units. */
-const STEP_SPACING = 70;
-/** How far the arc of a route bends, world units at its middle. */
-const ARC_BEND = 40;
-/** Stars outside constellations: the spiral's radius range, world units. */
-const LOOSE_RADIUS = { min: 220, max: 560 } as const;
-/** How far the overview stands back, in radii of the sky; how high it lifts, in radii. */
-const OVERVIEW_BACK = 2.1;
-const OVERVIEW_LIFT = 0.35;
-/** How far from a star the close view stands, world units. */
-const NEAR_DISTANCE = 42;
+/** The fixed direction of number `n` among `count` points, scattered by `stride`. */
+const direction = (n: number, count: number, stride: number): Vec3 => sphere((n * stride) % count, count);
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
-/** The golden ratio's fraction: steps by it fill 0–1 evenly, never repeating. */
-const GOLDEN_FRACTION = (Math.sqrt(5) - 1) / 2;
+const DEGREES = Math.PI / 180;
 
-const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
-const scale = (a: Vec3, k: number): Vec3 => [a[0] * k, a[1] * k, a[2] * k];
+/** The compass (game design, section 6): where on the screen, around the star, each family lies. */
+const FAMILY_ANGLE: Readonly<Record<LinkFamily, number>> = {
+  explanation: 90,
+  application: 30,
+  kinship_dispute: -30,
+  structure: -90,
+  history: -150,
+  cause: 150,
+};
+/** Ways from the fog have no family: they take the gaps between the families. */
+const FOG_ANGLES = [60, 0, -60, -120, 180, 120] as const;
+
+/** How far from the centre a knowledge of this generality stands. */
+export function depthOf(generality: number): number {
+  const share = Math.min(Math.log1p(Math.max(generality, 0)) / Math.log1p(GENERALITY_FOR_CORE), 1);
+  return SURFACE_RADIUS - share * (SURFACE_RADIUS - CORE_RADIUS);
+}
 
 /** Point `i` of `n` spread evenly over the unit sphere (Fibonacci). */
 function sphere(i: number, n: number): Vec3 {
   const y = 1 - (2 * (i + 0.5)) / n;
   const r = Math.sqrt(1 - y * y);
-  const angle = i * GOLDEN_ANGLE;
-  return [Math.cos(angle) * r, y, Math.sin(angle) * r];
+  return [Math.cos(i * GOLDEN_ANGLE) * r, y, Math.sin(i * GOLDEN_ANGLE) * r];
 }
 
-/** Two unit vectors across `direction`, for laying out an arc facing it. */
-function across(direction: Vec3): [Vec3, Vec3] {
-  const up: Vec3 = Math.abs(direction[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
-  const side: Vec3 = [
-    up[1] * direction[2] - up[2] * direction[1],
-    up[2] * direction[0] - up[0] * direction[2],
-    up[0] * direction[1] - up[1] * direction[0],
-  ];
-  const length = Math.hypot(...side);
-  const s = scale(side, 1 / length);
-  const lift: Vec3 = [
-    direction[1] * s[2] - direction[2] * s[1],
-    direction[2] * s[0] - direction[0] * s[2],
-    direction[0] * s[1] - direction[1] * s[0],
-  ];
-  return [s, lift];
+/** Screen-like axes around a star seen from the centre: `right` and `up` across `outward`. */
+export function compassAt(position: Vec3): {
+  readonly right: Vec3;
+  readonly up: Vec3;
+  readonly outward: Vec3;
+} {
+  const outward = normalize(position, [0, 0, 1]);
+  const lifted = sub(UP, scale(outward, dot(UP, outward)));
+  const up = normalize(lifted, [0, 0, 1]);
+  return { right: cross(outward, up), up, outward };
 }
 
-function placeRoutes(sky: SkySnapshot, at: Map<KnowledgeId, Vec3>, threads: Thread[]): void {
-  sky.constellations.forEach((constellation, c) => {
-    const direction = sphere(c, Math.max(sky.constellations.length, 1));
-    const [side, lift] = across(direction);
-    const centre = scale(direction, SKY_RADIUS);
-    const count = constellation.steps.length;
-    let previous: Vec3 | null = null;
-    constellation.steps.forEach((id, i) => {
-      const t = count > 1 ? i / (count - 1) - 0.5 : 0;
-      const along = scale(side, t * STEP_SPACING * (count - 1));
-      const bend = scale(lift, ARC_BEND * (1 - 4 * t * t));
-      const position = at.get(id) ?? add(add(centre, along), bend);
-      at.set(id, position);
-      if (previous !== null) threads.push({ from: previous, to: position, family: null });
-      previous = position;
+/**
+ * `wanted`, or the nearest free place around it: no closer than {@link MIN_GAP} to any of `taken`. In a
+ * sky too crowded for that, the place tried that is farthest from its nearest neighbour.
+ */
+function room(wanted: Vec3, taken: readonly Vec3[]): Vec3 {
+  const clearance = (p: Vec3): number =>
+    taken.reduce((least, other) => Math.min(least, distance(p, other)), Infinity);
+  let best = wanted;
+  let bestClearance = clearance(wanted);
+  const { right, up } = compassAt(wanted);
+  for (let k = 1; k <= ROOM_TRIES && bestClearance < MIN_GAP; k++) {
+    const reach = MIN_GAP * Math.sqrt(k);
+    const turn = k * GOLDEN_ANGLE;
+    const candidate = add(
+      wanted,
+      add(scale(right, Math.cos(turn) * reach), scale(up, Math.sin(turn) * reach)),
+    );
+    const free = clearance(candidate);
+    if (free > bestClearance) {
+      best = candidate;
+      bestClearance = free;
+    }
+  }
+  return best;
+}
+
+const toStar = (info: StarInfo, position: Vec3): Star => ({ ...info, position });
+
+/** The author's sky (use case 3): every constellation as an arc, the other stars around them. */
+export function skyBatch(sky: SkySnapshot): Batch {
+  const info = new Map(sky.stars.map((s) => [s.id, s]));
+  const at = new Map<KnowledgeId, Vec3>();
+  const placed: Vec3[] = [];
+  const place = (id: KnowledgeId, wanted: Vec3): void => {
+    const position = room(wanted, placed);
+    at.set(id, position);
+    placed.push(position);
+  };
+  const threads: StarThread[] = [];
+  for (const constellation of sky.constellations) {
+    const towards = direction(constellation.questionId, ROUTE_DIRECTIONS, ROUTE_STRIDE);
+    const { right, up } = compassAt(towards);
+    const steps = constellation.steps;
+    steps.forEach((id, i) => {
+      if (i > 0) threads.push({ from: steps[i - 1] ?? id, to: id, family: null });
+      if (at.has(id)) return;
+      const t = steps.length > 1 ? i / (steps.length - 1) - 0.5 : 0;
+      const across = add(
+        scale(right, t * STEP_ANGLE * (steps.length - 1)),
+        scale(up, ARC_BOW * (1 - 4 * t * t)),
+      );
+      const wanted = scale(normalize(add(towards, across)), depthOf(info.get(id)?.generality ?? 0));
+      place(id, wanted);
+    });
+  }
+  for (const s of sky.stars) {
+    if (at.has(s.id)) continue;
+    place(s.id, scale(direction(s.id, STAR_DIRECTIONS, STAR_STRIDE), depthOf(s.generality)));
+  }
+  const stars = sky.stars.flatMap((s) => {
+    const position = at.get(s.id);
+    return position === undefined ? [] : [toStar(s, position)];
+  });
+  return { stars, threads };
+}
+
+/** Where a way goes on the compass, degrees: its family's side, fanned when the side is shared. */
+function wayAngles(ways: readonly Way[]): number[] {
+  const used = new Map<string, number>();
+  return ways.map((way, i) => {
+    const side = way.family ?? `fog${String(i % FOG_ANGLES.length)}`;
+    const nth = used.get(side) ?? 0;
+    used.set(side, nth + 1);
+    const base = way.family === null ? (FOG_ANGLES[i % FOG_ANGLES.length] ?? 0) : FAMILY_ANGLE[way.family];
+    const fan = nth === 0 ? 0 : (nth % 2 === 1 ? 1 : -1) * Math.ceil(nth / 2) * FAN_DEGREES;
+    return base + fan;
+  });
+}
+
+/**
+ * The ways of a star (use case 5): each on its family's side of `origin`, a known star where it already
+ * stands. `taken` are the places of the stars already on the sky.
+ */
+export function waysBatch(
+  origin: Star,
+  offered: readonly Way[],
+  known: (id: KnowledgeId) => Star | undefined,
+  taken: readonly Vec3[],
+): Batch {
+  // A way back to the star itself goes nowhere.
+  const ways = offered.filter((way) => way.to !== origin.id);
+  const { right, up, outward } = compassAt(origin.position);
+  const occupied = [...taken];
+  const angles = wayAngles(ways);
+  const stars: Star[] = [];
+  ways.forEach((way, i) => {
+    const already = known(way.to);
+    if (already !== undefined) {
+      stars.push(already);
+      return;
+    }
+    const angle = (angles[i] ?? 0) * DEGREES;
+    const side = add(scale(right, Math.cos(angle)), scale(up, Math.sin(angle)));
+    const depth = scale(outward, (i % 2 === 0 ? 1 : -1) * WAY_DEPTH);
+    const position = room(add(origin.position, add(scale(side, WAY_DISTANCE), depth)), occupied);
+    occupied.push(position);
+    stars.push({
+      id: way.to,
+      name: way.name,
+      kind: way.kind,
+      largeArea: null,
+      generality: 0,
+      position,
+      visited: false,
     });
   });
-}
-
-/** Place the author's sky: every star once, routes threaded in order. */
-export function layoutSky(sky: SkySnapshot): SkyLayout {
-  const at = new Map<KnowledgeId, Vec3>();
-  const threads: Thread[] = [];
-  placeRoutes(sky, at, threads);
-  const loose = sky.stars.filter((star) => !at.has(star.id));
-  loose.forEach((star, i) => {
-    const radius = LOOSE_RADIUS.min + ((i * GOLDEN_FRACTION) % 1) * (LOOSE_RADIUS.max - LOOSE_RADIUS.min);
-    at.set(star.id, scale(sphere(i, loose.length), radius));
-  });
-  const place = (star: StarInfo): PlacedStar => ({
-    id: star.id,
-    position: at.get(star.id) ?? [0, 0, 0],
-    largeArea: star.largeArea,
-    visited: star.visited,
-    generality: star.generality,
-  });
-  return { stars: sky.stars.map(place), threads };
-}
-
-/** The whole sky from outside, a little from above. */
-export function overview(layout: SkyLayout): View {
-  const radius = layout.stars.reduce((top, s) => Math.max(top, Math.hypot(...s.position)), SKY_RADIUS);
-  return { eye: [0, radius * OVERVIEW_LIFT, radius * OVERVIEW_BACK], target: [0, 0, 0] };
-}
-
-/** Close to one star, looking at it from the side of the centre. */
-export function nearStar(star: PlacedStar): View {
-  const distance = Math.hypot(...star.position) || 1;
-  const towardsCentre = scale(star.position, -NEAR_DISTANCE / distance);
-  return { eye: add(star.position, towardsCentre), target: star.position };
-}
-
-/** Where the camera starts: over the whole sky, or (`star`, for measuring) at the first burning star. */
-export function startView(layout: SkyLayout, focus: 'sky' | 'star'): View {
-  const star = layout.stars.find((s) => s.visited) ?? layout.stars[0];
-  return focus === 'star' && star !== undefined ? nearStar(star) : overview(layout);
+  const threads = ways.map((way) => ({ from: origin.id, to: way.to, family: way.family }));
+  return { stars, threads };
 }

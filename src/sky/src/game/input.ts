@@ -1,0 +1,247 @@
+// Input (task T16; frontend standard, «Ввод»): mouse, touch and keys become the same actions of the game,
+// so the rules never know what was pressed. Left drag or one finger turns the sky; right drag, alone or
+// with left, or two fingers move it (§61); wheel, pinch, W and S go nearer and farther; a click or a tap
+// acts on what is under it; a double click, a long press or a right click without moving opens the card.
+
+export type PointerKind = 'mouse' | 'touch' | 'pen';
+
+/** A pointer event in screen pixels, as the browser gives it. */
+export interface PointerSample {
+  readonly id: number;
+  readonly kind: PointerKind;
+  readonly x: number;
+  readonly y: number;
+  /** `performance.now()`, ms. */
+  readonly time: number;
+  /** Mouse buttons held, as the browser's `buttons` mask: 1 left, 2 right. */
+  readonly buttons: number;
+  /** The button that changed, as the browser's `button`: 0 left, 2 right. */
+  readonly button: number;
+}
+
+/** What the input asks the game to do. */
+export interface Controls {
+  /** The hand took (`true`) or let go of the sky. */
+  hold(held: boolean): void;
+  rotate(dx: number, dy: number): void;
+  pan(dx: number, dy: number): void;
+  /** Nearer when `amount` > 0. */
+  dolly(amount: number): void;
+  /** A click or tap at a point: fly there, or (touch) name the way first. */
+  tap(x: number, y: number, kind: PointerKind): void;
+  /** The mouse is over a point with no button held. */
+  hover(x: number, y: number): void;
+  /** Open the card of what is at the point; `null` — of the current star. */
+  openCard(at: { readonly x: number; readonly y: number } | null): void;
+  /** The second tap of a double tap: open the card of what the first tap was on. */
+  doubleTap(x: number, y: number): void;
+  back(): void;
+}
+
+/** Movement under this many pixels is still a press, not a drag. */
+const MOUSE_SLOP = 5;
+const TOUCH_SLOP = 10;
+/** A press held this long without moving opens the card (probe 015). */
+export const LONG_PRESS_MS = 500;
+/** Two taps this close in time and place are a double tap. */
+const DOUBLE_TAP_MS = 320;
+const DOUBLE_TAP_PIXELS = 24;
+/** Pixels of wheel per unit of dolly; one wheel event moves at most this many units. */
+const WHEEL_PIXELS = 100;
+const WHEEL_MAX = 3;
+/** Dolly per doubling of the distance between two fingers. */
+const PINCH_GAIN = 4.6;
+/** One key press: units of dolly, pixels of move. */
+const KEY_DOLLY = 0.6;
+const KEY_PAN = 40;
+/** The browser's `buttons` bits that move the sky: right (2) and middle (4); `button` codes. */
+const MOVE_BUTTONS_MASK = 2 | 4;
+const LEFT_BUTTON = 0;
+const RIGHT_BUTTON = 2;
+/** Keys whose held-down repeat would act many times over: once per press is meant. */
+const ONCE_KEYS = new Set(['Escape', 'Enter']);
+
+interface Contact {
+  readonly kind: PointerKind;
+  readonly startX: number;
+  readonly startY: number;
+  readonly startTime: number;
+  x: number;
+  y: number;
+}
+
+type Mode = 'idle' | 'press' | 'turn' | 'move' | 'pinch' | 'after';
+
+export class Gestures {
+  private readonly contacts = new Map<number, Contact>();
+  private mode: Mode = 'idle';
+  private longPressDone = false;
+  private lastTap: { x: number; y: number; time: number; kind: PointerKind } | null = null;
+  private pinchSpan = 0;
+
+  constructor(private readonly controls: Controls) {}
+
+  down(e: PointerSample): void {
+    this.contacts.set(e.id, { kind: e.kind, startX: e.x, startY: e.y, startTime: e.time, x: e.x, y: e.y });
+    if (this.contacts.size === 1) {
+      this.mode = 'press';
+      this.longPressDone = false;
+      this.controls.hold(true);
+    } else if (this.contacts.size === 2) {
+      this.mode = 'pinch';
+      this.pinchSpan = this.span();
+    }
+  }
+
+  move(e: PointerSample): void {
+    // A mouse with no button held has no press, whatever was missed (a release outside the window).
+    if (e.kind === 'mouse' && e.buttons === 0) {
+      this.cancel(e.id);
+      this.controls.hover(e.x, e.y);
+      return;
+    }
+    const contact = this.contacts.get(e.id);
+    // After a long press opened the card, the press only waits to be let go.
+    if (contact === undefined || this.longPressDone) return;
+    const dx = e.x - contact.x;
+    const dy = e.y - contact.y;
+    if (this.mode === 'pinch') {
+      this.pinch(e.id, e.x, e.y);
+      return;
+    }
+    contact.x = e.x;
+    contact.y = e.y;
+    if (this.mode === 'press' && this.beyondSlop(contact)) this.mode = 'turn';
+    if (this.mode === 'turn' || this.mode === 'move' || this.mode === 'after') {
+      const moving = e.kind === 'mouse' && (e.buttons & MOVE_BUTTONS_MASK) !== 0;
+      this.mode = moving ? 'move' : 'turn';
+      if (moving) this.controls.pan(dx, dy);
+      else this.controls.rotate(dx, dy);
+    }
+  }
+
+  up(e: PointerSample): void {
+    const contact = this.contacts.get(e.id);
+    if (contact === undefined) return;
+    this.contacts.delete(e.id);
+    if (this.mode === 'press' && !this.longPressDone) this.release(e);
+    this.settle();
+  }
+
+  /** The browser took the pointer away (a system gesture): no action. */
+  cancel(id: number): void {
+    if (!this.contacts.delete(id)) return;
+    this.settle();
+  }
+
+  /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
+  cancelAll(): void {
+    for (const id of [...this.contacts.keys()]) this.cancel(id);
+  }
+
+  /** Called every frame: a press held long enough opens the card. */
+  tick(now: number): void {
+    if (this.mode !== 'press' || this.longPressDone || this.contacts.size !== 1) return;
+    const contact = this.contacts.values().next().value;
+    if (contact === undefined || now - contact.startTime < LONG_PRESS_MS) return;
+    this.longPressDone = true;
+    this.controls.openCard({ x: contact.x, y: contact.y });
+  }
+
+  wheel(deltaY: number): void {
+    const amount = Math.max(-WHEEL_MAX, Math.min(WHEEL_MAX, -deltaY / WHEEL_PIXELS));
+    this.controls.dolly(amount);
+  }
+
+  /** A key went down; returns whether it is one of the game's (the page should not act on it). */
+  key(code: string, repeat = false): boolean {
+    const c = this.controls;
+    if (repeat && ONCE_KEYS.has(code)) return true;
+    switch (code) {
+      case 'KeyW':
+        c.dolly(KEY_DOLLY);
+        return true;
+      case 'KeyS':
+        c.dolly(-KEY_DOLLY);
+        return true;
+      case 'KeyA':
+        c.pan(KEY_PAN, 0);
+        return true;
+      case 'KeyD':
+        c.pan(-KEY_PAN, 0);
+        return true;
+      case 'KeyR':
+        c.pan(0, KEY_PAN);
+        return true;
+      case 'KeyF':
+        c.pan(0, -KEY_PAN);
+        return true;
+      case 'Escape':
+        c.back();
+        return true;
+      case 'Enter':
+        c.openCard(null);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  /** A press ended without moving: a click, a double click, or a right click. */
+  private release(e: PointerSample): void {
+    if (e.kind === 'mouse' && e.button === RIGHT_BUTTON) {
+      this.controls.openCard({ x: e.x, y: e.y });
+      return;
+    }
+    // The middle button and the side buttons do nothing on a click.
+    if (e.kind === 'mouse' && e.button !== LEFT_BUTTON) return;
+    const last = this.lastTap;
+    const double =
+      last !== null &&
+      last.kind === e.kind &&
+      e.time - last.time <= DOUBLE_TAP_MS &&
+      Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS;
+    if (double) {
+      this.lastTap = null;
+      this.controls.doubleTap(e.x, e.y);
+      return;
+    }
+    this.lastTap = { x: e.x, y: e.y, time: e.time, kind: e.kind };
+    this.controls.tap(e.x, e.y, e.kind);
+  }
+
+  /** After a finger lifts: the hand lets go, or the one finger left goes on turning without a jump. */
+  private settle(): void {
+    if (this.contacts.size === 0) {
+      this.mode = 'idle';
+      this.controls.hold(false);
+    } else if (this.mode === 'pinch' || this.mode === 'press') {
+      this.mode = 'after';
+    }
+  }
+
+  private pinch(id: number, x: number, y: number): void {
+    const [a, b] = [...this.contacts.values()];
+    if (a === undefined || b === undefined) return;
+    const beforeX = (a.x + b.x) / 2;
+    const beforeY = (a.y + b.y) / 2;
+    const contact = this.contacts.get(id);
+    if (contact === undefined) return;
+    contact.x = x;
+    contact.y = y;
+    this.controls.pan((a.x + b.x) / 2 - beforeX, (a.y + b.y) / 2 - beforeY);
+    const span = this.span();
+    if (this.pinchSpan > 0 && span > 0) this.controls.dolly(Math.log2(span / this.pinchSpan) * PINCH_GAIN);
+    this.pinchSpan = span;
+  }
+
+  private span(): number {
+    const [a, b] = [...this.contacts.values()];
+    return a === undefined || b === undefined ? 0 : Math.hypot(a.x - b.x, a.y - b.y);
+  }
+
+  private beyondSlop(contact: Contact): boolean {
+    const slop = contact.kind === 'mouse' ? MOUSE_SLOP : TOUCH_SLOP;
+    return Math.hypot(contact.x - contact.startX, contact.y - contact.startY) > slop;
+  }
+}

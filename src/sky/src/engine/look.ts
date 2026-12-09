@@ -2,7 +2,7 @@
 // (frontend standard, section 4). The look is matched by eye against probes 015 (version 3) and 021;
 // the numbers are the assistant's, the author judges the picture.
 
-import type { LargeArea, LinkFamily } from '../game/model';
+import type { LinkFamily } from '../game/model';
 import type { QualityTier } from '../game/quality';
 
 /** An RGB triple in linear space; values above 1 glow. */
@@ -130,30 +130,25 @@ export const KNOWLEDGE_STAR = {
   plasmaSpeed: 0.12,
 } as const;
 
-/** Plasma colour per large area. Hues are spread around the wheel. */
-export const AREA_COLOURS: Readonly<Record<LargeArea, Rgb>> = {
-  math: [0.45, 0.55, 1.0],
-  physics: [0.3, 0.6, 1.0],
-  chemistry: [0.25, 1.0, 0.6],
-  space: [0.62, 0.42, 1.0],
-  earth: [0.25, 0.75, 1.0],
-  life: [0.4, 1.0, 0.3],
-  medicine: [1.0, 0.35, 0.35],
-  mind: [1.0, 0.35, 0.8],
-  language: [1.0, 0.78, 0.3],
-  tech: [1.0, 0.55, 0.2],
-  society: [1.0, 0.62, 0.4],
-  history: [1.0, 0.45, 0.15],
-  military: [1.0, 0.25, 0.2],
-  religion: [0.95, 0.75, 0.35],
-  philosophy: [0.7, 0.45, 1.0],
-  art: [1.0, 0.3, 0.55],
-  sport: [0.55, 1.0, 0.35],
-  everyday: [1.0, 0.82, 0.5],
-};
+/**
+ * Plasma colour by generality (game design, section 7; probe 015): particular knowledge burns orange,
+ * general knowledge blue, with warm white between.
+ */
+export const STAR_TEMPERATURE = {
+  particular: [1.0, 0.38, 0.1] satisfies Rgb,
+  middle: [1.0, 0.72, 0.42] satisfies Rgb,
+  general: [0.4, 0.62, 1.0] satisfies Rgb,
+} as const;
 
-/** A star with no known area: the plain white-gold of the sun. */
-export const NO_AREA_COLOUR: Rgb = [1.0, 0.7, 0.35];
+/** The traveller: a spark at the current star that runs along the thread in a flight. */
+export const TRAVELLER = {
+  /** Size of the spark, world units; its colour (glows). */
+  size: 9,
+  colour: [2.2, 2.0, 1.6] satisfies Rgb,
+  /** How fast it pulses, cycles per second, and how much (0–1). */
+  pulseSpeed: 1.3,
+  pulseDepth: 0.25,
+} as const;
 
 /** Thread colour per link family: one colour per family (game design, section 6). */
 export const FAMILY_COLOURS: Readonly<Record<LinkFamily, Rgb>> = {

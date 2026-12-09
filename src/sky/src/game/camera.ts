@@ -1,0 +1,280 @@
+// The camera rig (task T15; game design, sections 5 and 13). The camera orbits a point it looks at:
+// rotating turns around the point, moving shifts the point in the plane of the screen («the sky is taken
+// by the hand»), the wheel and the pinch go nearer and, at the near limit, forward. Flights and «⌖» glide
+// on a critically damped spring. Hands off, the camera coasts and settles (inertia).
+// Every frame `update` writes into `eye` and `target` in place: nothing is created per frame.
+
+import { signal, type ReadonlySignal } from '@preact/signals-core';
+import type { Vec3 } from './vec';
+
+/** A pose of the rig: the point looked at, how far the eye stands, from which side (radians). */
+export interface Orbit {
+  readonly target: Vec3;
+  readonly distance: number;
+  readonly yaw: number;
+  readonly pitch: number;
+}
+
+export interface MutableVec {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Radians of turn per pixel dragged. */
+const TURN_PER_PIXEL = 0.005;
+/** World units moved per pixel dragged, per unit of distance: far away the sky moves fast, near — finely. */
+const SHIFT_PER_PIXEL = 0.0016;
+/** How much one unit of `dolly` changes the distance, as a share (exponential). */
+const DOLLY_RATE = 0.15;
+/** Nearest and farthest the eye stands from the point; how far the point may leave the centre. */
+export const MIN_DISTANCE = 12;
+export const MAX_DISTANCE = 2_600;
+export const SKY_EDGE = 900;
+/** The eye never looks straight down or up: the horizon would spin. */
+const MAX_PITCH = 1.45;
+/** How fast coasting dies down, per second; how fast a flight converges, radians per second. */
+const COAST_DAMPING = 7;
+const FLIGHT_FREQUENCY = 4.5;
+/** A flight is over when every part of the pose is this close to its goal and this slow. */
+const ARRIVE_GAP = 0.02;
+const ARRIVE_SPEED = 0.05;
+/** A sample of the hand's speed weighs this much against the previous ones (smoothing). */
+const SPEED_SMOOTHING = 0.5;
+
+const TURN = Math.PI * 2;
+const PARTS = 6;
+/** Indices of the parts of a pose in the rig's arrays. */
+const X = 0;
+const Y = 1;
+const Z = 2;
+const DISTANCE = 3;
+const YAW = 4;
+const PITCH = 5;
+
+export class CameraRig {
+  /** Target x, y, z, distance, yaw, pitch. */
+  private readonly pose = new Float64Array(PARTS);
+  private readonly velocity = new Float64Array(PARTS);
+  private readonly goal = new Float64Array(PARTS);
+  /** What the hand moved since the last frame, by part. */
+  private readonly handMoved = new Float64Array(PARTS);
+  private flying = false;
+  private held = false;
+  private anchor: Orbit | null = null;
+  private readonly shifted = signal(false);
+
+  /** Where the eye stands and the point it looks at; rewritten by every `update`. */
+  readonly eye: MutableVec = { x: 0, y: 0, z: 0 };
+  readonly target: MutableVec = { x: 0, y: 0, z: 0 };
+
+  /** The view was moved away from the star by hand: «⌖» brings it back. */
+  readonly moved: ReadonlySignal<boolean> = this.shifted;
+
+  constructor(start: Orbit) {
+    this.setPose(this.pose, start);
+    this.anchor = start;
+    this.writeOut();
+  }
+
+  /** The current distance from the point looked at. */
+  get distance(): number {
+    return this.pose[DISTANCE] ?? 0;
+  }
+
+  /** The point looked at, as a new vector (for events, not frames). */
+  lookingAt(): Vec3 {
+    return [this.pose[X] ?? 0, this.pose[Y] ?? 0, this.pose[Z] ?? 0];
+  }
+
+  /** The distance the eye is going to: where a flight ends, or where it is now. */
+  get goalDistance(): number {
+    return (this.flying ? this.goal[DISTANCE] : this.pose[DISTANCE]) ?? 0;
+  }
+
+  /**
+   * The hand holds the sky (`true`) or let it go: while held, the rig learns the hand's speed. Holding
+   * alone does not stop a flight — a tap is not a move; turning, moving and going nearer do.
+   */
+  hold(held: boolean): void {
+    this.held = held;
+    if (held && !this.flying) this.velocity.fill(0);
+  }
+
+  /** Turn around the point by a drag of `dx`, `dy` pixels. */
+  rotate(dx: number, dy: number): void {
+    this.takeOver();
+    this.nudge(YAW, -dx * TURN_PER_PIXEL);
+    this.nudge(PITCH, dy * TURN_PER_PIXEL);
+    this.pose[PITCH] = clamp(this.pose[PITCH] ?? 0, -MAX_PITCH, MAX_PITCH);
+  }
+
+  /** Move the point by a drag of `dx`, `dy` pixels: the sky follows the hand. */
+  pan(dx: number, dy: number): void {
+    this.takeOver();
+    this.shifted.value = true;
+    const k = SHIFT_PER_PIXEL * this.distance;
+    const { right, up } = this.axes();
+    this.nudge(X, (-right[0] * dx + up[0] * dy) * k);
+    this.nudge(Y, (-right[1] * dx + up[1] * dy) * k);
+    this.nudge(Z, (-right[2] * dx + up[2] * dy) * k);
+    this.keepInside();
+  }
+
+  /** Go nearer (`amount` > 0) or farther; at the near limit the point itself goes forward. */
+  dolly(amount: number): void {
+    this.takeOver();
+    this.shifted.value = true;
+    const wanted = this.distance * Math.exp(-amount * DOLLY_RATE);
+    const next = clamp(wanted, MIN_DISTANCE, MAX_DISTANCE);
+    const forward = Math.max(MIN_DISTANCE - wanted, 0);
+    if (forward > 0) {
+      const [bx, by, bz] = this.backward();
+      this.pose[X] = (this.pose[X] ?? 0) - bx * forward;
+      this.pose[Y] = (this.pose[Y] ?? 0) - by * forward;
+      this.pose[Z] = (this.pose[Z] ?? 0) - bz * forward;
+      this.keepInside();
+    }
+    this.pose[DISTANCE] = next;
+  }
+
+  /** Glide to `orbit`; it becomes the view «⌖» returns to. */
+  flyTo(orbit: Orbit): void {
+    this.anchor = orbit;
+    this.shifted.value = false;
+    this.glide(orbit);
+  }
+
+  /** Glide back to the last view a flight set. */
+  resetView(): void {
+    if (this.anchor === null) return;
+    this.shifted.value = false;
+    this.glide(this.anchor);
+  }
+
+  /** Advance by `seconds`: coast, or follow the flight's spring; then write `eye` and `target`. */
+  update(seconds: number): void {
+    if (seconds > 0) {
+      if (this.flying) this.followSpring(seconds);
+      else if (this.held) this.learnSpeed(seconds);
+      else this.coast(seconds);
+    }
+    this.handMoved.fill(0);
+    this.writeOut();
+  }
+
+  /** The hand moves the sky: a flight stops where it is, and its speed is not carried on. */
+  private takeOver(): void {
+    if (!this.flying) return;
+    this.flying = false;
+    this.velocity.fill(0);
+  }
+
+  private glide(orbit: Orbit): void {
+    this.setPose(this.goal, orbit);
+    // The shorter way round.
+    const yaw = this.pose[YAW] ?? 0;
+    this.goal[YAW] = yaw + wrapAngle((this.goal[YAW] ?? 0) - yaw);
+    this.velocity.fill(0);
+    this.flying = true;
+  }
+
+  private nudge(part: number, by: number): void {
+    this.pose[part] = (this.pose[part] ?? 0) + by;
+    this.handMoved[part] = (this.handMoved[part] ?? 0) + by;
+  }
+
+  private learnSpeed(seconds: number): void {
+    for (let i = 0; i < PARTS; i++) {
+      const sample = (this.handMoved[i] ?? 0) / seconds;
+      this.velocity[i] = (this.velocity[i] ?? 0) + (sample - (this.velocity[i] ?? 0)) * SPEED_SMOOTHING;
+    }
+  }
+
+  private coast(seconds: number): void {
+    const keep = Math.exp(-COAST_DAMPING * seconds);
+    for (let i = 0; i < PARTS; i++) {
+      this.pose[i] = (this.pose[i] ?? 0) + (this.velocity[i] ?? 0) * seconds;
+      this.velocity[i] = (this.velocity[i] ?? 0) * keep;
+    }
+    this.pose[PITCH] = clamp(this.pose[PITCH] ?? 0, -MAX_PITCH, MAX_PITCH);
+    this.pose[DISTANCE] = clamp(this.pose[DISTANCE] ?? 0, MIN_DISTANCE, MAX_DISTANCE);
+    this.keepInside();
+  }
+
+  private followSpring(seconds: number): void {
+    const w = FLIGHT_FREQUENCY;
+    let settled = true;
+    for (let i = 0; i < PARTS; i++) {
+      const gap = (this.pose[i] ?? 0) - (this.goal[i] ?? 0);
+      const v = (this.velocity[i] ?? 0) + (-w * w * gap - 2 * w * (this.velocity[i] ?? 0)) * seconds;
+      this.velocity[i] = v;
+      this.pose[i] = (this.pose[i] ?? 0) + v * seconds;
+      if (Math.abs(gap) > ARRIVE_GAP || Math.abs(v) > ARRIVE_SPEED) settled = false;
+    }
+    if (settled) {
+      this.pose.set(this.goal);
+      this.velocity.fill(0);
+      this.flying = false;
+    }
+  }
+
+  /** The unit vector from the point to the eye. */
+  private backward(): Vec3 {
+    const yaw = this.pose[YAW] ?? 0;
+    const pitch = this.pose[PITCH] ?? 0;
+    return [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+  }
+
+  /** The screen's right and up in the world. */
+  private axes(): { right: Vec3; up: Vec3 } {
+    const yaw = this.pose[YAW] ?? 0;
+    const pitch = this.pose[PITCH] ?? 0;
+    const right: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
+    const up: Vec3 = [-Math.sin(pitch) * Math.sin(yaw), Math.cos(pitch), -Math.sin(pitch) * Math.cos(yaw)];
+    return { right, up };
+  }
+
+  private keepInside(): void {
+    const x = this.pose[X] ?? 0;
+    const y = this.pose[Y] ?? 0;
+    const z = this.pose[Z] ?? 0;
+    const reach = Math.hypot(x, y, z);
+    if (reach <= SKY_EDGE) return;
+    const k = SKY_EDGE / reach;
+    this.pose[X] = x * k;
+    this.pose[Y] = y * k;
+    this.pose[Z] = z * k;
+  }
+
+  private setPose(into: Float64Array, orbit: Orbit): void {
+    into.set([...orbit.target, orbit.distance, orbit.yaw, clamp(orbit.pitch, -MAX_PITCH, MAX_PITCH)]);
+  }
+
+  /** Runs every frame: scalars only, no vectors made. */
+  private writeOut(): void {
+    const yaw = this.pose[YAW] ?? 0;
+    const pitch = this.pose[PITCH] ?? 0;
+    const d = this.distance;
+    this.target.x = this.pose[X] ?? 0;
+    this.target.y = this.pose[Y] ?? 0;
+    this.target.z = this.pose[Z] ?? 0;
+    this.eye.x = this.target.x + Math.cos(pitch) * Math.sin(yaw) * d;
+    this.eye.y = this.target.y + Math.sin(pitch) * d;
+    this.eye.z = this.target.z + Math.cos(pitch) * Math.cos(yaw) * d;
+  }
+}
+
+/** The pose that looks at `target` from the side `from` points to, `distance` away. */
+export function orbitFrom(target: Vec3, from: Vec3, distance: number): Orbit {
+  const l = Math.hypot(...from) || 1;
+  return { target, distance, yaw: Math.atan2(from[0], from[2]), pitch: Math.asin(clamp(from[1] / l, -1, 1)) };
+}
+
+const clamp = (v: number, low: number, high: number): number => Math.min(Math.max(v, low), high);
+
+/** `a` brought into (−π, π]. */
+function wrapAngle(a: number): number {
+  const wrapped = a - TURN * Math.floor((a + Math.PI) / TURN);
+  return wrapped === -Math.PI ? Math.PI : wrapped;
+}

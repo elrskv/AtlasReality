@@ -1,6 +1,6 @@
 // Test doubles for the game's ports. Only tests import this module.
 
-import type { SkySnapshot } from './model';
+import type { Card, KnowledgeView, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
 import type { AtlasApi, Clock } from './ports';
 import { fail, type Result } from './result';
 
@@ -40,3 +40,37 @@ export function stubApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
 }
 
 export const emptySky: SkySnapshot = { constellations: [], stars: [], standingAt: null };
+
+/** A star of the author's sky with `generality` = its number unless given. */
+export const starInfo = (id: number, generality = id, visited = false): StarInfo => ({
+  id,
+  name: `star ${String(id)}`,
+  kind: null,
+  largeArea: null,
+  generality,
+  visited,
+});
+
+/** A way to knowledge `to`. */
+export const way = (to: number, family: LinkFamily | null = null): Way => ({
+  to,
+  name: `star ${String(to)}`,
+  kind: null,
+  family,
+  label: family === null ? null : 'связано',
+});
+
+/** Knowledge `id` as the service shows it on arrival. */
+export const knowledgeView = (
+  id: number,
+  ways: readonly Way[] = [],
+  card: Card | null = null,
+): KnowledgeView => ({
+  star: { id, name: `star ${String(id)}`, kind: null, largeArea: null, generality: id },
+  largeAreas: [],
+  areaNodes: [],
+  articleStart: null,
+  ways,
+  fogCount: 0,
+  card,
+});

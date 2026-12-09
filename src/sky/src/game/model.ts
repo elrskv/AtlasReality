@@ -174,8 +174,11 @@ export interface AnsweredQuestion {
   readonly question: string;
   readonly answer: string;
   readonly route: readonly RouteStep[];
-  /** Three suggested next questions. */
-  readonly next: readonly [string, string, string];
+  /**
+   * Three suggested next questions; none for the questions asked by the probes before the product,
+   * which did not write them (B001, from the backend session, 9 December).
+   */
+  readonly next: readonly [] | readonly [string, string, string];
   /** When the question was asked, ms since the epoch. */
   readonly askedAt: number;
 }

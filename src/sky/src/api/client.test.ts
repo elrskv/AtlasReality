@@ -3,6 +3,7 @@ import { StubService } from '../../dev/stubService';
 import type { AtlasApi } from '../game/ports';
 import type { Result } from '../game/result';
 import { createAtlasApi } from './client';
+import { decodeAnswer } from './contract';
 import { API_TEXT } from './text';
 
 /** `fetch` served by the stand-in service in memory: the same code the dev server uses. */
@@ -59,6 +60,12 @@ describe('AtlasApi over the stand-in service', () => {
     expect(answer.next).toHaveLength(3);
     const list = value(await api.questions());
     expect(list[0]?.question).toBe('Откуда берутся звёзды?');
+  });
+
+  it('reads a question asked before the product: no next questions', () => {
+    const old = { id: 1, question: 'q', answer: 'a', route: [], next: [], askedAt: '2026-12-01T10:00:00Z' };
+    expect(decodeAnswer(old, 'answer').next).toEqual([]);
+    expect(() => decodeAnswer({ ...old, next: ['one'] }, 'answer')).toThrow();
   });
 
   it('keeps no question and no visit in a dry run, but moves the trail as the session does', async () => {

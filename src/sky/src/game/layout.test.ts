@@ -1,107 +1,123 @@
 import { describe, expect, it } from 'vitest';
-import { layoutSky, nearStar, overview, startView, type Vec3 } from './layout';
-import type { SkySnapshot, StarInfo } from './model';
-import { emptySky } from './testing';
-
-const star = (id: number, visited = false): StarInfo => ({
-  id,
-  name: `star ${String(id)}`,
-  kind: null,
-  largeArea: null,
-  generality: id,
-  visited,
-});
+import { compassAt, depthOf, MIN_GAP, skyBatch, waysBatch } from './layout';
+import type { SkySnapshot } from './model';
+import type { Star } from './stars';
+import { emptySky, starInfo, way } from './testing';
+import { distance, dot, length, sub, type Vec3 } from './vec';
 
 const sky: SkySnapshot = {
   constellations: [
     { questionId: 1, question: 'first', steps: [1, 2, 3] },
     { questionId: 2, question: 'second', steps: [3, 4] },
   ],
-  stars: [star(1), star(2), star(3, true), star(4), star(5), star(6)],
+  stars: [starInfo(1, 5), starInfo(2, 2_000), starInfo(3, 40, true), starInfo(4), starInfo(5), starInfo(6)],
   standingAt: null,
 };
 
-const length = (v: Vec3): number => Math.hypot(...v);
-const same = (a: Vec3, b: Vec3): boolean => a.every((x, i) => x === b[i]);
+const positionOf = (stars: readonly Star[], id: number): Vec3 => {
+  const found = stars.find((s) => s.id === id);
+  if (found === undefined) throw new Error(`no star ${String(id)}`);
+  return found.position;
+};
 
-describe('layoutSky', () => {
-  it('places every star once, in the order of the snapshot', () => {
-    const layout = layoutSky(sky);
-    expect(layout.stars.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6]);
-    const positions = layout.stars.map((s) => s.position.join());
-    expect(new Set(positions).size).toBe(positions.length);
-  });
+const noneTooClose = (points: readonly Vec3[]): boolean =>
+  points.every((p, i) => points.every((q, j) => i === j || distance(p, q) >= MIN_GAP - 1e-9));
 
-  it('threads each route in order, a star shared by two routes standing once', () => {
-    const layout = layoutSky(sky);
-    expect(layout.threads).toHaveLength(3);
-    expect(layout.threads.every((t) => t.family === null)).toBe(true);
-    const at = (id: number): Vec3 => layout.stars.find((s) => s.id === id)?.position ?? [0, 0, 0];
-    const [first, second, shared] = layout.threads;
-    expect(first !== undefined && same(first.from, at(1)) && same(first.to, at(2))).toBe(true);
-    expect(second !== undefined && same(second.to, at(3))).toBe(true);
-    expect(shared !== undefined && same(shared.from, at(3)) && same(shared.to, at(4))).toBe(true);
-  });
-
-  it('carries what the engine draws', () => {
-    const placed = layoutSky(sky).stars.find((s) => s.id === 3);
-    expect(placed).toMatchObject({ visited: true, generality: 3, largeArea: null });
-  });
-
-  it('keeps stars outside routes off the centre', () => {
-    const loose = layoutSky(sky).stars.filter((s) => s.id > 4);
-    expect(loose.every((s) => length(s.position) > 0)).toBe(true);
-  });
-
-  it('places a one-step route at its centre', () => {
-    const one: SkySnapshot = {
-      ...emptySky,
-      constellations: [{ questionId: 1, question: 'q', steps: [1] }],
-      stars: [star(1)],
-    };
-    const layout = layoutSky(one);
-    expect(layout.threads).toHaveLength(0);
-    expect(length(layout.stars[0]?.position ?? [0, 0, 0])).toBeGreaterThan(0);
+describe('depthOf', () => {
+  it('puts general knowledge nearer the core than particular knowledge', () => {
+    expect(depthOf(2_000)).toBeLessThan(depthOf(50));
+    expect(depthOf(50)).toBeLessThan(depthOf(0));
+    expect(depthOf(1e9)).toBe(depthOf(2_000));
+    expect(depthOf(-5)).toBe(depthOf(0));
   });
 });
 
-describe('views', () => {
-  it('overview looks at the centre from outside every star', () => {
-    const layout = layoutSky(sky);
-    const view = overview(layout);
-    expect(view.target).toEqual([0, 0, 0]);
-    const farthest = Math.max(...layout.stars.map((s) => length(s.position)));
-    expect(length(view.eye)).toBeGreaterThan(farthest);
+describe('skyBatch', () => {
+  it('places every star once, none on another', () => {
+    const batch = skyBatch(sky);
+    expect(batch.stars.map((s) => s.id)).toEqual([1, 2, 3, 4, 5, 6]);
+    expect(noneTooClose(batch.stars.map((s) => s.position))).toBe(true);
   });
 
-  it('near a star looks at it from close by', () => {
-    const placed = layoutSky(sky).stars[0];
-    expect(placed).toBeDefined();
-    if (placed === undefined) return;
-    const view = nearStar(placed);
-    expect(view.target).toEqual(placed.position);
-    const gap = Math.hypot(...view.eye.map((x, i) => x - (placed.position[i] ?? 0)));
-    expect(gap).toBeGreaterThan(0);
-    expect(gap).toBeLessThan(100);
+  it('threads each route in order; a star shared by two routes stands once', () => {
+    const { threads } = skyBatch(sky);
+    expect(threads.map((t) => [t.from, t.to])).toEqual([
+      [1, 2],
+      [2, 3],
+      [3, 4],
+    ]);
+    expect(threads.every((t) => t.family === null)).toBe(true);
   });
 
-  it('a star at the very centre still gets a view', () => {
-    const view = nearStar({ id: 1, position: [0, 0, 0], largeArea: null, visited: false, generality: 1 });
-    expect(view.eye.every(Number.isFinite)).toBe(true);
+  it('stands general knowledge deeper than particular', () => {
+    const { stars } = skyBatch(sky);
+    expect(length(positionOf(stars, 2))).toBeLessThan(length(positionOf(stars, 1)));
   });
 
-  it('starts over the sky, or at the first burning star when asked', () => {
-    const layout = layoutSky(sky);
-    expect(startView(layout, 'sky')).toEqual(overview(layout));
-    const burning = layout.stars.find((s) => s.id === 3);
-    expect(burning && startView(layout, 'star')).toEqual(burning && nearStar(burning));
+  it('keeps the visited mark', () => {
+    expect(skyBatch(sky).stars.find((s) => s.id === 3)?.visited).toBe(true);
   });
 
-  it('falls back to the first star, and to the overview of an empty sky', () => {
-    const cold = layoutSky({ ...sky, stars: sky.stars.map((s) => ({ ...s, visited: false })) });
-    const first = cold.stars[0];
-    expect(first && startView(cold, 'star')).toEqual(first && nearStar(first));
-    const empty = layoutSky(emptySky);
-    expect(startView(empty, 'star')).toEqual(overview(empty));
+  it('shows nothing on an empty sky', () => {
+    expect(skyBatch(emptySky)).toEqual({ stars: [], threads: [] });
+  });
+
+  it('keeps a crowd apart', () => {
+    const crowd: SkySnapshot = {
+      constellations: [{ questionId: 1, question: 'q', steps: Array.from({ length: 30 }, (_, i) => i + 1) }],
+      stars: Array.from({ length: 60 }, (_, i) => starInfo(i + 1, 0)),
+      standingAt: null,
+    };
+    expect(noneTooClose(skyBatch(crowd).stars.map((s) => s.position))).toBe(true);
+  });
+});
+
+describe('compassAt', () => {
+  it('gives three axes at right angles, outward pointing away from the centre', () => {
+    const { right, up, outward } = compassAt([100, 20, 50]);
+    expect(Math.abs(dot(right, up))).toBeLessThan(1e-9);
+    expect(Math.abs(dot(up, outward))).toBeLessThan(1e-9);
+    expect(dot(outward, [100, 20, 50])).toBeGreaterThan(0);
+    expect(up[1]).toBeGreaterThan(0);
+  });
+
+  it('copes with a star straight above the centre', () => {
+    const { up } = compassAt([0, 300, 0]);
+    expect(length(up)).toBeCloseTo(1);
+  });
+});
+
+describe('waysBatch', () => {
+  const origin: Star = { ...starInfo(1), position: [0, 0, 300] };
+  const nothingKnown = (): undefined => undefined;
+
+  it('puts each way on its family side of the compass', () => {
+    const ways = [way(2, 'explanation'), way(3, 'structure'), way(4, 'cause'), way(5, 'application')];
+    const { stars } = waysBatch(origin, ways, nothingKnown, [origin.position]);
+    const { right, up } = compassAt(origin.position);
+    const side = (id: number): Vec3 => sub(positionOf(stars, id), origin.position);
+    expect(dot(side(2), up)).toBeGreaterThan(0);
+    expect(dot(side(3), up)).toBeLessThan(0);
+    expect(dot(side(4), right)).toBeLessThan(0);
+    expect(dot(side(5), right)).toBeGreaterThan(0);
+  });
+
+  it('leaves a known star where it stands', () => {
+    const known: Star = { ...starInfo(7), position: [9, 9, 9] };
+    const { stars, threads } = waysBatch(
+      origin,
+      [way(7, 'history')],
+      (id) => (id === 7 ? known : undefined),
+      [],
+    );
+    expect(stars).toEqual([known]);
+    expect(threads).toEqual([{ from: 1, to: 7, family: 'history' }]);
+  });
+
+  it('fans ways of one family and fog ways apart', () => {
+    const ways = [way(2, 'cause'), way(3, 'cause'), way(4, 'cause'), way(5), way(6), way(7)];
+    const { stars } = waysBatch(origin, ways, nothingKnown, [origin.position]);
+    expect(noneTooClose([origin.position, ...stars.map((s) => s.position)])).toBe(true);
+    expect(stars.every((s) => !s.visited)).toBe(true);
   });
 });

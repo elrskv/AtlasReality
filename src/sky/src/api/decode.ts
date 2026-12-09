@@ -72,11 +72,12 @@ export const array =
     return value.map((entry: unknown, i) => item(entry, `${path}[${String(i)}]`));
   };
 
-/** Exactly three values. */
-export const triple =
-  <T>(item: Decoder<T>): Decoder<readonly [T, T, T]> =>
+/** Exactly three values, or none. */
+export const noneOrThree =
+  <T>(item: Decoder<T>): Decoder<readonly [] | readonly [T, T, T]> =>
   (value, path) => {
-    if (!Array.isArray(value) || value.length !== 3) throw new DecodeError(path, 'an array of three');
+    if (Array.isArray(value) && value.length === 0) return [];
+    if (!Array.isArray(value) || value.length !== 3) throw new DecodeError(path, 'an array of none or three');
     const at = (i: number): T => item(value[i], `${path}[${String(i)}]`);
     return [at(0), at(1), at(2)];
   };

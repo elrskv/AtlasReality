@@ -1,7 +1,7 @@
 // Knowledge stars (task T11): one instanced sphere of plasma per star and one instanced halo sprite with
-// rays. A star the author has visited burns; one not yet visited is dim. Stars come in batches (frontend
-// standard, «пачки», §77): a batch is replaced or removed as a whole, the buffers are reused, and they grow
-// only when the sky outgrows them — so rebuilding a batch adds nothing to the GPU's memory.
+// rays. A star the author has visited burns; one not yet visited is dim. Size and colour follow
+// generality: a general knowledge is bigger and bluer, a particular one smaller and orange (game design,
+// section 7; probe 015).
 
 import {
   attribute,
@@ -31,8 +31,8 @@ import {
   type Object3D,
   type UniformNode,
 } from 'three/webgpu';
-import type { PlacedStar } from '../game/layout';
-import { AREA_COLOURS, KNOWLEDGE_STAR, NO_AREA_COLOUR } from './look';
+import type { Star } from '../game/stars';
+import { KNOWLEDGE_STAR, STAR_TEMPERATURE, type Rgb } from './look';
 import { plasma } from './plasma';
 
 /** Room for this many stars before the buffers first grow. */
@@ -51,13 +51,6 @@ const SEED_SCALE_X = 0.0137;
 const SEED_SCALE_Z = 0.0274;
 /** The sphere's rings never fall below this, whatever the tier's segments. */
 const MIN_RINGS = 8;
-
-/** The radius of a star from its generality: more general knowledge is a bigger star. */
-function starRadius(generality: number): number {
-  const share = Math.log1p(Math.max(generality, 0)) / Math.log1p(KNOWLEDGE_STAR.generalityForMax);
-  const clamped = Math.min(share, 1);
-  return KNOWLEDGE_STAR.minRadius + clamped * (KNOWLEDGE_STAR.maxRadius - KNOWLEDGE_STAR.minRadius);
-}
 
 /** GPU buffers for up to `capacity` stars, and the two objects that draw them. */
 class StarBuffers {
@@ -147,9 +140,33 @@ class StarBuffers {
   }
 }
 
+/** Generality as a share of the most general, 0–1, on a log scale (more knowledge is particular). */
+function generalityShare(generality: number): number {
+  return Math.min(Math.log1p(Math.max(generality, 0)) / Math.log1p(KNOWLEDGE_STAR.generalityForMax), 1);
+}
+
+/** The radius a star of `generality` is drawn with, world units. */
+export function starRadius(generality: number): number {
+  return (
+    KNOWLEDGE_STAR.minRadius +
+    generalityShare(generality) * (KNOWLEDGE_STAR.maxRadius - KNOWLEDGE_STAR.minRadius)
+  );
+}
+
+/** The colour of a star of `share` generality: orange → warm white → blue. */
+function temperature(share: number): Rgb {
+  const { particular, middle, general } = STAR_TEMPERATURE;
+  const [from, to, t] = share < 0.5 ? [particular, middle, share * 2] : [middle, general, share * 2 - 1];
+  return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
+}
+
+/**
+ * The knowledge stars of the sky. The game keeps them in batches (`game/stars.ts`); here they are one set
+ * of instances, rewritten whenever the sky changes. The buffers are reused and grow only when the sky
+ * outgrows them, so a changing sky adds nothing to the GPU's memory.
+ */
 export class KnowledgeStars {
   private readonly root = new Group();
-  private readonly batches = new Map<string, readonly PlacedStar[]>();
   private readonly elapsed = uniform(0);
   private readonly matrix = new Matrix4();
   private buffers: StarBuffers;
@@ -163,15 +180,13 @@ export class KnowledgeStars {
     return this.root;
   }
 
-  /** Put batch `id` on the sky, replacing what it showed before. */
-  setBatch(id: string, stars: readonly PlacedStar[]): void {
-    this.batches.set(id, stars);
-    this.rebuild();
-  }
-
-  /** Take batch `id` off the sky. */
-  removeBatch(id: string): void {
-    if (this.batches.delete(id)) this.rebuild();
+  /** Draw exactly `stars`. */
+  show(stars: readonly Star[]): void {
+    if (stars.length > this.buffers.capacity) this.grow(stars.length);
+    stars.forEach((star, i) => {
+      this.write(star, i);
+    });
+    this.buffers.show(stars.length);
   }
 
   update(seconds: number): void {
@@ -183,15 +198,6 @@ export class KnowledgeStars {
     this.root.clear();
   }
 
-  private rebuild(): void {
-    const stars = [...this.batches.values()].flat();
-    if (stars.length > this.buffers.capacity) this.grow(stars.length);
-    stars.forEach((star, i) => {
-      this.write(star, i);
-    });
-    this.buffers.show(stars.length);
-  }
-
   private grow(needed: number): void {
     let capacity = this.buffers.capacity;
     while (capacity < needed) capacity *= 2;
@@ -201,13 +207,13 @@ export class KnowledgeStars {
     this.root.add(this.buffers.group);
   }
 
-  private write(star: PlacedStar, i: number): void {
+  private write(star: Star, i: number): void {
+    const share = generalityShare(star.generality);
     const radius = starRadius(star.generality);
-    const colour = star.largeArea === null ? NO_AREA_COLOUR : AREA_COLOURS[star.largeArea];
     const [x, y, z] = star.position;
     this.matrix.makeScale(radius, radius, radius).setPosition(x, y, z);
     this.buffers.spheres.setMatrixAt(i, this.matrix);
-    this.buffers.tints.array.set([...colour, star.visited ? 1 : 0], i * 4);
+    this.buffers.tints.array.set([...temperature(share), star.visited ? 1 : 0], i * 4);
     this.buffers.centres.array.set([x, y, z, radius], i * 4);
   }
 }
