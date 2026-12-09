@@ -179,8 +179,9 @@ export class Journey {
       this.framing.star(star.position);
       return;
     }
-    const move = this.moves.flight(id);
-    const before = remember(this.standing.value, this.came.value, this.spark, this.framing);
+    const by = this.moves.standingFlight;
+    const move = this.moves.flight();
+    const before = remember(this.standing.value, this.came.value, by, this.spark, this.framing);
     const threaded = this.travel(star, familyTo(this.view.value, id));
     const result = await this.moves.write(() => this.api.fly(id));
     this.moves.flightAnswered(result);
@@ -213,7 +214,7 @@ export class Journey {
   private undo(id: KnowledgeId, began: Before, move: number, drawn: Drawn): void {
     const flownOn = this.moves.flownSince(move);
     this.moves.refuse(move);
-    if (flownOn) this.moves.passOver(id, began);
+    if (flownOn) this.moves.passOver(move, began);
     const before = this.moves.origin(began);
     // The author has come to this star again by a later flight: it is on the trail by that flight.
     if (flownOn && this.standing.value === id) return;

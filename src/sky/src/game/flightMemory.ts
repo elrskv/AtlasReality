@@ -19,17 +19,21 @@ export interface Before {
   /** Where the spark was, `null` when it was not drawn. */
   readonly spark: Vec3 | null;
   readonly view: ViewMemory;
+  /** The flight that put the author on `at`; 0 when «Назад» or an undone flight did. */
+  readonly by: number;
 }
 
-/** Take what stands now: the star, the star came from, the spark and the camera. */
+/** Take what stands now: the star, the star came from, the flight that came there, the spark and the camera. */
 export const remember = (
   at: KnowledgeId | null,
   came: KnowledgeId | null,
+  by: number,
   spark: Spark,
   framing: Framing,
 ): Before => ({
   at,
   came,
+  by,
   spark: spark.shown ? spark.position() : null,
   view: framing.remember(),
 });

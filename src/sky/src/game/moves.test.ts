@@ -14,7 +14,7 @@ describe('Moves', () => {
     const moves = new Moves();
     moves.learned({ standingAt: 1, cameFrom: null });
     expect(moves.nothingBehind).toBe(true);
-    moves.flight(9);
+    moves.flight();
     expect(moves.nothingBehind).toBe(false);
     moves.backAnswered(nothing, moves.back().move);
     expect(moves.nothingBehind).toBe(true);
@@ -23,7 +23,7 @@ describe('Moves', () => {
   it('takes an earlier «Назад» answered after a flight as the service has it then', () => {
     const moves = new Moves();
     const { move } = moves.back();
-    moves.flight(9);
+    moves.flight();
     moves.backAnswered(ok(arrival(1, null)), move);
     moves.flightAnswered(ok(arrival(3, 1)));
     expect(moves.nothingBehind).toBe(false);
@@ -50,7 +50,7 @@ describe('Moves', () => {
 
   it('lets a «Назад» stand in for a refused flight once', () => {
     const moves = new Moves();
-    const flight = moves.flight(9);
+    const flight = moves.flight();
     const { on } = moves.back();
     moves.refuse(flight);
     expect(moves.takeRefused(on)).toBe(true);
@@ -60,21 +60,21 @@ describe('Moves', () => {
   it('keeps nothing behind through a refused flight', () => {
     const moves = new Moves();
     moves.learned({ standingAt: 1, cameFrom: null });
-    moves.refuse(moves.flight(9));
+    moves.refuse(moves.flight());
     expect(moves.nothingBehind).toBe(true);
   });
 
-  it('finds where a chain of refused flights began', () => {
+  it('finds where a chain of refused flights began, also around a ring', () => {
     const moves = new Moves();
     const view: ViewMemory = {
       orbit: { target: [0, 0, 0], distance: 1, yaw: 0, pitch: 0 },
       aim: { level: 'star', distance: 1 },
     };
-    const from = (at: number | null): Before => ({ at, came: null, spark: null, view });
-    moves.passOver(99, from(1));
-    moves.passOver(98, from(99));
-    expect(moves.origin(from(98)).at).toBe(1);
-    moves.flight(99);
-    expect(moves.origin(from(98)).at).toBe(99);
+    const from = (at: number, by: number): Before => ({ at, came: null, spark: null, view, by });
+    // A to B (1), B to A (2), A to C (3): the first two refused and flown on from.
+    moves.passOver(1, from(1, 0));
+    moves.passOver(2, from(2, 1));
+    expect(moves.origin(from(1, 2)).at).toBe(1);
+    expect(moves.origin(from(1, 2)).by).toBe(0);
   });
 });

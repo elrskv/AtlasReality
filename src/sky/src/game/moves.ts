@@ -26,8 +26,8 @@ export class Moves {
   private empty = false;
   /** `empty` before the last flight: a refused flight wrote nothing. */
   private emptyBefore = false;
-  /** Refused flights that were flown on from: where each began, by the star it went to. */
-  private readonly passedOver = new Map<KnowledgeId, Before>();
+  /** Refused flights that were flown on from: where each began, by its move number. */
+  private readonly passedOver = new Map<number, Before>();
 
   /** Whether the author has moved at all since the sky was entered. */
   get made(): boolean {
@@ -52,14 +52,18 @@ export class Moves {
   }
 
   /** A flight begins and puts the author on its star; its move number. */
-  flight(to: KnowledgeId): number {
+  flight(): number {
     this.count += 1;
     this.lastFlight = this.count;
     this.standingBy = this.count;
     this.emptyBefore = this.empty;
     this.empty = false;
-    this.passedOver.delete(to);
     return this.count;
+  }
+
+  /** The flight that put the author on the current star; 0 when «Назад» or an undone flight did. */
+  get standingFlight(): number {
+    return this.standingBy;
   }
 
   /** A «Назад» is pressed: its move number, and the flight that put the author where it was pressed. */
@@ -89,25 +93,25 @@ export class Moves {
     if (this.lastFlight === move) this.empty = this.emptyBefore;
   }
 
-  /** Refused flight to `to` had been flown on from: a flight from `to` refused later begins at `before`. */
-  passOver(to: KnowledgeId, before: Before): void {
-    this.passedOver.set(to, before);
-  }
-
-  /** Where a refused flight really began: back over the refused flights it was flown on from. */
-  origin(before: Before): Before {
-    let at = before;
-    for (let next = this.passedOf(at); next !== undefined; next = this.passedOf(at)) at = next;
-    return at;
-  }
-
-  private passedOf(before: Before): Before | undefined {
-    return before.at === null ? undefined : this.passedOver.get(before.at);
-  }
-
   /** «Назад» pressed on flight `on`: true, once, when that flight was refused — the sky has gone back already. */
   takeRefused(on: number): boolean {
     return this.refused.delete(on);
+  }
+
+  /** Refused flight `move` had been flown on from: a flight from its star refused later begins at `before`. */
+  passOver(move: number, before: Before): void {
+    this.passedOver.set(move, before);
+  }
+
+  /**
+   * Where a refused flight really began: back over the refused flights it was flown on from. Each step
+   * goes to an earlier flight, so the walk ends.
+   */
+  origin(before: Before): Before {
+    let at = before;
+    for (let next = this.passedOver.get(at.by); next !== undefined; next = this.passedOver.get(at.by))
+      at = next;
+    return at;
   }
 
   /** The service answered a flight: written, refused (it stays where it was), or unknown. */
@@ -123,9 +127,11 @@ export class Moves {
     else if (nothing && this.service !== null) this.service = { ...this.service, cameFrom: null };
     else if (!nothing) this.service = null;
     // A «Назад» that got no word from the service tells nothing of what is behind; one a flight was made
-    // after tells of the trail before that flight.
-    if ((result.ok || nothing) && !this.flownSince(move))
-      this.empty = nothing || (result.ok && result.value.trail.cameFrom === null);
+    // after tells of the trail before that flight, which a refusal of it gives back.
+    if (!result.ok && !nothing) return;
+    const empty = nothing || (result.ok && result.value.trail.cameFrom === null);
+    if (this.flownSince(move)) this.emptyBefore = empty;
+    else this.empty = empty;
   }
 
   /** The trail was read. */
