@@ -25,6 +25,8 @@ export interface Shared {
   readonly lights: boolean;
   /** `?route=filament`: the route drawn as the hover filament (§137). */
   readonly route: 'line' | 'filament';
+  /** The dashes are calmed near a star with many ways (§136); `?near=old` turns it off for comparison. */
+  readonly nearFix: boolean;
   readonly links: boolean;
   readonly box: HTMLElement;
 }
@@ -92,6 +94,7 @@ export class Panel {
       simple: this.shared.simple,
       lights: this.shared.lights,
       route: this.shared.route,
+      crowd: this.shared.nearFix && many(this.config),
     };
     this.group.add(
       waysRibbon(

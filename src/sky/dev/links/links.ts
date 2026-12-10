@@ -104,6 +104,7 @@ function sharedOf(params: URLSearchParams, simple: boolean, box: HTMLElement): S
     simple,
     lights: params.get('lights') !== 'off',
     route: params.get('route') === 'filament' ? 'filament' : 'line',
+    nearFix: params.get('near') !== 'old',
     links: params.get('links') !== 'none',
     box,
   };

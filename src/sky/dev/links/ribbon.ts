@@ -53,6 +53,11 @@ export interface RibbonEnv {
   readonly dashGain: number;
   /** The simple mode: inactive ways are a faint static line, with no dashes. */
   readonly simple: boolean;
+  /**
+   * Many ways at the star (§136): the dashes go out longer near it and run sparser, so the centre does not
+   * get busy. `false` keeps the first tuning (`?near=old`), for the comparison.
+   */
+  readonly crowd: boolean;
   /** Whether the route has running lights. */
   readonly lights: boolean;
   /**
@@ -70,6 +75,8 @@ const DASH = { spacing: 7, speed: 1.3, farShare: 0.15 } as const;
 const STATIC_GAIN = 0.045;
 /** Near the current star the dashes are this share as bright, rising to full by 20% of the way out. */
 const NEAR_SHARE = 0.35;
+/** With many ways: nearly dark at the star, full only by 45% of the way out, dashes half as dense. */
+const CROWD = { nearShare: 0.08, reach: 0.45, spacing: 14 } as const;
 const ROUTE = {
   gain: 0.55,
   farShare: 0.6,
@@ -160,15 +167,24 @@ function wayColour(env: RibbonEnv): Vec4Node {
   const lit = h.mul(hoverFilament(u2, core, info, env.time));
   const lit3 = mix(hue, WHITE, core.mul(0.45)).mul(lit);
   const profile = exp(u2.mul(env.simple ? -10 : -14));
-  const quiet = float(1)
-    .sub(h)
-    .mul(mix(float(NEAR_SHARE), float(1), smoothstep(0, 0.2, info.x)));
+  const near = env.crowd
+    ? mix(float(CROWD.nearShare), float(1), smoothstep(0, CROWD.reach, info.x))
+    : mix(float(NEAR_SHARE), float(1), smoothstep(0, 0.2, info.x));
+  const quiet = float(1).sub(h).mul(near);
   const fade = mix(float(1), float(DASH.farShare), info.x);
   if (env.simple) {
     return vec4(lit3.add(hue.mul(profile.mul(fade).mul(STATIC_GAIN).mul(quiet))), 1);
   }
-  const p = fract(info.y.div(DASH.spacing).sub(env.time.mul(DASH.speed)).add(info.z));
-  const dash = smoothstep(0, 0.15, p).mul(float(1).sub(smoothstep(0.32, 0.5, p)));
+  const spacing = env.crowd ? CROWD.spacing : DASH.spacing;
+  const p = fract(
+    info.y
+      .div(spacing)
+      .sub(env.time.mul(DASH.speed * (DASH.spacing / spacing)))
+      .add(info.z),
+  );
+  // The same dash length at any spacing: sparser dashes have longer gaps, not longer strokes.
+  const k = DASH.spacing / spacing;
+  const dash = smoothstep(0, 0.15 * k, p).mul(float(1).sub(smoothstep(0.32 * k, 0.5 * k, p)));
   const dashed = profile.mul(dash).mul(fade).mul(env.dashGain).mul(env.dashOn).mul(quiet);
   return vec4(lit3.add(mix(hue, WHITE, 0.2).mul(dashed)), 1);
 }
