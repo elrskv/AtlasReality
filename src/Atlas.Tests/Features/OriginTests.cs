@@ -48,6 +48,32 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_repeated_Origin_header_is_refused_when_any_value_is_foreign(bool ownFirst)
+    {
+        string own = $"http://localhost:{Port.ToString(CultureInfo.InvariantCulture)}";
+        string[] values = ownFirst ? [own, "http://example.com"] : ["http://example.com", own];
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/trail/back?dry=true");
+        request.Headers.TryAddWithoutValidation("Origin", values);
+
+        HttpResponseMessage response = await Client.SendAsync(request, Ct);
+
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+    }
+
+    [Theory]
+    [InlineData("post")]
+    [InlineData("Post")]
+    [InlineData("delete")]
+    public async Task A_method_in_any_case_that_may_change_something_is_refused(string method)
+    {
+        HttpResponseMessage response = await Send(new HttpMethod(method), "/api/trail/back?dry=true", "http://example.com");
+
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+    }
+
+    [Theory]
     [InlineData("PUT")]
     [InlineData("PATCH")]
     [InlineData("DELETE")]

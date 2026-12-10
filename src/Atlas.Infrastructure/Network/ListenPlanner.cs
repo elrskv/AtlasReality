@@ -27,9 +27,12 @@ public sealed partial class ListenPlanner : IListenPlanner
             port,
             [IPAddress.Loopback],
             ["localhost", "127.0.0.1"],
-            [$"http://localhost:{port}", $"http://127.0.0.1:{port}"],
+            // A browser leaves the default port out of the Origin it sends.
+            [$"http://localhost{PortPart(port)}", $"http://127.0.0.1{PortPart(port)}"],
             []);
     }
+
+    private static string PortPart(int port) => port == 80 ? "" : $":{port}";
 
     private static InvalidOperationException Wrong(string? urls)
     {

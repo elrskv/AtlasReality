@@ -32,6 +32,16 @@ public sealed class ListenPlannerTests
         Assert.Equal(["http://localhost:5091", "http://127.0.0.1:5091"], plan.Origins);
     }
 
+    // A browser leaves the default port out of the Origin it sends.
+    [Fact]
+    public void Port_80_is_left_out_of_the_own_origins()
+    {
+        ListenPlan plan = _planner.Plan("http://127.0.0.1:80");
+
+        Assert.Equal(80, plan.Port);
+        Assert.Equal(["http://localhost", "http://127.0.0.1"], plan.Origins);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

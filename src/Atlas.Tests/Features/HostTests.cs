@@ -1,5 +1,7 @@
 using System.Globalization;
 using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using Atlas.Infrastructure.Network;
 using Atlas.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,6 +44,24 @@ public sealed class HostTests(AtlasFactory factory) : IClassFixture<AtlasFactory
         HttpResponseMessage response = await Get(client, "/api/sky", WithPort(host));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // HTTP/1.0 may come without Host; the framework lets such a request in unless AllowEmptyHosts is false. The in-memory server
+    // cannot send one, so this runs on a real Kestrel with a raw socket.
+    [Fact]
+    public async Task A_request_without_a_Host_header_is_400()
+    {
+        using var kestrel = new KestrelFactory();
+        kestrel.StartServer();
+        using var socket = new TcpClient();
+        await socket.ConnectAsync(IPAddress.Loopback, kestrel.Port, Ct);
+        await using NetworkStream stream = socket.GetStream();
+        await stream.WriteAsync(Encoding.ASCII.GetBytes("GET /api/sky HTTP/1.0\r\n\r\n"), Ct);
+
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+        string statusLine = await reader.ReadLineAsync(Ct) ?? "";
+
+        Assert.StartsWith("HTTP/1.1 400", statusLine, StringComparison.Ordinal);
     }
 
     [Fact]

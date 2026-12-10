@@ -86,6 +86,48 @@ public sealed class SkyFilesTests(AtlasFactory factory) : IClassFixture<AtlasFac
     }
 
     [Fact]
+    public async Task An_extension_is_known_in_any_case()
+    {
+        factory.Put("index.html", Page);
+        factory.Put("Logo.PNG", "png");
+        factory.Put("Page.HTML", Page);
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage logo = await client.GetAsync("/Logo.PNG", Ct);
+        HttpResponseMessage page = await client.GetAsync("/Page.HTML", Ct);
+
+        Assert.Equal(HttpStatusCode.OK, logo.StatusCode);
+        Assert.Equal("image/png", logo.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(HttpStatusCode.OK, page.StatusCode);
+        Assert.Equal("text/html", page.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Theory]
+    [InlineData("/..%2foutside.json")]
+    [InlineData("/..%2f..%2fappsettings.json")]
+    [InlineData("/assets/..%5c..%5coutside.json")]
+    [InlineData("/assets/..%2f..%2foutside.json")]
+    [InlineData("/%2e%2e/outside.json")]
+    [InlineData("/%2e%2e%2foutside.json")]
+    [InlineData("/..%5coutside.json")]
+    [InlineData("/assets/..%5c..%5c..%5cAtlas.Api.dll")]
+    public async Task A_path_that_leaves_the_sky_folder_gives_nothing(string path)
+    {
+        factory.Put("index.html", Page);
+        factory.Put("assets/app.js", "export {};");
+        // A file one level above the sky folder: what a traversal would reach.
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(factory.SkyFolder)!, "outside.json"), "{\"marker\":\"outside-the-sky\"}");
+        using HttpClient client = factory.CreateClient();
+
+        HttpResponseMessage response = await client.GetAsync(path, Ct);
+
+        Assert.NotEqual(HttpStatusCode.OK, response.StatusCode);
+        string body = await response.Content.ReadAsStringAsync(Ct);
+        Assert.DoesNotContain("outside-the-sky", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"Urls\"", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_link_to_a_file_outside_the_folder_is_not_given_out()
     {
         factory.Put("index.html", Page);

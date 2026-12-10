@@ -6,13 +6,14 @@ namespace Atlas.Api.Platform.Errors;
 
 /// <summary>
 /// Writes an <see cref="AtlasException"/> as ProblemDetails from <see cref="ProblemTable"/> (ADR 0008). Any other exception
-/// is not handled here: the framework answers it with <c>unexpected</c> and no details, and the exception goes to the log.
+/// is written as <c>unexpected</c> with no details (or with the status of a <see cref="BadHttpRequestException"/>), for any
+/// <c>Accept</c>; the exception goes to the log.
 /// </summary>
 internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogger<AtlasExceptionHandler> logger)
     : IExceptionHandler
 {
     /// <summary>
-    /// Writes the failure as ProblemDetails with the status of its code; returns false for any other exception so the framework handles it.
+    /// Writes the failure as ProblemDetails with the status of its code, any other exception as <c>unexpected</c>. Always returns true.
     /// </summary>
     /// <param name="httpContext">The request that failed.</param>
     /// <param name="exception">What was thrown.</param>
@@ -21,7 +22,23 @@ internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogg
     {
         if (exception is not AtlasException failure)
         {
-            return false;
+            // Every exception is answered here, not left to the framework: without a JSON writer for the Accept header the
+            // framework's own answer would be an empty 500 (see ProblemWriter). Problems.Fill makes it "unexpected" (or keeps the
+            // status of a BadHttpRequestException).
+            int status = StatusCodes.Status500InternalServerError;
+            if (exception is BadHttpRequestException bad)
+            {
+                status = bad.StatusCode;
+                LogBadRequest(logger, bad.StatusCode, bad.Message);
+            }
+            else
+            {
+                // The exception middleware of the framework does not log an exception that a handler took, so it is logged here: once.
+                LogUnexpected(logger, exception);
+            }
+
+            await writer.WriteAsync(httpContext, new ProblemDetails { Status = status }, exception, cancellationToken);
+            return true;
         }
 
         ProblemInfo info = ProblemTable.Of(failure.Code);
@@ -30,6 +47,13 @@ internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogg
         await writer.WriteAsync(httpContext, problem, failure, cancellationToken);
         return true;
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "An unexpected exception while executing the request.")]
+    private static partial void LogUnexpected(ILogger logger, Exception exception);
+
+    // The framework could not read the request: the fault is the client's.
+    [LoggerMessage(Level = LogLevel.Information, Message = "Bad request, status {Status}: {Detail}")]
+    private static partial void LogBadRequest(ILogger logger, int status, string detail);
 
     // Information, not Warning: these are expected failures (a wrong id, an AI timeout), not faults of the service.
     [LoggerMessage(Level = LogLevel.Information, Message = "{Type}: {Detail}")]

@@ -7,9 +7,10 @@ namespace Atlas.Api.Platform.Sky;
 
 /// <summary>
 /// Files of the sky folder, found lazily: the folder may not exist when the service starts (the sky is built later) and may be cleaned
-/// and refilled while the service runs. Only files that physically lie in the folder are given out: the file and every folder on its
-/// path from the sky root must not be a reparse point (a symbolic link or a junction), otherwise the answer is "not found". So a link
-/// inside the folder cannot hand out a file from elsewhere, a key of the certificate folder included (spec B002, plan: "Ключ не уходит").
+/// and refilled while the service runs. Links are refused: the file and every folder on its path from the sky root must not be a
+/// reparse point (a symbolic link or a junction), otherwise the answer is "not found". So a link inside the folder cannot hand out a
+/// file from elsewhere, a key of the certificate folder included (spec B002, plan: "Ключ не уходит"). A hard link is not a reparse
+/// point and is not detected: what lies in the folder is trusted.
 /// </summary>
 internal sealed class SkyFiles(IOptions<SkyOptions> options, IHostEnvironment environment) : ISkyFiles, IDisposable
 {
