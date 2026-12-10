@@ -16,9 +16,6 @@ public sealed class TestDatabase : IAsyncLifetime
     /// <summary>First key of the advisory lock of a test run (the service uses 1 for visits).</summary>
     private const int RunLock = 2;
 
-    /// <summary>The comment New-Copy.ps1 puts on every copy it makes; the working database has none.</summary>
-    public const string CopyMark = "copy of atlas_seed made by New-Copy.ps1";
-
     private NpgsqlConnection? _lock;
 
     public TestDatabase(IMessageSink diagnostics)
@@ -48,12 +45,7 @@ public sealed class TestDatabase : IAsyncLifetime
         // The name alone is not proof: a working database renamed to atlas_test would pass it.
         await using var mark = new NpgsqlCommand(
             "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()", _lock);
-        if (await mark.ExecuteScalarAsync() as string != CopyMark)
-        {
-            throw new InvalidOperationException(
-                $"{Name} is not marked as a copy made by src/tools/New-Copy.ps1. The tests refuse to run. It may be a renamed working " +
-                    $"database: look at it by hand, do not drop it.");
-        }
+        WorkingDatabaseGuard.CheckMark(await mark.ExecuteScalarAsync() as string);
     }
 
     public async ValueTask DisposeAsync()

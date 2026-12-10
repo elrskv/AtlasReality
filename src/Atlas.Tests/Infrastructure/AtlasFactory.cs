@@ -60,6 +60,8 @@ public class AtlasFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration(config =>
         {
             IConfigurationRoot built = config.Build();
+            // The name the service will build, after every source of settings, not only TestSettings (criterion 3)
+            WorkingDatabaseGuard.Check(built["Atlas:Db:Database"] ?? "");
             RefuseRealAi(built);
             RefuseRealCertificates(built);
         });

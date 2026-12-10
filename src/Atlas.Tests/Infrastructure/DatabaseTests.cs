@@ -1,3 +1,6 @@
+using Atlas.Infrastructure.Settings;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Atlas.Tests.Infrastructure;
@@ -19,6 +22,57 @@ public sealed class DatabaseTests(TestDatabase database)
         InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check("atlas_probe"));
 
         Assert.Contains("atlas_probe", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("atlas_probe")]
+    [InlineData("atlas_try")]
+    [InlineData("atlas_proto")]
+    [InlineData("ATLAS_TEST")]
+    [InlineData("Atlas_Test")]
+    [InlineData("atlas_test ")]
+    [InlineData(" atlas_test")]
+    [InlineData("ATLAS_PROBE")]
+    [InlineData("")]
+    public void Only_the_exact_name_atlas_test_passes(string name) =>
+        Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.Check(name));
+
+    [Fact]
+    public void The_exact_name_atlas_test_passes() => WorkingDatabaseGuard.Check("atlas_test");
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("atlas_test")]
+    [InlineData("COPY OF ATLAS_SEED MADE BY NEW-COPY.PS1")]
+    [InlineData("copy of atlas_seed made by New-Copy.ps1 ")]
+    [InlineData("copy of atlas_proto made by New-Copy.ps1")]
+    public void A_database_without_the_mark_of_a_copy_is_refused(string? comment) =>
+        Assert.Throws<InvalidOperationException>(() => WorkingDatabaseGuard.CheckMark(comment));
+
+    [Fact]
+    public void A_database_with_the_mark_of_a_copy_passes() => WorkingDatabaseGuard.CheckMark(WorkingDatabaseGuard.CopyMark);
+
+    [Fact]
+    public void The_service_under_test_builds_the_name_atlas_test()
+    {
+        using var factory = new AtlasFactory();
+
+        Assert.Equal("atlas_test", factory.Services.GetRequiredService<IOptions<AtlasOptions>>().Value.Db.Database);
+    }
+
+    [Fact]
+    public void A_service_pointed_at_another_database_is_refused_before_it_starts()
+    {
+        using var factory = new AnotherDatabaseFactory();
+
+        Assert.Throws<InvalidOperationException>(() => factory.Services);
+    }
+
+    private sealed class AnotherDatabaseFactory : AtlasFactory
+    {
+        protected override IReadOnlyDictionary<string, string?> Extra =>
+            new Dictionary<string, string?> { ["Atlas:Db:Database"] = "atlas_try" };
     }
 
     [Fact]
