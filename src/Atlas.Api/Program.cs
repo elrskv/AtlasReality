@@ -48,7 +48,9 @@ switch (mode)
         return app.Services.GetRequiredService<IHomeNetworkCommand>().Run(Console.Out);
 }
 
-// The language of the request first: every text that goes out of the service is read after this step (ADR 0009).
+// The very first step: a request on the home address is cut off while the home network is not confirmed (spec B002, plan 1.1).
+app.UseMiddleware<HomeNetworkGuard>();
+// The language of the request next: every text that goes out of the service is read after this step (ADR 0009).
 app.UseAtlasLocalization();
 // Order matters: the exception handler first, so an AtlasException from anything below becomes ProblemDetails (ADR 0008);
 // the status-code pages give an empty 404 or 405 the same shape; the session comes before the endpoints that read the trail.

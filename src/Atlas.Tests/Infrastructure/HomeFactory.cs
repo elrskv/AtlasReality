@@ -87,6 +87,13 @@ public class HomeFactory : AtlasFactory
             {
                 Decorate(services);
             }
+
+            // The watch would confirm the made-up network on its own thread in real time and undo what a test of the guard has set; the
+            // watch is tested on its own (HomeNetworkWatchTests), and its registration in HomeNetworkWiringTests.
+            foreach (ServiceDescriptor watch in services.Where(d => d.ImplementationType == typeof(HomeNetworkWatch)).ToList())
+            {
+                services.Remove(watch);
+            }
         });
     }
 

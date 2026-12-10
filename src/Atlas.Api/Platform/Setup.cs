@@ -35,7 +35,7 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
-        services.AddAtlasNetwork(serves: serves);
+        services.AddAtlasNetwork(builder.Configuration, serves: serves);
         services.AddAtlasSky(builder.Configuration);
         // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).
         services.AddOptions<QuestionOptions>().Bind(builder.Configuration.GetSection(QuestionOptions.Section)).ValidateOnStart();
