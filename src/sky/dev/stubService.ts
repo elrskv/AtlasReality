@@ -47,12 +47,15 @@ interface StarBody {
 
 export class StubService {
   private readonly visited = new Set<number>();
-  private readonly book = new QuestionBook();
+  private readonly book: QuestionBook;
   private standingAt: number | null = null;
   private readonly history: number[] = [];
 
-  constructor() {
-    for (const question of QUESTIONS) for (const id of question.route.slice(0, 2)) this.visited.add(id);
+  /** `empty`: the author's sky has no stars and no questions (the first entry). */
+  constructor(empty = false) {
+    this.book = new QuestionBook(empty);
+    if (!empty)
+      for (const question of QUESTIONS) for (const id of question.route.slice(0, 2)) this.visited.add(id);
   }
 
   /** Answer one request: `url` is the path with the query, `body` the parsed JSON body. */

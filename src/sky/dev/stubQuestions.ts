@@ -36,8 +36,9 @@ export class QuestionBook {
   private rows: Row[] = [];
   private lastTick = 0;
 
-  constructor() {
-    for (const q of QUESTIONS) {
+  /** `empty`: no question asked yet (the first entry into an empty sky). */
+  constructor(empty = false) {
+    for (const q of empty ? [] : QUESTIONS) {
       const askedAt = Date.parse(q.askedAt);
       this.lastTick = Math.max(this.lastTick, askedAt);
       this.rows.push({

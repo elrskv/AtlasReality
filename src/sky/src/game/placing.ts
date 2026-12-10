@@ -3,6 +3,7 @@
 
 import type { Orbit } from './camera';
 import { waysBatch } from './layout';
+import type { Spark } from './spark';
 import type { BatchId } from './stars';
 import type { ConstellationInfo, KnowledgeBasics, KnowledgeId, KnownStar, LargeArea, Way } from './model';
 import type { Star, StarStore } from './stars';
@@ -15,6 +16,13 @@ export function positionsOf(store: StarStore, ids: readonly KnowledgeId[]): Vec3
     const star = store.get(id);
     return star === undefined ? [] : [star.position];
   });
+}
+
+/** The traveller was nowhere (an empty sky) and a route is laid: it stands at the first star of the first route. */
+export function standAtFirst(routes: readonly ConstellationInfo[], store: StarStore, spark: Spark): void {
+  const first = routes[0]?.steps[0];
+  const star = first === undefined || spark.shown ? undefined : store.get(first);
+  if (star !== undefined) spark.place(star.position);
 }
 
 /** The view one distance back from `level`: from a star, its constellation; otherwise the whole sky. */

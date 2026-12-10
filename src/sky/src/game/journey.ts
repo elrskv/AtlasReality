@@ -4,7 +4,6 @@
 // (spec F001, clarification 10). «Назад» returns to the previous star; with nothing behind, the camera
 // draws back: star → constellation → sky. Writes to the trail go one at a time, in the order made:
 // the service keeps the trail as a stack in its session, and two writes at once could lose one.
-
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { CameraRig, MutableVec } from './camera';
 import { moveOn, placeStart, remember, returnTo, type Before, type Drawn } from './flightMemory';
@@ -23,7 +22,7 @@ import type {
   SkySnapshot,
 } from './model';
 import type { AtlasApi, Haptics } from './ports';
-import { placedNear, positionsOf } from './placing';
+import { placedNear, positionsOf, standAtFirst } from './placing';
 import { standingSignals } from './standing';
 import { Spark } from './spark';
 import { isRefusal } from './result';
@@ -38,7 +37,6 @@ import { familyTo, type WaysMode, type WaysShown } from './ways';
 const SKY_BATCH = 'sky';
 /** The star the trail stands at when the sky does not show it. */
 const RESTORED_BATCH = 'restored';
-
 /** What went wrong in a way the author should be told. */
 export type Notice = 'flight-not-written' | 'flight-refused' | 'back-failed';
 
@@ -139,6 +137,7 @@ export class Journey {
     this.store.put(SKY_BATCH, skyBatch(sky));
     const steps = sky.constellations.find((c) => c.questionId === questionId)?.steps ?? [];
     const positions = positionsOf(this.store, steps);
+    if (this.standing.value === null) standAtFirst(sky.constellations, this.store, this.spark);
     // The author is busy elsewhere, or the route has nothing on the sky to look at: the route is only laid.
     if (positions.length === 0 || this.spark.flying || this.cardOf.value !== null) return;
     // The camera is still gliding to a star the author flew to: it is not turned away from it.
