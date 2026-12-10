@@ -51,7 +51,11 @@ export class Framing {
   fit(aspect: number, position: Vec3 | undefined): void {
     if (Math.abs(aspect - this.camera.aspect) < 0.01) return;
     this.camera.aspect = aspect;
-    if (position !== undefined && this.atStar) this.star(position);
+    if (position === undefined || !this.atStar) return;
+    // Not framed anew from the start angle: that flew the camera in again from above (BUG-014).
+    const distance = starOrbit(position, aspect).distance;
+    this.aim = { level: 'star', distance };
+    this.camera.refit(distance);
   }
 
   /** The view the camera has now, to come back to with `restore`. */

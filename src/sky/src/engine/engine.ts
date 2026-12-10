@@ -20,6 +20,7 @@ import type { FrameChainKind, QualityTier } from '../game/quality';
 import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
+import { drawnSize } from './canvasSize';
 import { FrameChain } from './frame';
 import { canTimeGpu, releaseGpu } from './gpu';
 import { HeroStar } from './heroStar';
@@ -333,8 +334,9 @@ export class Engine {
   }
 
   private resize(): void {
-    const width = Math.max(1, this.canvas.clientWidth);
-    const height = Math.max(1, this.canvas.clientHeight);
+    const size = drawnSize(this.canvas.clientWidth, this.canvas.clientHeight);
+    if (size === null) return;
+    const { width, height } = size;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, TIER_LOOK[this.tier].maxPixelRatio));
     this.renderer.setSize(width, height, false);
     this.viewport.width = width;

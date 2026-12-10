@@ -247,6 +247,15 @@ export class CameraRig {
     this.glide(orbit);
   }
 
+  /**
+   * The screen changed shape (BUG-014): the view keeps its point and the angle the hand turned it to; only
+   * its distance glides to `distance`, and «⌖» comes back to that distance too.
+   */
+  refit(distance: number): void {
+    if (this.anchor !== null) this.anchor = { ...this.anchor, distance };
+    this.glide({ ...this.orbit(), distance });
+  }
+
   /** Glide back to the last view a flight set. */
   resetView(): void {
     if (this.anchor === null) return;
