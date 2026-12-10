@@ -205,6 +205,19 @@ describe('Asking', () => {
     expect(s.asking.answer.value).toBeNull();
   });
 
+  it('keeps the note of the question until the sky is read again after the answer', async () => {
+    let heldWhileReading: unknown = 'not read';
+    const s: Setup = setup({
+      sky: () => {
+        heldWhileReading = s.pending.held;
+        return Promise.resolve(ok(skyOfTests));
+      },
+    });
+    await s.asking.ask('вопрос');
+    expect(heldWhileReading).toEqual({ kind: 'own', text: 'вопрос', since: null });
+    expect(s.pending.held).toBeNull();
+  });
+
   it('shows the answer even if the sky cannot be read again', async () => {
     const s = setup({ sky: () => Promise.resolve(fail('offline', 'нет связи')) });
     await s.asking.ask('вопрос');

@@ -22,11 +22,13 @@ export interface PickTarget {
 
 export class Picker {
   private readonly point = new Vector3();
+  private readonly ray = new Vector3();
 
   /**
    * The knowledge under `x`, `y` (CSS pixels from the canvas's top left), or `null`. Of several targets
-   * the one whose centre is nearest in units of its own reach wins. Stars behind the eye are skipped, and so
-   * are stars behind the nearest ball whose drawn disc covers the point.
+   * the one whose centre is nearest in units of its own reach wins. Stars behind the eye are skipped. A ball
+   * is opaque: the ray through the point stops at the nearest ball it enters, and stars whose front lies
+   * beyond that point are skipped; the ball the ray enters can always be picked.
    */
   pick(
     targets: readonly PickTarget[],
@@ -36,23 +38,36 @@ export class Picker {
     y: number,
   ): KnowledgeId | null {
     const focal = screen.height / 2 / Math.tan(MathUtils.degToRad(camera.fov) / 2);
+    // The ray through the point, in the eye's own axes: x right, y up, the eye looking down −z.
+    this.ray.set((x - screen.width / 2) / focal, (screen.height / 2 - y) / focal, -1).normalize();
     const seen = targets.flatMap(({ star, radius }) => {
-      // Into the eye's own axes: x right, y up, the eye looking down −z.
       this.point.set(...star.position).applyMatrix4(camera.matrixWorldInverse);
       const depth = -this.point.z;
       if (depth <= camera.near) return [];
       const sx = screen.width / 2 + (this.point.x / depth) * focal;
       const sy = screen.height / 2 - (this.point.y / depth) * focal;
-      const drawn = (radius / depth) * focal;
-      return [{ id: star.id, depth, off: Math.hypot(sx - x, sy - y), drawn }];
+      const along = this.point.dot(this.ray);
+      const away = this.point.length();
+      const missed = away * away - along * along - radius * radius;
+      const entered = missed <= 0 && along > 0 ? along - Math.sqrt(-missed) : Infinity;
+      return [
+        {
+          id: star.id,
+          front: away - radius,
+          entered,
+          off: Math.hypot(sx - x, sy - y),
+          drawn: (radius / depth) * focal,
+        },
+      ];
     });
-    // A ball is opaque: the nearest one whose drawn disc is under the point hides everything behind it.
-    const cover = seen.reduce((near, t) => (t.off <= t.drawn && t.depth < near ? t.depth : near), Infinity);
+    const cover = seen.reduce((near, t) => Math.min(near, t.entered), Infinity);
     let best: KnowledgeId | null = null;
     let bestScore = 1;
     for (const t of seen) {
-      if (t.depth > cover) continue;
-      const score = t.off / Math.max(t.drawn, MIN_TARGET_PIXELS / 2);
+      if (t.front > cover) continue;
+      const reach = t.off / Math.max(t.drawn, MIN_TARGET_PIXELS / 2);
+      // A ball the ray enters is under the point even where its silhouette outgrows the drawn disc.
+      const score = t.entered < Infinity ? Math.min(reach, 1) : reach;
       if (score <= bestScore) {
         bestScore = score;
         best = t.id;

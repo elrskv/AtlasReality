@@ -138,11 +138,12 @@ export class Asking {
   }
 
   private async finish(answer: AnsweredQuestion): Promise<void> {
-    this.pending.clear();
     // The whole sky is read again: the stars of the new route come with their kinds and areas, and the
     // sky decides where each lies. If it cannot be read, the answer is still shown; the route lies on the
-    // sky after the next reload.
+    // sky after the next reload. The note of the question is kept until then: a reload while the sky is
+    // read finds the answer again.
     const sky = await this.api.sky();
+    this.pending.clear();
     if (sky.ok) this.sky.layRoute(sky.value, answer.id);
     this.typed.value = '';
     this.open.value = false;

@@ -199,7 +199,7 @@ export class HeroStar {
     const reach = mix(float(SHORTEST_RAY), float(1), smoothstep(-0.3, 0.9, agree));
     const glow = float(1).div(fromRim.mul(CORONA_TIGHTNESS).div(reach).pow(2).add(1));
     // Hidden inside the sphere; faded before the sprite's square edge.
-    const shown = smoothstep(0.95, 1.05, r).mul(smoothstep(half, half * 0.7, r));
+    const shown = smoothstep(0.95, 1.05, r).mul(smoothstep(half * 0.7, half, r).oneMinus());
     const colour = mix(this.tint, this.tint.mul(vec3(...CORONA_COOLING)), smoothstep(1, half * 0.5, r));
     const m = this.coronaMaterial;
     // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.

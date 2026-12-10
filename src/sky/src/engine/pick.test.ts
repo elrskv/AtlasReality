@@ -37,6 +37,19 @@ describe('Picker', () => {
     expect(new Picker().pick([near, far], camera(), screen, 400, 300)).toBe(1);
   });
 
+  it('does not reach a far star through the edge of a near ball, beyond its drawn disc', () => {
+    // At the rim the ball's silhouette is wider than radius / depth on the screen: the ray still enters it.
+    const near = target(1, -20, 6);
+    const far = target(2, -200, 2, 60.62);
+    expect(new Picker().pick([near, far], camera(), screen, 595, 300)).toBe(1);
+  });
+
+  it('picks a small star drawn in front of a big ball', () => {
+    const ball = target(1, -100, 20);
+    const small = target(2, -30, 0.2, 0.5);
+    expect(new Picker().pick([ball, small], camera(), screen, 411, 300)).toBe(2);
+  });
+
   it('still picks a far star beside a near ball that does not cover the point', () => {
     const near = target(1, -20, 1, 6);
     const far = target(2, -200, 2);
