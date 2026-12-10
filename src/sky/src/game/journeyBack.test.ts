@@ -87,6 +87,18 @@ describe('«Назад» with nothing behind (BUG-007)', () => {
     expect(journey.level.value).toBe('constellation');
   });
 
+  it('pressed before the first flight of an empty trail is answered, draws back without asking the service', async () => {
+    const { journey, backs } = trailService();
+    journey.enter(sky);
+    await flush();
+    const flight = journey.flyTo(1);
+    const back = journey.back();
+    await flight;
+    land(journey);
+    await back;
+    expect(backs()).toBe(0);
+  });
+
   it('after a «Назад» that left nobody behind draws back without asking the service', async () => {
     const { journey, backs } = trailService();
     journey.enter(sky);

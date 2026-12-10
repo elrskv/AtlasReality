@@ -122,14 +122,15 @@ export class Moves {
 
   /**
    * The service answered flight `move` (0: not told): written, refused (it stays where it was), or unknown.
-   * Written with nothing behind (the first flight of a session): as the latest move, nothing is behind
+   * Written with nothing behind (the first flight of a session): as the latest flight, nothing is behind
    * the author; as the move just before the latest flight, nothing was behind when it began (BUG-007).
    */
   flightAnswered(result: Result<Arrival>, move = 0): void {
     if (result.ok) {
       this.service = result.value.trail;
       const none = result.value.trail.cameFrom === null;
-      if (move !== 0 && move === this.count) this.empty = none;
+      // The latest flight; a «Назад» pressed since is answered after it, and its answer has the last word.
+      if (move !== 0 && move === this.lastFlight) this.empty = none;
       // Written: a later flight refused gives back what this one left behind, if it was the move just before.
       this.emptyBefore = move !== 0 && move === this.lastFlight - 1 && none;
     } else if (!isRefusal(result.error)) {
