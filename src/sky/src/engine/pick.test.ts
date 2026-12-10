@@ -6,8 +6,8 @@ import { Picker, type PickTarget } from './pick';
 const screen = { width: 800, height: 600 };
 
 /** The eye at the origin looking down −z. */
-function camera(): PerspectiveCamera {
-  const eye = new PerspectiveCamera(50, screen.width / screen.height, 0.1, 1000);
+function camera(fov = 50): PerspectiveCamera {
+  const eye = new PerspectiveCamera(fov, screen.width / screen.height, 0.1, 1000);
   eye.updateMatrixWorld();
   return eye;
 }
@@ -42,6 +42,13 @@ describe('Picker', () => {
     const near = target(1, -20, 6);
     const far = target(2, -200, 2, 60.62);
     expect(new Picker().pick([near, far], camera(), screen, 595, 300)).toBe(1);
+  });
+
+  it('does not pick a ball the ray enters behind a nearer one, even with the better score', () => {
+    // The ray enters the near ball at 106.4 and the far one at 112.7; the far one's nearest point is at 105.5.
+    const near = target(1, -110, 13.2);
+    const far = target(2, -114, 11, 24);
+    expect(new Picker().pick([near, far], camera(55), screen, 468, 300)).toBe(1);
   });
 
   it('picks a small star drawn in front of a big ball', () => {

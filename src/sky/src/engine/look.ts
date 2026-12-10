@@ -77,7 +77,7 @@ export const EXPOSURE = 1.0;
 /** Bloom: strength, radius 0–1, and the HDR luminance it starts from. */
 export const BLOOM = { strength: 0.6, radius: 0.5, threshold: 0.85 } as const;
 
-/** The backdrop: a far sphere of stars that turns slowly. */
+/** The backdrop: a far sphere of stars; it does not turn (F001, clarification 5). */
 export const BACKDROP = {
   /** Radius of the sphere, world units. */
   radius: 9_000,
@@ -91,8 +91,6 @@ export const BACKDROP = {
   bandWidth: 0.22,
   /** Tilt of the band against the horizon, radians. */
   bandTilt: 0.5,
-  /** The slow turn of the sphere, radians per second. */
-  turnSpeed: 0.004,
   /** How fast (radians per second) and how deep (0–1) the stars twinkle. */
   twinkleSpeed: 1.7,
   twinkleDepth: 0.35,

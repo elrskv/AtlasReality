@@ -1,5 +1,5 @@
-// The backdrop: a far sphere of small stars, thicker in the band of a galaxy, twinkling and turning
-// slowly (task T08). Every star is an instance of one sprite; positions, colours and sizes are made once
+// The backdrop: a far sphere of small stars, thicker in the band of a galaxy, twinkling (task T08). It does not
+// turn: the sky of probe 021 turned by itself, F001 does not carry that over (clarification 5). Every star is an instance of one sprite; positions, colours and sizes are made once
 // from a fixed seed, so the sky is the same on every visit.
 
 import { exp, float, instancedBufferAttribute, sin, uniform, uv, vec4 } from 'three/tsl';
@@ -128,10 +128,9 @@ export class Backdrop {
     this.pixelAngle.value = radiansPerPixel;
   }
 
-  /** Advance the twinkle and the turn; the sphere stays centred on the camera, as far things do. */
+  /** Advance the twinkle; the sphere stays centred on the camera, as far things do. */
   update(seconds: number, camera: Vector3): void {
     this.elapsed.value += seconds;
-    this.group.rotation.y += seconds * BACKDROP.turnSpeed;
     this.group.position.copy(camera);
   }
 

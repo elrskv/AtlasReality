@@ -27,8 +27,8 @@ export class Picker {
   /**
    * The knowledge under `x`, `y` (CSS pixels from the canvas's top left), or `null`. Of several targets
    * the one whose centre is nearest in units of its own reach wins. Stars behind the eye are skipped. A ball
-   * is opaque: the ray through the point stops at the nearest ball it enters, and stars whose front lies
-   * beyond that point are skipped; the ball the ray enters can always be picked.
+   * is opaque: the ray through the point stops at the nearest ball it enters. A ball the ray enters further
+   * on is skipped, and so is a star off the ray whose nearest point lies beyond that stop; the ball the ray enters can always be picked.
    */
   pick(
     targets: readonly PickTarget[],
@@ -53,7 +53,8 @@ export class Picker {
       return [
         {
           id: star.id,
-          front: away - radius,
+          // How far the star begins: where the ray enters it, or, off the ray, its nearest point.
+          front: entered < Infinity ? entered : away - radius,
           entered,
           off: Math.hypot(sx - x, sy - y),
           drawn: (radius / depth) * focal,

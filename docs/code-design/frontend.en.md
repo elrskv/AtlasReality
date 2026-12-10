@@ -1,6 +1,6 @@
 # Code design of the sky
 
-- **Version:** 0.2
+- **Version:** 0.2.1 (10 December: the build goes to `dist/`, the service serves it per B002)
 - **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]**; the rest are hypotheses
 - **Date:** 9 December 2026
 - **Russian version:** [`frontend.ru.md`](frontend.ru.md)
@@ -25,7 +25,7 @@ src/sky/
     game/                state and rules: sky, star, trail, camera, input
     ui/                  windows on top of the canvas: question, answer, card, trail
     api/                 typed client of the service
-  vite.config.ts         the build puts the files into the service's wwwroot
+  vite.config.ts         the build puts the files into dist/; the service serves them from there (`Atlas:Sky:Path`, B002)
 ```
 
 - `game` knows nothing about three.js: the camera and the state are numbers and structures. `engine` reads the state and draws.
