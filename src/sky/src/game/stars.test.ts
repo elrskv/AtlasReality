@@ -38,6 +38,13 @@ describe('StarStore', () => {
     expect(store.get(1)?.guessed).toBeUndefined();
   });
 
+  it('keeps a loaded large area too when the star comes again as a way', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [{ ...star(1), largeArea: 'physics' }], threads: [] });
+    store.put('ways', { stars: [{ ...star(1), largeArea: null, guessed: true }], threads: [] });
+    expect(store.get(1)?.largeArea).toBe('physics');
+  });
+
   it('takes the loaded generality when a way star is loaded later', () => {
     const store = new StarStore();
     store.put('ways', { stars: [{ ...star(1), generality: 0, guessed: true }], threads: [] });

@@ -6,7 +6,7 @@ import { waysBatch } from './layout';
 import type { Spark } from './spark';
 import type { BatchId } from './stars';
 import type { ConstellationInfo, KnowledgeBasics, KnowledgeId, KnownStar, LargeArea, Way } from './model';
-import type { Star, StarStore } from './stars';
+import { withLoaded, type Star, type StarStore } from './stars';
 import type { Vec3 } from './vec';
 import { constellationOrbit, skyOrbit, type Level } from './views';
 
@@ -49,9 +49,13 @@ const NOWHERE = -1;
 
 /**
  * A star for `basics` beside the place `origin`, as a way would stand. It is not put on the sky: the
- * caller does that.
+ * caller does that. From a name only its generality is a stand-in; from a loaded knowledge it is its own.
  */
-export function placedNear(origin: Vec3, basics: KnownStar, store: StarStore): Star | undefined {
+export function placedNear(
+  origin: Vec3,
+  basics: KnownStar | KnowledgeBasics,
+  store: StarStore,
+): Star | undefined {
   const way = { to: basics.id, name: basics.name, kind: basics.kind, family: null, label: null };
   const taken = store.all().map((s) => s.position);
   const here: Star = {
@@ -63,7 +67,9 @@ export function placedNear(origin: Vec3, basics: KnownStar, store: StarStore): S
     visited: false,
   };
   const placed = waysBatch(here, [way], () => undefined, taken).stars[0];
-  return placed === undefined ? undefined : { ...placed, ...basics };
+  if (placed === undefined) return undefined;
+  const star: Star = { ...placed, ...basics };
+  return 'generality' in basics ? withLoaded(star, basics) : star;
 }
 
 /**
@@ -80,7 +86,7 @@ export function putWays(
   const origin = store.get(basics.id);
   if (origin === undefined) return;
   store.remove(batch);
-  const here: Star = { ...origin, ...basics };
+  const here = withLoaded({ ...origin, ...basics }, basics);
   const taken = store.all().map((s) => s.position);
   const placed = waysBatch(here, ways, (id) => store.get(id), taken);
   store.put(batch, { stars: [here, ...placed.stars], threads: placed.threads });

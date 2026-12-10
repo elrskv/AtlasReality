@@ -35,9 +35,13 @@ export interface Star extends KnowledgeBasics {
 /** Whether `star` is drawn burning: the author has been there and no flight to it waits for its answer. */
 export const burns = (star: Star): boolean => star.visited && star.awaiting === undefined;
 
-/** `star` with a loaded `generality` in place of its stand-in. */
-function loaded(star: Star, generality: number): Star {
-  const result: { -readonly [K in keyof Star]: Star[K] } = { ...star, generality };
+/** `star` with the loaded generality and large area of `from` in place of its stand-ins (§143). */
+export function withLoaded(star: Star, from: KnowledgeBasics): Star {
+  const result: { -readonly [K in keyof Star]: Star[K] } = {
+    ...star,
+    generality: from.generality,
+    largeArea: from.largeArea,
+  };
   delete result.guessed;
   return result;
 }
@@ -154,7 +158,7 @@ export class StarStore {
     const known = this.stars.get(incoming.id);
     // A stand-in generality never replaces a loaded one.
     const keepLoaded = incoming.guessed === true && known !== undefined && known.guessed !== true;
-    const star = keepLoaded ? loaded(incoming, known.generality) : incoming;
+    const star = keepLoaded ? withLoaded(incoming, known) : incoming;
     const merged: Star =
       known === undefined
         ? star

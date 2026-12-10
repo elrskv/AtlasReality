@@ -360,6 +360,7 @@ export class Journey {
    * A star for `basics` as a way would stand beside `near`, the current star, the spark or the camera's
    * target; how general it is, nobody has told yet.
    */
+  /** `basics` may be a loaded knowledge (`KnowledgeBasics`): `placedNear` then keeps its generality (§143). */
   private placeNear(basics: KnownStar, near: KnowledgeId | null = null): Star | undefined {
     const stars = [near, this.standing.value].map((id) => (id === null ? undefined : this.store.get(id)));
     const { x, y, z } = this.spark.at;
