@@ -172,6 +172,8 @@
 - `cardWritingP50Seconds` — секунды с одним знаком после запятой; считается на каждый `GET` запросом к базе, в памяти не хранится.
 - «Повторить проверку», порядок проверок: экземпляр или запрос не пишет → 409 `verification-off`; знания нет → 404 `not-found`; действующего описания нет → 404 `card-missing`; `ai_verified` → 200; знание в очереди или проверяется → 202; места в пределе нет → 409 `verification-cap`; иначе состояние `pending`, в очередь, 202.
 
+**Схемы OpenAPI для неба** (сведено с F002: openapi-typescript 7.13, декодеры пишутся руками по каждой схеме): `WrittenKnowledgeView` и `WrittenWay` — отдельные схемы рядом с `KnowledgeView` и `Way`, без наследования; `dry` в `WrittenKnowledgeView` — обязательное; `cardWriting`, `cardWritingP50Seconds`, `card.check`, `card.extended`, `card.corrections`, `card.mentions` — обязательные в обеих схемах (пустой массив, а не отсутствие поля); `check` — перечисление в схеме (`pending`, `deferred`, `done`, `failed`, `none`). Проверка — тест описания OpenAPI (`DocumentationTests`) в задаче адреса и в «Завершении».
+
 ### Ошибки и ресурсы
 
 | `ProblemCode` | Статус | `type` | `title` | `detail` (ключ) |
