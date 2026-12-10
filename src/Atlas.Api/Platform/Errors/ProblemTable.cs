@@ -7,6 +7,13 @@ namespace Atlas.Api.Platform.Errors;
 /// </summary>
 internal static class ProblemTable
 {
+    /// <summary>
+    /// The refusal of a request from a foreign site (spec B002, clarification 7): status and <c>type</c> only. It is not a
+    /// <see cref="ProblemCode"/> (Application never raises it, the guard of the pipeline writes it), and its <c>title</c> and
+    /// <c>detail</c> come from the resources (ADR 0009).
+    /// </summary>
+    public static readonly (int Status, string Type) ForbiddenOrigin = (StatusCodes.Status403Forbidden, "forbidden-origin");
+
     /// <summary>Status, title and type for a code; an unknown code is a programming error.</summary>
     /// <param name="code">The failure code.</param>
     public static ProblemInfo Of(ProblemCode code)

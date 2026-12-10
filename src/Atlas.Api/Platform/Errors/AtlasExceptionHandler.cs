@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Atlas.Application.Common.Errors;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -9,7 +8,7 @@ namespace Atlas.Api.Platform.Errors;
 /// Writes an <see cref="AtlasException"/> as ProblemDetails from <see cref="ProblemTable"/> (ADR 0008). Any other exception
 /// is not handled here: the framework answers it with <c>unexpected</c> and no details, and the exception goes to the log.
 /// </summary>
-internal sealed partial class AtlasExceptionHandler(IProblemDetailsService problems, ILogger<AtlasExceptionHandler> logger)
+internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogger<AtlasExceptionHandler> logger)
     : IExceptionHandler
 {
     /// <summary>
@@ -27,18 +26,8 @@ internal sealed partial class AtlasExceptionHandler(IProblemDetailsService probl
 
         ProblemInfo info = ProblemTable.Of(failure.Code);
         LogHandled(logger, info.Type, failure.Message);
-        httpContext.Response.StatusCode = info.Status;
         var problem = new ProblemDetails { Status = info.Status, Title = info.Title, Type = info.Type, Detail = failure.Message };
-        // Through IProblemDetailsService, not written by hand: its writers run CustomizeProblemDetails (Problems.cs),
-        // so every failure in the service has the same shape.
-        var context = new ProblemDetailsContext { HttpContext = httpContext, ProblemDetails = problem, Exception = failure };
-        if (await problems.TryWriteAsync(context))
-        {
-            return true;
-        }
-
-        // No writer accepted the request (an Accept header without JSON): the status must not be lost, so write it as JSON anyway.
-        await httpContext.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
+        await writer.WriteAsync(httpContext, problem, failure, cancellationToken);
         return true;
     }
 

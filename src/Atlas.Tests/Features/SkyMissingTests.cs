@@ -1,5 +1,4 @@
 using System.Net;
-using Atlas.Api.Platform.Errors;
 using Atlas.Tests.Infrastructure;
 
 namespace Atlas.Tests.Features;
@@ -23,6 +22,18 @@ public sealed class SkyMissingTests
         }
 
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/api/sky", Ct)).StatusCode);
+    }
+
+    // The language of the request is Russian whatever the client asks for (ADR 0009: the providers are cleared).
+    [Fact]
+    public async Task The_text_is_the_same_for_any_Accept_Language()
+    {
+        using var factory = new AtlasFactory();
+        using HttpClient client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/");
+        request.Headers.AcceptLanguage.ParseAdd("en");
+
+        await AssertMissingAsync(await client.SendAsync(request, Ct));
     }
 
     [Fact]
@@ -88,6 +99,6 @@ public sealed class SkyMissingTests
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("text/plain; charset=utf-8", response.Content.Headers.ContentType?.ToString());
         Assert.Equal("no-store", response.Headers.CacheControl?.ToString());
-        Assert.Equal(SkyMissingText.Page, await response.Content.ReadAsStringAsync(Ct));
+        Assert.Equal("Небо не собрано: выполните npm run build в src/sky", await response.Content.ReadAsStringAsync(Ct));
     }
 }

@@ -1,15 +1,29 @@
+using Atlas.Infrastructure.Network;
+using Microsoft.AspNetCore.HostFiltering;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
+using Microsoft.Extensions.Options;
+
 namespace Atlas.Api.Platform.Network;
 
 /// <summary>Registration of what concerns the network side of the service (spec B002).</summary>
 internal static class NetworkSetup
 {
-    /// <summary>The nosniff header on every response, and compression.</summary>
+    /// <summary>
+    /// The nosniff header on every response, compression, and the plan of what the service listens on and whom it lets in, with the
+    /// parts that follow it: the endpoints of Kestrel and the host filter.
+    /// </summary>
     /// <param name="services">The service collection of the host.</param>
     public static IServiceCollection AddAtlasNetwork(this IServiceCollection services)
     {
         // Index 0: the host adds its own startup filters (host filtering among them) before this code runs; the first filter in the list
         // is the outermost, so the header reaches the 400 of the host filter too.
         services.Insert(0, ServiceDescriptor.Transient<IStartupFilter, NosniffStartupFilter>());
+        services.AddSingleton<IListenPlanner, ListenPlanner>();
+        // Lazily, at the first use: the build of the OpenAPI description and the migrate mode never ask for it, so they never read the
+        // network. A wrong Urls stops the service at launch, when the server asks for its endpoints.
+        services.AddSingleton(sp => sp.GetRequiredService<IListenPlanner>().Plan(sp.GetRequiredService<IConfiguration>()["Urls"]));
+        services.AddSingleton<IConfigureOptions<KestrelServerOptions>, KestrelSetup>();
+        services.AddSingleton<IPostConfigureOptions<HostFilteringOptions>, HostFilterSetup>();
         return services.AddAtlasCompression();
     }
 }

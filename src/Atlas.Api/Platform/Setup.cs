@@ -31,6 +31,8 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
+        // The texts of the service come from resources (ADR 0009); the language of a request is set by UseAtlasLocalization.
+        services.AddLocalization();
         services.AddAtlasNetwork();
         services.AddAtlasSky(builder.Configuration);
         // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).

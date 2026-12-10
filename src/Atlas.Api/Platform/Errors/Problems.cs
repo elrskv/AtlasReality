@@ -16,11 +16,28 @@ internal static class Problems
     /// <see cref="ProblemTable"/> and is left alone here; any other exception becomes <c>unexpected</c>, its details go to the log.
     /// </summary>
     public static IServiceCollection AddAtlasProblems(this IServiceCollection services)
-        => services.AddProblemDetails(o => o.CustomizeProblemDetails = Customize);
+    {
+        services.AddSingleton<IProblemWriter, ProblemWriter>();
+        return services.AddProblemDetails(o => o.CustomizeProblemDetails = Customize);
+    }
+
+    /// <summary>
+    /// The status-code pages: an empty answer with an error status (an unknown address, a closed description) gets the body of the
+    /// service for any <c>Accept</c>, not the framework's own page or text (spec B002, "Отказ по Origin").
+    /// </summary>
+    /// <param name="app">The pipeline.</param>
+    public static IApplicationBuilder UseAtlasStatusCodePages(this IApplicationBuilder app)
+    {
+        return app.UseStatusCodePages(context => context.HttpContext.RequestServices.GetRequiredService<IProblemWriter>().WriteAsync(
+            context.HttpContext,
+            new ProblemDetails { Status = context.HttpContext.Response.StatusCode },
+            null,
+            context.HttpContext.RequestAborted));
+    }
 
     // The body has exactly four fields: type, title, status, detail (spec B001, clarification 4). The framework adds traceId, and a
     // validation failure is an HttpValidationProblemDetails with an errors member: both go.
-    private static void Customize(ProblemDetailsContext context)
+    internal static void Customize(ProblemDetailsContext context)
     {
         Fill(context);
         context.ProblemDetails.Extensions.Remove("traceId");

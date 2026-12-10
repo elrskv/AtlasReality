@@ -1,5 +1,6 @@
 using System.Text;
-using Atlas.Api.Platform.Errors;
+using Atlas.Api.Platform.Localization;
+using Microsoft.Extensions.Localization;
 
 namespace Atlas.Api.Platform.Sky;
 
@@ -12,7 +13,8 @@ internal sealed class SkyMissingStep(RequestDelegate next, ISkyFiles sky)
 {
     /// <summary>Answers 503 for the page when the sky is missing, passes everything else on.</summary>
     /// <param name="context">The request.</param>
-    public async Task InvokeAsync(HttpContext context)
+    /// <param name="localizer">The messages of the service; the text of the page comes from them (ADR 0009).</param>
+    public async Task InvokeAsync(HttpContext context, IStringLocalizer<Messages> localizer)
     {
         HttpRequest request = context.Request;
         bool page = request.Path.Equals("/", StringComparison.Ordinal)
@@ -29,7 +31,7 @@ internal sealed class SkyMissingStep(RequestDelegate next, ISkyFiles sky)
         response.Headers.CacheControl = "no-store";
         if (!HttpMethods.IsHead(request.Method))
         {
-            await response.WriteAsync(SkyMissingText.Page, Encoding.UTF8, context.RequestAborted);
+            await response.WriteAsync(localizer[MessageKeys.SkyMissingText].Value, Encoding.UTF8, context.RequestAborted);
         }
     }
 }

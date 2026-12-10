@@ -1,5 +1,8 @@
 using Atlas.Api.Platform;
 using Atlas.Api.Platform.Endpoints;
+using Atlas.Api.Platform.Errors;
+using Atlas.Api.Platform.Localization;
+using Atlas.Api.Platform.Network;
 using Atlas.Api.Platform.Sky;
 using Atlas.Infrastructure.Persistence.Migrating;
 
@@ -34,10 +37,14 @@ if (migrate is not null)
     return await MigrateCommand.RunAsync(app.Services, migrate, Console.Out, CancellationToken.None);
 }
 
+// The language of the request first: every text that goes out of the service is read after this step (ADR 0009).
+app.UseAtlasLocalization();
 // Order matters: the exception handler first, so an AtlasException from anything below becomes ProblemDetails (ADR 0008);
 // the status-code pages give an empty 404 or 405 the same shape; the session comes before the endpoints that read the trail.
 app.UseExceptionHandler();
-app.UseStatusCodePages();
+app.UseAtlasStatusCodePages();
+// Before the compression, the files, the session and the addresses: a request from a foreign site is refused without touching them.
+app.UseMiddleware<OriginGuard>();
 // Compression stands before the files and the addresses, so both are compressed.
 app.UseResponseCompression();
 // The sky: 503 for the page while it is not built, then the files of the build (spec B002); an unknown path goes on to the 404 above.
