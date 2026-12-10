@@ -15,7 +15,7 @@ The spec relies on them and does not retell them.
 - Standards: [service code](../../code-design/backend.en.md), [database schema](../../db-design/standards.en.md). The author has not read them yet (§74); if the author edits them on reading, the plan follows the edited versions.
 - Model: [table schema, proposal 02](../../concept/model-02-table-schema.en.md); checked by probes [010](../../probes/010-schema-in-database.en.md) and [017](../../probes/017-service-skeleton.en.md).
 - Words and scenarios: [glossary](../../analysis/glossary.ru.md) (Russian), [version 1 scenarios](../../analysis/use-cases.ru.md) (Russian) — scenarios 1–5 and 7–9 are covered here, without a screen: their steps are carried out by API requests.
-- Prohibitions when working with the database: `CLAUDE.md`, section "Data in the database must not be lost".
+- Prohibitions when working with the database: `CLAUDE.md`, section «Данные в базе терять нельзя» ("Data in the database must not be lost").
 
 ## Constitution check
 
