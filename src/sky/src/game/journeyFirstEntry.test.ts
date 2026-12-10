@@ -7,7 +7,8 @@ import { Bench, land, sky as skyOfTests } from './journeyTesting';
 import type { AnsweredQuestion, SkySnapshot } from './model';
 import { ok } from './result';
 import { emptySky, InstantClock, starInfo, stubApi } from './testing';
-import { levelAt } from './views';
+import { positionsOf } from './placing';
+import { constellationOrbit, levelAt } from './views';
 
 let bench: Bench;
 beforeEach(() => {
@@ -52,6 +53,21 @@ describe('the first entry', () => {
     expect(journey.travellerShown).toBe(true);
     const first = bench.stars.get(1)?.position;
     expect([journey.traveller.x, journey.traveller.y, journey.traveller.z]).toEqual(first);
+  });
+
+  it('on an empty sky: after the first answer the camera comes to the constellation of the answer (BUG-012)', async () => {
+    const { journey, asking } = entered(emptySky);
+    await asking.start(emptySky);
+    land(journey);
+    const before = bench.camera.goalDistance;
+    await asking.ask('Что такое свет?');
+    for (let i = 0; i < 300; i++) journey.update(1 / 30);
+    const route = skyOfTests.constellations[0]?.steps ?? [];
+    const wanted = constellationOrbit(positionsOf(bench.stars, route), bench.camera.aspect);
+    expect(journey.level.value).toBe('constellation');
+    expect(bench.camera.goalDistance).not.toBe(before);
+    expect(bench.camera.distance).toBeCloseTo(wanted.distance, 0);
+    expect(journey.travellerShown).toBe(true);
   });
 
   it('on a sky with stars and no routes: the field is open, the stars lie, no traveller, no threads', async () => {
