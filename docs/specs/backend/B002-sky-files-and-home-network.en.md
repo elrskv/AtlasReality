@@ -28,7 +28,7 @@ The spec relies on them and does not retell them.
 | 13. Data must not be lost | The database schema does not change; there are no migrations. But anyone on the home network will be able to write to the author's layer (“Behaviour”, “Who is on the home network”); before the first start with the home address — a copy of the author's layer |
 | 15. Language | Code and comments are English; the text for a person in responses is Russian |
 | 16. Documents in two versions | The English version — after approval |
-| 18. The author decides, the assistant proposes | The firewall rule and the change of network kind — only with the author's consent; the administrator window is confirmed by the author; fixing the address in the router is done by the author; on the phone there are no steps |
+| 18. The author approves, the assistant proposes | The firewall rule and the change of network kind — only with the author's consent; the administrator window is confirmed by the author; fixing the address in the router is done by the author; on the phone there are no steps |
 | 20. Spec, plan, tasks | Code — after approval; the spec describes only the service, the sky — F001 |
 | 22. Service stack | ASP.NET Core: file serving, host filter, compression — built-in means; no new libraries |
 | 24. AI on the author's subscription | Questions from anyone on the home network spend the author's subscription — see the place “Who is on the home network” |
@@ -104,7 +104,7 @@ B001 is accepted and is not edited; this spec changes five places in it, and whe
 
 ## Acceptance criteria
 
-**Acceptance in two stages.** Stage 1 — the service serves the sky and is protected: criteria 1–4, 10–13 (without the parts about the home address) and tests; neither the phone nor the author's consent to changes on the PC is needed for it; after it the sky session can accept F001 on the PC. Stage 2 — the home network: criteria 6–9 (with 7а — after F001 1.2), parts 10–12 about the home address and 14, after the author's consents about the firewall (given, §113; the rule for 5090 is in place). From version 1.1 there is no certificate check on the phone. The stop of stage 2 does not cancel stage 1.
+**Acceptance in two stages.** Stage 1 — the service serves the sky and is protected: criteria 1–4, 10–13 (without the parts about the home address) and tests; neither the phone nor the author's consent to changes on the PC is needed for it; after it the sky session can accept F001 on the PC. Stage 2 — the home network: criteria 6–9 (with 7а — after F001 1.2), parts 10–12 about the home address and 14, after the author's consents about the firewall (given, §113; the rule for 5090 is in place). From version 1.1 the certificate check on the phone before code is dropped. The stop of stage 2 does not cancel stage 1.
 
 All manual checks — on checking instances with the copy `atlas_test`; the working database takes no part in acceptance (article 25): on the PC — `product-test` (5091, `http://`, the AI from files); with the phone — `product-test-phone` (port 5090, the working product is stopped for this time; `Atlas:ForceDry=true`, the AI from files, home address `auto`). Before the requests check in the launch log that the database is `atlas_test` and the dry mode is on: the service writes the database name and `ForceDry` at start. `<home address>` is the PC's current address; the service writes it to the log. The addresses of the home network and the router's MAC are not copied into documents, commits and tests (service standard, section 10). Where B002 refers to criteria of F001 — it is the version of F001 approved under §124.
 
@@ -201,7 +201,7 @@ The clarity check was passed on 9 December 2026: Opus, then a blind review by Fa
     - What to do with the tasks of stage 2: the plan and the tasks are rebuilt after the approval of 1.1; the certificate tasks (T23–T27, the certificate parts of T31–T36) are removed. **T22 stays** — it is the check of the «Разрешить доступ» window (clarification 14), now at the first start of `product-test-phone` with the home address. The tasks of the firewall, of recognising the network and of the check from the phone remain.
     - The clean-up of the certificate code in stage 1 — a separate task: the isolation check of the tests moves from `Atlas:Cert:Path` to `Atlas:Network:Path` (the tests do not touch the real `home-router.txt`); `EnableForHttps` and the comments about https and the root (`CompressionSetup`, `StartupReport`, `SkyFiles`, `BuildMode`, the cookie in `Setup.cs`) are removed.
     - Where the router's MAC lives without the certificate folder: its own folder `data/network` (clarification 6).
-    - The code of the certificate probes (`probe_name_constraints`, `probe_public_name`) remains in `prototype/` as one-off code; the probes' roots are deleted; lego in `data\tools\` is not used (§123).
+    - The code of the certificate probes (`probe_name_constraints`, `probe_public_name`) remains in `prototype/` as one-off code; the probes' roots have already been deleted; lego in `data\tools\` is not used (§123).
 
 ## Open questions
 
