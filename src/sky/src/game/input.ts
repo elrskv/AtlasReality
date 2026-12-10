@@ -173,7 +173,6 @@ export class Gestures {
     this.settle();
   }
 
-  /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
   /**
    * The pointer left the sky. A mouse with no button held is then over nothing, so the way it lit goes out
    * (BUG-015); a finger's way, named by its first tap, stays named.
@@ -182,6 +181,7 @@ export class Gestures {
     if (e.kind === 'mouse' && e.buttons === 0) this.controls.unhover();
   }
 
+  /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
   cancelAll(): void {
     this.pendingClick = null;
     for (const id of [...this.contacts.keys()]) this.cancel(id);

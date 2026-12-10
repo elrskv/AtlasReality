@@ -26,8 +26,8 @@ const NOTHING: LinkSet = { links: [], crowded: false, places: new Map() };
  * `?links=off` shows no ribbons: on the development server, and on the build with `?debug`, so the tester can
  * measure what the ribbons cost (criterion 9).
  */
-export function linksOff(requested: string | null, development: boolean): boolean {
-  return development && requested === 'off';
+export function linksOff(requested: string | null, allowed: boolean): boolean {
+  return allowed && requested === 'off';
 }
 
 export class SkyLinks {
