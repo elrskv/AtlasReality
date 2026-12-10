@@ -23,7 +23,7 @@ import type { AtlasApi } from './game/ports';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
-import { chooseTier, simpleTierUrl, type QualityTier } from './game/quality';
+import { chainFor, chooseTier, simpleTierUrl, type FrameChainKind, type QualityTier } from './game/quality';
 import { LabelPlacer } from './ui/labelPlacer';
 import { errorText, locale } from './ui/locale';
 import { watchPageInput } from './engine/pageInput';
@@ -50,21 +50,28 @@ async function startEngine(
   meter: FrameMeter,
   timeGpu: boolean,
   update: (seconds: number) => void,
+  requestedChain: string | null,
 ): Promise<Engine | LaunchRefusal> {
   const canvas = element('sky', HTMLCanvasElement);
+  // The full tier draws `hdr`; the simple tier's chain is chosen from the context it was given.
+  let chain: FrameChainKind = 'hdr';
   const launched = await launchRenderer<GPUDevice, Renderer, WebGL2RenderingContext>(tier, {
     gpu: () => ('gpu' in navigator ? navigator.gpu : undefined),
     webGl: () => requestWebGl<WebGL2RenderingContext>(canvas),
     fullRenderer: (device) => webGpuRenderer(canvas, device, timeGpu),
     // No time queries on WebGL 2 until the meter reads them (T51): unread, they would only fill the pool.
-    simpleRenderer: (grant) => webGlRenderer(canvas, grant, { chain: 'hdr', timeGpu: false }),
+    simpleRenderer: (grant) => {
+      chain = chainFor(grant, { requested: requestedChain, development: !import.meta.env.PROD });
+      console.info(`The simple tier draws the ${chain} frame chain`);
+      return webGlRenderer(canvas, grant, { chain, timeGpu: false });
+    },
   });
   if (!launched.ok) return launched.phase;
   let engine: Engine | null = null;
   try {
     engine = Engine.create(
       canvas,
-      { tier, renderer: launched.renderer, device: launched.device, timeGpu },
+      { tier, renderer: launched.renderer, device: launched.device, timeGpu, chain },
       {
         update,
         frameStarted: (at) => {
@@ -265,6 +272,7 @@ async function main(): Promise<void> {
       game.journey.update(seconds);
       gestures.tick(performance.now());
     },
+    query.get('chain'),
   );
   if (typeof started === 'string') {
     refuse(boot, started);

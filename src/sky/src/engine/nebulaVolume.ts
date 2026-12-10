@@ -67,7 +67,7 @@ const WARP_OFFSET_Z = 9;
 const DENSITY_STRETCH = 3.5;
 /** Brings each noise's typical range onto 0–1: MaterialX fBm on the GPU, value noise on the processor. */
 const GPU_RANGE = { scale: 0.45, bias: 0.5 } as const;
-const CPU_RANGE = { scale: 1.0, bias: 0.08 } as const;
+const CPU_RANGE = { scale: 1.0, bias: 0.2 } as const;
 const NOISE_SEED = 7_331;
 const BYTE = 255;
 

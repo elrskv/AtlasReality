@@ -112,7 +112,7 @@ export class Nebula {
   async prepare(renderer: Renderer, gpu: boolean): Promise<void> {
     const size = this.look.nebulaVoxels;
     this.volume = gpu ? await volumeOnGpu(renderer, size) : volumeOnCpu(size);
-    if (this.look.lightVoxels > 0 && gpu) {
+    if (this.look.gasLight && gpu) {
       this.lit = new NebulaLight(this.look.lightVoxels, this.lightAt, this.look.nebulaGain);
       this.lit.prepare(renderer, this.volume);
       this.litAt.copy(this.lightAt.value);
@@ -189,7 +189,7 @@ export class Nebula {
       Loop(steps, ({ i }) => {
         const p = origin.add(ray.mul(start.add(step.mul(float(i).add(jitter)))));
         const gas = this.sample(volume, p);
-        const glow = this.plainGlow(p, gas).toVar();
+        const glow = this.plainGlow(gas).toVar();
         // With the light off the march reads no light volume at all: the switch compares honest costs.
         if (lightVolume !== null) {
           If(this.lightStrength.greaterThan(0), () => {
@@ -208,9 +208,9 @@ export class Nebula {
     })();
   }
 
-  /** The glow without a light volume: the gas's colour and the star's falloff light, by density. */
-  private plainGlow(p: Node<'vec3'>, gas: Node<'vec3'>): Node<'vec3'> {
-    return this.colour(gas.x, gas.y).add(this.starlight(p)).mul(gas.x);
+  /** The glow without a light volume: the gas's own colour, by density. The star does not light the gas here. */
+  private plainGlow(gas: Node<'vec3'>): Node<'vec3'> {
+    return this.colour(gas.x, gas.y).mul(gas.x);
   }
 
   /**
@@ -264,14 +264,6 @@ export class Nebula {
     const bite = curl.mul(0.5).add(0.5);
     const eaten = clamp(texel.x.sub(thin.mul(bite).mul(NEBULA.curlDepth)), 0, 1);
     return vec3(eaten, texel.y, texel.z);
-  }
-
-  /** The light of the author's star on the gas at box point `p`: it falls off with the square of distance. */
-  private starlight(p: Node<'vec3'>): Node<'vec3'> {
-    const away = p.sub(this.lightAt);
-    const soft = NEBULA.starlightReach * NEBULA.starlightReach;
-    const fall = float(soft).div(dot(away, away).add(soft));
-    return this.lightTint.mul(fall).mul(this.lightStrength).mul(NEBULA.starlight);
   }
 
   /** Cold teal blending into warm rose by hue, a pale core where the gas is thick. */

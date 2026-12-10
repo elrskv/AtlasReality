@@ -14,7 +14,7 @@ import type { MutableVec } from '../game/camera';
 import type { Drawn, FrameCost, FrameStats } from '../game/frameStats';
 import type { ScreenPoint } from '../game/labels';
 import type { KnowledgeId } from '../game/model';
-import type { QualityTier } from '../game/quality';
+import type { FrameChainKind, QualityTier } from '../game/quality';
 import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
@@ -60,6 +60,8 @@ export interface EngineOptions {
   readonly device: GPUDevice | null;
   /** The renderer was made with timestamp queries: the meter's measurement waits for the video card with them. */
   readonly timeGpu: boolean;
+  /** The frame chain the renderer was made for (`webGlRenderer`); `hdr` for `full`. */
+  readonly chain: FrameChainKind;
 }
 
 export class Engine {
@@ -101,6 +103,8 @@ export class Engine {
     private readonly timeGpu: boolean,
     /** The device the client asked for itself; three.js does not destroy a device handed to it. */
     private readonly device: GPUDevice | null,
+    /** The frame chain: `hdr`, or `rgba8` on a WebGL 2 context without float colour targets. */
+    chain: FrameChainKind,
   ) {
     const look = TIER_LOOK[tier];
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -109,7 +113,7 @@ export class Engine {
     this.backdrop = new Backdrop(look.backdropStars);
     this.stars = new KnowledgeStars(look.starSegments, this.reveals);
     this.nebula = new Nebula(look);
-    this.hero = new HeroStar(look.starSegments, this.reveals);
+    this.hero = new HeroStar(look.heroSegments, this.reveals);
     this.scene.add(
       this.hero.object,
       this.backdrop.object,
@@ -118,7 +122,7 @@ export class Engine {
       this.stars.object,
       this.traveller.object,
     );
-    this.chain = new FrameChain(renderer, this.scene, this.camera, look.msaaSamples);
+    this.chain = new FrameChain(renderer, this.scene, this.camera, look.msaaSamples, chain, look.bloom);
     this.clock = new FrameClock(hooks.reportFrame);
     this.resizeObserver = new ResizeObserver(() => {
       this.resize();
@@ -133,10 +137,10 @@ export class Engine {
    * freed here.
    */
   static create(canvas: HTMLCanvasElement, options: EngineOptions, hooks: EngineHooks): Engine {
-    const { tier, renderer, device } = options;
+    const { tier, renderer, device, chain } = options;
     const timeGpu = device !== null && options.timeGpu && canTimeGpu(device);
     try {
-      return new Engine(canvas, renderer, hooks, tier, timeGpu, device);
+      return new Engine(canvas, renderer, hooks, tier, timeGpu, device, chain);
     } catch (error: unknown) {
       releaseGpu(renderer, device);
       throw error;

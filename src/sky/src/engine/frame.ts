@@ -9,20 +9,35 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { pass, renderOutput } from 'three/tsl';
 import { RenderPipeline, type Camera, type Node, type Scene, type Renderer } from 'three/webgpu';
-import { BLOOM } from './look';
+import type { FrameChainKind } from '../game/quality';
+import { BLOOM, type BloomLook } from './look';
 
 export class FrameChain {
   private readonly pipeline: RenderPipeline;
   /** The nodes that own render targets: the pipeline does not free them. */
   private readonly owners: readonly Node[];
 
-  constructor(renderer: Renderer, scene: Scene, camera: Camera, msaaSamples: number) {
+  /**
+   * `kind` `rgba8` is the way out for a WebGL 2 context without half-float targets: the scene pass takes the
+   * renderer's own target type (`RGBA8`, chosen when the renderer was made), so brightness above 1 is clipped
+   * before tone mapping, and there is no bloom (it needs float targets); the stars' own halos glow.
+   */
+  constructor(
+    renderer: Renderer,
+    scene: Scene,
+    camera: Camera,
+    msaaSamples: number,
+    kind: FrameChainKind = 'hdr',
+    /** The tier's bloom (`TIER_LOOK[tier].bloom`); the dev pages take the full tier's. */
+    glowLook: BloomLook = BLOOM,
+  ) {
     this.pipeline = new RenderPipeline(renderer);
     const scenePass = pass(scene, camera, { samples: msaaSamples });
     const colour = scenePass.getTextureNode('output');
-    const glow = bloom(colour, BLOOM.strength, BLOOM.radius, BLOOM.threshold);
-    this.owners = [scenePass, glow];
-    const glowing = colour.add(glow);
+    const glow =
+      kind === 'hdr' ? bloom(colour, glowLook.strength, glowLook.radius, glowLook.threshold) : null;
+    this.owners = glow === null ? [scenePass] : [scenePass, glow];
+    const glowing = glow === null ? colour : colour.add(glow);
     if (msaaSamples > 0) {
       this.pipeline.outputNode = glowing;
     } else {

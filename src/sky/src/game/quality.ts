@@ -29,6 +29,19 @@ export function chooseTier(page: {
   return { tier: 'full', reason: 'secure-page' };
 }
 
+/**
+ * The frame chain of the simple tier: `hdr` when the WebGL 2 context can draw into half-float or float
+ * targets (either colour extension), `rgba8` when it can not. `?chain=rgba8` forces `rgba8` to see it on a
+ * PC, on the development server only: the product build ignores it.
+ */
+export function chainFor(
+  grant: { readonly halfFloat: boolean; readonly float: boolean },
+  page: { readonly requested: string | null; readonly development: boolean },
+): FrameChainKind {
+  if (page.development && page.requested === 'rgba8') return 'rgba8';
+  return grant.halfFloat || grant.float ? 'hdr' : 'rgba8';
+}
+
 /** The same page with `?tier=simple`, as a `href`: the other parameters (`dry`, `meter`) stay. */
 export function simpleTierUrl(search: string): string {
   const kept = search

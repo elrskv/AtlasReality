@@ -31,6 +31,12 @@ export const METER_SMOOTHING = 0.1;
  */
 export const MAX_FRAME_SECONDS = 0.1;
 
+export interface BloomLook {
+  readonly strength: number;
+  readonly radius: number;
+  readonly threshold: number;
+}
+
 /** What each quality tier can afford (spec F001, item 9: full ≤ 16.6 ms on the PC, simple ≤ 33 ms). */
 export interface TierLook {
   /** Stars of the backdrop. */
@@ -47,8 +53,14 @@ export interface TierLook {
   readonly nebulaGain: number;
   /** MSAA samples of the scene pass; 0 turns MSAA off and FXAA on. */
   readonly msaaSamples: number;
+  /** Whether the author's star lights the gas (the light volume needs compute shaders: WebGPU only). */
+  readonly gasLight: boolean;
   /** Segments of a knowledge star's sphere, around. */
   readonly starSegments: number;
+  /** Segments of the close-up star's sphere: it fills the view, so facets would show first on it. */
+  readonly heroSegments: number;
+  /** Bloom: strength, radius 0–1, and the HDR luminance it starts from. */
+  readonly bloom: BloomLook;
   /** The highest device pixel ratio drawn: above it the cost grows and the eye gains little. */
   readonly maxPixelRatio: number;
 }
@@ -63,7 +75,10 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     nebulaCurl: true,
     nebulaGain: 1,
     msaaSamples: 4,
+    gasLight: true,
     starSegments: 64,
+    heroSegments: 64,
+    bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
     maxPixelRatio: 2,
   },
   simple: {
@@ -72,9 +87,12 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     lightVoxels: 0,
     nebulaSteps: 26,
     nebulaCurl: false,
-    nebulaGain: 0.4,
+    nebulaGain: 0.3,
     msaaSamples: 0,
+    gasLight: false,
     starSegments: 32,
+    heroSegments: 64,
+    bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
     maxPixelRatio: 1.25,
   },
 };
@@ -82,8 +100,8 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
 /** Tone mapping exposure (ACES). */
 export const EXPOSURE = 1.0;
 
-/** Bloom: strength, radius 0–1, and the HDR luminance it starts from. */
-export const BLOOM = { strength: 0.6, radius: 0.5, threshold: 0.85 } as const;
+/** Bloom of the full tier (the frame chain still reads it; the per-tier numbers are `TIER_LOOK[..].bloom`). */
+export const BLOOM = TIER_LOOK.full.bloom;
 
 /** The backdrop: a far sphere of stars; it does not turn (F001, clarification 5). */
 export const BACKDROP = {
@@ -113,10 +131,6 @@ export const NEBULA = {
   glow: 12,
   absorb: 5,
   dustAbsorb: 16,
-  /** The star the author stands at lights the gas: how bright next to it, and the distance (box units) at
-   * which its light has halved. */
-  starlight: 0.6,
-  starlightReach: 0.025,
   /** Light volume (probe 022): steps from a voxel to the star; the optical depth is multiplied by
    * `shadowGain`; how much the gas's own glow depends on being lit (0–1); the share of the star's light
    * the dust scatters next to the gas, and its bluish tint; the forward lobe of the scattering
