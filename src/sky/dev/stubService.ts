@@ -5,7 +5,8 @@
 
 import { cleanQuestion } from '../src/game/pending.ts';
 import { DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
-import { KNOWLEDGE, LINKS, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
+import { WORLD, WORLD_LINKS } from './linkStars.ts';
+import { KNOWLEDGE, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 
 export interface StubReply {
   readonly status: number;
@@ -99,7 +100,7 @@ export class StubService {
   }
 
   knowledge(id: number): StubReply {
-    const knowledge = KNOWLEDGE.find((entry) => entry.id === id);
+    const knowledge = WORLD.find((entry) => entry.id === id);
     return knowledge === undefined
       ? problem(404, 'not-found', 'такого знания нет')
       : found(this.view(knowledge));
@@ -154,7 +155,7 @@ export class StubService {
   }
 
   fly(to: number, dry: boolean): StubReply {
-    const knowledge = KNOWLEDGE.find((entry) => entry.id === to);
+    const knowledge = WORLD.find((entry) => entry.id === to);
     if (knowledge === undefined) return problem(404, 'not-found', 'такого знания нет');
     const firstVisit = !this.visited.has(to);
     if (this.standingAt !== null) this.history.push(this.standingAt);
@@ -179,7 +180,7 @@ export class StubService {
   }
 
   private knowledgeOf(id: number): StubKnowledge {
-    const knowledge = KNOWLEDGE.find((entry) => entry.id === id);
+    const knowledge = WORLD.find((entry) => entry.id === id);
     if (knowledge === undefined) throw new Error(`The universe has no knowledge ${String(id)}`);
     return knowledge;
   }
@@ -196,7 +197,7 @@ export class StubService {
   }
 
   private view(knowledge: StubKnowledge): unknown {
-    const links = LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
+    const links = WORLD_LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
       const other = this.knowledgeOf(l.from === knowledge.id ? l.to : l.from);
       return { to: other.id, name: other.name, kind: other.kind, family: l.family, label: l.label };
     });

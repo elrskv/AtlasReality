@@ -3,6 +3,15 @@
 
 export type Family = 'explanation' | 'application' | 'kinship_dispute' | 'structure' | 'history' | 'cause';
 
+export const FAMILIES: readonly Family[] = [
+  'explanation',
+  'application',
+  'kinship_dispute',
+  'structure',
+  'history',
+  'cause',
+];
+
 export interface StubKnowledge {
   readonly id: number;
   readonly name: string;
@@ -126,7 +135,8 @@ export const QUESTIONS: readonly StubQuestion[] = [
     id: 2,
     question: 'Как растения едят свет?',
     answer: 'В хлоропластах свет расщепляет воду, и его энергия идёт на сборку сахара из углекислого газа.',
-    route: [1, 9, 10, 14, 12, 13],
+    // 31 and 32 (dev/linkStars.ts) carry the cards with fifty and ten links, for checking the look of links.
+    route: [1, 9, 10, 14, 12, 13, 31, 32],
     next: ['Почему листья зелёные?', 'Откуда в воздухе кислород?', 'Едят ли свет грибы?'],
     askedAt: '2026-12-02T10:00:00Z',
   },
@@ -141,4 +151,4 @@ export const QUESTIONS: readonly StubQuestion[] = [
 ];
 
 /** Knowledge with a card; the rest have only the article start and ways from the fog. */
-export const WITH_CARD: ReadonlySet<number> = new Set([1, 3, 5, 9, 15]);
+export const WITH_CARD: ReadonlySet<number> = new Set([1, 3, 5, 9, 15, 31, 32]);
