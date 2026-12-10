@@ -1,8 +1,9 @@
 // How the sky starts: the graphics get ready and the author's sky is loaded, in parallel.
 // Spec F001, clarifications 10 and 11: no service — «атлас не отвечает», retried every 5 seconds;
-// no WebGL 2 — the sky says it cannot draw. Beyond the spec (assistant's choice, tasks «Что всплыло»):
-// a service that answers with an error is told apart from a silent one, and a renderer that fails to
-// start ends on its own screen instead of loading for ever.
+// no video card for the sky — it says so (clarification 12: WebGPU refused on the PC with a link to the
+// simple mode; no WebGL 2 in the simple mode without a link; the card taken away after the start). Beyond
+// the spec (assistant's choice, tasks «Что всплыло»): a service that answers with an error is told apart
+// from a silent one, and a renderer that fails to start ends on its own screen instead of loading for ever.
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { SkySnapshot } from './model';
@@ -16,10 +17,14 @@ export const SKY_RETRY_MS = 5_000;
 export type BootPhase =
   /** Shaders are being built or the sky is on its way: the loading screen. */
   | 'starting'
-  /** The browser cannot draw 3D. */
-  | 'unsupported'
-  /** The renderer could not start. Final. */
+  /** The full tier (PC) could not start on WebGPU; the message offers the simple mode. Final. */
+  | 'gpu-refused'
+  /** The simple tier got no WebGL 2 from the browser; no link. Final. */
+  | 'no-3d'
+  /** The renderer could not start although the browser gave it a context. Final. */
   | 'failed'
+  /** The video card was taken away while the sky ran (Safari, a locked phone); «Перезагрузить». Final. */
+  | 'lost'
   /** The service does not answer; the sky asks again. */
   | 'offline'
   /** The service answered with an error; its text is in `problem`, and the sky asks again. */
@@ -27,7 +32,7 @@ export type BootPhase =
   /** Everything is ready: the sky is shown. */
   | 'ready';
 
-type GraphicsStatus = 'pending' | 'unsupported' | 'failed' | 'ready';
+type GraphicsStatus = 'pending' | 'gpu-refused' | 'no-3d' | 'failed' | 'lost' | 'ready';
 type SkyStatus = 'pending' | 'failing' | 'loaded';
 
 export class Boot {
@@ -40,7 +45,7 @@ export class Boot {
 
   readonly phase: ReadonlySignal<BootPhase> = computed(() => {
     const graphics = this.graphicsStatus.value;
-    if (graphics === 'unsupported' || graphics === 'failed') return graphics;
+    if (graphics !== 'pending' && graphics !== 'ready') return graphics;
     if (this.skyStatus.value === 'failing') {
       return this.lastFailure.value?.kind === 'service' ? 'broken' : 'offline';
     }
@@ -67,9 +72,21 @@ export class Boot {
     this.graphicsStatus.value = 'ready';
   }
 
-  /** The browser cannot draw the sky. Stops asking for it. */
-  graphicsUnsupported(): void {
-    this.graphicsStatus.value = 'unsupported';
+  /** WebGPU did not start on the PC. Stops asking for the sky. */
+  graphicsRefused(): void {
+    this.graphicsStatus.value = 'gpu-refused';
+    this.stop();
+  }
+
+  /** The browser gave no WebGL 2 to the simple tier. Stops asking for the sky. */
+  graphicsMissing(): void {
+    this.graphicsStatus.value = 'no-3d';
+    this.stop();
+  }
+
+  /** The video card was taken away while the sky ran. Stops asking for the sky. */
+  graphicsLost(): void {
+    this.graphicsStatus.value = 'lost';
     this.stop();
   }
 

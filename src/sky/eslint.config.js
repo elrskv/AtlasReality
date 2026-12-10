@@ -121,6 +121,11 @@ export default defineConfig(
     rules: { 'max-lines-per-function': 'off' },
   },
   {
+    // The assembly says in the console why it chose the tier it did.
+    files: ['src/main.ts'],
+    rules: { 'no-console': ['error', { allow: ['info', 'warn', 'error'] }] },
+  },
+  {
     files: ['dev/**', 'vite.config.ts', 'eslint.config.js'],
     languageOptions: { globals: globals.node },
   },

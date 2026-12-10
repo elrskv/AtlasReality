@@ -40,10 +40,35 @@ describe('Boot', () => {
     expect(boot.phase.value).toBe('ready');
   });
 
-  it('puts unsupported graphics above everything', () => {
-    const boot = new Boot(stubApi(), new InstantClock());
-    boot.graphicsUnsupported();
-    expect(boot.phase.value).toBe('unsupported');
+  it('puts a refused or missing video card above everything', () => {
+    const refused = new Boot(stubApi(), new InstantClock());
+    refused.graphicsRefused();
+    expect(refused.phase.value).toBe('gpu-refused');
+    const missing = new Boot(stubApi(), new InstantClock());
+    missing.graphicsMissing();
+    expect(missing.phase.value).toBe('no-3d');
+  });
+
+  it('says the card was lost after the sky was shown, and stops asking', async () => {
+    const boot = new Boot(stubApi({ sky: () => Promise.resolve(ok(emptySky)) }), new InstantClock());
+    await boot.loadSky();
+    boot.graphicsReady('simple');
+    expect(boot.phase.value).toBe('ready');
+    boot.graphicsLost();
+    expect(boot.phase.value).toBe('lost');
+    let calls = 0;
+    const silent = new Boot(
+      stubApi({
+        sky: () => {
+          calls += 1;
+          return Promise.resolve(fail('offline', 'нет связи'));
+        },
+      }),
+      new InstantClock(),
+    );
+    silent.graphicsLost();
+    await silent.loadSky();
+    expect(calls).toBe(0);
   });
 
   it('tells an error answer from silence, shows its text and asks again', async () => {
@@ -92,7 +117,7 @@ describe('Boot', () => {
       stubApi({
         sky: () => {
           calls += 1;
-          if (calls === 2) boot.graphicsUnsupported();
+          if (calls === 2) boot.graphicsRefused();
           return Promise.resolve(fail('offline', 'нет связи'));
         },
       }),
@@ -101,7 +126,7 @@ describe('Boot', () => {
     await boot.loadSky();
     expect(calls).toBe(2);
     expect(clock.waits).toEqual([SKY_RETRY_MS]);
-    expect(boot.phase.value).toBe('unsupported');
+    expect(boot.phase.value).toBe('gpu-refused');
   });
 
   it('ignores an answer that arrives after it was stopped', async () => {

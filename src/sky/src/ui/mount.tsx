@@ -30,6 +30,10 @@ import { ModeSwitch, WaysButtons } from './WaysButtons';
 
 export interface UiModel {
   readonly phase: ReadonlySignal<BootPhase>;
+  /** The same page in the simple mode (`?tier=simple`): the link of the message when WebGPU did not start. */
+  readonly simpleHref: string;
+  /** Reload the page: the button of the message when the video card was lost. */
+  readonly reload: () => void;
   /** The service's text while the phase is `broken`. */
   readonly problem: ReadonlySignal<string | null>;
   readonly tier: ReadonlySignal<QualityTier | null>;
@@ -74,7 +78,12 @@ function Dock({ model }: { readonly model: UiModel }): JSX.Element {
 function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   return (
     <>
-      <BootScreen phase={model.phase} problem={model.problem} />
+      <BootScreen
+        phase={model.phase}
+        problem={model.problem}
+        simpleHref={model.simpleHref}
+        reload={model.reload}
+      />
       {/* The meter is a tool beside the game: the answer and the card, drawn later, lie above it. */}
       {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
       {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}

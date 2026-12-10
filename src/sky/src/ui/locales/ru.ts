@@ -78,9 +78,17 @@ export const ru = {
     meterTier: { full: 'полный', simple: 'простой' },
     ms: 'мс',
   },
-  noWebGpu: {
-    line: 'Атласу нужна видеокарта, а этот браузер не даёт WebGPU.',
-    hint: 'На ПК откройте в Chrome или Edge; на телефоне — адрес атласа по https',
+  /** The sky did not start on the video card (spec F001 1.2, clarification 12). */
+  noGpu: {
+    /** The PC: WebGPU did not start; the link opens the same page in the simple mode. */
+    refused: 'Небо не запустилось на видеокарте',
+    simpleLink: 'открыть в простом режиме',
+    /** The simple mode: the browser gave no WebGL 2; there is no link. */
+    no3d: 'Атласу нужна видеокарта, а этот браузер не умеет рисовать трёхмерное небо.',
+    no3dHint: 'Откройте атлас в свежем Chrome, Edge или Safari',
+    /** The card was taken away while the sky ran. */
+    lost: 'Небо потеряло видеокарту',
+    reload: 'Перезагрузить',
   },
   /** Page title and the label of the canvas (set when the interface mounts). */
   page: { title: 'Атлас', canvasLabel: 'Трёхмерное небо знаний' },

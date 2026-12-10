@@ -53,8 +53,8 @@ export class WebGpuStartError extends Error {
   }
 }
 
-/** Why WebGPU did not start: no API in the browser, no adapter, or no device. */
-export type GpuRefusal = 'no-api' | 'no-adapter' | 'no-device';
+/** Why WebGPU did not start: no API in the browser, no adapter, a software adapter, or no device. */
+export type GpuRefusal = 'no-api' | 'no-adapter' | 'software-adapter' | 'no-device';
 
 export type GpuDevice<D = GPUDevice> =
   { readonly ok: true; readonly device: D } | { readonly ok: false; readonly reason: GpuRefusal };
@@ -62,6 +62,10 @@ export type GpuDevice<D = GPUDevice> =
 /** What `requestGpu` uses of the browser's adapter: the browser's own `GPUAdapter` is one. */
 export interface AdapterSource<D> {
   readonly features: Iterable<string>;
+  /** A software adapter: the old spelling of the flag, on the adapter itself. */
+  readonly isFallbackAdapter?: boolean;
+  /** The current spelling, on the adapter's info. */
+  readonly info?: { readonly isFallbackAdapter?: boolean };
   requestDevice(descriptor: { requiredFeatures: GPUFeatureName[] }): Promise<D>;
 }
 
@@ -84,6 +88,10 @@ export async function requestGpu<D = GPUDevice>(gpu: GpuSource<D> | undefined): 
     adapter = null;
   }
   if (adapter === null) return { ok: false, reason: 'no-adapter' };
+  // A software rasteriser is no video card: the PC says so instead of drawing the sky at a crawl.
+  if (adapter.isFallbackAdapter === true || adapter.info?.isFallbackAdapter === true) {
+    return { ok: false, reason: 'software-adapter' };
+  }
   const features = [...adapter.features].filter(isThreeFeature);
   try {
     return { ok: true, device: await adapter.requestDevice({ requiredFeatures: features }) };

@@ -1,11 +1,39 @@
-// Quality tiers (glossary: «режим качества»; ADR 0006). The sky draws on WebGPU only (constitution,
-// article 26; ADR 0006, addendum 1): the product build always draws `full`. The `simple` tier on WebGL 2
-// stays reachable on the dev server, by `?tier=simple`, until WebGPU is checked on the author's phone;
-// then its code goes.
+// Quality tiers (glossary: «режим качества»; ADR 0006, addendum 2). The sky draws `full` on WebGPU on a
+// secure page (the PC at `localhost`) and `simple` on WebGL 2 on a page without a secure context (the phone
+// at the home address over http), or when `?tier=simple` asks for it (constitution, article 26).
 
 export type QualityTier = 'full' | 'simple';
 
-/** The tier to draw with: `full`, except `?tier=simple` on the dev server (`production` false). */
-export function tierFor(requested: string | null, production: boolean): QualityTier {
-  return !production && requested === 'simple' ? 'simple' : 'full';
+/** The kind of frame chain: `hdr` as it is; `rgba8` — the simple tier's way out without half-float targets. */
+export type FrameChainKind = 'hdr' | 'rgba8';
+
+/** Why the tier was chosen: written to the console. */
+export type TierReason = 'insecure-page' | 'asked' | 'secure-page';
+
+export interface TierChoice {
+  readonly tier: QualityTier;
+  readonly reason: TierReason;
+}
+
+/**
+ * The tier to draw with, chosen once before the video card is touched: `simple` for a page without a
+ * secure context, `simple` when `?tier=simple` asks (it only lowers the tier, in the product build too),
+ * `full` otherwise.
+ */
+export function chooseTier(page: {
+  readonly secureContext: boolean;
+  readonly requested: string | null;
+}): TierChoice {
+  if (!page.secureContext) return { tier: 'simple', reason: 'insecure-page' };
+  if (page.requested === 'simple') return { tier: 'simple', reason: 'asked' };
+  return { tier: 'full', reason: 'secure-page' };
+}
+
+/** The same page with `?tier=simple`, as a `href`: the other parameters (`dry`, `meter`) stay. */
+export function simpleTierUrl(search: string): string {
+  const kept = search
+    .replace(/^\?/, '')
+    .split('&')
+    .filter((part) => part !== '' && !part.startsWith('tier='));
+  return `?${[...kept, 'tier=simple'].join('&')}`;
 }

@@ -1,13 +1,16 @@
 // The assembly: the only module that knows every layer. It creates the parts, passes each its
 // dependencies and starts them (frontend standard, section 4). No logic lives here.
 
+import type { Renderer } from 'three/webgpu';
 import { createAtlasApi } from './api/client';
 import { sessionPending } from './api/pending';
 import { Asking } from './game/asking';
 import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserHaptics } from './engine/device';
 import { Engine } from './engine/engine';
-import { requestGpu, WebGpuStartError } from './engine/gpu';
+import { webGpuRenderer } from './engine/gpu';
+import { launchRenderer, type LaunchRefusal } from './engine/launch';
+import { requestWebGl, webGlRenderer } from './engine/webgl';
 import { Boot } from './game/boot';
 import { CameraRig } from './game/camera';
 import { CardViews } from './game/cardViews';
@@ -20,7 +23,7 @@ import type { AtlasApi } from './game/ports';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
-import { tierFor, type QualityTier } from './game/quality';
+import { chooseTier, simpleTierUrl, type QualityTier } from './game/quality';
 import { LabelPlacer } from './ui/labelPlacer';
 import { errorText, locale } from './ui/locale';
 import { watchPageInput } from './engine/pageInput';
@@ -37,19 +40,30 @@ const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
 /** Frames drawn back to back by the meter's «замерить». */
 const MEASURED_FRAMES = 30;
 
-/** Create the renderer and build its shaders; on failure free what was made and return `null`. */
+/**
+ * Start the renderer for `tier` and build its shaders (plan F001 1.2, «Запуск»); when it cannot, say which
+ * screen the sky ends on, with everything that was made freed. On the PC a renderer that starts and then
+ * fails to build its shaders is a WebGPU refusal too; on WebGL 2 it is a failed start.
+ */
 async function startEngine(
   tier: QualityTier,
-  device: GPUDevice | null,
   meter: FrameMeter,
   timeGpu: boolean,
   update: (seconds: number) => void,
-): Promise<Engine | 'unsupported' | 'failed'> {
+): Promise<Engine | LaunchRefusal> {
+  const canvas = element('sky', HTMLCanvasElement);
+  const launched = await launchRenderer<GPUDevice, Renderer, WebGL2RenderingContext>(tier, {
+    gpu: () => ('gpu' in navigator ? navigator.gpu : undefined),
+    webGl: () => requestWebGl<WebGL2RenderingContext>(canvas),
+    fullRenderer: (device) => webGpuRenderer(canvas, device, timeGpu),
+    simpleRenderer: (grant) => webGlRenderer(canvas, grant, { chain: 'hdr', timeGpu }),
+  });
+  if (!launched.ok) return launched.phase;
   let engine: Engine | null = null;
   try {
-    engine = await Engine.create(
-      element('sky', HTMLCanvasElement),
-      { tier, device, timeGpu },
+    engine = Engine.create(
+      canvas,
+      { tier, renderer: launched.renderer, device: launched.device, timeGpu },
       {
         update,
         frameStarted: (at) => {
@@ -65,8 +79,7 @@ async function startEngine(
   } catch (error: unknown) {
     console.error('The renderer failed to start:', error);
     engine?.dispose();
-    // WebGPU gave a device but would not draw on it: the same message as without WebGPU (ADR 0006, addendum 1).
-    return error instanceof WebGpuStartError ? 'unsupported' : 'failed';
+    return tier === 'full' ? 'gpu-refused' : 'failed';
   }
 }
 
@@ -192,6 +205,10 @@ function mountWindows(
 ): void {
   mountUi(element('overlay', HTMLDivElement), {
     phase: boot.phase,
+    simpleHref: simpleTierUrl(window.location.search),
+    reload: () => {
+      window.location.reload();
+    },
     tier: boot.tier,
     problem: boot.problem,
     notice: game.journey.notice,
@@ -203,16 +220,11 @@ function mountWindows(
   });
 }
 
-/**
- * The WebGPU device for `tier` (ADR 0006, addendum 1): `refused` without an adapter or a device — the sky
- * shows its message; `null` for the simple tier, kept for the dev server only.
- */
-async function openGpu(tier: QualityTier): Promise<GPUDevice | null | 'refused'> {
-  if (tier !== 'full') return null;
-  const gpu = await requestGpu('gpu' in navigator ? navigator.gpu : undefined);
-  if (gpu.ok) return gpu.device;
-  console.warn('WebGPU did not start:', gpu.reason);
-  return 'refused';
+/** The screen for a sky that did not start. */
+function refuse(boot: Boot, phase: LaunchRefusal): void {
+  if (phase === 'gpu-refused') boot.graphicsRefused();
+  else if (phase === 'no-3d') boot.graphicsMissing();
+  else boot.graphicsFailed();
 }
 
 /** The frame meter; its quiet run starts over on any touch of the page. */
@@ -240,15 +252,10 @@ async function main(): Promise<void> {
   let engine: Engine | null = null;
   mountWindows(api, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
-  const tier = tierFor(query.get('tier'), import.meta.env.PROD);
-  const device = await openGpu(tier);
-  if (device === 'refused') {
-    boot.graphicsUnsupported();
-    return;
-  }
+  const choice = chooseTier({ secureContext: window.isSecureContext, requested: query.get('tier') });
+  console.info(`The sky draws in the ${choice.tier} tier: ${choice.reason}`);
   const started = await startEngine(
-    tier,
-    device,
+    choice.tier,
     meter,
     query.has('meter') || query.has('debug'),
     (seconds) => {
@@ -257,12 +264,8 @@ async function main(): Promise<void> {
       gestures.tick(performance.now());
     },
   );
-  if (started === 'unsupported') {
-    boot.graphicsUnsupported();
-    return;
-  }
-  if (started === 'failed') {
-    boot.graphicsFailed();
+  if (typeof started === 'string') {
+    refuse(boot, started);
     return;
   }
   engine = started;

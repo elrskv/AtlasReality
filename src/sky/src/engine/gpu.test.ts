@@ -35,6 +35,15 @@ describe('requestGpu', () => {
     expect(await requestGpu(throwing)).toEqual({ ok: false, reason: 'no-adapter' });
   });
 
+  it('refuses a software adapter, by either spelling of the flag, and asks it for no device', async () => {
+    const requestDevice = vi.fn(() => Promise.resolve({ name: 'device' }));
+    const old = { features: [], requestDevice, isFallbackAdapter: true };
+    const current = { features: [], requestDevice, info: { isFallbackAdapter: true } };
+    expect(await requestGpu(gpuWith(old))).toEqual({ ok: false, reason: 'software-adapter' });
+    expect(await requestGpu(gpuWith(current))).toEqual({ ok: false, reason: 'software-adapter' });
+    expect(requestDevice).not.toHaveBeenCalled();
+  });
+
   it('refuses where the adapter gives no device', async () => {
     expect(await requestGpu(gpuWith(adapter([], null)))).toEqual({ ok: false, reason: 'no-device' });
   });
