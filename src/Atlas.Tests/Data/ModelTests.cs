@@ -2,6 +2,10 @@ using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
 using Atlas.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Atlas.Tests.Data;
@@ -21,6 +25,25 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
     }
 
     public ValueTask DisposeAsync() => _scope.DisposeAsync();
+
+    [Fact]
+    public void The_model_equals_the_snapshot_of_the_migrations()
+    {
+        AtlasDbContext context = _scope.ServiceProvider.GetRequiredService<AtlasDbContext>();
+        IMigrationsModelDiffer differ = context.GetService<IMigrationsModelDiffer>();
+        IModel snapshot = context.GetService<IMigrationsAssembly>().ModelSnapshot!.Model;
+        if (snapshot is IMutableModel mutable)
+        {
+            snapshot = mutable.FinalizeModel();
+        }
+
+        snapshot = context.GetService<IModelRuntimeInitializer>().Initialize(snapshot);
+
+        IReadOnlyList<MigrationOperation> differences = differ.GetDifferences(
+            snapshot.GetRelationalModel(), context.GetService<IDesignTimeModel>().Model.GetRelationalModel());
+
+        Assert.Empty(differences);
+    }
 
     [Fact]
     public async Task A_knowledge_is_read_with_its_article()

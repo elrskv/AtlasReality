@@ -1,0 +1,67 @@
+using System;
+using Microsoft.EntityFrameworkCore.Migrations;
+
+#nullable disable
+
+namespace Atlas.Infrastructure.Persistence.Migrations;
+
+/// <inheritdoc />
+public partial class QuestionSubmission : Migration
+{
+    /// <inheritdoc />
+    protected override void Up(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.AddColumn<string>(
+            name: "submission_fingerprint",
+            schema: "atlas",
+            table: "question",
+            type: "text",
+            nullable: true,
+            comment: "Version and hash of the submitted text, v1:<hex>; set together with submission_id");
+
+        migrationBuilder.AddColumn<Guid>(
+            name: "submission_id",
+            schema: "atlas",
+            table: "question",
+            type: "uuid",
+            nullable: true,
+            comment: "The Idempotency-Key the sky sent with the question; null when none was sent. A retry with the same number finds the answer");
+
+        migrationBuilder.CreateIndex(
+            name: "ix_question_submission_id",
+            schema: "atlas",
+            table: "question",
+            column: "submission_id",
+            unique: true);
+
+        migrationBuilder.AddCheckConstraint(
+            name: "ck_question_submission_pair",
+            schema: "atlas",
+            table: "question",
+            sql: "(submission_id IS NULL) = (submission_fingerprint IS NULL)");
+    }
+
+    /// <inheritdoc />
+    protected override void Down(MigrationBuilder migrationBuilder)
+    {
+        migrationBuilder.DropIndex(
+            name: "ix_question_submission_id",
+            schema: "atlas",
+            table: "question");
+
+        migrationBuilder.DropCheckConstraint(
+            name: "ck_question_submission_pair",
+            schema: "atlas",
+            table: "question");
+
+        migrationBuilder.DropColumn(
+            name: "submission_fingerprint",
+            schema: "atlas",
+            table: "question");
+
+        migrationBuilder.DropColumn(
+            name: "submission_id",
+            schema: "atlas",
+            table: "question");
+    }
+}

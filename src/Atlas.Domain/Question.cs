@@ -34,4 +34,16 @@ public sealed class Question
     /// microsecond precision (standard backend, section 11).
     /// </summary>
     public DateTimeOffset? AskedAt { get; set; }
+
+    /// <summary>
+    /// The number the sky sent with the question as <c>Idempotency-Key</c>; null for a question without one and for a suggestion
+    /// nobody asked. Unique among questions (spec B001, clarification 17).
+    /// </summary>
+    public Guid? SubmissionId { get; set; }
+
+    /// <summary>
+    /// The fingerprint of the submission, text <c>v1:&lt;hex&gt;</c>: the version and a hash of the question text or of the suggestion
+    /// asked. Set together with <see cref="SubmissionId"/>, never alone.
+    /// </summary>
+    public string? SubmissionFingerprint { get; set; }
 }

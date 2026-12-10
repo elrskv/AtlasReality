@@ -1,4 +1,6 @@
+using Atlas.Infrastructure.Persistence;
 using Atlas.Infrastructure.Settings;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using Xunit.Sdk;
 using Xunit.v3;
@@ -46,6 +48,19 @@ public sealed class TestDatabase : IAsyncLifetime
         await using var mark = new NpgsqlCommand(
             "SELECT shobj_description(oid, 'pg_database') FROM pg_database WHERE datname = current_database()", _lock);
         WorkingDatabaseGuard.CheckMark(await mark.ExecuteScalarAsync() as string);
+        await MigrateCopyAsync();
+    }
+
+    /// <summary>
+    /// Brings the copy to the migrations of the product (the guard and the mark above passed: this is atlas_test, a copy). A new
+    /// migration reaches the copy with the first test run after it; the working database is never migrated here.
+    /// </summary>
+    private async Task MigrateCopyAsync()
+    {
+        var options = new DbContextOptionsBuilder<AtlasDbContext>();
+        options.UseAtlas(ConnectionString);
+        await using var context = new AtlasDbContext(options.Options);
+        await context.Database.MigrateAsync();
     }
 
     public async ValueTask DisposeAsync()

@@ -16,7 +16,7 @@ partial class AtlasDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209000002_FictionalKind";
+    public override string LastMigrationId => "20261210193455_QuestionSubmission";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -622,12 +622,28 @@ partial class AtlasDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("parent_id")
                     .HasComment("The question whose answer suggested this one");
 
+                b.Property<string>("SubmissionFingerprint")
+                    .HasColumnType("text")
+                    .HasColumnName("submission_fingerprint")
+                    .HasComment("Version and hash of the submitted text, v1:<hex>; set together with submission_id");
+
+                b.Property<Guid?>("SubmissionId")
+                    .HasColumnType("uuid")
+                    .HasColumnName("submission_id")
+                    .HasComment("The Idempotency-Key the sky sent with the question; null when none was sent. A retry with the same number finds the answer");
+
                 b.HasKey("Id")
                     .HasName("pk_question");
+
+                b.HasIndex("SubmissionId")
+                    .IsUnique()
+                    .HasDatabaseName("ix_question_submission_id");
 
                 b.ToTable("question", "atlas", t =>
                     {
                         t.HasComment("The author's question and its short answer. Follow-up questions suggested after an answer live here too");
+
+                        t.HasCheckConstraint("ck_question_submission_pair", "(submission_id IS NULL) = (submission_fingerprint IS NULL)");
                     });
             });
 
@@ -768,6 +784,7 @@ partial class AtlasDbContextModelSnapshot : ModelSnapshot
                     .HasName("pk_visit");
 
                 b.HasIndex("KnowledgeId")
+                    .IsUnique()
                     .HasDatabaseName("ix_visit_knowledge_id");
 
                 b.HasIndex("VisitedAt")

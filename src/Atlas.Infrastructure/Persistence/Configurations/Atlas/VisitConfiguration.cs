@@ -18,7 +18,8 @@ internal sealed class VisitConfiguration : IEntityTypeConfiguration<Visit>
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).UseIdentityAlwaysColumn();
         builder.Property(x => x.VisitedAt).HasDefaultValueSql("now()");
-        builder.HasIndex(x => x.KnowledgeId);
+        // One visit per knowledge: the first entry only (spec B001, clarification 24; migration UniqueVisit)
+        builder.HasIndex(x => x.KnowledgeId).IsUnique();
         builder.HasIndex(x => x.VisitedAt);
         builder.HasOne(x => x.Knowledge).WithMany().HasForeignKey(x => x.KnowledgeId);
         builder.HasOne(x => x.FromKnowledge).WithMany().HasForeignKey(x => x.FromKnowledgeId);

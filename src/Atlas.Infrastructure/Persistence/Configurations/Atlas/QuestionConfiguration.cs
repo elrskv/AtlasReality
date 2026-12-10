@@ -20,6 +20,13 @@ internal sealed class QuestionConfiguration : IEntityTypeConfiguration<Question>
         builder.Property(x => x.ParentId).HasComment("The question whose answer suggested this one");
         builder.Property(x => x.CreatedAt).HasDefaultValueSql("now()");
         builder.Property(x => x.AskedAt).HasComment("When the author asked it. Null - suggested but not asked");
+        builder.Property(x => x.SubmissionId).HasComment(
+            "The Idempotency-Key the sky sent with the question; null when none was sent. A retry with the same number finds the answer");
+        builder.Property(x => x.SubmissionFingerprint).HasComment(
+            "Version and hash of the submitted text, v1:<hex>; set together with submission_id");
+        builder.HasIndex(x => x.SubmissionId).IsUnique();
+        builder.ToTable(t => t.HasCheckConstraint(
+            "ck_question_submission_pair", "(submission_id IS NULL) = (submission_fingerprint IS NULL)"));
         builder.HasOne(x => x.Generation).WithMany().HasForeignKey(x => x.GenerationId);
         builder.HasOne(x => x.Parent).WithMany().HasForeignKey(x => x.ParentId);
     }
