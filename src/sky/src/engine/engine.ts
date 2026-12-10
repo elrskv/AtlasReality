@@ -20,16 +20,9 @@ import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
 import { FrameChain } from './frame';
+import { HeroStar } from './heroStar';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
-import {
-  EXPOSURE,
-  FAR_PLANE,
-  FIELD_OF_VIEW_DEG,
-  MAX_PIXEL_RATIO,
-  NEAR_PLANE,
-  SPACE_COLOUR,
-  TIER_LOOK,
-} from './look';
+import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, SPACE_COLOUR, TIER_LOOK } from './look';
 import { FrameClock } from './meter';
 import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
@@ -45,6 +38,8 @@ export interface World {
   /** The spark of the traveller and whether it is shown. */
   readonly traveller: MutableVec;
   readonly travellerShown: () => boolean;
+  /** The knowledge whose star the author stands at, or `null`: it is drawn in close-up. */
+  readonly standing: () => KnowledgeId | null;
 }
 
 export interface EngineHooks {
@@ -69,6 +64,7 @@ export class Engine {
   private readonly backdrop: Backdrop;
   private readonly stars: KnowledgeStars;
   private readonly nebula: Nebula;
+  private readonly hero: HeroStar;
   private readonly threads = new Threads();
   private readonly traveller = new Traveller();
   private readonly picker = new Picker();
@@ -101,7 +97,9 @@ export class Engine {
     this.backdrop = new Backdrop(look.backdropStars);
     this.stars = new KnowledgeStars(look.starSegments);
     this.nebula = new Nebula(look);
+    this.hero = new HeroStar(look.starSegments);
     this.scene.add(
+      this.hero.object,
       this.backdrop.object,
       this.nebula.object,
       this.threads.object,
@@ -160,7 +158,13 @@ export class Engine {
   /** The knowledge whose star is under `x`, `y` (CSS pixels from the canvas's top left), or `null`. */
   pick(x: number, y: number): KnowledgeId | null {
     const screen = { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
-    return this.picker.pick(this.targets, this.camera, screen, x, y);
+    // The star in close-up is hit where it is drawn, not where its instance is.
+    const standing = this.world?.standing() ?? null;
+    const grown = this.hero.radius;
+    const targets = this.targets.map((t) =>
+      t.star.id === standing ? { star: t.star, radius: Math.max(t.radius, grown) } : t,
+    );
+    return this.picker.pick(targets, this.camera, screen, x, y);
   }
 
   /**
@@ -223,6 +227,7 @@ export class Engine {
     this.backdrop.dispose();
     this.stars.dispose();
     this.nebula.dispose();
+    this.hero.dispose();
     this.threads.dispose();
     this.traveller.dispose();
     this.chain.dispose();
@@ -254,7 +259,21 @@ export class Engine {
     this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
     this.camera.lookAt(world.target.x, world.target.y, world.target.z);
     this.camera.updateMatrixWorld();
-    this.traveller.update(seconds, world.traveller, world.travellerShown(), this.camera.position);
+    const standing = world.standing();
+    this.hero.update(
+      seconds,
+      standing === null ? null : (world.stars.get(standing) ?? null),
+      world.eye,
+      world.target,
+    );
+    this.nebula.light(this.hero.lightPosition, this.hero.lightColour, this.hero.lightStrength);
+    this.traveller.update(
+      seconds,
+      world.traveller,
+      world.travellerShown(),
+      this.camera.position,
+      this.hero.radius,
+    );
     const revision = world.stars.revision.peek();
     if (revision === this.drawnRevision) return;
     this.drawnRevision = revision;
@@ -275,7 +294,7 @@ export class Engine {
   private resize(): void {
     const width = Math.max(1, this.canvas.clientWidth);
     const height = Math.max(1, this.canvas.clientHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, TIER_LOOK[this.tier].maxPixelRatio));
     this.renderer.setSize(width, height, false);
     this.viewport.width = width;
     this.viewport.height = height;

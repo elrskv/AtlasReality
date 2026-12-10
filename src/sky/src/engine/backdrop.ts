@@ -13,11 +13,11 @@ import {
   type Vector3,
 } from 'three/webgpu';
 import { BACKDROP } from './look';
-import { gaussian, seededRandom } from './random';
+import { seededRandom } from './random';
 
 const SEED = 20_261_209;
 /** How sharply a star's light falls off from its centre. */
-const CORE_FALLOFF = 18;
+const CORE_FALLOFF = 9;
 /** Transparent objects draw by `renderOrder`: the backdrop first, so the nebula's gas covers it. */
 const BACKDROP_ORDER = -2;
 /** Star colours from cool to warm, linear RGB: blue-white, white, yellow, orange. */
@@ -27,10 +27,12 @@ const TEMPERATURES = [
   [1.15, 1.0, 0.8],
   [1.2, 0.8, 0.55],
 ] as const;
-/** Brightness spread: most stars are faint, a few are bright. */
-const BRIGHTNESS_POWER = 3;
-const MIN_BRIGHTNESS = 0.25;
-const MAX_BRIGHTNESS = 2.4;
+/**
+ * Brightness, a power law as in probe 021: a floor, a soft spread over many faint stars, and a rare few
+ * far above 1 that bloom.
+ */
+const FAINT = { floor: 0.05, gain: 0.55, power: 3 } as const;
+const BRIGHT = { gain: 30, power: 60 } as const;
 
 interface StarData {
   readonly positions: Float32Array;
@@ -39,13 +41,17 @@ interface StarData {
   readonly shapes: Float32Array;
 }
 
-/** A point on the sphere: in the band around a tilted great circle, or anywhere. */
+/**
+ * A point on the sphere: in the band around a tilted great circle, or anywhere. In the band the height
+ * over its circle is a cubed even number, so the stars crowd its middle and thin out to the sides.
+ */
 function direction(random: () => number, inBand: boolean): [number, number, number] {
   const longitude = random() * 2 * Math.PI;
-  const latitude = inBand ? gaussian(random) * BACKDROP.bandWidth : Math.asin(2 * random() - 1);
-  const x = Math.cos(latitude) * Math.cos(longitude);
-  const y = Math.sin(latitude);
-  const z = Math.cos(latitude) * Math.sin(longitude);
+  const even = 2 * random() - 1;
+  const y = inBand ? even ** 3 * BACKDROP.bandWidth : even;
+  const across = Math.sqrt(1 - y * y);
+  const x = across * Math.cos(longitude);
+  const z = across * Math.sin(longitude);
   const tilt = BACKDROP.bandTilt;
   return [x, y * Math.cos(tilt) - z * Math.sin(tilt), y * Math.sin(tilt) + z * Math.cos(tilt)];
 }
@@ -58,11 +64,15 @@ function makeStars(count: number): StarData {
   for (let i = 0; i < count; i++) {
     const [x, y, z] = direction(random, random() < BACKDROP.bandShare);
     positions.set([x * BACKDROP.radius, y * BACKDROP.radius, z * BACKDROP.radius], i * 3);
-    const shine = random() ** BRIGHTNESS_POWER;
-    const brightness = MIN_BRIGHTNESS + shine * (MAX_BRIGHTNESS - MIN_BRIGHTNESS);
+    const u = random();
+    const brightness = FAINT.floor + FAINT.gain * u ** FAINT.power + BRIGHT.gain * u ** BRIGHT.power;
     const tone = TEMPERATURES[Math.floor(random() * TEMPERATURES.length)] ?? TEMPERATURES[1];
     colours.set([tone[0] * brightness, tone[1] * brightness, tone[2] * brightness], i * 3);
-    const size = BACKDROP.minPixels + shine * (BACKDROP.maxPixels - BACKDROP.minPixels);
+    // A bright star reads bigger, not only whiter.
+    const size = Math.min(
+      BACKDROP.minPixels + BACKDROP.pixelsPerShine * Math.sqrt(brightness),
+      BACKDROP.maxPixels,
+    );
     shapes.set([size, random() * 2 * Math.PI], i * 2);
   }
   return { positions, colours, shapes };

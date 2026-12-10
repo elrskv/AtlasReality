@@ -107,6 +107,7 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
     target: camera.target,
     traveller: journey.traveller,
     travellerShown: () => journey.travellerShown,
+    standing: () => journey.standingAt.peek(),
   });
   placer.attach(engine);
   engine.onFrame(() => {

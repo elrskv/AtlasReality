@@ -19,9 +19,6 @@ export { FIELD_OF_VIEW_DEG } from '../game/views';
 export const NEAR_PLANE = 0.5;
 export const FAR_PLANE = 20_000;
 
-/** The highest device pixel ratio drawn: above it the cost grows and the eye gains nothing. */
-export const MAX_PIXEL_RATIO = 2;
-
 /** How often the frame meter reports, ms. */
 export const METER_REPORT_MS = 500;
 
@@ -48,24 +45,29 @@ export interface TierLook {
   readonly msaaSamples: number;
   /** Segments of a knowledge star's sphere, around. */
   readonly starSegments: number;
+  /** The highest device pixel ratio drawn: above it the cost grows and the eye gains little. */
+  readonly maxPixelRatio: number;
 }
 
 export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
+  // The numbers of probe 021's two tiers, which the author judged («само качество дотягивает», §69).
   full: {
-    backdropStars: 150_000,
-    nebulaVoxels: 128,
-    nebulaSteps: 64,
+    backdropStars: 400_000,
+    nebulaVoxels: 192,
+    nebulaSteps: 72,
     nebulaCurl: true,
     msaaSamples: 4,
-    starSegments: 48,
+    starSegments: 64,
+    maxPixelRatio: 2,
   },
   simple: {
-    backdropStars: 40_000,
-    nebulaVoxels: 48,
-    nebulaSteps: 28,
+    backdropStars: 80_000,
+    nebulaVoxels: 64,
+    nebulaSteps: 26,
     nebulaCurl: false,
     msaaSamples: 0,
-    starSegments: 24,
+    starSegments: 32,
+    maxPixelRatio: 1.25,
   },
 };
 
@@ -79,13 +81,14 @@ export const BLOOM = { strength: 0.6, radius: 0.5, threshold: 0.85 } as const;
 export const BACKDROP = {
   /** Radius of the sphere, world units. */
   radius: 9_000,
-  /** Star sizes, pixels. */
+  /** Star sizes, pixels: the faintest, growth with the square root of brightness, the largest. */
   minPixels: 1.2,
-  maxPixels: 4.5,
-  /** Share of stars gathered in the band of the galaxy. */
-  bandShare: 0.4,
-  /** Spread of the band around its circle, radians. */
-  bandWidth: 0.09,
+  pixelsPerShine: 0.9,
+  maxPixels: 7,
+  /** Share of stars gathered in the band of the galaxy (probe 021). */
+  bandShare: 0.62,
+  /** Half-height of the band over its circle, as the sine of the angle (probe 021). */
+  bandWidth: 0.22,
   /** Tilt of the band against the horizon, radians. */
   bandTilt: 0.5,
   /** The slow turn of the sphere, radians per second. */
@@ -99,16 +102,22 @@ export const BACKDROP = {
 export const NEBULA = {
   /** Side of the box, world units. */
   size: 2_400,
-  /** Opacity gathered per world unit of full gas: how quickly it hides what is behind. */
-  thickness: 0.0012,
+  /** Per box side of full gas: how bright it glows; how much the gas and the dust absorb. */
+  glow: 3,
+  absorb: 1.5,
+  dustAbsorb: 6,
+  /** The star the author stands at lights the gas: how bright next to it, and the distance (box units) at
+   * which its light has halved. */
+  starlight: 1.2,
+  starlightReach: 0.025,
   /** Base noise frequency, cycles per box. */
   frequency: 3.4,
   /** Noise below this is empty space; above it, gas. */
   threshold: 0.42,
-  /** Gas colours: the dense core, the thin cold edge, the warm wisps. */
-  core: [0.95, 0.72, 0.95] satisfies Rgb,
-  cold: [0.22, 0.45, 1.05] satisfies Rgb,
-  warm: [0.95, 0.22, 0.58] satisfies Rgb,
+  /** Gas colours: the dense core; teal and rose of probe 021, blended by hue. */
+  core: [0.9, 0.8, 0.95] satisfies Rgb,
+  cold: [0.05, 0.36, 0.75] satisfies Rgb,
+  warm: [0.75, 0.12, 0.4] satisfies Rgb,
   /** Drift of the gas, box units per second. */
   flow: 0.006,
   /** Fine noise at the edges: frequency (cycles per box) and how much of the gas it eats (0–1). */
@@ -126,7 +135,7 @@ export const KNOWLEDGE_STAR = {
   /** Halo around the sphere, in sphere radii. */
   haloRadii: 7,
   /** A star the author has not visited is this bright, 0–1. */
-  dimBrightness: 0.22,
+  dimBrightness: 0.5,
   /** How fast the plasma moves, noise units per second. */
   plasmaSpeed: 0.12,
 } as const;

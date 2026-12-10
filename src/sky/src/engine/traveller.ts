@@ -45,15 +45,17 @@ export class Traveller {
 
   /**
    * Stand at `at` and pulse on; hidden when `shown` is false. The spark stands out of the star towards
-   * `eye`, so the sphere of the largest star does not hide it. Runs every frame: nothing is created.
+   * `eye`, so the sphere of the largest star — or of the star in close-up, `grown` units across — does not
+   * hide it. Runs every frame: nothing is created.
    */
-  update(seconds: number, at: MutableVec, shown: boolean, eye: MutableVec): void {
+  update(seconds: number, at: MutableVec, shown: boolean, eye: MutableVec, grown = 0): void {
     this.elapsed.value += seconds;
     this.sprite.visible = shown;
     const dx = eye.x - at.x;
     const dy = eye.y - at.y;
     const dz = eye.z - at.z;
-    const out = KNOWLEDGE_STAR.maxRadius / Math.max(Math.hypot(dx, dy, dz), KNOWLEDGE_STAR.maxRadius);
+    const clear = Math.max(KNOWLEDGE_STAR.maxRadius, grown);
+    const out = clear / Math.max(Math.hypot(dx, dy, dz), clear);
     this.sprite.position.set(at.x + dx * out, at.y + dy * out, at.z + dz * out);
   }
 

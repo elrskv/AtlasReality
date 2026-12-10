@@ -45,7 +45,9 @@ const RAY_THINNESS = 140;
 const RAY_LENGTH = 6.4;
 const HALO_GAIN = 2.6;
 /** The glow of a dim star, against 1 for a burning one. */
-const DIM_GLOW = 0.05;
+const DIM_GLOW = 0.3;
+/** How much of the plasma's pattern shows on a dim star: enough to read as a ball, not as a spotted one. */
+const DIM_CONTRAST = 0.45;
 /** Turns a star's position into the seed of its surface: neighbours look different. */
 const SEED_SCALE_X = 0.0137;
 const SEED_SCALE_Z = 0.0274;
@@ -111,10 +113,12 @@ class StarBuffers {
       flow: this.elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
       seed: centre.x.mul(SEED_SCALE_X).add(centre.z.mul(SEED_SCALE_Z)),
       colour: tint.xyz,
+      contrast: mix(float(DIM_CONTRAST), float(1), tint.w),
     });
-    // A dim star is a calm, even ball; the plasma boils only on a star that burns.
-    const calm = tint.xyz.mul(KNOWLEDGE_STAR.dimBrightness);
-    material.colorNode = vec4(mix(calm, surface.mul(BURN_GAIN), tint.w), 1);
+    // A star not yet visited is the same ball of plasma, banked low: cells, spots and the darker limb
+    // keep it round (a flat fill read as a disc that had not loaded). A visited one burns and blooms.
+    const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), tint.w);
+    material.colorNode = vec4(surface.mul(gain), 1);
     return material;
   }
 
@@ -151,6 +155,16 @@ export function starRadius(generality: number): number {
     KNOWLEDGE_STAR.minRadius +
     generalityShare(generality) * (KNOWLEDGE_STAR.maxRadius - KNOWLEDGE_STAR.minRadius)
   );
+}
+
+/** The seed of the surface of a star at `position`: the same one its instance is drawn with. */
+export function surfaceSeed(position: readonly [number, number, number]): number {
+  return position[0] * SEED_SCALE_X + position[2] * SEED_SCALE_Z;
+}
+
+/** The colour of a star of `generality`: orange → warm white → blue. */
+export function starColour(generality: number): Rgb {
+  return temperature(generalityShare(generality));
 }
 
 /** The colour of a star of `share` generality: orange → warm white → blue. */
