@@ -37,7 +37,12 @@ export class LabelPlacer {
     this.projector = projector;
   }
 
-  /** A `ref` for the element of a label stood at `anchor`; Preact calls it with `null` when the label goes. */
+  /**
+   * A `ref` for the element of a label stood at `anchor`; Preact calls it with `null` when the label goes.
+   * Labels are placed in the order they were bound, and area labels give way in that order: `SkyLabels`
+   * binds a new ref on every render, so the order is always that of `areaLabels` (the larger constellation
+   * first). Memoising the ref or the component would keep a stale order.
+   */
   bind(anchor: Vec3, stance: Stance): (element: HTMLElement | null) => void {
     let bound: HTMLElement | null = null;
     return (element) => {
@@ -86,7 +91,7 @@ export class LabelPlacer {
     const top = beside ? clampLabel(centreY, entry.height, screen.height) : centreY - entry.height / 2;
     const x = Math.round(left);
     const y = Math.round(top);
-    if (!beside && !this.room.take(x, y, entry.width, entry.height)) {
+    if (!beside && !this.room.take(x, y, entry.width, entry.height, entry.shown)) {
       this.hide(element, entry);
       return;
     }

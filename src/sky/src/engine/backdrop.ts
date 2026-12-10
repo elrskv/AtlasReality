@@ -52,8 +52,9 @@ function direction(random: () => number, inBand: boolean): [number, number, numb
   const across = Math.sqrt(1 - y * y);
   const x = across * Math.cos(longitude);
   const z = across * Math.sin(longitude);
-  // Tilted a little about x, then rolled about z: the band's circle passes near the −z axis, where the
-  // eye looks at first, so it crosses the view slantwise as in probe 021.
+  // Tilted a little about x, then rolled about z: the band's circle passes about 23° from where the eye
+  // first looks (the sky orbit, a little below −z), inside the 27.5° half field of view, so it crosses the
+  // upper part of the first view slantwise, as in probe 021.
   const tilt = BACKDROP.bandTilt;
   const ty = y * Math.cos(tilt) - z * Math.sin(tilt);
   const tz = y * Math.sin(tilt) + z * Math.cos(tilt);

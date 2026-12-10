@@ -138,7 +138,7 @@ export const KNOWLEDGE_STAR = {
   /** Halo around the sphere, in sphere radii. */
   haloRadii: 7,
   /** A star the author has not visited is this bright, 0–1. */
-  dimBrightness: 0.9,
+  dimBrightness: 0.75,
   /** How fast the plasma moves, noise units per second. */
   plasmaSpeed: 0.12,
 } as const;

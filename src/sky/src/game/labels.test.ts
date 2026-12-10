@@ -101,6 +101,12 @@ describe('LabelRoom', () => {
     room.reset();
     expect(room.take(103, 0, 50, 20)).toBe(true);
   });
+
+  it('lets a label already shown keep its place closer to another', () => {
+    const room = new LabelRoom();
+    room.take(0, 0, 100, 20);
+    expect(room.take(103, 0, 50, 20, true)).toBe(true);
+  });
 });
 
 describe('plateFor', () => {

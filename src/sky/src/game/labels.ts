@@ -111,8 +111,9 @@ export function areaLabels(
   return labels.sort((a, b) => b.size - a.size);
 }
 
-/** Gap kept between two area labels, CSS pixels. */
+/** Gap kept between two area labels, CSS pixels; a label already shown needs less to stay (no flicker). */
 const ROOM_GAP = 6;
+const ROOM_GAP_SHOWN = 2;
 /** How many labels a frame keeps track of; past that they are shown without the check. */
 const ROOM_CAPACITY = 64;
 
@@ -128,17 +129,21 @@ export class LabelRoom {
     this.count = 0;
   }
 
-  /** Take the box at `left`, `top` of `width` × `height`; `false` when it runs into one already taken. */
-  take(left: number, top: number, width: number, height: number): boolean {
+  /**
+   * Take the box at `left`, `top` of `width` × `height`; `false` when it runs into one already taken. A
+   * label that is `shown` keeps its place with a smaller gap, so two labels at the edge do not flicker.
+   */
+  take(left: number, top: number, width: number, height: number, shown = false): boolean {
     const right = left + width;
     const bottom = top + height;
+    const gap = shown ? ROOM_GAP_SHOWN : ROOM_GAP;
     for (let i = 0; i < this.count; i++) {
       const at = i * 4;
       const clear =
-        right + ROOM_GAP <= (this.boxes[at] ?? 0) ||
-        left >= (this.boxes[at + 2] ?? 0) + ROOM_GAP ||
-        bottom + ROOM_GAP <= (this.boxes[at + 1] ?? 0) ||
-        top >= (this.boxes[at + 3] ?? 0) + ROOM_GAP;
+        right + gap <= (this.boxes[at] ?? 0) ||
+        left >= (this.boxes[at + 2] ?? 0) + gap ||
+        bottom + gap <= (this.boxes[at + 1] ?? 0) ||
+        top >= (this.boxes[at + 3] ?? 0) + gap;
       if (!clear) return false;
     }
     if (this.count < ROOM_CAPACITY) {

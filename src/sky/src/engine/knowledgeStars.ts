@@ -38,7 +38,7 @@ import { plasma } from './plasma';
 /** Room for this many stars before the buffers first grow. */
 const FIRST_CAPACITY = 256;
 /** HDR gain of a burning surface: what makes it bloom. */
-const BURN_GAIN = 2;
+const BURN_GAIN = 2.6;
 /** Halo: how fast the glow falls off; how thin and how long the rays are. */
 const GLOW_FALLOFF = 11;
 const RAY_THINNESS = 140;
