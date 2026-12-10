@@ -30,7 +30,7 @@ const SHIFT_PER_PIXEL = 0.0016;
 const DOLLY_RATE = 0.15;
 /** Nearest and farthest the eye stands from the point; how far the point may leave the centre. */
 export const MIN_DISTANCE = 12;
-export const MAX_DISTANCE = 3_000;
+export const MAX_DISTANCE = 3_040;
 export const SKY_EDGE = 900;
 /** The eye never looks straight down or up: the horizon would spin. */
 const MAX_PITCH = 1.45;

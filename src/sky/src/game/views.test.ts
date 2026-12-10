@@ -35,6 +35,16 @@ describe('views', () => {
     expect(starOrbit([0, 0, 400], 2).distance * halfView).toBeGreaterThanOrEqual(WAYS_REACH);
   });
 
+  it('counts a framed constellation of spread up to 260 as a constellation, wider as the whole sky', () => {
+    const around = (spread: number) =>
+      constellationOrbit([
+        [0, 0, 300 + spread],
+        [0, 0, 300 - spread],
+      ]).distance;
+    expect(levelAt(around(250))).toBe('constellation');
+    expect(levelAt(around(270))).toBe('sky');
+  });
+
   it('frames a constellation by its spread', () => {
     const small = constellationOrbit([
       [0, 0, 300],

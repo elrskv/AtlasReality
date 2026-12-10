@@ -52,7 +52,10 @@ import {
 
 /** How the close-up is framed and how it moves. */
 const HERO = {
-  /** The star's radius as a share of the eye's distance: probe 021's star (radius 10 seen from ~75). */
+  /**
+   * The star's radius as a share of the eye's distance: probe 021's star (radius 10 seen from ~75). With
+   * the 48° lens of the probe (BUG-002) it fills about as much of the screen as the probe's star did.
+   */
   share: 0.12,
   /** Never larger than this, world units: the ways around the star stay clear of it. */
   maxRadius: 30,
