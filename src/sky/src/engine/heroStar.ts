@@ -109,8 +109,7 @@ export class HeroStar {
   private readonly corona: Sprite;
   private at: Star | null = null;
   private drawn = 0;
-  /** The star's own size; how much of its close-up it has while the close-up passes between stars, 0–1. */
-  private base = 0;
+  /** How much of its close-up the star has while the close-up passes between stars, 0–1. */
   private presence = 0;
   private room: { star: Star | null; others: readonly unknown[]; size: number } = {
     star: null,
@@ -158,10 +157,12 @@ export class HeroStar {
     return this.at === null ? 0 : this.drawn;
   }
 
-  /** How strongly it lights the gas around it, 0–1: as much as it has grown towards the close-up. */
+  /**
+   * How strongly it lights the gas around it, 0–1: as much as it would grow towards the close-up with no
+   * neighbour in the way (a crowded star lights the gas as much as a lone one), and none from the whole sky.
+   */
   get lightStrength(): number {
-    if (this.at === null) return 0;
-    return Math.min(Math.max((this.drawn - this.base) / (CLOSE_UP_MAX - this.base), 0), 1) * this.light;
+    return this.at === null ? 0 : this.light;
   }
 
   /**
@@ -194,13 +195,13 @@ export class HeroStar {
     }
     const [x, y, z] = star.position;
     const base = starRadius(star.generality);
-    this.base = base;
     const away = Math.hypot(eye.x - x, eye.y - y, eye.z - z);
     const room = this.roomFor(star, others);
     const eased = this.presence * this.presence * (3 - 2 * this.presence);
     this.drawn = base + (closeUpSize(away, base, aspect, room) - base) * eased;
     const full = closeUpSize(0, base, aspect, room);
-    this.light = closeUpLight(away, aspect);
+    const growth = (closeUpSize(away, base, aspect) - base) / (CLOSE_UP_MAX - base);
+    this.light = Math.min(Math.max(growth, 0), 1) * eased * closeUpLight(away, aspect);
     this.coronaShare.value = full > base ? (this.drawn - base) / (full - base) : 0;
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
