@@ -39,10 +39,17 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
 
 export function stubApiPlugin(): Plugin {
   const service = new StubService();
-  // The page opened with `?empty` gets an empty sky of its own (its address comes as the referer).
-  const empty = new StubService(true);
-  const serviceFor = (request: IncomingMessage): StubService =>
-    new URL(request.headers.referer ?? 'http://stub').searchParams.has('empty') ? empty : service;
+  // The page opened with `?empty` gets an empty sky of its own (its address comes as the referer);
+  // `?empty=reset` starts it anew, so the first entry can be seen again.
+  let empty = new StubService(true);
+  const serviceFor = (request: IncomingMessage): StubService => {
+    const page = new URL(request.headers.referer ?? 'http://stub').searchParams;
+    if (!page.has('empty')) return service;
+    if (page.get('empty') === 'reset' && request.url?.startsWith('/api/sky') === true) {
+      empty = new StubService(true);
+    }
+    return empty;
+  };
   return {
     name: 'atlas-stub-api',
     configureServer(server) {

@@ -7,7 +7,7 @@
 
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
-import { pass, renderOutput } from 'three/tsl';
+import { pass, renderOutput, rtt } from 'three/tsl';
 import { RenderPipeline, type Camera, type Node, type Scene, type Renderer } from 'three/webgpu';
 import type { FrameChainKind } from '../game/quality';
 import { BLOOM, type BloomLook } from './look';
@@ -36,14 +36,19 @@ export class FrameChain {
     const colour = scenePass.getTextureNode('output');
     const glow =
       kind === 'hdr' ? bloom(colour, glowLook.strength, glowLook.radius, glowLook.threshold) : null;
-    this.owners = glow === null ? [scenePass] : [scenePass, glow];
+    const owners: Node[] = glow === null ? [scenePass] : [scenePass, glow];
     const glowing = glow === null ? colour : colour.add(glow);
     if (msaaSamples > 0) {
       this.pipeline.outputNode = glowing;
     } else {
       this.pipeline.outputColorTransform = false;
-      this.pipeline.outputNode = fxaa(renderOutput(glowing));
+      // FXAA reads a texture; three would make it half-float, which an `rgba8` context can not draw into, so
+      // the tone-mapped picture goes into a target of the renderer's own type (0–1 after tone mapping).
+      const toned = rtt(renderOutput(glowing), null, null, { type: renderer.getOutputBufferType() });
+      owners.push(toned);
+      this.pipeline.outputNode = fxaa(toned);
     }
+    this.owners = owners;
   }
 
   render(): void {
