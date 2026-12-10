@@ -13,6 +13,6 @@ Follow the skill `testing` — it holds the rules, the instances you may use and
 3. Choose the checks by what changed (the table in the skill); close-range camera work at a star is mandatory for the sky. Walk every criterion as a user: open the page, click, ask, fly, go back, reload. Then go past the criteria: empty input, long input, double clicks, a dropped connection, a narrow screen, a reload in the middle.
 4. For the sky, compare with the reference shots of probe 021 and with the previous accepted state: same size, same view. A picture that is plainly worse is a bug even when every test is green.
 5. A check made from the PC to its own address proves nothing about the phone: say which checks need another device and leave them to the author.
-6. Write each finding to `docs/bugs.ru.md` and report.
+6. Write each finding to `docs/bugs.en.md` and report.
 
 Report in the skill's five parts: verdict (one line — ready for the author or not), test cases with status, defects by number, automation and the run, gaps.

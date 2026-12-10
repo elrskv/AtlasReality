@@ -18,7 +18,7 @@ The author's decisions: discussion log §87-91, `docs/process/delegation.ru.md`,
 | Implementing tasks by an approved plan, probes, tests | Sonnet | Agents with `model: "sonnet"`, one task each, files of different tasks never overlap; you review the result |
 | Searching the code, summaries, translating documents to English, mechanical edits | Haiku | Agents with `model: "haiku"` |
 | Blind check of documents and code | GPT | Skill `cross-check`; automatic after a commit |
-| Acceptance testing as a user, before the author is told "ready" | Sonnet | Tester session or agent `tester`; skill `testing`; bugs go to `docs/bugs.ru.md` |
+| Acceptance testing as a user, before the author is told "ready" | Sonnet | Tester session or agent `tester`; skill `testing`; bugs go to `docs/bugs.en.md` |
 
 - The model of the main session is the author's choice in the app; skills never change it. The table decides the agents you spawn.
 - Claude models never check each other blind: they share habits. The blind check is GPT's.

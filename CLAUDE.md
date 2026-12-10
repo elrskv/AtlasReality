@@ -9,7 +9,7 @@ Atlas of Knowledge (repository AtlasReality): the author's personal tool for exp
 - `docs/concept/discussion-02-claude.ru.md` — the journal of the author's decisions, by section (§N). The newest section wins. Take the next number from the file on disk.
 - Specs: `docs/specs/backend/README.md` (B001…), `docs/specs/frontend/README.md` (F001…); plan and tasks sit in a folder next to each spec.
 - `docs/adr/README.ru.md` — architecture decisions. Standards: `docs/code-design/backend.ru.md`, `docs/code-design/frontend.ru.md`, `docs/db-design/standards.ru.md`. Words: `docs/analysis/glossary.ru.md`.
-- Registers: `docs/backlog.ru.md` (ideas), `docs/tech-debt.ru.md` (TD-NN), `docs/bugs.ru.md` (BUG-NNN), `docs/data.ru.md` (data on disk).
+- Registers: `docs/backlog.ru.md` (ideas), `docs/tech-debt.ru.md` (TD-NN), `docs/bugs.en.md` (BUG-NNN), `docs/data.ru.md` (data on disk).
 - Process: `docs/process/sdd.ru.md`, `delegation.ru.md`, `roles.ru.md`. Probes: `docs/probes/`.
 
 ## The author and the language
@@ -23,7 +23,7 @@ Atlas of Knowledge (repository AtlasReality): the author's personal tool for exp
 
 - Product owner — the author; his desk is the product-owner session (skill `product-owner`). It writes no code and no specs; it records decisions, queues tasks, relays. **Everything for the author goes through it**: other sessions send questions and reports there by SendMessage and do not wait for him in their own session.
 - Backend session — service, database, migrations, B specs, standards `backend` and `db-design`. Frontend session — the sky (`src/sky`), F specs, standard `frontend`. The boundary is the API contract in the backend specs; a session never edits the other side's spec or code.
-- Architect — agent `architect` (Fable): before a spec's plan and for any decision across both sides. Tester — session AtlasReality-QA / agent `tester` (Sonnet, skill `testing`): tests the spec as a user, writes test cases and autotests, keeps `docs/bugs.ru.md`, never fixes product code.
+- Architect — agent `architect` (Fable): before a spec's plan and for any decision across both sides. Tester — session AtlasReality-QA / agent `tester` (Sonnet, skill `testing`): tests the spec as a user, writes test cases and autotests, keeps `docs/bugs.en.md`, never fixes product code.
 - "Ready" reaches the author only after the tester, with no open `blocker` or `major`.
 - Models (skill `orchestration`): Fable — architecture and arbitration; Opus — specs, plans, review; Sonnet — implementation, probes, testing; Haiku — search, summaries, translation. Fable out of limit: Opus does it, marked for a later Fable pass.
 

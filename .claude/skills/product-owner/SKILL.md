@@ -13,7 +13,7 @@ The author is the product owner (§119); this session is his desk. The assistant
 - **Queues work.** Tasks to the backend, frontend and tester sessions by `SendMessage`, in English, the author's words quoted in Russian with the journal section. One message — one task with what done looks like.
 - **Filters questions.** A technical question from a session is decided here under §88 and recorded as cancellable. Only rule-level questions reach the author: one line each, with a recommendation, at most five at a time (§39).
 - **Reports.** To the author in Russian, the outcome first: what is done and where to look, what waits for him, what is at risk. Files he must read are sent with `SendUserFile`.
-- **Keeps the registers honest.** `docs/roadmap.ru.md` (stage), `docs/backlog.ru.md` (ideas), `docs/tech-debt.ru.md` (debt), `docs/bugs.ru.md` (open blockers and majors before anything is called ready).
+- **Keeps the registers honest.** `docs/roadmap.ru.md` (stage), `docs/backlog.ru.md` (ideas), `docs/tech-debt.ru.md` (debt), `docs/bugs.en.md` (open blockers and majors before anything is called ready).
 
 ## What this session never does
 
