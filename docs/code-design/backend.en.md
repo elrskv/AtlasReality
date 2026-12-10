@@ -44,7 +44,8 @@ src/
     Persistence/                two DbContexts, configurations, migrations, the migrate command, dry run
     Readers/                    reading on SQL PostgreSQL behind the Application interfaces
     Ai/                         claude -p and replay
-    Network/                    the listen plan: addresses, hosts, own origins (B002)
+    Network/                    the listen plan: addresses, hosts, own origins; the adapters of the PC, the router of the home network (B002)
+    Settings/                   settings: AtlasOptions, SkyOptions, NetworkOptions and their checks
   Atlas.Api/
     Program.cs
     Features/                   the same folders as in Application [D, §104]

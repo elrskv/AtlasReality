@@ -1,4 +1,5 @@
 using Atlas.Infrastructure.Network;
+using Atlas.Infrastructure.Settings;
 using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.Options;
@@ -22,6 +23,18 @@ internal static class NetworkSetup
         // Index 0: the host adds its own startup filters (host filtering among them) before this code runs; the first filter in the list
         // is the outermost, so the header reaches the 400 of the host filter too.
         services.Insert(0, ServiceDescriptor.Transient<IStartupFilter, NosniffStartupFilter>());
+        // The network settings: a wrong home address stops the service at launch, but only a service that serves checks it. The migrate
+        // mode and the build of the OpenAPI description never ask for these options, so a wrong address cannot stop them (spec B002, T12).
+        OptionsBuilder<NetworkOptions> network = services.AddOptions<NetworkOptions>().BindConfiguration(NetworkOptions.Section);
+        if (serves && !BuildMode.IsDescriptionBuild)
+        {
+            network.ValidateOnStart();
+        }
+
+        services.AddSingleton<IValidateOptions<NetworkOptions>, NetworkOptionsValidator>();
+        services.AddSingleton<INetworkAdapters, WindowsNetworkAdapters>();
+        services.AddSingleton<IHomeRouterFile, HomeRouterFile>();
+        services.AddSingleton<HomeCandidateFinder>();
         services.AddSingleton<IListenPlanner, ListenPlanner>();
         // Lazily, at the first use: the build of the OpenAPI description and the migrate mode never ask for it, so they never read the
         // network. A wrong Urls stops the service at launch, when the server asks for its endpoints.

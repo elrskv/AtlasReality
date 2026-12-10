@@ -44,7 +44,8 @@ src/
     Persistence/                два DbContext, конфигурации, миграции, команда migrate, пробный прогон
     Readers/                    чтение на SQL PostgreSQL за интерфейсами Application
     Ai/                         claude -p и replay
-    Network/                    план прослушивания: адреса, хосты, свои источники (B002)
+    Network/                    план прослушивания: адреса, хосты, свои источники; адаптеры ПК, роутер домашней сети (B002)
+    Settings/                   настройки: AtlasOptions, SkyOptions, NetworkOptions и их проверки
   Atlas.Api/
     Program.cs
     Features/                   те же папки, что в Application [Р, §104]

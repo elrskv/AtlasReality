@@ -2,6 +2,8 @@
   <PropertyGroup>
     <!-- XML comments are required on every public member (CS1591 is an error, TD-05). CS1591 sees public members only; internal types are checked by review. -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Only for the generated call of iphlpapi (ResolveIpNetEntry2, WindowsNetworkAdapters); no hand-written unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="Atlas.Tests" />

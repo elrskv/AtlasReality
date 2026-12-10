@@ -14,7 +14,8 @@ namespace Atlas.Tests.Infrastructure;
 /// the mode is set to Replay after environment variables, so <c>Atlas__Ai__Mode=Cli</c> in the shell cannot win; only a factory
 /// that points <c>Atlas:Ai:Command</c> at a fake command in a temp folder may use Cli, and the factory refuses to start otherwise.
 /// The same holds for the files the service reaches: the sky folder is a fresh folder under the temp folder and the home address
-/// is empty (spec B002, plan: Data). T28 adds the isolation of <c>Atlas:Network:Path</c> (the folder of <c>home-router.txt</c>).
+/// is empty; the folder of <c>home-router.txt</c> (<c>Atlas:Network:Path</c>) is a folder of the temp folder too, and the factory refuses
+/// to start with a path anywhere else, so a test never reads or writes the real <c>data\network</c> (spec B002, plan: Data).
 /// </summary>
 public class AtlasFactory : WebApplicationFactory<Program>
 {
@@ -24,6 +25,7 @@ public class AtlasFactory : WebApplicationFactory<Program>
     {
         Directory.CreateDirectory(SkyFolder);
         Directory.CreateDirectory(OutsideFolder);
+        Directory.CreateDirectory(NetworkFolder);
     }
 
     /// <summary>The sky folder of the service under test: empty, its own for every factory; tests fill it and may delete it.</summary>
@@ -31,6 +33,15 @@ public class AtlasFactory : WebApplicationFactory<Program>
 
     /// <summary>A folder beside the sky folder that the service does not use: what a link out of the sky folder would point at.</summary>
     public string OutsideFolder => Path.Combine(_temp, "outside");
+
+    /// <summary>The folder of <c>home-router.txt</c> of the service under test: its own, in the temp folder.</summary>
+    public string NetworkFolder => Path.Combine(_temp, "network");
+
+    /// <summary>
+    /// True for a factory that opens a home address on purpose (<c>HomeFactory</c>); it must then put its own adapters and file
+    /// of the router in place of the real ones. Every other factory refuses a home address.
+    /// </summary>
+    protected virtual bool OpensHomeAddress => false;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -51,9 +62,9 @@ public class AtlasFactory : WebApplicationFactory<Program>
                 ["Atlas:Ai:Mode"] = nameof(AiMode.Replay),
                 ["Atlas:Questions:MaxLength"] = QuestionOptions.DefaultMaxLength.ToString(CultureInfo.InvariantCulture),
                 // Also after the environment: a variable of the shell must not open a home address or point a test at the real sky.
-                // T28 adds Atlas:Network:Path isolation here.
                 ["Atlas:Sky:Path"] = SkyFolder,
                 ["Atlas:Network:HomeAddress"] = "",
+                ["Atlas:Network:Path"] = NetworkFolder,
             })
             .AddInMemoryCollection(Extra));
         builder.ConfigureAppConfiguration(config =>
@@ -63,6 +74,7 @@ public class AtlasFactory : WebApplicationFactory<Program>
             WorkingDatabaseGuard.Check(built["Atlas:Db:Database"] ?? "");
             RefuseRealAi(built);
             RefuseHomeAddress(built);
+            RefuseRealNetworkFolder(built);
         });
     }
 
@@ -93,12 +105,24 @@ public class AtlasFactory : WebApplicationFactory<Program>
     }
 
     // A test must never open a home address on the author's network.
-    private static void RefuseHomeAddress(IConfiguration configuration)
+    private void RefuseHomeAddress(IConfiguration configuration)
     {
         string? home = configuration["Atlas:Network:HomeAddress"];
-        if (!string.IsNullOrEmpty(home))
+        if (!string.IsNullOrEmpty(home) && !OpensHomeAddress)
         {
             throw new InvalidOperationException($"Tests must not open a home address: Atlas:Network:HomeAddress is '{home}'.");
+        }
+    }
+
+    // The folder of home-router.txt of a test is in the temp folder: the real data\network is never read or written by a test.
+    private static void RefuseRealNetworkFolder(IConfiguration configuration)
+    {
+        string? path = configuration["Atlas:Network:Path"];
+        string temp = Path.GetFullPath(Path.GetTempPath());
+        if (string.IsNullOrWhiteSpace(path) || !Path.GetFullPath(path).StartsWith(temp, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"Tests must not use the real network folder: Atlas:Network:Path ('{path}') is not inside the temp folder {temp}.");
         }
     }
 
