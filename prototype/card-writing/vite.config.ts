@@ -39,7 +39,8 @@ function saver(): Plugin {
         let body = '';
         req.on('data', (c: Buffer) => (body += c.toString()));
         req.on('end', () => {
-          const dir = resolve(WT, 'docs/probes/img');
+          const q = new URL(req.url ?? '', 'http://x').searchParams.get('dir');
+          const dir = q === 'rec' ? resolve(WT, 'prototype/card-writing/.vite/rec') : resolve(WT, 'docs/probes/img');
           mkdirSync(dir, { recursive: true });
           writeFileSync(resolve(dir, name), Buffer.from(body.replace(/^data:image\/png;base64,/, ''), 'base64'));
           res.end('ok');
