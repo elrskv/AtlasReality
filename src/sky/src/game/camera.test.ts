@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig, MAX_DISTANCE, MIN_DISTANCE, orbitFrom, SKY_EDGE, type Orbit } from './camera';
+import { Gestures, type PointerSample } from './input';
 
 const start: Orbit = { target: [0, 0, 0], distance: 100, yaw: 0, pitch: 0 };
 const settle = (rig: CameraRig, seconds = 5): void => {
@@ -204,6 +205,69 @@ describe('CameraRig near the star in close-up', () => {
       rig.update(1 / 60);
       expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
     }
+  });
+
+  it('a pinch whose fingers move in turn does not carry the star off the screen (BUG-005)', () => {
+    const rig = new CameraRig({ ...start, distance: 222 });
+    rig.avoid(star, 48);
+    const ignore = (): void => undefined;
+    const gestures = new Gestures({
+      hold: (held) => {
+        rig.hold(held);
+      },
+      rotate: (dx, dy) => {
+        rig.rotate(dx, dy);
+      },
+      pan: (dx, dy) => {
+        rig.pan(dx, dy);
+      },
+      dolly: (amount) => {
+        rig.dolly(amount);
+      },
+      tap: ignore,
+      hover: ignore,
+      openCard: ignore,
+      mark: ignore,
+      doubleTap: ignore,
+      back: ignore,
+    });
+    const finger = (id: number, x: number, time: number): PointerSample => ({
+      id,
+      kind: 'touch',
+      x,
+      y: 400,
+      time,
+      buttons: 1,
+      button: 0,
+    });
+    let time = 0;
+    for (let pinch = 0; pinch < 8; pinch++) {
+      // Two fingers 80 px apart spread to 300 px around the middle of a phone's screen, the browser telling
+      // one finger's step after the other's, a frame for each.
+      gestures.down(finger(1, 148, time));
+      gestures.down(finger(2, 228, time));
+      const frame = (id: number, x: number): void => {
+        time += 1000 / 60;
+        gestures.move(finger(id, x, time));
+        gestures.tick(time);
+        rig.update(1 / 60);
+      };
+      for (let step = 1; step <= 10; step++) {
+        frame(1, 148 - 11 * step);
+        frame(2, 228 + 11 * step);
+      }
+      gestures.up(finger(1, 38, time));
+      gestures.up(finger(2, 338, time));
+      settle(rig, 1);
+      time += 1000;
+    }
+    const { x, y, z } = rig.eye;
+    const [tx, ty, tz] = rig.lookingAt();
+    // The star stays within 5° of where the eye looks.
+    const cos =
+      ((tx - x) * -x + (ty - y) * -y + (tz - z) * -z) /
+      (Math.hypot(tx - x, ty - y, tz - z) * Math.hypot(x, y, z));
+    expect(cos).toBeGreaterThan(Math.cos((5 * Math.PI) / 180));
   });
 
   it('zooms down to the usual near limit with no star to avoid', () => {

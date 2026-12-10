@@ -83,6 +83,14 @@ export class Gestures {
   /** A click that waits to see whether a second one follows. */
   private pendingClick: { x: number; y: number; time: number } | null = null;
   private pinchSpan = 0;
+  /**
+   * A pinch moves the camera once per round of both fingers (BUG-005): the browser tells one finger's step
+   * after the other's, and taken apart they swing the middle between them back and forth — the view would
+   * pan away and back at every step, and near the star in close-up those pans walk the eye round it.
+   * `pinchMiddle` — the middle at the last step taken; `pinchMoved` — the fingers that moved since.
+   */
+  private readonly pinchMiddle = { x: 0, y: 0 };
+  private readonly pinchMoved = new Set<number>();
 
   constructor(private readonly controls: Controls) {}
 
@@ -96,6 +104,8 @@ export class Gestures {
     } else if (this.contacts.size === 2) {
       this.mode = 'pinch';
       this.pinchSpan = this.span();
+      this.middle(this.pinchMiddle);
+      this.pinchMoved.clear();
     }
   }
 
@@ -129,6 +139,7 @@ export class Gestures {
   up(e: PointerSample): void {
     const contact = this.contacts.get(e.id);
     if (contact === undefined) return;
+    this.pinchStep();
     this.contacts.delete(e.id);
     if (this.mode === 'press' && !this.longPressDone) this.release(e);
     this.settle();
@@ -241,19 +252,35 @@ export class Gestures {
     }
   }
 
+  /** A finger of a pinch moved: the camera follows once both have, or when this one moves a second time. */
   private pinch(id: number, x: number, y: number): void {
-    const [a, b] = [...this.contacts.values()];
-    if (a === undefined || b === undefined) return;
-    const beforeX = (a.x + b.x) / 2;
-    const beforeY = (a.y + b.y) / 2;
     const contact = this.contacts.get(id);
     if (contact === undefined) return;
+    if (this.pinchMoved.has(id)) this.pinchStep();
     contact.x = x;
     contact.y = y;
-    this.controls.pan((a.x + b.x) / 2 - beforeX, (a.y + b.y) / 2 - beforeY);
+    this.pinchMoved.add(id);
+    if (this.pinchMoved.size === this.contacts.size) this.pinchStep();
+  }
+
+  /** Move the camera by what the fingers of a pinch did since the last step: the middle pans, the span zooms. */
+  private pinchStep(): void {
+    if (this.mode !== 'pinch' || this.pinchMoved.size === 0) return;
+    this.pinchMoved.clear();
+    const before = { x: this.pinchMiddle.x, y: this.pinchMiddle.y };
+    this.middle(this.pinchMiddle);
+    this.controls.pan(this.pinchMiddle.x - before.x, this.pinchMiddle.y - before.y);
     const span = this.span();
     if (this.pinchSpan > 0 && span > 0) this.controls.dolly(Math.log2(span / this.pinchSpan) * PINCH_GAIN);
     this.pinchSpan = span;
+  }
+
+  /** Write the middle between the two fingers into `into`. */
+  private middle(into: { x: number; y: number }): void {
+    const [a, b] = [...this.contacts.values()];
+    if (a === undefined || b === undefined) return;
+    into.x = (a.x + b.x) / 2;
+    into.y = (a.y + b.y) / 2;
   }
 
   private span(): number {

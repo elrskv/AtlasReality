@@ -235,13 +235,33 @@ describe('touch', () => {
     gestures.down(finger(1, 0, 0));
     gestures.down(finger(2, 100, 0));
     gestures.move(finger(2, 200, 0));
-    expect(controls.actions).toEqual(['pan 50 0', 'dolly 4.60']);
+    // One finger's step waits for the other's (BUG-005); letting go takes it.
+    expect(controls.actions).toEqual([]);
     gestures.up(finger(2, 200, 0, 50));
+    expect(controls.actions).toEqual(['pan 50 0', 'dolly 4.60']);
     gestures.move(finger(1, 10, 0, 60));
     expect(controls.actions.at(-1)).toBe('rotate 10 0');
     gestures.up(finger(1, 10, 0, 70));
     expect(controls.calls.filter((c) => c.startsWith('tap'))).toEqual([]);
     expect(controls.calls.at(-1)).toBe('hold false');
+  });
+
+  it('a pinch moves the camera once per round of both fingers, so steps in turn do not swing it (BUG-005)', () => {
+    gestures.down(finger(1, 100, 0));
+    gestures.down(finger(2, 200, 0));
+    gestures.move(finger(1, 90, 0));
+    gestures.move(finger(2, 210, 0));
+    gestures.move(finger(1, 80, 0));
+    gestures.move(finger(2, 220, 0));
+    expect(controls.actions).toEqual(['pan 0 0', 'dolly 1.21', 'pan 0 0', 'dolly 1.02']);
+  });
+
+  it('a pinch with one finger still follows the other at each of its steps', () => {
+    gestures.down(finger(1, 100, 0));
+    gestures.down(finger(2, 200, 0));
+    gestures.move(finger(2, 220, 0));
+    gestures.move(finger(2, 240, 0));
+    expect(controls.actions).toEqual(['pan 10 0', 'dolly 1.21']);
   });
 
   it('a cancelled finger does nothing', () => {
