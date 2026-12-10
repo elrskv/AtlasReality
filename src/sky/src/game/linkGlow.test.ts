@@ -55,6 +55,17 @@ describe('LinkGlow', () => {
     near(glow.litK, 0.25);
   });
 
+  it('on a third target keeps the brighter of the two fading, so no bright way goes out at once', () => {
+    const glow = new LinkGlow();
+    glow.aim(1);
+    glow.advance(0.25);
+    glow.aim(2);
+    glow.advance(0.025);
+    glow.aim(3);
+    expect(glow.fadingId).toBe(1);
+    near(glow.fadingK, 0.9);
+  });
+
   it('continues a fading way from its own share when the cursor returns to it', () => {
     const glow = new LinkGlow();
     glow.aim(1);

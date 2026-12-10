@@ -224,12 +224,12 @@ export const THREAD = { brightness: 0.2, fadeFrom: 250, fadeTo: 1_500, farShare:
 export const LINK = {
   /** The least half-width on the screen, pixels: a ribbon is never thinner than twice this. */
   minHalfPixels: 1,
+  /** Below this length of the sideways cross product the ribbon folds rather than divide by zero. */
+  leastCross: 1e-6,
   wayHalfWidth: 1.3,
   routeHalfWidth: 1.2,
   /** How near (in slot numbers) a ribbon's slot must be to the glowing one; slots count from 0. */
   slotTolerance: 0.5,
-  /** A way lights up, and goes out, in this many seconds (the game's `LinkGlow` reads it). */
-  glowSeconds: 0.25,
   /** Share of white in the colour of a way: the star's own colour, softened (§139). */
   wayWhite: 0.3,
   /** The colour of a way to a star the sky has not loaded yet (§143): pale, near white; T63 tunes it by the shots. */
@@ -266,8 +266,11 @@ export const LINK = {
     fallFrom: 0.32,
     fallTo: 0.5,
   },
-  /** With many ways at the star (§136): the numbers replace the dash's `nearShare`, `nearReach`, `spacing`, `gain`. */
-  crowd: { from: 20, nearShare: 0.08, nearReach: 0.45, spacing: 14, gain: 0.5 },
+  /**
+   * With many ways at the star (§136; how many is `CROWD_FROM` in the game): the numbers replace the dash's
+   * `nearShare`, `nearReach`, `spacing`, `gain`.
+   */
+  crowd: { nearShare: 0.08, nearReach: 0.45, spacing: 14, gain: 0.5 },
   /** The still ribbon: the ways in the simple tier and the trail of the walked stars. */
   still: { falloff: 10, gain: 0.045 },
   /** The route of a question: a warm line with running lights. */
@@ -284,6 +287,8 @@ export const LINK = {
     spacing: 26,
     speed: 0.55,
     beadLength: 2.2,
+    /** Where in its spacing step a light is brightest, as a share of the step. */
+    beadAt: 0.5,
     beadGain: 1.7,
     beadFalloff: 2.5,
   },

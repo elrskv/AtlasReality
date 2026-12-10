@@ -134,6 +134,7 @@ export function wayLook(
   const quiet = still(s);
   const moving = withDashes ? mix(dashes(s, time, crowd), quiet, s.still) : quiet;
   const hushed = float(1).sub(glowAmount(s.slot, glow));
-  const resting = withDashes ? mix(s.hue, WHITE, LINK.dash.white) : s.hue;
+  // Dashes are whitened; a still ribbon (the simple tier, the trail) keeps the star's hue in both tiers.
+  const resting = withDashes ? mix(mix(s.hue, WHITE, LINK.dash.white), s.hue, s.still) : s.hue;
   return vec4(lightColour.add(resting.mul(moving).mul(hushed)).mul(distanceShare()), 1);
 }

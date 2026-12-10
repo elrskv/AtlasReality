@@ -13,7 +13,6 @@ import {
   max,
   mix,
   modelWorldMatrixInverse,
-  normalize,
   positionView,
   smoothstep,
   uniform,
@@ -74,7 +73,10 @@ export function ribbonShape(): RibbonShape {
   };
 }
 
-/** Radians of view per screen pixel (vertical field of view over the height in pixels); the engine sets it on resize. */
+/**
+ * World units per unit of distance per screen pixel: 2·tan(fov/2) / height in pixels (not fov / height, which is
+ * some 10 % thin at wide angles). The engine sets it on resize.
+ */
 export function makePixelAngle(): UniformNode<'float'> {
   return uniform(0);
 }
@@ -89,7 +91,9 @@ export function ribbonPosition(halfWidth: number, pixelAngle: UniformNode<'float
   const point = mix(s.from, s.to, s.along);
   const toEye = modelWorldMatrixInverse.mul(vec4(cameraPosition, 1)).xyz.sub(point);
   const leastHalf = toEye.length().mul(pixelAngle).mul(LINK.minHalfPixels);
-  const across = normalize(cross(s.to.sub(s.from), toEye));
+  // With the eye on the line of the link the cross product is zero: the ribbon folds to a line, never NaN.
+  const side = cross(s.to.sub(s.from), toEye);
+  const across = side.div(max(side.length(), float(LINK.leastCross)));
   return point.add(across.mul(s.side).mul(max(float(halfWidth), leastHalf)));
 }
 
@@ -129,7 +133,7 @@ export function routeLook(time: UniformNode<'float'>): Node<'vec4'> {
   const along = mix(float(1), float(R.farShare), s.along);
   const line = profile.mul(R.glow).add(core.mul(R.core)).mul(along).mul(R.gain);
   const running = fract(s.flow.div(R.spacing).sub(time.mul(R.speed)));
-  const reach = running.sub(0.5).mul(R.spacing).div(R.beadLength);
+  const reach = running.sub(R.beadAt).mul(R.spacing).div(R.beadLength);
   const bead = exp(reach.mul(reach).negate())
     .mul(crossProfile(s.side, R.beadFalloff))
     .mul(R.beadGain)

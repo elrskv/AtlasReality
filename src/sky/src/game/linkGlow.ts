@@ -32,7 +32,8 @@ export class LinkGlow {
       this.settle();
       return;
     }
-    if (this.litId !== NONE) {
+    // Two cells: the brighter of the lit and the fading way goes on fading; the dimmer one goes out.
+    if (this.litId !== NONE && (this.fadingId === NONE || this.litK >= this.fadingK)) {
       this.fadingId = this.litId;
       this.fadingK = this.litK;
     }
