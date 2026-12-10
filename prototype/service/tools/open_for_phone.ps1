@@ -200,6 +200,19 @@ function Show-Snapshot($net) {
         Write-Warning "Allow rule wider than the home rule: '$($o.Name)' (profile $($o.Profile), remote $($o.Remote), program $($o.Program))"
     }
 
+    # Every inbound rule of the named programs, on any port and in any state: a new rule made by the "Allow access" dialog
+    # shows here even when it does not cover TCP $Port, so snapshots before and after a first start compare completely.
+    Write-Output "== All inbound rules of: $($names -join ', ') (any port, enabled or not)"
+    Get-NetFirewallRule -Direction Inbound -PolicyStore ActiveStore -ErrorAction SilentlyContinue |
+        ForEach-Object {
+            $prog = ($_ | Get-NetFirewallApplicationFilter).Program
+            if ($prog -ne 'Any' -and (& $mine $prog)) {
+                $pf = $_ | Get-NetFirewallPortFilter
+                [pscustomobject]@{ Action = $_.Action; Enabled = $_.Enabled; Name = $_.DisplayName; Profile = $_.Profile
+                    Protocol = $pf.Protocol; LocalPort = $pf.LocalPort -join ','; Program = $prog }
+            }
+        } | Sort-Object Program, Action, Name | Format-Table -AutoSize -Wrap | Out-String -Width 250
+
     # The condition for a start on the home address (plan of B002, step 0.0).
     $private = Get-NetFirewallProfile -PolicyStore ActiveStore -Name Private
     $ok = $null -ne $net.Subnet -and "$($private.Enabled)" -eq 'True' -and "$($private.DefaultInboundAction)" -eq 'Block' -and
