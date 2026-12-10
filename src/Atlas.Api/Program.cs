@@ -1,5 +1,6 @@
 using Atlas.Api.Platform;
 using Atlas.Api.Platform.Endpoints;
+using Atlas.Api.Platform.Sky;
 using Atlas.Infrastructure.Persistence.Migrating;
 
 // Two modes of one program (plan B001): "migrate --database <name>" runs the migration command and exits; anything else is the service.
@@ -37,6 +38,10 @@ if (migrate is not null)
 // the status-code pages give an empty 404 or 405 the same shape; the session comes before the endpoints that read the trail.
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+// Compression stands before the files and the addresses, so both are compressed.
+app.UseResponseCompression();
+// The sky: 503 for the page while it is not built, then the files of the build (spec B002); an unknown path goes on to the 404 above.
+app.UseAtlasSky();
 app.UseSession();
 // Serves the OpenAPI document at /openapi/v1.json; the same document is written to openapi/v1.json at build time (the contract).
 app.MapOpenApi();

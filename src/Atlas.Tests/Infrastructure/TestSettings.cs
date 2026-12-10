@@ -44,10 +44,13 @@ internal static class TestSettings
     {
         for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir is not null; dir = dir.Parent)
         {
-            string candidate = Path.Combine(dir.FullName, "Atlas.Api");
-            if (File.Exists(Path.Combine(candidate, "Atlas.Api.csproj")))
+            // Beside the tests (src), or one folder down: a build with --artifacts-path outside src (data/...) ends at the repo root.
+            foreach (string candidate in new[] { Path.Combine(dir.FullName, "Atlas.Api"), Path.Combine(dir.FullName, "src", "Atlas.Api") })
             {
-                return candidate;
+                if (File.Exists(Path.Combine(candidate, "Atlas.Api.csproj")))
+                {
+                    return candidate;
+                }
             }
         }
         throw new InvalidOperationException("cannot find src/Atlas.Api above " + AppContext.BaseDirectory);

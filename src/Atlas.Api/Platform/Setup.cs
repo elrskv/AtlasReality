@@ -6,6 +6,8 @@ using Atlas.Application.Common;
 using Atlas.Api.Features.Questions.AskQuestion;
 using Atlas.Api.Features.Travel;
 using Atlas.Api.Platform.Errors;
+using Atlas.Api.Platform.Network;
+using Atlas.Api.Platform.Sky;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Travel;
@@ -29,6 +31,8 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
+        services.AddAtlasNetwork();
+        services.AddAtlasSky(builder.Configuration);
         // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).
         services.AddOptions<QuestionOptions>().Bind(builder.Configuration.GetSection(QuestionOptions.Section)).ValidateOnStart();
         // Here, not in Application: the validation source generator describes the input types of the endpoints in the assembly that
