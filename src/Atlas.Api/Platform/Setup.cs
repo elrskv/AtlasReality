@@ -80,6 +80,13 @@ public static class Setup
             // The generator of Microsoft turns the <example> of a type into "examples" of its schema; the examples of the contract are
             // the ones on the media type (XmlDocsOperationTransformer), schemas stay as they were (spec B001, clarification 1).
             schema.Examples = null;
+            // A comment broken over lines reaches the description with the line break of the checkout (CRLF or LF): one line, so the
+            // contract built from any checkout is the same file.
+            if (schema.Description is { } description && description.Contains('\n', StringComparison.Ordinal))
+            {
+                schema.Description = string.Join(
+                    ' ', description.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
             if (schema.Enum is { Count: > 0 } values)
             {
                 for (int i = values.Count - 1; i >= 0; i--)

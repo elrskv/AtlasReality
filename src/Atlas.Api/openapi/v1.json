@@ -1419,7 +1419,7 @@
           "has_source",
           "human_verified"
         ],
-        "description": "Verification step of a description or a claim. Stored as text in snake_case: `ai_created`, `ai_verified`,\r\n            `has_source`, `human_verified`."
+        "description": "Verification step of a description or a claim. Stored as text in snake_case: `ai_created`, `ai_verified`, `has_source`, `human_verified`."
       },
       "Way": {
         "required": [
