@@ -57,6 +57,20 @@ const WHEEL_MAX = 3;
 const PINCH_GAIN = 4.6;
 /** Pixels of a ctrl-wheel (a touchpad pinch) per unit of dolly: a doubling of its scale is 100·ln 2 pixels. */
 const PINCH_WHEEL_PIXELS = (100 * Math.LN2) / PINCH_GAIN;
+/** A ctrl-wheel step at least this big, in pixels, is a mouse notch with ctrl held, not a pinch. */
+const PINCH_STEP_LIMIT = 50;
+
+/**
+ * A browser sends a touchpad pinch as the wheel with ctrl, in small pixel steps. A mouse wheel turned with ctrl
+ * held comes in lines (Firefox) or in steps of about 100 pixels: it stays a wheel.
+ */
+export function isTouchpadPinch(e: {
+  readonly ctrlKey: boolean;
+  readonly deltaMode: number;
+  readonly deltaY: number;
+}): boolean {
+  return e.ctrlKey && e.deltaMode === 0 && Math.abs(e.deltaY) < PINCH_STEP_LIMIT;
+}
 /** A pinch step waits this long for the other finger's step, ms: two frames at 60 per second. */
 const PINCH_WAIT_MS = 34;
 /** One key press: units of dolly, pixels of move. */

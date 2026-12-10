@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DOUBLE_TAP_MS, Gestures, LONG_PRESS_MS, type Controls, type PointerSample } from './input';
+import {
+  DOUBLE_TAP_MS,
+  Gestures,
+  isTouchpadPinch,
+  LONG_PRESS_MS,
+  type Controls,
+  type PointerSample,
+} from './input';
 
 class Recorder implements Controls {
   readonly calls: string[] = [];
@@ -218,6 +225,13 @@ describe('mouse', () => {
     for (let i = 0; i < 10; i += 1) gestures.wheel((-100 * Math.LN2) / 10, true);
     const total = controls.actions.reduce((sum, action) => sum + Number(action.split(' ')[1]), 0);
     expect(total).toBeCloseTo(4.6, 1);
+  });
+
+  it('a ctrl-wheel is a pinch only in small pixel steps: a mouse notch with ctrl held stays a notch', () => {
+    expect(isTouchpadPinch({ ctrlKey: true, deltaMode: 0, deltaY: -7 })).toBe(true);
+    expect(isTouchpadPinch({ ctrlKey: true, deltaMode: 0, deltaY: 100 })).toBe(false);
+    expect(isTouchpadPinch({ ctrlKey: true, deltaMode: 1, deltaY: -3 })).toBe(false);
+    expect(isTouchpadPinch({ ctrlKey: false, deltaMode: 0, deltaY: -7 })).toBe(false);
   });
 
   it('a mouse wheel notch is not a pinch', () => {

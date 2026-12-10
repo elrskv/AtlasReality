@@ -18,9 +18,10 @@ import type { Vec3 } from '../game/vec';
 export const RESERVED = '.topbar__place, .topbar__button, .ways__row, .dock__corner > *, .notice';
 /**
  * The rooms whose size or text moves with the page: observed, so that a change is measured at once. A notice
- * comes and goes: its area, which is always there, is observed instead.
+ * comes and goes: its area, which is always there, is observed instead. The corner row is as wide as the
+ * screen, so its children are observed; the dock grows when the question field opens and moves them up.
  */
-const WATCHED = '.topbar__place, .ways__row, .dock__corner, .notice-area';
+const WATCHED = '.topbar__place, .ways__row, .dock, .dock__corner > *, .notice-area';
 /** The class of a label that is drawn; the stylesheet fades it in and out over `LABEL_FADE_SECONDS`. */
 const SHOWN_CLASS = 'star-label--shown';
 

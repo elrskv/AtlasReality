@@ -2,7 +2,7 @@
 // words: pointer samples in CSS pixels from the canvas's top left, wheel steps, key codes. The page's own
 // reactions — the context menu, scrolling, text selection — are switched off over the sky.
 
-import type { Gestures, PointerKind, PointerSample } from '../game/input';
+import { isTouchpadPinch, type Gestures, type PointerKind, type PointerSample } from '../game/input';
 import { skyTakesKey, type KeyTarget } from '../game/keyTarget';
 
 const KINDS: readonly PointerKind[] = ['mouse', 'touch', 'pen'];
@@ -43,7 +43,7 @@ export class CanvasInput {
     // Not passive: the page must not scroll or zoom under the wheel.
     this.on('wheel', (e) => {
       e.preventDefault();
-      gestures.wheel(this.wheelPixels(e), e.ctrlKey);
+      gestures.wheel(this.wheelPixels(e), isTouchpadPinch(e));
     });
     window.addEventListener(
       'blur',
