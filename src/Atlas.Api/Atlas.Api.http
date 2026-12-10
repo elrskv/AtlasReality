@@ -12,6 +12,8 @@
 @star = 5376
 # The "id" from the answer to request 13 (a question on the copy)
 @tryQuestion = 1
+# Spec B002 (requests 19-27): on product-test (5091), which cannot write
+@testHost = http://127.0.0.1:5091
 
 ### 1. Ask a question you have not asked yet: the answer, verification "ai_created", the route with knowledge numbers
 ###    and reconciliation outcomes, three next questions (criterion 9). Put its "id" into @question.
@@ -88,3 +90,37 @@ Content-Type: application/json
 
 ### 18. The OpenAPI description (also in src/Atlas.Api/openapi/v1.json)
 GET {{host}}/openapi/v1.json
+
+### 19. B002 criterion 2: the page of the sky - 200, Cache-Control no-cache, X-Content-Type-Options nosniff
+GET {{testHost}}/
+
+### 20. B002 criterion 2: compressed API answer - Content-Encoding br
+GET {{testHost}}/api/sky
+Accept-Encoding: br
+
+### 21. B002 criterion 3: an unknown path - 404 not-found
+GET {{testHost}}/no-such-page
+
+### 22. B002 criterion 11: a writing request from a foreign site - 403 forbidden-origin, nothing written, no Set-Cookie
+POST {{testHost}}/api/trail/back
+Origin: http://example.com
+
+### 23. B002 criterion 11: the same from a sandboxed page (Origin null) - 403 forbidden-origin
+POST {{testHost}}/api/trail/back
+Origin: null
+
+### 24. B002 criterion 10: the same from the service's own page - passes (409 nothing-behind on an empty trail)
+POST {{testHost}}/api/trail/back
+Origin: http://localhost:5091
+
+### 25. B002 criterion 11: a reading request from a foreign site - answered (GET never writes)
+GET {{testHost}}/api/sky
+Origin: http://example.com
+
+### 26. B002 criterion 12: a foreign host name - 400
+GET {{testHost}}/api/sky
+Host: example.com
+
+### 27. B002 criterion 12: the loopback name of IPv6 - 400 (the service listens on 127.0.0.1 only)
+GET {{testHost}}/api/sky
+Host: [::1]:5091
