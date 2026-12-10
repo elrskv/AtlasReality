@@ -105,8 +105,16 @@ export async function webGpuRenderer(
   device: GPUDevice,
   timeGpu: boolean,
 ): Promise<Renderer> {
+  // The canvas's WebGPU context, asked for here rather than at the first frame (three.js asks lazily): a
+  // browser that gives a device but no context cannot draw either, and says so now, with the message.
+  const context = canvas.getContext('webgpu');
+  if (context === null) {
+    device.destroy();
+    throw new WebGpuStartError(new Error('The canvas gave no WebGPU context'));
+  }
   const backend = new WebGPUBackend({
     canvas,
+    context,
     device,
     trackTimestamp: timeGpu && canTimeGpu(device),
   });
