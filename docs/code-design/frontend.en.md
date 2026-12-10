@@ -1,6 +1,6 @@
 # Code design of the sky
 
-- **Version:** 0.4 (11 December: two tiers — WebGPU on the PC, the simple tier on WebGL 2 for devices without WebGPU, article 26, §124, ADR 0006, addendum 2; 10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
+- **Version:** 0.4 (11 December: two tiers — WebGPU on the PC, the simple tier on WebGL 2 on a page without a secure context (the phone over http) and with `?tier=simple`, a WebGPU failure on the PC gives a message with a link (§3), article 26, §124, ADR 0006, addendum 2; 10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
 - **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]**; the rest are hypotheses
 - **Date:** 9 December 2026
 - **Russian version:** [`frontend.ru.md`](frontend.ru.md)
@@ -12,7 +12,7 @@ How the client is written. The stack and the reasons are in [ADR 0006](../adr/00
 - **The atlas is a three-dimensional game, not a web page [D, §44].** The code is built like a game: a frame loop, a camera, input, state. Page-design skills and techniques are not applied to the sky.
 - **The design of version 1 is accepted by the author [D, §47]:** the "Cosmos" style, the card as a modal window, going back, links are shown gradually, link names on hover, a cursor of its own. The graphics "definitely have room to grow"; their quality is not enough for the product **[D, §64]**.
 - **The phone is a full-fledged platform [D]:** the application is opened from a phone over the home network.
-- The stack: TypeScript, three.js (the full tier on WebGPU, the simple tier on WebGL 2 for devices without WebGPU; article 26, §111, §124; ADR 0006, addenda 1 and 2), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
+- The stack: TypeScript, three.js (the full tier on WebGPU; the simple tier on WebGL 2 on a page over http on the home address (the phone) and with `?tier=simple`, the choice and failures — §3; article 26, §111, §124; ADR 0006, addenda 1 and 2), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
 
 ## 2. Layout
 
@@ -36,18 +36,18 @@ src/sky/
 
 **Frame**
 
-- The target is 60 frames per second on PC and no fewer than 30 on the phone. Measurement is part of the check, not an impression.
+- The target is 60 frames per second on PC and no fewer than 30 on the phone. Measurement is part of the check, not an impression. Acceptance is by the 15-second measurement (median and 99th percentile) with the thresholds, scenes and conditions of F001, clarification 16; on the phone at once and after 15 minutes. The frame cost is for finding where the time goes, not for acceptance.
 - Nothing is created in the frame loop: objects, vectors and arrays are allocated in advance and reused.
 - Many identical objects are drawn with one call (instancing), background stars — as particles.
 - Shaders are compiled in advance, on the loading screen, so that the first showing of an effect causes no pause.
-- Two tiers **[D, §124]**: full on WebGPU (the PC), simple on WebGL 2 for the phone on the web. The client picks the tier once at start, by how the page was opened (ADR 0006, addendum 2, item 1): a page without a secure context (http on the home address) — simple; `?tier=simple` — simple (it only lowers); otherwise full, and on any WebGPU failure a message with the link "open in the simple mode", with no automatic fallback. After start the renderer's real backend is checked: full — `WebGPUBackend`, simple — `WebGLBackend`; anything else is a start error. three.js never switches the tier by itself. Full: our own adapter and device, a renderer with no fallback path, no `webgl2` request; simple: `WebGPURenderer({ forceWebGL: true })`, no `webgpu` request. Every branch of the choice and of the failures has a test with stubs (ADR 0006, addendum 2, "What to verify", 1–6); the tests are part of `npm run check`. Every new technique of the picture says what it does in the simple tier: the same, simpler, or nothing.
+- Two tiers **[D, §124]**: full on WebGPU (the PC), simple on WebGL 2 for the phone on the web. The client picks the tier once at start, by how the page was opened (ADR 0006, addendum 2, item 1): a page without a secure context (http on the home address) — simple; `?tier=simple` — simple (it only lowers); otherwise full, and on any WebGPU failure a message with the link "open in the simple mode", with no automatic fallback. After start the renderer's real backend is checked: full — `WebGPUBackend`, simple — `WebGLBackend`; anything else is a start error. three.js never switches the tier by itself. Full: our own adapter and device, a renderer with no fallback path, no `webgl2` request; simple: `WebGPURenderer({ forceWebGL: true })`, no `webgpu` request. Every branch of the choice and of the failures has a test with stubs (ADR 0006, addendum 2, "What to verify", 1–7), and so does the choice of the simple tier's frame chain: without `RGBA16F` (a stubbed `getExtension`) the fallback chain in `RGBA8` is chosen and gives a first frame; the tests are part of `npm run check`. Every new technique of the picture says what it does in the simple tier: the same, simpler, or nothing.
 - Common client code uses no browser feature that needs a secure context (`crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard` and the others in ADR 0006, addendum 2, point 4): the phone opens the sky over http. `crypto.randomUUID` is banned by a lint rule.
 
 **Data**
 
 - The client is thin: there is no data in it, everything comes from `/api`. Knowledge is loaded as the flight goes (a conclusion of probe 017).
 - **Stars are requested and drawn in batches [D, §77]:** a mode of walking the whole knowledge graph will come in the future. The scene never assumes all stars are known in advance: a batch arrives, is added to the instances and leaves when it is no longer needed.
-- The shapes of the service's responses are described by types in `api/` and match the types of the service's slices.
+- The shapes of the service's responses are described by types in `api/` and match the types of the service's slices. The source is the service's OpenAPI description (`npm run api` makes `api/types.gen.ts`, nobody edits it by hand). When the contract changes, the types are made again and committed with the code that uses them; that `npm run check` does not yet catch stale types is TD-26.
 - A writing call supports the dry run (`?dry`).
 
 **Text and windows**
@@ -77,7 +77,7 @@ src/sky/
 | `game` | nothing from the client; only its own modules |
 | `engine`, `ui` | `game` |
 | `api` | `game` — types and the `AtlasApi` port it implements (the linter so far forbids `api` only `engine` and `ui`; it does not catch value imports from `game` — TD-25) |
-| `main.ts` | everything: assembles the parts and passes dependencies |
+| `main.ts` | everything: assembles the parts and passes dependencies; nobody imports `main.ts` itself (the linter does not forbid it yet — TD-25) |
 
 - `game` declares what it needs from the service as an interface (`AtlasApi`); `api` implements it; `main.ts` wires them. No global objects and no singletons except the assembly in `main.ts`.
 - One module, one responsibility. A module longer than 300 lines or a function longer than 50 is a reason to split; an exception is explained by a comment.
@@ -100,7 +100,8 @@ src/sky/
 ## 5. Checking
 
 - The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092); `?dry` on the page is a request mode on an instance already checked to use a database copy, not a protection: it is never opened on top of the working instance (article 25), and the database name and `ForceDry` are checked in the start log; writing ones (a question, a flight, «Назад») — on an instance that writes to its own database copy `atlas_try` (`product-test-write`, 5093; article 25). Nothing but the tests writes to `atlas_test`. **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
-- What is checked: errors in the console, frame time (the `?meter` panel), the full tier on `localhost` and the simple tier over `http://<the PC's home address>` — on the sky's dev server listening on all addresses, or on `product-test-phone` of spec B002 (a database copy, `ForceDry`); instances 5091–5093 listen on loopback only. `localhost` hides secure-context faults. Phone width. On the iPhone the author checks what emulation cannot show (ADR 0006, addendum 2, "What to verify"): start and first frame in Safari, speed at once and after 15 minutes, the nebula, context loss.
+- Before the sky is opened on the dev server, check where its proxy points (`ATLAS_API` in the Vite start log) and the start log of exactly that instance: for reading scenarios — `atlas_test` and `ForceDry=true`, for writing ones — `atlas_try` and writing allowed. The working instance (5090) is never a proxy target.
+- What is checked: errors in the console, the 15-second measurement on the `?meter` panel against the thresholds of F001 (clarification 16), startup in the full tier on `localhost` and in the simple tier over `http://<the PC's home address>` — on the sky's dev server listening on all addresses, or on `product-test-phone` of spec B002 (a database copy, `ForceDry`); instances 5091–5093 listen on loopback only. `localhost` hides secure-context faults. Phone width. On the iPhone the author checks what emulation cannot show (ADR 0006, addendum 2, "What to verify"): start and first frame in Safari, speed at once and after 15 minutes, the nebula, context loss.
 - Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
 - Unit tests are for the pure logic of `game`: camera, placement, trail.
 
