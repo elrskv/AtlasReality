@@ -13,8 +13,9 @@ export interface Star extends KnowledgeBasics {
   /** The author has been here: the star burns. */
   readonly visited: boolean;
   /**
-   * The star caught fire on the author's eyes — they arrived at it for the first time in this sky — so it is
-   * drawn catching fire (spec F001, clarification 22). A star that came burning from the service does not.
+   * The service wrote the author's first visit to this star during this sky (the flight's `firstVisit`): it
+   * catches fire on the author's eyes once they are there (spec F001, clarification 22). A star that came
+   * burning from the service, or that the author first visited elsewhere, does not.
    */
   readonly kindled?: true;
 }
@@ -90,7 +91,15 @@ export class StarStore {
   kindle(id: KnowledgeId): void {
     const star = this.stars.get(id);
     if (star === undefined || star.visited) return;
-    this.stars.set(id, { ...star, visited: true, kindled: true });
+    this.stars.set(id, { ...star, visited: true });
+    this.counter.value += 1;
+  }
+
+  /** The service says the flight to `id` was the author's first visit there: the star will catch fire. */
+  firstVisit(id: KnowledgeId): void {
+    const star = this.stars.get(id);
+    if (star === undefined || star.kindled === true) return;
+    this.stars.set(id, { ...star, kindled: true });
     this.counter.value += 1;
   }
 

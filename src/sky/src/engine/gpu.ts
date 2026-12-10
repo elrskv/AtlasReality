@@ -130,6 +130,12 @@ export async function webGpuRenderer(
     device.destroy();
     throw new WebGpuStartError(error);
   }
+  // ADR 0006, addendum 1: after the start, the renderer draws through WebGPU. The base Renderer has no other
+  // backend to fall back to; the check stands guard should a later three.js swap it.
+  if (renderer.backend !== backend) {
+    releaseGpu(renderer, device);
+    throw new WebGpuStartError(new Error('The renderer did not start on WebGPU'));
+  }
   return renderer;
 }
 

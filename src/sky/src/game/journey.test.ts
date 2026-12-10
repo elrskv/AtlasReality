@@ -82,10 +82,22 @@ describe('flights', () => {
     await flying;
     land(journey);
     expect(stars.get(2)?.visited).toBe(true);
+    expect(stars.get(2)?.kindled).toBe(true);
     expect(bench.buzzes).toBe(1);
     expect(journey.knowledge.value?.star.id).toBe(2);
     expect(stars.get(10)).toBeDefined();
     expect(journey.notice.value).toBeNull();
+  });
+
+  it('does not set a star alight that the author first visited elsewhere', async () => {
+    const journey = make(
+      stubApi({ fly: (to) => Promise.resolve(ok({ ...arrival(to, null), firstVisit: false })) }),
+    );
+    journey.enter(sky);
+    await journey.flyTo(2);
+    land(journey);
+    expect(stars.get(2)?.visited).toBe(true);
+    expect(stars.get(2)?.kindled).toBeUndefined();
   });
 
   it('keeps the flight and tells when it was not written', async () => {

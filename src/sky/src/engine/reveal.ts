@@ -53,10 +53,13 @@ export class RevealBook {
   private readonly starts = new Map<KnowledgeId, number>();
   now = 0;
 
-  /** The moment `star` began to catch fire: stamped now the first time it is seen kindled. */
+  /**
+   * The moment `star` began to catch fire: stamped now the first time it is seen both visited (the author is
+   * there) and kindled (the service wrote the first visit), whichever came last.
+   */
   startOf(star: Star): number {
     let start = this.starts.get(star.id);
-    if (start === undefined && star.kindled === true) {
+    if (start === undefined && star.kindled === true && star.visited) {
       start = this.now;
       this.starts.set(star.id, start);
     }

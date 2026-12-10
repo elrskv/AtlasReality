@@ -252,12 +252,10 @@ export class HeroStar {
     const rim = 1 / half;
     const ringAt = float(rim).add(ring.oneMinus().mul(RING_RUN - rim + RING_WIDTH));
     const wave = exp(q.length().sub(ringAt).div(RING_WIDTH).pow(2).negate()).mul(ring).mul(RING_GAIN);
-    // The flash brightens the corona as it falls off, so its glow stays round this star.
-    const lit = glow
-      .mul(shown)
-      .mul(breath)
-      .mul(fire.add(flash.mul(FLASH_HALO)))
-      .add(wave);
+    // The flash adds FLASH_RAYS to the rays and, apart, FLASH_HALO to a round glow at the rim that falls off
+    // like the longest ray: its light stays round this star (clarification 22).
+    const halo = float(1).div(fromRim.mul(CORONA_TIGHTNESS).pow(2).add(1)).mul(flash.mul(FLASH_HALO));
+    const lit = glow.mul(breath).mul(fire).add(halo).mul(shown).add(wave);
     m.colorNode = vec4(colour.mul(lit).mul(float(CORONA_GAIN)), 1);
     m.transparent = true;
     m.depthWrite = false;

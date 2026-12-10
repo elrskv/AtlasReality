@@ -133,6 +133,14 @@ export class Nebula {
     this.lightStrength.value = strength;
   }
 
+  /** Recompute the light volume every frame: the meter's measure of a recompute frame. */
+  forceRelight = false;
+
+  /** Whether the light volume is drawn and recomputed now: the tier has one and the light is on. */
+  get relightable(): boolean {
+    return this.lit !== null && this.lightStrength.value > 0;
+  }
+
   /** Voxels along a side of the light volume; null when the tier draws none. */
   get lightVoxels(): number | null {
     return this.lit ? this.lit.voxels : null;
@@ -143,10 +151,11 @@ export class Nebula {
    * the light is off. Call once a frame after `light`.
    */
   frame(renderer: Renderer): void {
-    if (!this.lit || this.lightStrength.value <= 0) return;
+    if (!this.relightable) return;
     this.framesSinceRelight++;
     const moved = this.litAt.distanceToSquared(this.lightAt.value) > MOVED_SQUARED;
-    if (!moved && this.framesSinceRelight < NEBULA.relightFrames) return;
+    if (!this.forceRelight && !moved && this.framesSinceRelight < NEBULA.relightFrames) return;
+    if (this.lit === null) return;
     this.lit.relight(renderer);
     this.litAt.copy(this.lightAt.value);
     this.framesSinceRelight = 0;
@@ -180,9 +189,14 @@ export class Nebula {
       Loop(steps, ({ i }) => {
         const p = origin.add(ray.mul(start.add(step.mul(float(i).add(jitter)))));
         const gas = this.sample(volume, p);
-        const glow = (lightVolume ? this.litGlow(p, gas, ray, lightVolume) : this.plainGlow(p, gas)).mul(
-          NEBULA.glow * this.look.nebulaGain,
-        );
+        const glow = this.plainGlow(p, gas).toVar();
+        // With the light off the march reads no light volume at all: the switch compares honest costs.
+        if (lightVolume !== null) {
+          If(this.lightStrength.greaterThan(0), () => {
+            glow.assign(this.litGlow(p, gas, ray, lightVolume));
+          });
+        }
+        glow.mulAssign(NEBULA.glow * this.look.nebulaGain);
         const absorb = gas.x.mul(NEBULA.absorb).add(gas.z.mul(NEBULA.dustAbsorb)).mul(this.look.nebulaGain);
         light.addAssign(glow.mul(clear).mul(step));
         clear.mulAssign(exp(absorb.mul(step).negate()));
@@ -209,7 +223,8 @@ export class Nebula {
     // The star lights the gas around it, as far as `lightReach`: gas farther out glows as it does without it.
     const away = p.sub(this.lightAt);
     const reach = NEBULA.lightReach * NEBULA.lightReach;
-    const near = float(reach).div(dot(away, away).add(reach)).mul(this.lightStrength);
+    const fade = smoothstep(NEBULA.lightFadeFrom, NEBULA.lightEnd, away.length()).oneMinus();
+    const near = float(reach).div(dot(away, away).add(reach)).mul(fade).mul(this.lightStrength);
     const own = this.colour(gas.x, gas.y)
       .mul(gas.x)
       .mul(mix(float(1), transmittance, near.mul(NEBULA.emitShadow)));

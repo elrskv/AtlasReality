@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FrameMeter } from './frameStats';
+import { FrameMeter, type FrameCost } from './frameStats';
 
 describe('FrameMeter', () => {
   it('has nothing to show before the first report', () => {
@@ -24,7 +24,7 @@ describe('FrameMeter.measure', () => {
   it('runs once at a time and keeps the result', async () => {
     const meter = new FrameMeter();
     let calls = 0;
-    let finish: (ms: number | null) => void = () => undefined;
+    let finish: (cost: FrameCost | null) => void = () => undefined;
     meter.attach(
       () =>
         new Promise((resolve) => {
@@ -35,17 +35,17 @@ describe('FrameMeter.measure', () => {
     const first = meter.measure();
     expect(meter.measurement.value).toEqual({ state: 'running' });
     await meter.measure();
-    finish(7.5);
+    finish({ frameMs: 7.5, relitMs: 9.1 });
     await first;
     expect(calls).toBe(1);
-    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: 7.5 });
+    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: 7.5, relitMs: 9.1 });
   });
 
   it('ends a failed measurement with no number, ready to measure again', async () => {
     const meter = new FrameMeter();
     meter.attach(() => Promise.reject(new Error('device lost')));
     await expect(meter.measure()).rejects.toThrow('device lost');
-    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: null });
+    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: null, relitMs: null });
   });
 });
 

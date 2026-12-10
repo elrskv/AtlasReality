@@ -73,6 +73,7 @@ export const ru = {
     seconds: 'с',
     meterMeasuring: 'меряю…',
     meterMeasured: 'кадр с видеокартой, медиана:',
+    meterRelit: 'с пересчётом света:',
     meterNoWait: 'браузер не даёт дождаться видеокарты',
     meterTier: { full: 'полный', simple: 'простой' },
     ms: 'мс',

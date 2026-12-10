@@ -72,11 +72,16 @@ describe('StarStore', () => {
     expect(store.revision.value).toBe(after);
   });
 
-  it('marks a star kindled only when it catches fire here, and keeps the mark when its batch is put again', () => {
+  it('marks a star kindled only by a first visit, and keeps the mark when its batch is put again', () => {
     const store = new StarStore();
-    store.put('sky', { stars: [star(1), { ...star(2), visited: true }], threads: [] });
+    store.put('sky', { stars: [star(1), star(2)], threads: [] });
     store.kindle(1);
     store.kindle(2);
+    store.firstVisit(1);
+    const after = store.revision.value;
+    store.firstVisit(1);
+    store.firstVisit(42);
+    expect(store.revision.value).toBe(after);
     expect(store.get(1)?.kindled).toBe(true);
     expect(store.get(2)?.kindled).toBeUndefined();
     store.put('sky', { stars: [star(1), star(2)], threads: [] });

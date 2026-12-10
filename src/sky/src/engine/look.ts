@@ -126,6 +126,10 @@ export const NEBULA = {
   /** With the light volume: the distance (box units) at which the star's light on the gas has halved, and
    * how bright it is next to the star. Gas farther out glows as without the light. */
   lightReach: 0.1,
+  /** …and between these distances (box units, 360 and 600 world units) it fades out: gas beyond glows as
+   * without the light. */
+  lightFadeFrom: 0.15,
+  lightEnd: 0.25,
   litStarlight: 1.6,
   shadowGain: 2,
   emitShadow: 0.55,

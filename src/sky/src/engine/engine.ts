@@ -12,7 +12,7 @@ import {
   type Renderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
-import type { Drawn, FrameStats } from '../game/frameStats';
+import type { Drawn, FrameCost, FrameStats } from '../game/frameStats';
 import type { ScreenPoint } from '../game/labels';
 import type { KnowledgeId } from '../game/model';
 import type { QualityTier } from '../game/quality';
@@ -24,7 +24,7 @@ import { canTimeGpu, releaseGpu, webGpuRenderer } from './gpu';
 import { HeroStar } from './heroStar';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
 import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, SPACE_COLOUR, TIER_LOOK } from './look';
-import { FrameClock, gpuWaiter, medianFrameMs } from './meter';
+import { FrameClock, frameCost, gpuWaiter } from './meter';
 import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
 import { RevealBook } from './reveal';
@@ -212,17 +212,20 @@ export class Engine {
    * timestamp queries, or, where the device has none (an iPhone), the queue's own «work done»; `null` on
    * the dev-only simple tier, which has no device.
    */
-  async measureFrame(frames: number): Promise<number | null> {
+  async measureFrame(frames: number): Promise<FrameCost | null> {
     const wait = gpuWaiter(this.renderer, this.timeGpu, this.device);
     if (wait === null) return null;
     void this.renderer.setAnimationLoop(null);
+    const nebula = this.nebula;
     try {
-      return await medianFrameMs(
+      const draw = (): void => {
+        this.step(performance.now());
+      };
+      return await frameCost(
         frames,
-        () => {
-          this.step(performance.now());
-        },
+        draw,
         wait,
+        nebula.relightable ? (on) => (nebula.forceRelight = on) : null,
       );
     } finally {
       if (!this.disposed) this.start();

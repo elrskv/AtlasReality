@@ -200,6 +200,8 @@ export class Journey {
     // A move made after this one is the author's latest wish (the same star may be asked twice); a
     // «Назад» queued behind goes on from the knowledge landed on.
     if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;
+    // The visit was written now: the star catches fire on the author's eyes (not when it was written elsewhere).
+    if (result.value.firstVisit) this.store.firstVisit(landed.id);
     if (!this.moves.isLatest(move)) return;
     if (landed.id !== id) moveOn(landed, star, this.spark, this.store, this.framing);
     this.came.value = trail.cameFrom;

@@ -174,7 +174,7 @@ class StarBuffers {
     const toLamp = this.lamp.at.sub(positionWorld);
     const away = toLamp.length();
     const facing = max(normalWorld.dot(toLamp.div(max(away, 1e-3))), 0);
-    const near = smoothstep(LIT_REACH, 0, away);
+    const near = smoothstep(0, LIT_REACH, away).oneMinus();
     return surface.mul(this.lamp.colour).mul(facing.mul(near).mul(this.lamp.strength).mul(LIT_GAIN));
   }
 

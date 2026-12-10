@@ -19,7 +19,16 @@ export type Measurement =
    * Median time of one frame from the start of drawing until the video card has finished it, ms;
    * `null` where the browser gives no way to wait for the video card.
    */
-  | { readonly state: 'done'; readonly frameMs: number | null };
+  | { readonly state: 'done'; readonly frameMs: number | null; readonly relitMs: number | null };
+
+/**
+ * The cost of a frame, ms: the median of ordinary frames, and of frames that recompute the light volume of
+ * the star the author stands at (`null` when none is drawn).
+ */
+export interface FrameCost {
+  readonly frameMs: number;
+  readonly relitMs: number | null;
+}
 
 /** «Замер 15 с»: the frames over a quiet stretch. */
 export type Steady =
@@ -45,7 +54,7 @@ export interface MeterSource {
 }
 
 /** Draws frames back to back and returns the median frame time with the video card's work, ms, or `null`. */
-export type FrameTimer = () => Promise<number | null>;
+export type FrameTimer = () => Promise<FrameCost | null>;
 
 const sameDrawn = (a: Drawn | null, b: Drawn): boolean =>
   a !== null &&
@@ -135,12 +144,12 @@ export class FrameMeter {
   async measure(): Promise<void> {
     if (this.timer === null || this.measured.value.state === 'running') return;
     this.measured.value = { state: 'running' };
-    let frameMs: number | null = null;
+    let cost: FrameCost | null = null;
     try {
-      frameMs = await this.timer();
+      cost = await this.timer();
     } finally {
       // A failed measurement leaves no number, and the meter can measure again; the caller logs why.
-      this.measured.value = { state: 'done', frameMs };
+      this.measured.value = { state: 'done', frameMs: cost?.frameMs ?? null, relitMs: cost?.relitMs ?? null };
     }
   }
 
