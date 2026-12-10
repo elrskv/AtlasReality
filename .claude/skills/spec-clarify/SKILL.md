@@ -12,6 +12,7 @@ The author introduced this step (discussion 2, section 67). Its purpose: nothing
 2. Go through the checklist and write down every place where two reasonable readers would build different things:
    - **Scope** - what is in, what is deliberately out; anything that is in neither list.
    - **Behaviour** - each step the author takes and what they see; first run, empty state, repeat of the same action, going back.
+   - **Use cases and behaviour changes (§146)** - the spec has the sections "Сценарии использования" (UC-N with actor, start, main flow, other flows, result), "Изменение синхронного поведения" (was -> now) and "Изменение асинхронного поведения" (background, queues, events, polling; "нет" if none). A missing section is a finding to fix, not a question for the author.
    - **Data** - which tables are read and written; what happens to rows that already exist in the author's layer; what is written when the AI answer arrives late or never.
    - **Errors and edges** - the AI is unavailable or answers garbage, a name is not found or is ambiguous, the phone disconnects, two requests at once.
    - **Acceptance criteria** - each is one action and one expected result the author can check by hand; each behaviour has a criterion; no criterion tests something outside the scope.
