@@ -22,5 +22,7 @@ internal sealed class HostFilterSetup(IServiceProvider services) : IPostConfigur
         options.AllowedHosts = BuildMode.IsDescriptionBuild ? [.. BuildHosts] : [.. services.GetRequiredService<ListenPlan>().Hosts];
         // HTTP/1.0 may come without Host; the framework lets such a request in by default.
         options.AllowEmptyHosts = false;
+        // The refusal has no body: the framework would name the rejected host in plain text (spec B001, criterion 15ж).
+        options.IncludeFailureMessage = false;
     }
 }

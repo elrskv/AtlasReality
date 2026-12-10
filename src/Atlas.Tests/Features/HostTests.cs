@@ -30,6 +30,7 @@ public sealed class HostTests(AtlasFactory factory) : IClassFixture<AtlasFactory
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("nosniff", Assert.Single(response.Headers.GetValues("X-Content-Type-Options")));
+        Assert.Equal("", await response.Content.ReadAsStringAsync(Ct));
     }
 
     [Theory]
