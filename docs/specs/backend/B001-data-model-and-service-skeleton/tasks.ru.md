@@ -159,5 +159,5 @@
 
 **Волна 4**
 
-- [ ] T39 — Ш11: `atlas_try` заново и `migrate`; прогон `.http` на 5093 (журнал называет `atlas_try`); `spec-reviewer`; агент `tester` · проверка: критерии 9–11, 15а–15ж, 16; в `docs/bugs.ru.md` нет открытых `blocker` и `major`
+- [ ] T39 — Ш11: `atlas_try` заново и `migrate`; прогон `.http` на 5093 (журнал называет `atlas_try`); `spec-reviewer`; агент `tester` · проверка: критерии 9–11, 15а–15ж, 16; в `docs/bugs.en.md` нет открытых `blocker` и `major`
 
