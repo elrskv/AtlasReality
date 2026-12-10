@@ -7,6 +7,7 @@ import { sessionPending } from './api/pending';
 import { Asking } from './game/asking';
 import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserHaptics } from './engine/device';
+import { exposeMemory } from './engine/debugMemory';
 import { Engine } from './engine/engine';
 import { webGpuRenderer } from './engine/gpu';
 import { launchRenderer, type LaunchRefusal } from './engine/launch';
@@ -84,6 +85,7 @@ async function startEngine(
       },
     );
     await engine.prepare();
+    exposeMemory(launched.renderer, window.location.search);
     return engine;
   } catch (error: unknown) {
     console.error('The renderer failed to start:', error);
