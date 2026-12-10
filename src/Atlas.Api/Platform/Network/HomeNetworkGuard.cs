@@ -19,7 +19,8 @@ internal sealed class HomeNetworkGuard(RequestDelegate next)
     /// <param name="plan">The plan; without a home network there is nothing to guard and the service listens on loopback alone.</param>
     /// <param name="state">Whether the home network is confirmed now.</param>
     public Task InvokeAsync(HttpContext context, ListenPlan plan, IHomeNetworkState state)
-    {        if (plan.Home is { } home && !state.IsConfirmed && !IsLoopbackOnly(context.Connection.LocalIpAddress, home))
+    {
+        if (plan.Home is { } home && !state.IsConfirmed && !IsLoopbackOnly(context.Connection.LocalIpAddress, home))
         {
             context.Abort();
             return Task.CompletedTask;
