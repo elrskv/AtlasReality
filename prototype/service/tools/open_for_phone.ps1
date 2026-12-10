@@ -13,6 +13,7 @@
 # Undo:   ... open_for_phone.ps1 -Port 5090 -Undo
 # -Show also accepts -Program (executables whose own rules matter, file names or full paths) and -Out (a file for the snapshot).
 param([switch]$Undo, [switch]$Show, [int]$Port = 5080,
+    [switch]$NoPause,
     [string[]]$Program = @('Atlas.Api.exe', 'dotnet.exe', 'AtlasNameProbe.exe', 'node.exe'), [string]$Out)
 
 $rule = "Atlas service $Port (home network)"
@@ -164,4 +165,4 @@ Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue |
     Format-Table DisplayName, Enabled, Direction, Action, Profile -AutoSize
 Get-NetFirewallRule -DisplayName $rule -ErrorAction SilentlyContinue | Get-NetFirewallAddressFilter |
     Format-Table RemoteAddress -AutoSize
-Read-Host "Press Enter to close"
+if (-not $NoPause) { Read-Host "Press Enter to close" }
