@@ -1,5 +1,10 @@
 using System.Net;
 using System.Net.Sockets;
+using Atlas.Infrastructure.Network;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Atlas.Tests.Infrastructure;
 
@@ -26,12 +31,37 @@ public sealed class KestrelFactory : AtlasFactory
     /// <summary>The port the service is told to listen on.</summary>
     public int Port { get; }
 
+    /// <summary>
+    /// A ready plan given straight to the endpoints of Kestrel, in place of the planner (spec B002, clarification 17): the checks of the
+    /// private ranges are the planner's own tests, and the product code has no way round them. Takes the port of the service.
+    /// </summary>
+    public Func<int, ListenPlan>? PlanFor { get; init; }
+
     protected override IReadOnlyDictionary<string, string?> Extra => _settings;
 
-    private static int FreePort()
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        base.ConfigureWebHost(builder);
+        builder.ConfigureTestServices(services =>
+        {
+            if (PlanFor is { } planFor)
+            {
+                services.RemoveAll<IListenPlanner>();
+                services.AddSingleton<IListenPlanner>(new FixedPlanner(planFor(Port)));
+            }
+        });
+    }
+
+    /// <summary>A free port of the loopback address, taken for one test only.</summary>
+    internal static int FreePort()
     {
         using var probe = new TcpListener(IPAddress.Loopback, 0);
         probe.Start();
         return ((IPEndPoint)probe.LocalEndpoint).Port;
+    }
+
+    private sealed class FixedPlanner(ListenPlan plan) : IListenPlanner
+    {
+        public ListenPlan Plan(string? urls) => plan;
     }
 }

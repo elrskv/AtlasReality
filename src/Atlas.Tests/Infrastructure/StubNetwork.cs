@@ -7,7 +7,7 @@ namespace Atlas.Tests.Infrastructure;
 /// <summary>
 /// The made-up home network of the tests: 192.168.50.x and locally administered MACs, never the real ones (backend standard, section 10).
 /// </summary>
-internal static class TestNetwork
+public static class TestNetwork
 {
     public static readonly IPAddress HomeAddress = IPAddress.Parse("192.168.50.10");
 
@@ -27,7 +27,7 @@ internal static class TestNetwork
 }
 
 /// <summary>The adapters of a PC that the test describes: the list and what each gateway answers. Counts the calls.</summary>
-internal sealed class StubNetworkAdapters : INetworkAdapters
+public sealed class StubNetworkAdapters : INetworkAdapters
 {
     private int _lists;
     private int _resolves;
@@ -62,7 +62,7 @@ internal sealed class StubNetworkAdapters : INetworkAdapters
 }
 
 /// <summary>The file of the router, in memory: no folder, nothing on disk.</summary>
-internal sealed class StubHomeRouterFile(PhysicalAddress? remembered = null) : IHomeRouterFile
+public sealed class StubHomeRouterFile(PhysicalAddress? remembered = null) : IHomeRouterFile
 {
     public PhysicalAddress? Remembered { get; set; } = remembered;
 

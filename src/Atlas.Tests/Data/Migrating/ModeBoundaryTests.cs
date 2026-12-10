@@ -1,3 +1,4 @@
+using System.Net.NetworkInformation;
 using Atlas.Api.Platform;
 using Atlas.Api.Platform.Sky;
 using Atlas.Infrastructure.Network;
@@ -41,6 +42,12 @@ public sealed class ModeBoundaryTests(TestDatabase database)
         builder.Services.AddSingleton<ISkyFiles>(_ => throw new InvalidOperationException("The sky files were asked for."));
         builder.Services.AddSingleton<IValidateOptions<SkyOptions>>(new Forbidden());
         builder.Services.AddSingleton<IConfigureOptions<SkyOptions>>(new Forbidden());
+        // The adapters of the PC, the file of the router and the check of the network settings are as forbidden as the plan.
+        builder.Services.RemoveAll<INetworkAdapters>();
+        builder.Services.AddSingleton<INetworkAdapters>(new Forbidden());
+        builder.Services.RemoveAll<IHomeRouterFile>();
+        builder.Services.AddSingleton<IHomeRouterFile>(new Forbidden());
+        builder.Services.AddSingleton<IValidateOptions<NetworkOptions>>(new Forbidden());
         using WebApplication app = builder.Build();
         using var output = new StringWriter();
 
@@ -52,12 +59,24 @@ public sealed class ModeBoundaryTests(TestDatabase database)
     }
 
     // The one stand-in for everything that must not be asked for: it fails the moment the host calls it.
-    private sealed class Forbidden : IListenPlanner, IValidateOptions<SkyOptions>, IConfigureOptions<SkyOptions>
+    private sealed class Forbidden : IListenPlanner, IValidateOptions<SkyOptions>, IConfigureOptions<SkyOptions>,
+        INetworkAdapters, IHomeRouterFile, IValidateOptions<NetworkOptions>
     {
         public ListenPlan Plan(string? urls) => throw new InvalidOperationException("The listen plan was asked for.");
 
         public ValidateOptionsResult Validate(string? name, SkyOptions options)
             => throw new InvalidOperationException("The sky options were validated.");
+
+        public ValidateOptionsResult Validate(string? name, NetworkOptions options)
+            => throw new InvalidOperationException("The network options were validated.");
+
+        public IReadOnlyList<NetworkAdapter> List() => throw new InvalidOperationException("The adapters were listed.");
+
+        public PhysicalAddress? ResolveGatewayMac(NetworkAdapter adapter) => throw new InvalidOperationException("The router was asked.");
+
+        public PhysicalAddress? Read() => throw new InvalidOperationException("The file of the router was read.");
+
+        public void Write(PhysicalAddress mac) => throw new InvalidOperationException("The file of the router was written.");
 
         public void Configure(SkyOptions options) => throw new InvalidOperationException("The sky options were read.");
     }
