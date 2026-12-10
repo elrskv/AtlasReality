@@ -146,7 +146,8 @@ describe('«Назад»', () => {
 
   it('tells when «Назад» failed for another reason', async () => {
     const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(fail('offline', 'нет связи')) }));
-    journey.enter(sky);
+    // Standing somewhere: a flight from nowhere would leave nothing behind (BUG-007).
+    journey.enter({ ...sky, standingAt: 3 });
     await journey.flyTo(2);
     land(journey);
     await journey.back();
@@ -191,7 +192,7 @@ describe('«Назад»', () => {
 
   it('places the previous star beside the current one when the sky lacks it', async () => {
     const journey = make(stubApi({ fly: flyOk, back: () => Promise.resolve(ok(arrival(77, null))) }));
-    journey.enter(sky);
+    journey.enter({ ...sky, standingAt: 3 });
     await journey.flyTo(4);
     land(journey);
     await journey.back();

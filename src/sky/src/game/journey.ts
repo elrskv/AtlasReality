@@ -125,6 +125,8 @@ export class Journey {
       void this.learnTrail(standing.id);
       return;
     }
+    // The sky shows the author standing nowhere: the session's trail is empty (BUG-007).
+    if (sky.standingAt === null && !this.moves.made) this.moves.learned({ standingAt: null, cameFrom: null });
     placeStart(sky.constellations, this.store, this.spark, this.framing);
   }
 
@@ -185,7 +187,7 @@ export class Journey {
     const threaded = this.travel(star, familyTo(this.view.value, id));
     this.store.expectVisit(id);
     const result = await this.moves.write(() => this.api.fly(id).then(settleVisit(this.store, id)));
-    this.moves.flightAnswered(result);
+    this.moves.flightAnswered(result, move);
     if (!result.ok) {
       // The flight stays on the screen; the author is told even if they have flown on since.
       // Only a refusal by the service is final; no answer, a gateway or a failure of the service is not.

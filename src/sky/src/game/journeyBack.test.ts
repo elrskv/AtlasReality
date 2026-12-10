@@ -75,6 +75,18 @@ describe('«Назад» pressed again before the service answered', () => {
 });
 
 describe('«Назад» with nothing behind (BUG-007)', () => {
+  it('after the first flight of an empty trail draws back without asking the service', async () => {
+    const { journey, backs } = trailService();
+    journey.enter(sky);
+    await flush();
+    await journey.flyTo(1);
+    land(journey);
+    await journey.back();
+    expect(backs()).toBe(0);
+    expect(journey.standingAt.value).toBe(1);
+    expect(journey.level.value).toBe('constellation');
+  });
+
   it('after a «Назад» that left nobody behind draws back without asking the service', async () => {
     const { journey, backs } = trailService();
     journey.enter(sky);
@@ -110,7 +122,7 @@ describe('a refused flight', () => {
         },
       }),
     );
-    journey.enter(sky);
+    journey.enter({ ...sky, standingAt: 3 });
     await journey.flyTo(1);
     land(journey);
     void journey.flyTo(99, { id: 99, name: 'Область', kind: null });

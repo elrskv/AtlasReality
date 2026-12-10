@@ -30,6 +30,17 @@ describe('Moves', () => {
     expect(moves.serviceTrail).toEqual({ standingAt: 3, cameFrom: 1 });
   });
 
+  it('knows nothing is behind after the first flight of an empty trail, not after a later one', () => {
+    const moves = new Moves();
+    moves.learned({ standingAt: null, cameFrom: null });
+    const first = moves.flight();
+    moves.flightAnswered(ok(arrival(1, null)), first);
+    expect(moves.nothingBehind).toBe(true);
+    const second = moves.flight();
+    moves.flightAnswered(ok(arrival(2, 1)), second);
+    expect(moves.nothingBehind).toBe(false);
+  });
+
   it('after a flight with no word from the service no longer knows that nothing is behind', () => {
     const moves = new Moves();
     moves.learned({ standingAt: 1, cameFrom: null });
