@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 namespace Atlas.Tests.Data.Migrating;
 
 /// <summary>
-/// The <c>migrate</c> mode touches neither the network, nor the sky, nor the certificates (spec B002, T12): the plan, the sky files and
+/// The <c>migrate</c> mode touches neither the network nor the sky (spec B002, T12): the plan, the sky files and
 /// the sky settings are replaced here by ones that fail when asked, the home address is nonsense and <c>Urls</c> is absent, and the
 /// comparison with the migrations still passes. The host is built as <c>Program.cs</c> builds it for <c>migrate</c>. The build of the
 /// OpenAPI description is checked by the build itself: it runs with no <c>data\</c> folder and no network settings (see the task list).

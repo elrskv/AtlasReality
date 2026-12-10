@@ -228,8 +228,8 @@ function Show-Snapshot($net) {
         "visible here; page (a) of the probe is the real test.")
 }
 
-# The product (5090) answers the phone over https (spec B002); the probes and older ports over http.
-$scheme = if ($Port -eq 5090) { 'https' } else { 'http' }
+# The product (5090) and the probes answer the phone over plain http (spec B002 1.1).
+$scheme = 'http'
 
 if ($Show) {
     $text = & {

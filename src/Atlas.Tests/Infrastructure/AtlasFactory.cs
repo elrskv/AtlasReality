@@ -13,8 +13,8 @@ namespace Atlas.Tests.Infrastructure;
 /// The service under test, on the test database with the AI from replay files (TestSettings). Tests never reach the real AI:
 /// the mode is set to Replay after environment variables, so <c>Atlas__Ai__Mode=Cli</c> in the shell cannot win; only a factory
 /// that points <c>Atlas:Ai:Command</c> at a fake command in a temp folder may use Cli, and the factory refuses to start otherwise.
-/// The same holds for the files the service reaches: the sky folder and the certificate folder are fresh folders under the temp
-/// folder, the home address is empty (spec B002, plan: Data), and the factory refuses a certificate path outside the temp folder.
+/// The same holds for the files the service reaches: the sky folder is a fresh folder under the temp folder and the home address
+/// is empty (spec B002, plan: Data). T28 adds the isolation of <c>Atlas:Network:Path</c> (the folder of <c>home-router.txt</c>).
 /// </summary>
 public class AtlasFactory : WebApplicationFactory<Program>
 {
@@ -23,14 +23,14 @@ public class AtlasFactory : WebApplicationFactory<Program>
     public AtlasFactory()
     {
         Directory.CreateDirectory(SkyFolder);
-        Directory.CreateDirectory(CertFolder);
+        Directory.CreateDirectory(OutsideFolder);
     }
 
     /// <summary>The sky folder of the service under test: empty, its own for every factory; tests fill it and may delete it.</summary>
     public string SkyFolder => Path.Combine(_temp, "sky");
 
-    /// <summary>The certificate folder of the service under test; the real <c>data\cert</c> is never used.</summary>
-    public string CertFolder => Path.Combine(_temp, "cert");
+    /// <summary>A folder beside the sky folder that the service does not use: what a link out of the sky folder would point at.</summary>
+    public string OutsideFolder => Path.Combine(_temp, "outside");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -50,10 +50,9 @@ public class AtlasFactory : WebApplicationFactory<Program>
             {
                 ["Atlas:Ai:Mode"] = nameof(AiMode.Replay),
                 ["Atlas:Questions:MaxLength"] = QuestionOptions.DefaultMaxLength.ToString(CultureInfo.InvariantCulture),
-                // Also after the environment: a variable of the shell must not point a test at the real certificates or open a
-                // home address.
+                // Also after the environment: a variable of the shell must not open a home address or point a test at the real sky.
+                // T28 adds Atlas:Network:Path isolation here.
                 ["Atlas:Sky:Path"] = SkyFolder,
-                ["Atlas:Cert:Path"] = CertFolder,
                 ["Atlas:Network:HomeAddress"] = "",
             })
             .AddInMemoryCollection(Extra));
@@ -63,7 +62,7 @@ public class AtlasFactory : WebApplicationFactory<Program>
             // The name the service will build, after every source of settings, not only TestSettings (criterion 3)
             WorkingDatabaseGuard.Check(built["Atlas:Db:Database"] ?? "");
             RefuseRealAi(built);
-            RefuseRealCertificates(built);
+            RefuseHomeAddress(built);
         });
     }
 
@@ -93,19 +92,9 @@ public class AtlasFactory : WebApplicationFactory<Program>
         }
     }
 
-    // The certificate folder of the service holds the key of the root the phone trusts: a test must never read or write it.
-    private static void RefuseRealCertificates(IConfiguration configuration)
+    // A test must never open a home address on the author's network.
+    private static void RefuseHomeAddress(IConfiguration configuration)
     {
-        string? path = configuration["Atlas:Cert:Path"];
-        string temp = Path.GetFullPath(Path.GetTempPath());
-        bool inTemp = !string.IsNullOrWhiteSpace(path)
-            && Path.GetFullPath(path, TestSettings.ServiceContentRoot).StartsWith(temp, StringComparison.OrdinalIgnoreCase);
-        if (!inTemp)
-        {
-            throw new InvalidOperationException(
-                $"Tests must not touch the real certificates: Atlas:Cert:Path ('{path}') is not inside the temp folder {temp}.");
-        }
-
         string? home = configuration["Atlas:Network:HomeAddress"];
         if (!string.IsNullOrEmpty(home))
         {

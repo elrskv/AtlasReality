@@ -71,7 +71,7 @@ public sealed class SkyFilesTests(AtlasFactory factory) : IClassFixture<AtlasFac
 
     [Theory]
     [InlineData("atlas-ca.pfx")]
-    [InlineData("atlas-ca.crt")]
+    [InlineData("home-router.txt")]
     [InlineData("secret.key")]
     [InlineData("notes.txt")]
     public async Task A_file_of_a_type_the_sky_does_not_have_is_never_given_out(string name)
@@ -131,8 +131,8 @@ public sealed class SkyFilesTests(AtlasFactory factory) : IClassFixture<AtlasFac
     public async Task A_link_to_a_file_outside_the_folder_is_not_given_out()
     {
         factory.Put("index.html", Page);
-        File.WriteAllText(Path.Combine(factory.CertFolder, "outside.js"), "secret");
-        if (!SkyFolderTools.TryLinkFile(Path.Combine(factory.SkyFolder, "x.js"), Path.Combine(factory.CertFolder, "outside.js")))
+        File.WriteAllText(Path.Combine(factory.OutsideFolder, "outside.js"), "secret");
+        if (!SkyFolderTools.TryLinkFile(Path.Combine(factory.SkyFolder, "x.js"), Path.Combine(factory.OutsideFolder, "outside.js")))
         {
             Assert.Skip("This account may not create symbolic links to files (Windows needs a privilege or developer mode).");
         }
@@ -145,12 +145,12 @@ public sealed class SkyFilesTests(AtlasFactory factory) : IClassFixture<AtlasFac
     }
 
     [Fact]
-    public async Task A_folder_link_to_the_certificate_folder_is_not_given_out()
+    public async Task A_folder_link_to_a_folder_outside_the_sky_is_not_given_out()
     {
         factory.Put("index.html", Page);
-        File.WriteAllText(Path.Combine(factory.CertFolder, "inside.js"), "secret");
+        File.WriteAllText(Path.Combine(factory.OutsideFolder, "inside.js"), "secret");
         string link = Path.Combine(factory.SkyFolder, "vault");
-        if (!SkyFolderTools.TryLinkFolder(link, factory.CertFolder))
+        if (!SkyFolderTools.TryLinkFolder(link, factory.OutsideFolder))
         {
             Assert.Skip("Neither a junction nor a symbolic link to a folder could be created by this account.");
         }
