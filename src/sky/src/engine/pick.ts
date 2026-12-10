@@ -25,7 +25,8 @@ export class Picker {
 
   /**
    * The knowledge under `x`, `y` (CSS pixels from the canvas's top left), or `null`. Of several targets
-   * the one whose centre is nearest in units of its own reach wins. Stars behind the eye are skipped.
+   * the one whose centre is nearest in units of its own reach wins. Stars behind the eye are skipped, and so
+   * are stars behind the nearest ball whose drawn disc covers the point.
    */
   pick(
     targets: readonly PickTarget[],
@@ -35,20 +36,26 @@ export class Picker {
     y: number,
   ): KnowledgeId | null {
     const focal = screen.height / 2 / Math.tan(MathUtils.degToRad(camera.fov) / 2);
-    let best: KnowledgeId | null = null;
-    let bestScore = 1;
-    for (const { star, radius } of targets) {
+    const seen = targets.flatMap(({ star, radius }) => {
       // Into the eye's own axes: x right, y up, the eye looking down −z.
       this.point.set(...star.position).applyMatrix4(camera.matrixWorldInverse);
       const depth = -this.point.z;
-      if (depth <= camera.near) continue;
+      if (depth <= camera.near) return [];
       const sx = screen.width / 2 + (this.point.x / depth) * focal;
       const sy = screen.height / 2 - (this.point.y / depth) * focal;
-      const reach = Math.max((radius / depth) * focal, MIN_TARGET_PIXELS / 2);
-      const score = Math.hypot(sx - x, sy - y) / reach;
+      const drawn = (radius / depth) * focal;
+      return [{ id: star.id, depth, off: Math.hypot(sx - x, sy - y), drawn }];
+    });
+    // A ball is opaque: the nearest one whose drawn disc is under the point hides everything behind it.
+    const cover = seen.reduce((near, t) => (t.off <= t.drawn && t.depth < near ? t.depth : near), Infinity);
+    let best: KnowledgeId | null = null;
+    let bestScore = 1;
+    for (const t of seen) {
+      if (t.depth > cover) continue;
+      const score = t.off / Math.max(t.drawn, MIN_TARGET_PIXELS / 2);
       if (score <= bestScore) {
         bestScore = score;
-        best = star.id;
+        best = t.id;
       }
     }
     return best;

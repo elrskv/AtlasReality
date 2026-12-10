@@ -265,6 +265,7 @@ export class Engine {
       standing === null ? null : (world.stars.get(standing) ?? null),
       world.eye,
       world.target,
+      this.camera.aspect,
     );
     this.nebula.light(this.hero.lightPosition, this.hero.lightColour, this.hero.lightStrength);
     this.traveller.update(

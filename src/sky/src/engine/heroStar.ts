@@ -1,18 +1,18 @@
 // The star the author stands at, in close-up (probe 021's star; game design, section 5). When the eye looks
-// at the star it stands at, the star grows to fill the view the way the probe's star does, puts on a corona
+// at the star it stands at from the distance of a star, the star grows to fill the view the way the probe's star does, puts on a corona
 // of streamers and lights the gas around it; when the eye steps back to a constellation or the whole sky,
 // it shrinks back to its place among the others. The same plasma, colour and seed as its instance, so the
 // growing star is the same star, not a different object.
 
 import {
   atan,
-  exp,
   float,
+  max,
   mix,
-  mx_fractal_noise_float,
   normalLocal,
   normalView,
   positionViewDirection,
+  sin,
   smoothstep,
   uniform,
   uv,
@@ -32,6 +32,7 @@ import {
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import type { Star } from '../game/stars';
+import { levelAt } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
 import { plasma } from './plasma';
@@ -48,18 +49,27 @@ const HERO = {
   follow: 3,
   /** HDR gain of the surface: its colour shows, its bright cells bloom. */
   gain: 1.05,
-  /** The corona's sprite, in star radii; how fast its streamers drift. */
+  /** The corona's sprite spans this many star radii edge to edge. */
   coronaRadii: 9,
-  streamerSpeed: 0.16,
 } as const;
-/** Corona: the falloff of the bright inner glow and of the faint outer one, in star radii. */
-const CORONA_FALLOFF = 3.2;
-const CORONA_HALO_FALLOFF = 1.1;
-const CORONA_HALO = 0.03;
-const CORONA_GAIN = 2;
-/** Streamers: angular frequency; how much they vary the corona. */
-const STREAMER_FREQUENCY = 2.2;
-const STREAMER_DRIFT = 0.35;
+/**
+ * Corona, our own (not the probe's shader, article 27): straight rays of different lengths round the rim. Three
+ * slow angular waves of unrelated frequencies are summed; where they agree, a ray reaches further out. Each
+ * ray's glow falls off as 1 / (1 + (k·d / reach)²) from the rim.
+ */
+const RAY_WAVES: readonly { count: number; turn: number }[] = [
+  { count: 17, turn: 0.04 },
+  { count: 29, turn: -0.03 },
+  { count: 43, turn: 0.02 },
+];
+/** Falloff of the glow per star radius beyond the rim; the shortest ray's reach as a share of the longest. */
+const CORONA_TIGHTNESS = 3;
+const SHORTEST_RAY = 0.3;
+const CORONA_GAIN = 1.6;
+/** Far out the corona cools: the share of red, green and blue left at its edge. */
+const CORONA_COOLING = [1.0, 0.6, 0.45] as const;
+/** The close-up's size may not exceed this share of the eye's distance: the eye stays outside it. */
+const MAX_SHARE_OF_DISTANCE = 0.5;
 /** Drawn after the knowledge stars and before the traveller's spark. */
 const CORONA_ORDER = 1;
 /** The size below which the close-up is not drawn at all: the instance shows the star. */
@@ -122,9 +132,10 @@ export class HeroStar {
    * Follow the star `standing` (or none), grown while the eye at `eye` looks at it from `target`.
    * Runs every frame: nothing is created.
    */
-  update(seconds: number, standing: Star | null, eye: MutableVec, target: MutableVec): void {
+  update(seconds: number, standing: Star | null, eye: MutableVec, target: MutableVec, aspect: number): void {
     this.elapsed.value += seconds;
     if (standing?.id !== this.at?.id) this.take(standing);
+    else if (standing !== this.at && standing !== null) this.refresh(standing);
     const star = this.at;
     if (star === null) {
       this.group.visible = false;
@@ -132,10 +143,15 @@ export class HeroStar {
     }
     const [x, y, z] = star.position;
     const base = starRadius(star.generality);
-    const looking = Math.hypot(target.x - x, target.y - y, target.z - z) <= HERO.lookingWithin;
     const away = Math.hypot(eye.x - x, eye.y - y, eye.z - z);
+    // Only at the distance of a star (not of a constellation of one star, not zoomed out over it).
+    const looking =
+      Math.hypot(target.x - x, target.y - y, target.z - z) <= HERO.lookingWithin &&
+      levelAt(away, aspect) === 'star';
     const goal = looking ? Math.min(Math.max(away * HERO.share, base), HERO.maxRadius) : base;
     this.drawn += (goal - this.drawn) * (1 - Math.exp(-HERO.follow * seconds));
+    // The size lags behind its goal; a quick zoom in must still leave the eye outside the star.
+    this.drawn = Math.min(this.drawn, Math.max(base, away * MAX_SHARE_OF_DISTANCE));
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
     this.sphere.scale.setScalar(this.drawn);
@@ -156,36 +172,38 @@ export class HeroStar {
   private take(star: Star | null): void {
     this.at = star;
     if (star === null) return;
+    this.refresh(star);
+    this.drawn = starRadius(star.generality);
+  }
+
+  /** The same star, rewritten by the store (its generality arrived): new colour and seed, same size now. */
+  private refresh(star: Star): void {
+    this.at = star;
     const colour = starColour(star.generality);
     this.lightColour = colour;
     this.tint.value.set(...colour);
     this.seed.value = surfaceSeed(star.position);
-    this.drawn = starRadius(star.generality);
   }
 
-  /** Probe 021's corona: bright at the rim, falling off, with streamers that drift with the angle. */
+  /** The corona: straight rays of different lengths round the rim, turning slowly, cooling outwards. */
   private makeCorona(): SpriteNodeMaterial {
     const q = uv().sub(0.5).mul(2);
     // The sprite spans `coronaRadii` star radii edge to edge: its edge is half of that from the centre.
-    const r = q.length().mul(HERO.coronaRadii / 2);
+    const half = HERO.coronaRadii / 2;
+    const r = q.length().mul(half);
+    const fromRim = max(r.sub(1), 0);
     const angle = atan(q.y, q.x);
-    const streams = mx_fractal_noise_float(
-      vec3(
-        angle.cos().mul(STREAMER_FREQUENCY),
-        angle.sin().mul(STREAMER_FREQUENCY),
-        this.elapsed.mul(HERO.streamerSpeed).sub(r.mul(STREAMER_DRIFT)),
-      ),
-      3,
-    );
-    const rays = smoothstep(-0.25, 0.6, streams).mul(0.85).add(0.25);
-    const fall = exp(r.sub(1).mul(-CORONA_FALLOFF))
-      .mul(rays)
-      .add(exp(r.sub(1).mul(-CORONA_HALO_FALLOFF)).mul(CORONA_HALO));
-    const outside = smoothstep(0.92, 1.02, r);
-    const colour = mix(this.tint, this.tint.mul(vec3(1.0, 0.6, 0.45)), smoothstep(1, 2.5, r));
+    const agree = RAY_WAVES.map(({ count, turn }) => sin(angle.mul(count).add(this.elapsed.mul(turn))))
+      .reduce((sum, wave) => sum.add(wave), float(0))
+      .div(RAY_WAVES.length);
+    const reach = mix(float(SHORTEST_RAY), float(1), smoothstep(-0.3, 0.9, agree));
+    const glow = float(1).div(fromRim.mul(CORONA_TIGHTNESS).div(reach).pow(2).add(1));
+    // Hidden inside the sphere; faded before the sprite's square edge.
+    const shown = smoothstep(0.95, 1.05, r).mul(smoothstep(half, half * 0.7, r));
+    const colour = mix(this.tint, this.tint.mul(vec3(...CORONA_COOLING)), smoothstep(1, half * 0.5, r));
     const m = this.coronaMaterial;
     // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.
-    m.colorNode = vec4(colour.mul(fall).mul(outside).mul(float(CORONA_GAIN)), 1);
+    m.colorNode = vec4(colour.mul(glow).mul(shown).mul(float(CORONA_GAIN)), 1);
     m.transparent = true;
     m.depthWrite = false;
     m.blending = AdditiveBlending;
