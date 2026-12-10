@@ -20,6 +20,7 @@ internal sealed class Endpoint : IEndpoint
             .WithName(nameof(AskNextQuestion))
             .ProducesProblems(
                 StatusCodes.Status400BadRequest,
+                StatusCodes.Status403Forbidden,
                 StatusCodes.Status404NotFound,
                 StatusCodes.Status502BadGateway,
                 StatusCodes.Status504GatewayTimeout);
@@ -37,6 +38,7 @@ internal sealed class Endpoint : IEndpoint
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
     /// <response code="200">The question with its answer, route and next questions.</response>
     /// <response code="400">The number is not from 1 to 3.</response>
+    /// <response code="403">forbidden-origin: the request came from a foreign site.</response>
     /// <response code="404">There is no such asked question or no such suggestion.</response>
     /// <response code="502">The AI could not be reached or answered in a wrong form.</response>
     /// <response code="504">The AI did not answer in time.</response>

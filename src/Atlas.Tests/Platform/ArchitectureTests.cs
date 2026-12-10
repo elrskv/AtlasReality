@@ -5,6 +5,10 @@ using Atlas.Application;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
 using Atlas.Tests.Infrastructure;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atlas.Tests.Platform;
 
@@ -12,7 +16,7 @@ namespace Atlas.Tests.Platform;
 /// Architecture rules the build does not hold (backend standard, section 12; ADR 0008, addendum 2). No library: reflection and
 /// reading the sources, as <see cref="StyleTests"/> does.
 /// </summary>
-public sealed partial class ArchitectureTests
+public sealed partial class ArchitectureTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
 {
     // Not only the constructor of the handler: what the handler takes may take the write entrance itself (IQuestionAnswering does).
     // An interface is followed into every implementation in Application and Infrastructure; what lies outside them is a leaf.
@@ -106,6 +110,27 @@ public sealed partial class ArchitectureTests
 
         string list = string.Join(Environment.NewLine, found);
         Assert.True(found.Count == 0, $"Endpoints without a scenario in Application:{Environment.NewLine}{list}");
+    }
+
+    // The guard of the pipeline refuses a request from a foreign site with 403 (spec B002, clarification 7): the description of every
+    // address that may change something must say so, or the client never learns the answer exists. Read from the metadata the endpoints
+    // were mapped with, the same that builds the OpenAPI document.
+    [Fact]
+    public void Every_endpoint_that_may_change_something_declares_403()
+    {
+        string[] reading = [HttpMethods.Get, HttpMethods.Head, HttpMethods.Options];
+        RouteEndpoint[] writing = [.. factory.Services.GetServices<EndpointDataSource>()
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Where(e => e.Metadata.GetMetadata<IHttpMethodMetadata>() is { } methods
+                && methods.HttpMethods.Any(m => !reading.Contains(m, StringComparer.OrdinalIgnoreCase)))];
+
+        Assert.NotEmpty(writing);
+        string[] missing = [.. writing
+            .Where(e => !e.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+                .Any(p => p.StatusCode == StatusCodes.Status403Forbidden))
+            .Select(e => e.DisplayName ?? e.RoutePattern.RawText ?? "(unnamed)")];
+        Assert.True(missing.Length == 0, $"Writing endpoints without 403:{Environment.NewLine}{string.Join(Environment.NewLine, missing)}");
     }
 
     private static IEnumerable<string> ForeignScenarios(string file, string own, HashSet<string> scenarios)

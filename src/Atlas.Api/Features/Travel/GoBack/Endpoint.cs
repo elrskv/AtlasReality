@@ -15,7 +15,7 @@ internal sealed class Endpoint : IEndpoint
         app
             .MapPost("/api/trail/back", BackAsync)
             .WithName(nameof(GoBack))
-            .ProducesProblems(StatusCodes.Status409Conflict);
+            .ProducesProblems(StatusCodes.Status403Forbidden, StatusCodes.Status409Conflict);
     }
 
     /// <summary>Goes back to the star the traveller came from; writes only the session trail.</summary>
@@ -23,6 +23,7 @@ internal sealed class Endpoint : IEndpoint
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="ct">Cancelled when the client leaves.</param>
     /// <response code="200">The trail after the step and the knowledge arrived at.</response>
+    /// <response code="403">forbidden-origin: the request came from a foreign site.</response>
     /// <response code="409">Nothing is behind: the trail has fewer than two steps.</response>
     private static async Task<Ok<Arrival>> BackAsync(bool? dry, ISender sender, CancellationToken ct)
     {

@@ -1,4 +1,3 @@
-using System.Reflection;
 using Atlas.Infrastructure.Network;
 using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.Extensions.Options;
@@ -19,8 +18,5 @@ internal sealed class HostFilterSetup(IServiceProvider services) : IPostConfigur
     /// <param name="name">The name of the options; the filter reads the unnamed ones.</param>
     /// <param name="options">The options of the host filter.</param>
     public void PostConfigure(string? name, HostFilteringOptions options)
-        => options.AllowedHosts = IsDescriptionBuild() ? [.. BuildHosts] : [.. services.GetRequiredService<ListenPlan>().Hosts];
-
-    // The tool that writes openapi/v1.json at build time is the entry assembly then; it builds the pipeline and never serves a request.
-    private static bool IsDescriptionBuild() => Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider";
+        => options.AllowedHosts = BuildMode.IsDescriptionBuild ? [.. BuildHosts] : [.. services.GetRequiredService<ListenPlan>().Hosts];
 }

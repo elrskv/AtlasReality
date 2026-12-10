@@ -68,6 +68,20 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         }
     }
 
+    [Theory]
+    [InlineData("POST /api/questions")]
+    [InlineData("POST /api/questions/{id}/next/{n}")]
+    [InlineData("POST /api/trail/flights")]
+    [InlineData("POST /api/trail/back")]
+    public async Task Every_writing_operation_describes_the_403_of_a_foreign_site(string address)
+    {
+        JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;
+
+        Assert.True(
+            operation.GetProperty("responses").TryGetProperty("403", out JsonElement forbidden), $"{address}: no 403 response");
+        Assert.Contains("forbidden-origin", Text(forbidden, "description") ?? "", StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Every_body_and_every_200_answer_has_an_example()
     {

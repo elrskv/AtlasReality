@@ -16,7 +16,7 @@ internal sealed class Endpoint : IEndpoint
         app
             .MapPost("/api/trail/flights", FlyAsync)
             .WithName(nameof(FlyTo))
-            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status404NotFound);
+            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound);
     }
 
     /// <summary>Flies to a knowledge: returns the trail and the knowledge, and writes a visit when it is the first entry.</summary>
@@ -29,6 +29,7 @@ internal sealed class Endpoint : IEndpoint
     /// <param name="ct">Cancelled when the client leaves; a flight is short, so unlike a question it does not outlive the client.</param>
     /// <response code="200">The trail after the flight and the knowledge arrived at.</response>
     /// <response code="400">The body is missing or unreadable.</response>
+    /// <response code="403">forbidden-origin: the request came from a foreign site.</response>
     /// <response code="404">There is no such knowledge.</response>
     private static async Task<Ok<Arrival>> FlyAsync(
         Request request, bool? dry, WriteMode mode, ISender sender, CancellationToken ct)

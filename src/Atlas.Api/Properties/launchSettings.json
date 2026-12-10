@@ -16,6 +16,7 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "Atlas__Db__Database": "atlas_test",
         "Atlas__ForceDry": "true",
+        "Atlas__Network__HomeAddress": "",
         "Atlas__Ai__Mode": "replay",
         "Atlas__Ai__ReplayDir": "../Atlas.Tests/replay"
       }

@@ -13,7 +13,11 @@ internal static class NetworkSetup
     /// parts that follow it: the endpoints of Kestrel and the host filter.
     /// </summary>
     /// <param name="services">The service collection of the host.</param>
-    public static IServiceCollection AddAtlasNetwork(this IServiceCollection services)
+    /// <param name="serves">
+    /// False in the <c>migrate</c> mode: building the host asks for the server, the server for its options, and the setup of the options
+    /// for the plan; without it the plan, and with it the network settings, are never asked for.
+    /// </param>
+    public static IServiceCollection AddAtlasNetwork(this IServiceCollection services, bool serves = true)
     {
         // Index 0: the host adds its own startup filters (host filtering among them) before this code runs; the first filter in the list
         // is the outermost, so the header reaches the 400 of the host filter too.
@@ -22,7 +26,11 @@ internal static class NetworkSetup
         // Lazily, at the first use: the build of the OpenAPI description and the migrate mode never ask for it, so they never read the
         // network. A wrong Urls stops the service at launch, when the server asks for its endpoints.
         services.AddSingleton(sp => sp.GetRequiredService<IListenPlanner>().Plan(sp.GetRequiredService<IConfiguration>()["Urls"]));
-        services.AddSingleton<IConfigureOptions<KestrelServerOptions>, KestrelSetup>();
+        if (serves)
+        {
+            services.AddSingleton<IConfigureOptions<KestrelServerOptions>, KestrelSetup>();
+        }
+
         services.AddSingleton<IPostConfigureOptions<HostFilteringOptions>, HostFilterSetup>();
         return services.AddAtlasCompression();
     }

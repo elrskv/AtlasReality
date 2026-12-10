@@ -16,7 +16,11 @@ internal sealed class Endpoint : IEndpoint
         app
             .MapPost("/api/questions", AskAsync)
             .WithName(nameof(AskQuestion))
-            .ProducesProblems(StatusCodes.Status400BadRequest, StatusCodes.Status502BadGateway, StatusCodes.Status504GatewayTimeout);
+            .ProducesProblems(
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status502BadGateway,
+                StatusCodes.Status504GatewayTimeout);
     }
 
     /// <summary>Asks a question and gets the answer, a route of knowledge and three next questions; everything is written.</summary>
@@ -27,6 +31,7 @@ internal sealed class Endpoint : IEndpoint
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
     /// <response code="200">The question with its answer, route and next questions.</response>
     /// <response code="400">The question is empty or too long.</response>
+    /// <response code="403">forbidden-origin: the request came from a foreign site.</response>
     /// <response code="502">The AI could not be reached or answered in a wrong form.</response>
     /// <response code="504">The AI did not answer in time.</response>
     private static async Task<Ok<QuestionView>> AskAsync(

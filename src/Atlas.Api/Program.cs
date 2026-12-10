@@ -28,7 +28,8 @@ if (migrate is not null)
     builder.Configuration["Atlas:Db:Database"] = migrate.Database;
     builder.Logging.SetMinimumLevel(LogLevel.Warning);
 }
-builder.AddAtlasPlatform();
+// A migration never serves: the network is not configured for it, a wrong address cannot stop it (spec B002, task T12).
+builder.AddAtlasPlatform(serves: migrate is null);
 
 WebApplication app = builder.Build();
 // The report of the command goes to the console; the application log would drown it, hence the Warning level above.
@@ -45,6 +46,8 @@ app.UseExceptionHandler();
 app.UseAtlasStatusCodePages();
 // Before the compression, the files, the session and the addresses: a request from a foreign site is refused without touching them.
 app.UseMiddleware<OriginGuard>();
+// Right after it: the description and its page answer only a connection on 127.0.0.1, any other gets 404 (spec B002, clarification 8).
+app.UseMiddleware<LocalOnlyGuard>();
 // Compression stands before the files and the addresses, so both are compressed.
 app.UseResponseCompression();
 // The sky: 503 for the page while it is not built, then the files of the build (spec B002); an unknown path goes on to the 404 above.

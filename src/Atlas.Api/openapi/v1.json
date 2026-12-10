@@ -98,6 +98,16 @@
               }
             }
           },
+          "403": {
+            "description": "forbidden-origin: the request came from a foreign site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "There is no such asked question or no such suggestion.",
             "content": {
@@ -209,6 +219,16 @@
           },
           "400": {
             "description": "The question is empty or too long.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden-origin: the request came from a foreign site.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -608,6 +628,16 @@
               }
             }
           },
+          "403": {
+            "description": "forbidden-origin: the request came from a foreign site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "404": {
             "description": "There is no such knowledge.",
             "content": {
@@ -706,6 +736,16 @@
                     "card": null
                   },
                   "firstVisit": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden-origin: the request came from a foreign site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

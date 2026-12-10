@@ -25,7 +25,11 @@ public static class Setup
     /// Everything every use case relies on: settings, mediator and its pipeline, errors, OpenAPI, the session that holds the trail.
     /// </summary>
     /// <param name="builder">The builder of the host.</param>
-    public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder)
+    /// <param name="serves">
+    /// False for the <c>migrate</c> mode: the host is built but never serves, so what Kestrel listens on is not configured and the
+    /// network settings are never read (spec B002, task T12).
+    /// </param>
+    public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder, bool serves = true)
     {
         IServiceCollection services = builder.Services;
 
@@ -33,8 +37,10 @@ public static class Setup
         services.AddAtlasApplication();
         // The texts of the service come from resources (ADR 0009); the language of a request is set by UseAtlasLocalization.
         services.AddLocalization();
-        services.AddAtlasNetwork();
+        services.AddAtlasNetwork(serves);
         services.AddAtlasSky(builder.Configuration);
+        // One line in the log after the start; not under the build of the OpenAPI description.
+        StartupReport.AddAtlasStartupReport(services);
         // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).
         services.AddOptions<QuestionOptions>().Bind(builder.Configuration.GetSection(QuestionOptions.Section)).ValidateOnStart();
         // Here, not in Application: the validation source generator describes the input types of the endpoints in the assembly that
