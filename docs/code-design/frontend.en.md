@@ -1,6 +1,6 @@
 # Code design of the sky
 
-- **Version:** 0.3 (10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
+- **Version:** 0.4 (11 December: two tiers — WebGPU on the PC, the simple tier on WebGL 2 for devices without WebGPU, article 26, §124, ADR 0006, addendum 2; 10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
 - **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]**; the rest are hypotheses
 - **Date:** 9 December 2026
 - **Russian version:** [`frontend.ru.md`](frontend.ru.md)
@@ -12,7 +12,7 @@ How the client is written. The stack and the reasons are in [ADR 0006](../adr/00
 - **The atlas is a three-dimensional game, not a web page [D, §44].** The code is built like a game: a frame loop, a camera, input, state. Page-design skills and techniques are not applied to the sky.
 - **The design of version 1 is accepted by the author [D, §47]:** the "Cosmos" style, the card as a modal window, going back, links are shown gradually, link names on hover, a cursor of its own. The graphics "definitely have room to grow"; their quality is not enough for the product **[D, §64]**.
 - **The phone is a full-fledged platform [D]:** the application is opened from a phone over the home network.
-- The stack: TypeScript, three.js (WebGPU only, no fallback to WebGL 2 — article 26, §111; ADR 0006, addendum 1), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
+- The stack: TypeScript, three.js (the full tier on WebGPU, the simple tier on WebGL 2 for devices without WebGPU; article 26, §111, §124; ADR 0006, addenda 1 and 2), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
 
 ## 2. Layout
 
@@ -40,7 +40,8 @@ src/sky/
 - Nothing is created in the frame loop: objects, vectors and arrays are allocated in advance and reused.
 - Many identical objects are drawn with one call (instancing), background stars — as particles.
 - Shaders are compiled in advance, on the loading screen, so that the first showing of an effect causes no pause.
-- One tier, WebGPU only **[D, §111]**. The client itself gets the WebGPU adapter and device and creates the renderer with no fallback path to WebGL; if that fails — a message instead of the sky, no `webgl2` context is requested (ADR 0006, addendum 1). The simple tier on WebGL 2 is cancelled; its code is removed after WebGPU is checked on the author's phone.
+- Two tiers **[D, §124]**: full on WebGPU (the PC), simple on WebGL 2 for devices without WebGPU (the phone on the web). The client picks the tier once at start, by what the browser can do, not by the kind of device; three.js never switches it by itself. Full: our own adapter and device, a renderer with no fallback path, no `webgl2` request; simple: `WebGPURenderer({ forceWebGL: true })`, no `webgpu` request (ADR 0006, addenda 1 and 2). Every new technique of the picture says what it does in the simple tier: the same, simpler, or nothing.
+- Common client code uses no browser feature that needs a secure context (`crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard` and the others in ADR 0006, addendum 2, point 4): the phone opens the sky over http. `crypto.randomUUID` is banned by a lint rule.
 
 **Data**
 
@@ -99,7 +100,7 @@ src/sky/
 ## 5. Checking
 
 - The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092, the page with `?dry`); writing ones (a question, a flight, «Назад») — on an instance that writes to its own database copy `atlas_try` (`product-test-write`, 5093; article 25). Nothing but the tests writes to `atlas_test`. **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
-- What is checked: errors in the console, frame time (the `?meter` panel), the start on WebGPU and the message where there is none, phone width.
+- What is checked: errors in the console, frame time (the `?meter` panel), the full tier on `localhost` and the simple tier over `http://<the PC's home address>` (`localhost` hides secure-context faults), phone width.
 - Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
 - Unit tests are for the pure logic of `game`: camera, placement, trail.
 
