@@ -21,7 +21,7 @@ src/sky/
   index.html
   src/
     main.ts              wiring: creates the parts and starts the loop
-    engine/              rendering: scene, materials and shaders, post-processing, quality tiers
+    engine/              rendering: scene, materials and shaders, frame processing, quality tiers
     game/                state and rules: sky, star, trail, camera, input
     ui/                  windows on top of the canvas: question, answer, card, trail
     api/                 typed client of the service
@@ -40,7 +40,7 @@ src/sky/
 - Nothing is created in the frame loop: objects, vectors and arrays are allocated in advance and reused.
 - Many identical objects are drawn with one call (instancing), background stars — as particles.
 - Shaders are compiled in advance, on the loading screen, so that the first showing of an effect causes no pause.
-- Two tiers **[D, §124]**: full on WebGPU (the PC), simple on WebGL 2 for devices without WebGPU (the phone on the web). The client picks the tier once at start, by what the browser can do, not by the kind of device; three.js never switches it by itself. Full: our own adapter and device, a renderer with no fallback path, no `webgl2` request; simple: `WebGPURenderer({ forceWebGL: true })`, no `webgpu` request (ADR 0006, addenda 1 and 2). Every new technique of the picture says what it does in the simple tier: the same, simpler, or nothing.
+- Two tiers **[D, §124]**: full on WebGPU (the PC), simple on WebGL 2 for the phone on the web. The client picks the tier once at start, by how the page was opened (ADR 0006, addendum 2, item 1): a page without a secure context (http on the home address) — simple; `?tier=simple` — simple (it only lowers); otherwise full, and on any WebGPU failure a message with the link "open in the simple mode", with no automatic fallback. After start the renderer's real backend is checked: full — `WebGPUBackend`, simple — `WebGLBackend`; anything else is a start error. three.js never switches the tier by itself. Full: our own adapter and device, a renderer with no fallback path, no `webgl2` request; simple: `WebGPURenderer({ forceWebGL: true })`, no `webgpu` request. Every branch of the choice and of the failures has a test with stubs (ADR 0006, addendum 2, "What to verify", 1–6); the tests are part of `npm run check`. Every new technique of the picture says what it does in the simple tier: the same, simpler, or nothing.
 - Common client code uses no browser feature that needs a secure context (`crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard` and the others in ADR 0006, addendum 2, point 4): the phone opens the sky over http. `crypto.randomUUID` is banned by a lint rule.
 
 **Data**
@@ -52,7 +52,7 @@ src/sky/
 
 **Text and windows**
 
-- Text is drawn by the browser, on top of the canvas. The content of the atlas is Russian **[D, §32]**. The interface supports localisation from the start **[D, §114]**: labels, hints and error messages live in locale files (`ui/locales/<language>.ts`, the same keys), the code holds only keys; the first language is Russian. Cyrillic in code outside the locale files is a lint error. The sky takes the service's messages by error code from its own locale; the service's text only when the code is not in the locale.
+- Text is drawn by the browser, on top of the canvas. The content of the atlas is Russian **[D, §32]**. The interface supports localisation from the start **[D, §114]**: labels, hints and error messages live in locale files (`ui/locales/<language>.ts`, the same keys), the code holds only keys; the first language is Russian. Cyrillic in code outside the locale files is a lint error. The sky tells the service's errors apart by code (`type`) — the code decides what to do; it shows the non-empty `detail` of a final answer as it is (the service takes it from its own resources, with particulars such as the question length limit); the text from its own locale only when there is no usable service text (no connection, an answer not from the service). Intermediate answers (the search for an answer after a drop) are not shown to the author (F001 1.2, clarifications 18 and 24).
 - A window does not stop the frame loop and does not block the sky longer than it is open.
 
 **Input**
@@ -76,7 +76,7 @@ src/sky/
 |---|---|
 | `game` | nothing from the client; only its own modules |
 | `engine`, `ui` | `game` |
-| `api` | `game` — types and the `AtlasApi` port it implements |
+| `api` | `game` — types and the `AtlasApi` port it implements (the linter so far forbids `api` only `engine` and `ui`; it does not catch value imports from `game` — TD-25) |
 | `main.ts` | everything: assembles the parts and passes dependencies |
 
 - `game` declares what it needs from the service as an interface (`AtlasApi`); `api` implements it; `main.ts` wires them. No global objects and no singletons except the assembly in `main.ts`.
@@ -90,7 +90,7 @@ src/sky/
 
 **Resources and errors.**
 
-- Whoever creates a GPU object (geometry, material, texture, render target) has `dispose()`; the object count in `renderer.info` does not grow after a hundred flights.
+- Whoever creates a GPU object (geometry, material, texture, render target) has `dispose()`; a leak is looked for like this: a repeatable route of a hundred flights that comes back to the starting star, after warm-up and once the star batches are loaded; `renderer.info.memory.geometries` and `.textures` at the end are the same as at the start; in each tier.
 - An error is never swallowed silently: an `api` call returns a result or an error with a human-readable text, and the game decides what to show.
 - Numbers live in named constants with units, not inside function bodies. Numbers of the look that one will want to tune by eye (colours, sizes, speeds, thresholds, tiers) live in the lowest layer that all their readers may import: what only drawing reads is in `engine/look.ts`; what both drawing and the windows need is in `game` (link family colours in `game/palette.ts`, the field of view in `game/views.ts`), re-exported by `engine/look.ts`; the windows' colours are CSS variables in `ui/style.css`; numbers of how an algorithm works (noise offsets, hash weights, layer counts) are constants at the top of their module.
 - Names are English, from the glossary.
@@ -99,8 +99,8 @@ src/sky/
 
 ## 5. Checking
 
-- The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092, the page with `?dry`); writing ones (a question, a flight, «Назад») — on an instance that writes to its own database copy `atlas_try` (`product-test-write`, 5093; article 25). Nothing but the tests writes to `atlas_test`. **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
-- What is checked: errors in the console, frame time (the `?meter` panel), the full tier on `localhost` and the simple tier over `http://<the PC's home address>` (`localhost` hides secure-context faults), phone width.
+- The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092); `?dry` on the page is a request mode on an instance already checked to use a database copy, not a protection: it is never opened on top of the working instance (article 25), and the database name and `ForceDry` are checked in the start log; writing ones (a question, a flight, «Назад») — on an instance that writes to its own database copy `atlas_try` (`product-test-write`, 5093; article 25). Nothing but the tests writes to `atlas_test`. **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
+- What is checked: errors in the console, frame time (the `?meter` panel), the full tier on `localhost` and the simple tier over `http://<the PC's home address>` — on the sky's dev server listening on all addresses, or on `product-test-phone` of spec B002 (a database copy, `ForceDry`); instances 5091–5093 listen on loopback only. `localhost` hides secure-context faults. Phone width. On the iPhone the author checks what emulation cannot show (ADR 0006, addendum 2, "What to verify"): start and first frame in Safari, speed at once and after 15 minutes, the nebula, context loss.
 - Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
 - Unit tests are for the pure logic of `game`: camera, placement, trail.
 
