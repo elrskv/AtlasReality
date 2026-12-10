@@ -15,7 +15,7 @@ The source of truth is in `docs/`; this skill tells you what to read and what mu
 
 ## Invariants
 
-- Four assemblies (ADR 0008, author's decisions §97 and §104): `Atlas.Domain`, `Atlas.Application` (commands, queries, handlers, validators; no ASP.NET Core), `Atlas.Infrastructure` (EF Core, SQL readers, AI; no ASP.NET Core), `Atlas.Api` (host, endpoints, request bodies, error mapping, session trail). A use case is a folder `Features/<Feature>/<Scenario>/` with one type per file; its endpoint lives in the mirror folder of `Atlas.Api`. A new slice edits no shared file. `ArchitectureTests` guard the boundaries.
+- Four assemblies (ADR 0008, author's decisions §97 and §104): `Atlas.Domain`, `Atlas.Application` (commands, queries, handlers, validators; no ASP.NET Core), `Atlas.Infrastructure` (EF Core, SQL readers, AI; no ASP.NET Core), `Atlas.Api` (host, endpoints, request bodies, error mapping, session trail). A use case is a folder `Features/<Feature>/<Scenario>/` with one type per file, except that an Application use case may keep its command or query, validator, handler and records in one `Command.cs`/`Query.cs` (§141, ADR 0008 addendum 3); its endpoint lives in the mirror folder of `Atlas.Api`. A new slice edits no shared file. `ArchitectureTests` guard the boundaries.
 - A query handler never writes. A command returns exactly what the page shows after the write, never an entity.
 - Slices depend on the project's own `ICommand<T>` / `IQuery<T>`, not on the mediator library.
 - Handlers use `IAtlasDb` (commands) or `IAtlasReadDb` / a reader (queries): no generic repository, no pass-through services, no AutoMapper. Own services sit behind interfaces and come through the constructor; no `new` of services (§97).

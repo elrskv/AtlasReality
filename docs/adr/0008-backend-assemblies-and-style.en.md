@@ -164,6 +164,10 @@ Check after each: `dotnet build src/Atlas.slnx` — 0 warnings; all tests; `git 
 
 **What does not break.** The dry run and `ForceDry`: `WriteMode` and `DryRunBehavior` stay in Application; the endpoint still writes `dry` into `WriteMode` before the command is sent. Endpoints that call the AI still pass `ApplicationStopping` (§60). The order of pipeline steps and the two layers of input validation (addendum 1) are as before: the attributes — on `Request` and the endpoint parameters in Api, the validators — next to the command in Application.
 
+## Addendum 3 — a use case in one file (§141)
+
+The author (§141): «Command, Query, Validator и их Handler можно писать в одном файле я же говорил что это исключение» — he named the exception in §85 and it was lost with §97. Stronger than the text above: in `Atlas.Application` a use case's command or query, validator, handler, response and helper records **may** lie in one file `Command.cs` or `Query.cs`; everything else is one type per file; the endpoint and the request body stay in `Atlas.Api`. A permission, not a requirement: existing use cases are not rewritten. The architecture test recognises a use case folder by `Command.cs`, `Query.cs` or `Endpoint.cs`, so with the use case file under these names it does not change.
+
 ## Rejected
 
 - ~~Endpoints in `Atlas.Api`, handlers in `Atlas.Application`~~ — rejection lifted: the author chose exactly this (§104, addendum 2).

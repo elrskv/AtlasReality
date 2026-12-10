@@ -15,7 +15,7 @@ Named by the author **[D, §63]**: .NET 11, Feature Slice, MediatR, EF Core, CQR
 
 Three rules from which the rest follows:
 
-1. **A use case is the unit of code.** A use case is a folder, a type is a file **[D, §97]**. The command or query, the handler and the validator lie in `Atlas.Application`; the endpoint and the request body — in `Atlas.Api`, in the folder with the same path **[D, §104]**. To understand a use case, two folders with one name are enough.
+1. **A use case is the unit of code.** A use case is a folder, a type is a file **[D, §97]**, except the use case itself: in `Atlas.Application` the command or query, its validator, handler, response and helper records may lie in one file `Command.cs` or `Query.cs` **[D, §85, §141]**. This is a permission, not a requirement: existing use cases are not rewritten for it. The command or query, the handler and the validator lie in `Atlas.Application`; the endpoint and the request body — in `Atlas.Api`, in the folder with the same path **[D, §104]**. To understand a use case, two folders with one name are enough.
 2. **Our own services go behind interfaces and through the constructor [D, §97].** There is no `new` of a service in the code; `static` — only a pure utility without dependencies (text cleaning, parsing the AI's answer, the reconciliation rule). A new class is created only when one cannot do without it.
 3. **Repetition is cheaper than a wrong shared abstraction.** Shared code appears after the second repetition, when it is clear what exactly is shared.
 
@@ -243,7 +243,7 @@ The seam: the `IAiGateway` interface, behind it — the `claude -p` command (the
 
 ## 11. Small things we agree on once
 
-- **One type per file [D, §85, §97].** There are no exceptions, not even for a use case. In tests, next to a test, its stand-in types may lie.
+- **One type per file [D, §85, §97].** One exception — a use case in `Atlas.Application` **[D, §85, §141]**: the command or query, validator, handler, response and helper records may lie in one file `Command.cs` or `Query.cs` (the architecture test recognises a use case folder by these names). Everything else is one type per file; the endpoint and the request body stay in `Atlas.Api`. In tests, next to a test, its stand-in types may lie.
 - The namespace follows the folder and is file-scoped; `sealed` and `internal` by default (the contract between assemblies is `public`, §2), `record` for messages.
 - Scenario types are named the same way in every folder (`Command`, `Handler`, `Request`), so the log and diagnostics write the scenario name from the namespace, and the OpenAPI schema name is the scenario folder name plus the type name (`AskQuestionRequest`). A scenario is the fifth segment of a namespace `Atlas.<Assembly>.Features.<Feature>.<Scenario>`, the same in Application and in Api (`ScenarioName`).
 - `Nullable` is enabled, warnings are errors.
@@ -317,7 +317,7 @@ SOLID as needed **[D, §63]** — as the assistant reads it:
 
 ## 14. What to check before handing over code
 
-- [ ] The use case is a folder in `Features/<Feature>/`, one type per file; the endpoint and the request body are in the folder with the same path in `Atlas.Api`; the change did not touch shared files; assembly references are not broken, and Application has nothing from HTTP.
+- [ ] The use case is a folder in `Features/<Feature>/`, one type per file (or an Application use case in one file `Command.cs`/`Query.cs`, §141); the endpoint and the request body are in the folder with the same path in `Atlas.Api`; the change did not touch shared files; assembly references are not broken, and Application has nothing from HTTP.
 - [ ] A query does not write; a command returns what the page needs.
 - [ ] Slice types go outside, not entities.
 - [ ] Reading is by projection, without `Include` and without queries in a loop.
