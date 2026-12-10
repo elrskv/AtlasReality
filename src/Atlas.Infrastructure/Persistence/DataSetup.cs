@@ -3,6 +3,7 @@ using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Sky;
 using Atlas.Application.Features.Stars;
+using Atlas.Application.Features.Travel;
 using Atlas.Infrastructure.Readers;
 using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -35,6 +36,7 @@ public static class DataSetup
         services.AddScoped<IAtlasReadDb>(sp => sp.GetRequiredService<AtlasReadDbContext>());
         services.AddScoped<IWriteTransactions, WriteTransactions>();
         // Readers that run SQL by hand stay here, behind the interfaces of the slices that use them (ADR 0008).
+        services.AddScoped<IVisitWriter, VisitWriter>();
         services.AddScoped<INameReconciler, NameReconciler>();
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
         services.AddScoped<ISkyReader, SkyReader>();

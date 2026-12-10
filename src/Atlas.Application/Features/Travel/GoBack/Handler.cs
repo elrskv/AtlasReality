@@ -5,7 +5,7 @@ using Atlas.Application.Features.Stars;
 namespace Atlas.Application.Features.Travel.GoBack;
 
 /// <summary>Handler of <see cref="Command"/>: pops the top of the session trail and reads the star behind it.</summary>
-internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICommandHandler<Command, Arrival>
+internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, ITrailLock trailLock) : ICommandHandler<Command, Arrival>
 {
     /// <summary>Takes one step back.</summary>
     /// <param name="command">No parameters.</param>
@@ -13,6 +13,8 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICom
     /// <exception cref="NothingBehindException">The trail has fewer than two steps.</exception>
     public async Task<Arrival> Handle(Command command, CancellationToken ct)
     {
+        // From reading the trail to writing it no other request of this session passes (clarification 25).
+        using IDisposable queue = await trailLock.EnterAsync(ct);
         List<int> trail = await store.LoadAsync(ct);
         // Below two steps there is no star behind the one we stand on.
         if (trail.Count < 2)

@@ -99,6 +99,9 @@ public static class Setup
         services.AddDistributedMemoryCache();
         // Scoped like the DbContext it is used with; it reaches the session of the current request through the accessor.
         services.AddScoped<ITrailStore, SessionTrailStore>();
+        // Flights and steps back of one session go one at a time; the table of locks is shared by all requests.
+        services.AddSingleton<KeyedLocks>();
+        services.AddScoped<ITrailLock, SessionTrailLock>();
         services.AddHttpContextAccessor();
         services.AddSession(o =>
         {
