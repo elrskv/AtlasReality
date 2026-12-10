@@ -2,7 +2,6 @@ using System.Globalization;
 using System.Reflection;
 using System.Resources;
 using System.Text;
-using System.Text.RegularExpressions;
 using Atlas.Api.Platform.Errors;
 using Atlas.Api.Platform.Localization;
 using Atlas.Application.Common.Errors;
@@ -114,11 +113,19 @@ public sealed partial class MessageResourcesTests
             foreach (KeyOf key in Keys())
             {
                 string text = set.GetString(key.Name) ?? "";
-                _ = CompositeFormat.Parse(text);
-                string[] expected = [.. Enumerable.Range(0, key.Arity).Select(i => $"{{{i}}}").Order(StringComparer.Ordinal)];
+                // The parser knows {0:N0}, {0,5} and escaped {{0}}; a regex over the text would not.
+                var format = CompositeFormat.Parse(text);
                 Assert.True(
-                    expected.SequenceEqual(Placeholders(text)),
-                    $"{language.Name}: '{key.Name}' takes {key.Arity} value(s), its text has {string.Join(" ", Placeholders(text))}");
+                    format.MinimumArgumentCount == key.Arity,
+                    $"{language.Name}: '{key.Name}' takes {key.Arity} value(s), its text needs {format.MinimumArgumentCount}");
+                object[] values = [.. Enumerable.Range(0, key.Arity).Select(i => (object)$"{i}")];
+                string filled = string.Format(language, format, values);
+                for (int i = 0; i < key.Arity; i++)
+                {
+                    Assert.True(
+                        filled.Contains($"{i}", StringComparison.Ordinal),
+                        $"{language.Name}: '{key.Name}' does not use value {{{i}}}");
+                }
             }
         }
     }
@@ -204,12 +211,6 @@ public sealed partial class MessageResourcesTests
             }
         }
     }
-
-    private static string[] Placeholders(string text)
-        => [.. Placeholder().Matches(text).Select(m => m.Value).Distinct().Order(StringComparer.Ordinal)];
-
-    [GeneratedRegex(@"\{[0-9]+\}")]
-    private static partial Regex Placeholder();
 
     private static bool HasCyrillic(string text) => text.Any(c => c is >= '\u0400' and <= '\u04FF');
 

@@ -56,7 +56,8 @@ public sealed class KnowledgeTests(
 
         Assert.NotNull(view.Card);
         Assert.Equal(targets.Length, view.Card.Links.Count);
-        Assert.Equal(targets, view.Ways.Select(w => w.To));
+        // The first link was written with a kind of the last family on the compass: it comes last (family position, then age)
+        Assert.Equal([.. targets.Skip(1), targets[0]], view.Ways.Select(w => w.To));
         Assert.Equal(view.Card.Links, view.Ways);
         Assert.True(view.Ways.Count < KnowledgeReader.FirstWays);
         // The fog holds the candidates that are not links of the card
@@ -79,7 +80,10 @@ public sealed class KnowledgeTests(
         Assert.Equal(12, light.Ways.Count);
     }
 
-    /// <summary>Gives the knowledge a current card with links to its first candidates; the clean-up removes the rows afterwards.</summary>
+    /// <summary>
+    /// Gives the knowledge a current card with links to its first candidates, in the order written; the first link has a kind of
+    /// the last family on the compass, the others of the first. The clean-up removes the rows afterwards.
+    /// </summary>
     private async Task<int[]> AddCardAsync(int knowledgeId, int links)
     {
         await using NpgsqlConnection connection = await OpenAsync();
@@ -89,11 +93,17 @@ public sealed class KnowledgeTests(
                 INSERT INTO atlas.description (knowledge_id, generation_id, body)
                 SELECT {knowledgeId}, id, 'test card' FROM g RETURNING id),
             t AS (
-                SELECT c.to_id FROM draft.candidate c JOIN atlas.knowledge k ON k.id = c.to_id
+                SELECT c.to_id, row_number() OVER (ORDER BY c.to_id) AS n FROM draft.candidate c JOIN atlas.knowledge k ON k.id = c.to_id
                 WHERE c.from_id = {knowledgeId} AND c.to_id <> {knowledgeId} ORDER BY c.to_id LIMIT {links}),
+            first_kind AS (
+                SELECT k.id FROM atlas.link_kind k JOIN atlas.link_family f ON f.id = k.family_id ORDER BY f.position, k.id LIMIT 1),
+            last_kind AS (
+                SELECT k.id FROM atlas.link_kind k JOIN atlas.link_family f ON f.id = k.family_id ORDER BY f.position DESC, k.id LIMIT 1),
             l AS (
                 INSERT INTO atlas.link (from_id, to_id, kind_id, origin, generation_id)
-                SELECT {knowledgeId}, t.to_id, (SELECT min(id) FROM atlas.link_kind), 'ai', g.id FROM t, g RETURNING to_id, id)
+                SELECT {knowledgeId}, t.to_id, CASE WHEN t.n = 1 THEN (SELECT id FROM last_kind) ELSE (SELECT id FROM first_kind) END,
+                    'ai', g.id
+                FROM t, g ORDER BY t.n RETURNING to_id, id)
             SELECT to_id FROM l ORDER BY id
             """, connection);
         var ids = new List<int>();

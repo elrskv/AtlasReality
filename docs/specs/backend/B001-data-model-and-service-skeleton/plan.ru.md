@@ -263,6 +263,8 @@ internal sealed record SubmissionHold(SubmissionPhase Phase, string? Fingerprint
 
 Обе проверки уже есть (`WorkingDatabaseGuard.Check` в конструкторе до подключения; метка — в `TestDatabase.InitializeAsync` на первом соединении, до любой записи). Ш6: проверка метки переезжает в `WorkingDatabaseGuard.CheckMark(string? comment)` — чистая, без базы; имя сравнивается строго — ровно `atlas_test`, без `Trim` и без снятия регистра (сейчас оба допускаются); тесты-теории: `atlas_probe`, `atlas_try`, `atlas_proto` (и с меткой копии), `ATLAS_TEST`, `atlas_test` с пробелом, `atlas_test` без метки — отказ; `atlas_test` с меткой — проходит. Проверка имени сравнивает и строку, которую соберёт сервис в `AtlasFactory` (`Atlas:Db:Database` после всех источников настроек), а не только `TestSettings`.
 
+**Отступление при реализации (T30, принято при ревью Fable):** `TestDatabase` после проверки имени и метки копии сам применяет к `atlas_test` недостающие миграции и печатает их список. Копия общая для всех рабочих деревьев: черновая миграция одной сессии меняет её и для другой; освежать копию по-прежнему `New-Copy.ps1 -Force` (раздел 3, шаг 9).
+
 ### 8. Сверка содержимого и экземпляр для записи
 
 **`src/tools/Compare-Content.ps1 -Database <имя> -Phase before|after`** (через `Pg.ps1`, только читает: `default_transaction_read_only = on`, `timezone = UTC`, `datestyle = ISO`).

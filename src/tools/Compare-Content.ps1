@@ -109,6 +109,13 @@ $was = Get-Content -Raw -Encoding UTF8 $File | ConvertFrom-Json
 if ($was.database -ne $Database) { throw "$File is of $($was.database), not of $Database" }
 "before: $File"
 $bad = $false
+# A writer between the migration and this measuring would show up as a difference without its cause.
+$others = Get-OtherConnections
+if ($others.Count -gt 0) {
+    $bad = $true
+    "Other connections to $Database are open; the writing is not stopped, the comparison cannot be trusted:"
+    $others | ForEach-Object { "  $_" }
+}
 foreach ($t in $was.tables.PSObject.Properties) {
     $name = $t.Name
     $b = $t.Value
@@ -131,10 +138,25 @@ foreach ($t in $was.tables.PSObject.Properties) {
     $name = $t.Name
     $b = $t.Value
     $new = @(Get-Columns $name | Where-Object { @($b.columns) -notcontains $_ })
-    if ($new.Count -eq 0 -or $b.maxKey -notmatch '^\d+$') { continue }
+    if ($new.Count -eq 0) { continue }
     $key = @($b.key)[0]
     foreach ($c in $new) {
-        $filled = [long](Invoke-Sql $Database "select count(`"$c`") from atlas.$name where `"$key`" <= $([long]$b.maxKey)")
+        if ($b.maxKey -match '^\d+$') {
+            $filter = " where `"$key`" <= $([long]$b.maxKey)"
+        } elseif ($b.rows -eq 0) {
+            'new column {0}.{1}: the table was empty before (ok)' -f $name, $c
+            continue
+        } else {
+            # No integer key to tell old rows from new: with the row count unchanged every row is an old one.
+            $rowsNow = [long](Invoke-Sql $Database "select count(*) from atlas.$name")
+            if ($rowsNow -ne [long]$b.rows) {
+                $bad = $true
+                'new column {0}.{1}: NOT CHECKED (key is not an integer and the row count changed)' -f $name, $c
+                continue
+            }
+            $filter = ''
+        }
+        $filled = [long](Invoke-Sql $Database "select count(`"$c`") from atlas.$name$filter")
         if ($filled -ne 0) { $bad = $true }
         'new column {0}.{1}: {2} non-empty values in the old rows {3}' -f $name, $c, $filled, $(if ($filled -eq 0) { '(ok)' } else { 'DIFFERENT' })
     }

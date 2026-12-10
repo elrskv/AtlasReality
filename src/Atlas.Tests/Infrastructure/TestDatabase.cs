@@ -60,7 +60,13 @@ public sealed class TestDatabase : IAsyncLifetime
         var options = new DbContextOptionsBuilder<AtlasDbContext>();
         options.UseAtlas(ConnectionString);
         await using var context = new AtlasDbContext(options.Options);
+        string[] pending = [.. await context.Database.GetPendingMigrationsAsync()];
         await context.Database.MigrateAsync();
+        if (pending.Length > 0)
+        {
+            // Shared by every working tree: a draft migration of one session changes the copy under the others.
+            Console.WriteLine($"Applied migrations to {Name}: {string.Join(", ", pending)}");
+        }
     }
 
     public async ValueTask DisposeAsync()

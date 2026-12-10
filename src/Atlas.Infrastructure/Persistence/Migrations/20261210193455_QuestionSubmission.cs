@@ -6,6 +6,10 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Atlas.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
+/// <summary>
+/// The submission id of a question (spec B001 1.3, clarification 17): <c>submission_id</c> with a unique index and its
+/// fingerprint <c>v1:&lt;hex&gt;</c>, both filled or both empty. New empty columns: no row is rewritten.
+/// </summary>
 public partial class QuestionSubmission : Migration
 {
     /// <inheritdoc />
