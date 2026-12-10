@@ -110,7 +110,7 @@
 Сделано:
 
 - **Решения об архитектуре** — [`adr/`](adr/README.ru.md): стек, названный автором, записан в ADR 0001–0004 как принятый; то, что добавил ассистент, в каждом отделено и остаётся гипотезой.
-- **Стандарты** — [`code-design/backend.ru.md`](code-design/backend.ru.md), [`code-design/frontend.ru.md`](code-design/frontend.ru.md), [`db-design/standards.ru.md`](db-design/standards.ru.md). Предложения ассистента, автор не читал.
+- **Стандарты** — [`code-design/backend.ru.md`](code-design/backend.ru.md), [`code-design/frontend.ru.md`](code-design/frontend.ru.md), [`db-design/standards.ru.md`](db-design/standards.ru.md). Принимает ассистент по статье 18 после слепой проверки GPT; автор не читал.
 - **Аналитика** — [`analysis/`](analysis/README.ru.md): словарь и сценарии версии 1.
 - **Навыки проекта** для бэкенда, базы, фронта, архитектуры и девопса; агент-проверяющий сверяет код ещё и со стандартами.
 - **Плагины установлены для проекта:** OMC 5.8.10 и набор Microsoft `dotnet/skills` (C#, EF Core, ASP.NET Core, .NET 11). Node.js автор установил сам. Плагин тестов выключен до появления тестов. В деле OMC не проверен: заработает в новой сессии после перезапуска приложения.
