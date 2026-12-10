@@ -2,7 +2,7 @@ using System.Net.NetworkInformation;
 using Atlas.Infrastructure.Network;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
-using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Logging;
 
 namespace Atlas.Tests.Platform;
 
@@ -21,11 +21,17 @@ public sealed class HomeNetworkWatchTests : IAsyncLifetime
 
     private readonly StubNetworkChanges _changes = new StubNetworkChanges();
 
+    private readonly CapturingLogProvider _logs = new CapturingLogProvider();
+
+    private readonly ILoggerFactory _loggers;
+
     private HomeNetworkState _state = null!;
 
     private HomeNetworkWatch _watch = null!;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    public HomeNetworkWatchTests() => _loggers = LoggerFactory.Create(builder => builder.AddProvider(_logs));
 
     public ValueTask InitializeAsync()
     {
@@ -38,6 +44,7 @@ public sealed class HomeNetworkWatchTests : IAsyncLifetime
     {
         await _watch.StopAsync(CancellationToken.None);
         _watch.Dispose();
+        _loggers.Dispose();
         GC.SuppressFinalize(this);
     }
 
@@ -94,6 +101,84 @@ public sealed class HomeNetworkWatchTests : IAsyncLifetime
 
         await Eventually(() => !_state.IsConfirmed);
         gate.Set();
+    }
+
+    // A question that fails is an answer "no", and the type of what failed is written once per fault, never its message (it may hold an
+    // address) and never on every round.
+    [Fact]
+    public async Task A_question_that_fails_closes_the_home_address_and_the_type_of_the_failure_is_logged_once_without_its_message()
+    {
+        await _watch.StartAsync(Ct);
+        await EventuallyTimers(PeriodTimerOfFirstCheck);
+        _adapters.Answer = _ => throw new InvalidOperationException("the router 192.168.50.1 is 02-00-00-00-00-01");
+
+        _changes.Raise();
+        await Eventually(() => !_state.IsConfirmed);
+        await EventuallyTimers(PeriodTimerOfFirstCheck + TimersPerCheck);
+        _changes.Raise();
+        await EventuallyTimers(PeriodTimerOfFirstCheck + (2 * TimersPerCheck));
+
+        string[] faults = [.. Warnings().Where(w => w.Contains(nameof(InvalidOperationException), StringComparison.Ordinal))];
+        Assert.Single(faults);
+        Assert.DoesNotContain(
+            Warnings(), w => w.Contains("192.168", StringComparison.Ordinal) || w.Contains("02-00", StringComparison.Ordinal));
+    }
+
+    // After a good answer a new fault is a new transition and is written again.
+    [Fact]
+    public async Task A_new_failure_after_a_good_answer_is_logged_again()
+    {
+        await _watch.StartAsync(Ct);
+        await EventuallyTimers(PeriodTimerOfFirstCheck);
+        _adapters.Answer = _ => throw new InvalidOperationException();
+        _changes.Raise();
+        await Eventually(() => !_state.IsConfirmed);
+        await EventuallyTimers(PeriodTimerOfFirstCheck + TimersPerCheck);
+        _adapters.Answer = _ => TestNetwork.Router;
+        _changes.Raise();
+        await Eventually(() => _state.IsConfirmed);
+        await EventuallyTimers(PeriodTimerOfFirstCheck + (2 * TimersPerCheck));
+        _adapters.Answer = _ => throw new InvalidOperationException();
+
+        _changes.Raise();
+
+        await Eventually(() => Warnings().Count(w => w.Contains(nameof(InvalidOperationException), StringComparison.Ordinal)) == 2);
+    }
+
+    // The service stops while a question is on its way: that is not a loss of the network, and nothing is closed or written about it.
+    [Fact]
+    public async Task A_stop_during_a_check_neither_closes_the_home_address_nor_warns()
+    {
+        using var gate = new ManualResetEventSlim();
+        _adapters.Answer = HangUntil(gate);
+        await _watch.StartAsync(Ct);
+        await Eventually(() => _adapters.ResolveCalls >= 1);
+        await Eventually(() => _time.PendingTimers >= 1);
+
+        await _watch.StopAsync(CancellationToken.None);
+
+        Assert.True(_state.IsConfirmed);
+        Assert.Empty(Warnings());
+        gate.Set();
+    }
+
+    // The age of a confirmation is measured on the monotonic clock: a step of the wall clock (a change of the time zone, a sync) neither
+    // closes the access nor keeps an old confirmation alive.
+    [Fact]
+    public void The_age_of_a_confirmation_is_read_from_the_timestamp_and_not_from_the_wall_clock()
+    {
+        var clock = new SteppedClock();
+        var state = new HomeNetworkState(clock, confirmedAtStart: true);
+
+        clock.Wall += TimeSpan.FromHours(1);
+        Assert.True(state.IsConfirmed);
+        clock.Wall -= TimeSpan.FromHours(3);
+        Assert.True(state.IsConfirmed);
+
+        clock.Elapsed += HomeNetworkState.Staleness + TimeSpan.FromTicks(1);
+        Assert.False(state.IsConfirmed);
+        state.Confirm();
+        Assert.True(state.IsConfirmed);
     }
 
     // Even with no watch at all a confirmation grows old: a check that hung without a limit would close the access by the clock alone.
@@ -194,8 +279,10 @@ public sealed class HomeNetworkWatchTests : IAsyncLifetime
         var plan = new ListenPlan(
             5090, [System.Net.IPAddress.Loopback], ["localhost"], ["http://localhost:5090"], [], home);
         return new HomeNetworkWatch(
-            plan, new HomeNetworkVerifier(_adapters), _state, _changes, _time, NullLogger<HomeNetworkWatch>.Instance);
+            plan, new HomeNetworkVerifier(_adapters), _state, _changes, _time, _loggers.CreateLogger<HomeNetworkWatch>());
     }
+
+    private IReadOnlyList<string> Warnings() => [.. _logs.Entries().Where(e => e.Level == LogLevel.Warning).Select(e => e.Message)];
 
     // Every round of the watch makes two timers of the clock: the limit of the question, then the wait for the next round. A test moves
     // the clock only after the wait of the round it expects is there, or the move would pass before the timer it means to fire exists.
@@ -225,6 +312,20 @@ public sealed class HomeNetworkWatchTests : IAsyncLifetime
             Assert.True(DateTime.UtcNow < end, "The watch did not do what the test waits for.");
             await Task.Delay(10, Ct);
         }
+    }
+
+    // A clock whose wall time and monotonic timestamp are moved apart by the test.
+    private sealed class SteppedClock : TimeProvider
+    {
+        public DateTimeOffset Wall { get; set; } = new DateTimeOffset(2026, 12, 11, 12, 0, 0, TimeSpan.Zero);
+
+        public TimeSpan Elapsed { get; set; }
+
+        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+
+        public override DateTimeOffset GetUtcNow() => Wall;
+
+        public override long GetTimestamp() => 1000 + Elapsed.Ticks;
     }
 
     private sealed class StubNetworkChanges : INetworkChanges

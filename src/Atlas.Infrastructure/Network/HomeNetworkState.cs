@@ -18,7 +18,7 @@ public sealed class HomeNetworkState : IHomeNetworkState
     public HomeNetworkState(TimeProvider time, bool confirmedAtStart)
     {
         _time = time;
-        _confirmedAt = confirmedAtStart ? time.GetUtcNow().UtcTicks : Never;
+        _confirmedAt = confirmedAtStart ? time.GetTimestamp() : Never;
     }
 
     /// <inheritdoc />
@@ -26,13 +26,15 @@ public sealed class HomeNetworkState : IHomeNetworkState
     {
         get
         {
+            // The monotonic timestamp, not the wall clock: a step of the clock (a sync, a change of the time zone) neither closes the
+            // access nor keeps an old confirmation alive.
             long at = Interlocked.Read(ref _confirmedAt);
-            return at != Never && _time.GetUtcNow().UtcTicks - at <= Staleness.Ticks;
+            return at != Never && _time.GetElapsedTime(at) <= Staleness;
         }
     }
 
     /// <inheritdoc />
-    public void Confirm() => Interlocked.Exchange(ref _confirmedAt, _time.GetUtcNow().UtcTicks);
+    public void Confirm() => Interlocked.Exchange(ref _confirmedAt, _time.GetTimestamp());
 
     /// <inheritdoc />
     public void Revoke() => Interlocked.Exchange(ref _confirmedAt, Never);

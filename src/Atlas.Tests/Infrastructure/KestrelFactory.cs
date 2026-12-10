@@ -37,6 +37,12 @@ public sealed class KestrelFactory : AtlasFactory
     /// </summary>
     public Func<int, ListenPlan>? PlanFor { get; init; }
 
+    /// <summary>
+    /// The state of the home network the service under test reads, put in place of its own: the test holds the instance and moves it
+    /// from outside, whichever host the factory serves from. Not set: the service keeps its own.
+    /// </summary>
+    public IHomeNetworkState? HomeState { get; init; }
+
     protected override IReadOnlyDictionary<string, string?> Extra => _settings;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -48,6 +54,12 @@ public sealed class KestrelFactory : AtlasFactory
             {
                 services.RemoveAll<IListenPlanner>();
                 services.AddSingleton<IListenPlanner>(new FixedPlanner(planFor(Port)));
+            }
+
+            if (HomeState is { } state)
+            {
+                services.RemoveAll<IHomeNetworkState>();
+                services.AddSingleton<IHomeNetworkState>(state);
             }
         });
     }

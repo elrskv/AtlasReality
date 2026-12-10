@@ -25,6 +25,9 @@ public sealed partial class HomeNetworkWatch(
     /// <summary>The longest one question may take; later the answer is "no".</summary>
     public static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
 
+    // Read and written by the loop alone: the rounds follow one another.
+    private bool _failing;
+
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -66,12 +69,21 @@ public sealed partial class HomeNetworkWatch(
     private async Task CheckAsync(HomeNetwork home, CancellationToken stoppingToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
-        Task<bool> question = Task.Run(() => Ask(home), CancellationToken.None);
+        Task<Answer> question = Task.Run(() => Ask(home), CancellationToken.None);
         var expired = Task.Delay(Limit, time, limit.Token);
         Task first = await Task.WhenAny(question, expired);
         await limit.CancelAsync();
+        // The service stops while the question is on its way: that is no loss of the network, so nothing is closed and nothing is
+        // written; the loop ends as it does on any stop.
+        stoppingToken.ThrowIfCancellationRequested();
         // A question that is still hanging is left to finish by itself; its late answer is not read.
-        bool confirmed = first == question && question.Result;
+        Answer answer = first == question ? question.Result : default;
+        bool confirmed = answer.Confirmed;
+        if (first == question)
+        {
+            LogFailure(answer.Failure);
+        }
+
         bool was = state.IsConfirmed;
         if (confirmed)
         {
@@ -93,22 +105,40 @@ public sealed partial class HomeNetworkWatch(
     }
 
     // Whatever goes wrong in the question is an answer "no": an exception here would stop the whole service, and "no" only closes the
-    // home address.
-    private bool Ask(HomeNetwork home)
+    // home address. The type of what went wrong is kept for the log (never its message: it may hold an address).
+    private Answer Ask(HomeNetwork home)
     {
         try
         {
-            return verifier.IsStillHome(home);
+            return new Answer(verifier.IsStillHome(home), null);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
-            return false;
+            return new Answer(false, e.GetType().Name);
         }
     }
 
+    // One line per fault, not one per round: a fault that goes on is written when it begins, and again after an answer without one.
+    private void LogFailure(string? failure)
+    {
+        if (failure is not null && !_failing)
+        {
+            LogFailed(logger, failure);
+        }
+
+        _failing = failure is not null;
+    }
+
+    private readonly record struct Answer(bool Confirmed, string? Failure);
+
     [LoggerMessage(
         Level = LogLevel.Warning,
-        Message = "The home network is not confirmed: the home address is closed until the router answers as remembered")]
+        Message = "The check of the home network failed with {ExceptionType}: counted as not confirmed")]
+    private static partial void LogFailed(ILogger logger, string exceptionType);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "The home network is not confirmed:the home address is closed until the router answers as remembered")]
     private static partial void LogClosed(ILogger logger);
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The home network is confirmed again: the home address is open")]

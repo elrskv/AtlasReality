@@ -6,6 +6,7 @@ namespace Atlas.Tests.Infrastructure;
 internal sealed class CapturingLogProvider : ILoggerProvider
 {
     private readonly List<string> _lines = [];
+    private readonly List<(LogLevel Level, string Message)> _entries = [];
 
     /// <summary>The messages written so far, by any category.</summary>
     public IReadOnlyList<string> Snapshot()
@@ -16,17 +17,27 @@ internal sealed class CapturingLogProvider : ILoggerProvider
         }
     }
 
+    /// <summary>The messages written so far with their levels.</summary>
+    public IReadOnlyList<(LogLevel Level, string Message)> Entries()
+    {
+        lock (_lines)
+        {
+            return [.. _entries];
+        }
+    }
+
     public ILogger CreateLogger(string categoryName) => new Capturing(this);
 
     public void Dispose()
     {
     }
 
-    private void Add(string line)
+    private void Add(LogLevel level, string line)
     {
         lock (_lines)
         {
             _lines.Add(line);
+            _entries.Add((level, line));
         }
     }
 
@@ -38,6 +49,6 @@ internal sealed class CapturingLogProvider : ILoggerProvider
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => owner.Add(formatter(state, exception));
+            => owner.Add(logLevel, formatter(state, exception));
     }
 }

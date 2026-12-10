@@ -1,4 +1,5 @@
 using Atlas.Infrastructure.Network;
+using Atlas.Tests.Infrastructure.Gates;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,17 +84,20 @@ public class HomeFactory : AtlasFactory
             services.AddSingleton<INetworkAdapters>(Adapters);
             services.RemoveAll<IHomeRouterFile>();
             services.AddSingleton<IHomeRouterFile>(RouterFile);
+            // Confirmed until a test revokes it, however long a slow run takes: the clock of this state never moves, so a confirmation
+            // never grows old (15 s on the real clock is a stale state on a loaded PC). Staleness has its own tests.
+            services.RemoveAll<IHomeNetworkState>();
+            services.AddSingleton<IHomeNetworkState>(sp => new HomeNetworkState(
+                new ManualTimeProvider(), confirmedAtStart: sp.GetRequiredService<ListenPlan>().Home is not null));
             if (Kestrel)
             {
                 Decorate(services);
             }
 
-            // The watch would confirm the made-up network on its own thread in real time and undo what a test of the guard has set; the
-            // watch is tested on its own (HomeNetworkWatchTests), and its registration in HomeNetworkWiringTests.
-            foreach (ServiceDescriptor watch in services.Where(d => d.ImplementationType == typeof(HomeNetworkWatch)).ToList())
-            {
-                services.Remove(watch);
-            }
+            // No watch to remove: the setting that adds it is read from the builder's configuration while Program.cs registers the
+            // services, before this factory's settings are applied, so under the factory the watch is never registered (a test in
+            // HomeNetworkGuardTests holds that). It is tested on its own (HomeNetworkWatchTests), its registration in
+            // HomeNetworkWiringTests.
         });
     }
 

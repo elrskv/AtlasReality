@@ -46,6 +46,33 @@ public sealed class HomeNetworkGuardTests(HomeFactory factory) : IClassFixture<H
         }
     }
 
+    // Fail closed: whatever is not the loopback address is cut off while the network is not confirmed, an unknown address included.
+    [Theory]
+    [InlineData("none")]
+    [InlineData("192.168.50.99")]
+    [InlineData("10.1.2.3")]
+    [InlineData("fe80::1")]
+    public async Task A_network_that_is_not_confirmed_cuts_off_every_address_that_is_not_loopback_even_an_unknown_one(string local)
+    {
+        State.Revoke();
+        try
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() => Send(HttpMethod.Get, "/api/sky", local));
+        }
+        finally
+        {
+            State.Confirm();
+        }
+    }
+
+    // The watch would confirm the made-up network on its own thread and undo what a test set by hand: under the factory it is absent.
+    [Fact]
+    public void The_factory_runs_without_the_watch()
+    {
+        Assert.DoesNotContain(
+            factory.Services.GetServices<Microsoft.Extensions.Hosting.IHostedService>(), service => service is HomeNetworkWatch);
+    }
+
     // The guard is before the guard of the origin: a foreign page asking the closed address is cut off, not told 403.
     [Fact]
     public async Task The_guard_is_in_front_of_the_origin_check()
