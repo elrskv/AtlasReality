@@ -1,6 +1,6 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.9
+- **Version:** 0.10
 - **Date:** 9 December 2026
 - **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74, §78, §88 and §93. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
@@ -39,14 +39,14 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 
 9. **The base unit is a Knowledge.** It is an identifiable node, not necessarily a true statement. The structure of knowledge is stored, not ready-made articles; an AI explains (context v0.1).
 10. **The content is made by an AI, and that is visible.** Scientific accuracy matters: the reader trusts the content and understands that it was made by an AI and may need checking (§6). Perfect accuracy is not the goal; the mark "made by an AI and checked by it" stays in the product (§25). While there is no second AI pass, the mark is "made by an AI" (§93).
-11. **Wikidata is the passport, the AI builds the graph.** Wikidata gives a knowledge its passport and a check of facts; the links for moving on are built by the AI (§13). After every generation the text is reconciled with the database (§27). The AI writes the route for a question on its own, then the knowledge it named is reconciled with the database (§37).
+11. **Wikidata is the passport, the AI builds the graph.** Wikidata gives a knowledge its passport and a check of facts; the links for moving on are built by the AI (§13); while a knowledge has no card, its first ways come from a rule over the article's links, without the AI (§114). After every generation the text is reconciled with the database (§27). The AI writes the route for a question on its own, then the knowledge it named is reconciled with the database (§37).
 12. **The author is not asked constantly.** "that way I will never build the Atlas" (§39).
 
 ### III. Data
 
 13. **The data in the database must not be lost.** "we must not lose these databases with the data" (§35). Backups and prohibitions are in `CLAUDE.md`, the section on data that must not be lost.
 14. **Two layers.** The draft built from dumps is reloaded; the author's layer only grows (§28). The number of a knowledge is issued once (§31).
-15. **Language.** Everything is in English except the author's communication with the assistant (§31). The content of the atlas in the author's version is in Russian only (§32).
+15. **Language.** Everything is in English except the author's communication with the assistant (§31). The content of the atlas in the author's version is in Russian only (§32). The interface supports localisation from the start: interface texts and service messages are not hard-coded, the first language is Russian (§114).
 16. **Documents come in two versions.** One name with the locale appended: `name.ru.md` and `name.en.md`; the author reads and approves the Russian one (§34). What is translated is what has value for a potential investor or employer (§38).
 17. **Only what is permitted is downloaded.** Every new dump needs the author's separate permission (§21, §24, §41).
 
@@ -109,6 +109,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.10 | 10.12.2026 | Article 11: before the card the first ways come from a rule over links. Article 15: the interface supports localisation from the start | §114 |
 | 0.9 | 10.12.2026 | Article 26: the game is meant for devices with a graphics card - WebGPU only, the phone over https | §111 |
 | 0.8 | 09.12.2026 | Article 18: when our caps on GPT checks are reached, Fable does the check, then Opus; without them, wait; the same when the ChatGPT subscription limit is spent | §99, §100 |
 | 0.7 | 09.12.2026 | Article 10: while there is no second AI pass, the mark is "made by an AI" | §93 |
