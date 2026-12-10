@@ -502,7 +502,7 @@ All three keys must be present. When everything is right, reply {"fixes": [], "l
 | `verify-queue-1.json`, `verify-queue-2.json` | звёзды L и M | `verify` по 120 000 — вторая ждёт около четырёх минут (очередь по одной) |
 | `verify-drop-all.json` | звезда N — знание без статьи | `verify` снимает все связи (`$1`…`$n`) — у звезды нет путей |
 | `card-more-slow.json` | звезда P, `version: more` | «ещё» с `delayMs` 20 000 (карточка — из `card-any`) |
-| `card-more-broken.json` | звезда Q, `version: more` | «ещё» не по форме → `ai-bad-answer` |
+| `card-more-broken.json` | звезда Q, `version: more` | «ещё» с `delayMs` 20 000, затем не по форме → `ai-bad-answer` (перезагрузка неба во время записи, критерий 11c F002) |
 
 Состав набора сведён с F002 (уточнение 16 F002): звёзды J, K, L, M, N, P, Q — по просьбе сессии неба.
 
