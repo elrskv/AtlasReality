@@ -1,0 +1,14 @@
+{
+  "command": "dev",
+  "root": "D:/Projects/AtlasReality/.claude/worktrees/card-frontend-2aca7d/prototype/card-writing",
+  "configFile": "D:/Projects/AtlasReality/.claude/worktrees/card-frontend-2aca7d/prototype/card-writing/vite.config.ts",
+  "mode": "development",
+  "pid": 17288,
+  "startTime": "win32:639325361461703581",
+  "urls": {
+    "local": [
+      "http://127.0.0.1:5177/"
+    ],
+    "network": []
+  }
+}

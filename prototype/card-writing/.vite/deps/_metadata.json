@@ -1,0 +1,44 @@
+{
+  "hash": "c760c118",
+  "configHash": "e47e7558",
+  "lockfileHash": "e3b0c442",
+  "browserHash": "9a1fe066",
+  "optimized": {
+    "@preact/signals-core": {
+      "src": "../../../../../../../src/sky/node_modules/@preact/signals-core/dist/signals-core.module.js",
+      "file": "@preact_signals-core.js",
+      "fileHash": "0a5487d6",
+      "needsInterop": false
+    },
+    "three/addons/tsl/display/BloomNode.js": {
+      "src": "../../../../../../../src/sky/node_modules/three/examples/jsm/tsl/display/BloomNode.js",
+      "file": "three_addons_tsl_display_BloomNode__js.js",
+      "fileHash": "14f06747",
+      "needsInterop": false
+    },
+    "three/addons/tsl/display/FXAANode.js": {
+      "src": "../../../../../../../src/sky/node_modules/three/examples/jsm/tsl/display/FXAANode.js",
+      "file": "three_addons_tsl_display_FXAANode__js.js",
+      "fileHash": "6f41fc50",
+      "needsInterop": false
+    },
+    "three/tsl": {
+      "src": "../../../../../../../src/sky/node_modules/three/build/three.tsl.js",
+      "file": "three_tsl.js",
+      "fileHash": "be0accbd",
+      "needsInterop": false
+    },
+    "three/webgpu": {
+      "src": "../../../../../../../src/sky/node_modules/three/build/three.webgpu.js",
+      "file": "three_webgpu.js",
+      "fileHash": "31658021",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "three.tsl-DwnAIomu": {
+      "file": "three.tsl-DwnAIomu.js",
+      "isDynamicEntry": false
+    }
+  }
+}
