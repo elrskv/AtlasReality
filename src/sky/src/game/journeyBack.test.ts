@@ -74,6 +74,24 @@ describe('«Назад» pressed again before the service answered', () => {
   });
 });
 
+describe('«Назад» with nothing behind (BUG-007)', () => {
+  it('after a «Назад» that left nobody behind draws back without asking the service', async () => {
+    const { journey, backs } = trailService();
+    journey.enter(sky);
+    await journey.flyTo(1);
+    await journey.flyTo(2);
+    land(journey);
+    await journey.back();
+    expect(backs()).toBe(1);
+    expect(journey.cameFrom.value).toBeNull();
+    land(journey);
+    await journey.back();
+    expect(backs()).toBe(1);
+    expect(journey.standingAt.value).toBe(1);
+    expect(journey.level.value).toBe('constellation');
+  });
+});
+
 describe('a refused flight', () => {
   it('is undone before a «Назад» pressed meanwhile, which then asks the service nothing', async () => {
     let refuse: (r: Result<Arrival>) => void = () => undefined;

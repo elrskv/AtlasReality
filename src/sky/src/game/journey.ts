@@ -31,7 +31,7 @@ import { settleVisit, type Star, type StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
 import type { Vec3 } from './vec';
 import type { Level } from './views';
-import { Moves, type ServiceTrail } from './moves';
+import { Moves, NOTHING_BEHIND, type ServiceTrail } from './moves';
 import { WaysView } from './waysView';
 import { familyTo, type WaysMode, type WaysShown } from './ways';
 
@@ -261,9 +261,10 @@ export class Journey {
     await this.moves.write(async () => {
       // The flight this was pressed after was refused while it waited: the traveller is back already.
       if (this.moves.takeRefused(on)) return;
-      // Read before the answer: the trail showed nothing behind, and no flight was written since.
+      // Read before the answer: the trail showed nothing behind, and no flight was written since. Then the
+      // service is not asked: it would only refuse (BUG-007).
       const nothingBehind = this.moves.nothingBehind;
-      const result = await this.api.back();
+      const result = nothingBehind ? NOTHING_BEHIND : await this.api.back();
       this.moves.backAnswered(result, move);
       // A flight made after this is the author's latest wish. A later «Назад» goes on from here: it waits
       // behind this one at the service too.

@@ -4,7 +4,13 @@
 
 import type { Before } from './flightMemory';
 import type { Arrival, KnowledgeId } from './model';
-import { isRefusal, type Result } from './result';
+import { fail, isRefusal, type Result } from './result';
+
+/**
+ * The answer a «Назад» gives itself when the trail is known to have nothing behind: it asks the service
+ * nothing, which would only refuse it (BUG-007).
+ */
+export const NOTHING_BEHIND: Result<Arrival> = fail('service', '', 'nothing-behind');
 
 /** Where the service has the author, as its last answer said. */
 export interface ServiceTrail {
