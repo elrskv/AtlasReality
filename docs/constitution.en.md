@@ -1,6 +1,6 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.8
+- **Version:** 0.9
 - **Date:** 9 December 2026
 - **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74, §78, §88 and §93. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
@@ -64,7 +64,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 23. **SOLID as needed; anti-patterns are ruled out** (§63). The front is written "with an emphasis on code quality" (§82).
 24. **One developer, a minimal budget** (context v0.1). The AI runs on the existing subscription, with no separate API budget (§5, §10); the default model is Sonnet (§11).
 25. **Tests run on a copy of the reference database.** Which database is the reference one, the author will decide when version 1 is released (§67).
-26. **The client's graphics are of high quality.** Both the 3D models themselves and the picture as a whole; the client stack is approved with this in view (§67).
+26. **The client's graphics are of high quality.** Both the 3D models themselves and the picture as a whole; the client stack is approved with this in view (§67). The game is meant for devices with a graphics card: the sky is drawn with WebGPU, there is no fallback simple mode; the phone on the home network opens the sky over https (§111).
 
 ## What the articles do not hold
 
@@ -109,6 +109,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.9 | 10.12.2026 | Article 26: the game is meant for devices with a graphics card - WebGPU only, the phone over https | §111 |
 | 0.8 | 09.12.2026 | Article 18: when our caps on GPT checks are reached, Fable does the check, then Opus; without them, wait; the same when the ChatGPT subscription limit is spent | §99, §100 |
 | 0.7 | 09.12.2026 | Article 10: while there is no second AI pass, the mark is "made by an AI" | §93 |
 | 0.6 | 09.12.2026 | Articles 18 and 20: the author decides goals, the constitution and the scope of a spec and accepts by result; standards, technical ADRs, plans and tasks are accepted by the assistant after a blind check by another model; what is unread stands until the author cancels it | §88 |
