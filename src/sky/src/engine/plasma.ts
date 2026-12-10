@@ -1,9 +1,9 @@
 // The surface of a knowledge star in the «Космос» style (game design, section 10; probe 015 version 3; the
 // look of probe 021's close-up, our own scheme — article 27). The ball turns slowly; its plasma is carried
 // by a slow warp, so it flows rather than slides; granules are bright cells parted by dark lanes where a
-// fine noise crosses zero; spots are where the large field runs low. Brightness picks the colour: dim
-// plasma is the star's own hue raised to a higher power — darker and deeper — and hot plasma to a lower
-// one — paler and brighter. The limb darkens and warms.
+// fine noise crosses zero; spots are where the large field runs low. Brightness picks the saturation: dim
+// plasma is the star's own hue raised to a higher power — deeper — and hot plasma to a lower one — paler.
+// The hue is then brought to luminance 1, so brightness is the field's alone. The limb darkens and warms.
 
 import {
   abs,
@@ -74,7 +74,7 @@ export interface PlasmaInputs {
 
 /** Rec. 709 luminance weights, and the least luminance a hue is taken to have (a deep blue is not black). */
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
-const LEAST_LUMA = 0.2;
+const LEAST_LUMA = 0.05;
 
 /** `colour` scaled to luminance 1: every hue as bright as any other (bloom starts from a luminance). */
 function unitLuminance(colour: Node<'vec3'>): Node<'vec3'> {

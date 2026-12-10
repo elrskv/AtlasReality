@@ -26,7 +26,7 @@ export function waysShown(view: KnowledgeView, mode: WaysMode, page: number): Wa
     return { ways: view.card.links, remaining: 0, canPage: false };
   }
   // With a card, the ways are the card's links; the rule by the article's links gives the first ways only
-  // while there is no card (constitution, article 11).
+  // while there is no card (constitution, article 11). A card without links shows no ways: on purpose.
   const all = view.card === null ? view.ways : view.card.links;
   const pages = Math.max(Math.ceil(all.length / WAYS_PER_PAGE), 1);
   const at = ((page % pages) + pages) % pages;
