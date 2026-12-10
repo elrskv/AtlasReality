@@ -35,7 +35,7 @@ import type { Star } from '../game/stars';
 import { levelAt } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
-import { plasma } from './plasma';
+import { perLuminance, plasma } from './plasma';
 
 /** How the close-up is framed and how it moves. */
 const HERO = {
@@ -47,8 +47,8 @@ const HERO = {
   lookingWithin: 4,
   /** How quickly the size follows its goal: the share of the way covered per second (exponential). */
   follow: 3,
-  /** HDR gain of the surface: its colour shows, its bright cells bloom. */
-  gain: 1.3,
+  /** Luminance of the surface, whatever its hue: its colour shows, its hot cells bloom. */
+  gain: 0.8,
   /** The corona's sprite spans this many star radii edge to edge. */
   coronaRadii: 9,
 } as const;
@@ -57,10 +57,10 @@ const HERO = {
  * slow angular waves of unrelated frequencies are summed; where they agree, a ray reaches further out. Each
  * ray's glow falls off as 1 / (1 + (k·d / reach)²) from the rim.
  */
-const RAY_WAVES: readonly { count: number; turn: number }[] = [
-  { count: 17, turn: 0.6 },
-  { count: 29, turn: -0.45 },
-  { count: 43, turn: 0.35 },
+const RAY_WAVES: readonly { count: number; turn: number; shimmer: number }[] = [
+  { count: 17, turn: 0.03, shimmer: 0.7 },
+  { count: 29, turn: -0.02, shimmer: -0.9 },
+  { count: 43, turn: 0.015, shimmer: 0.55 },
 ];
 /** Falloff of the glow per star radius beyond the rim; the shortest ray's reach as a share of the longest. */
 const CORONA_TIGHTNESS = 3;
@@ -104,7 +104,7 @@ export class HeroStar {
         flow: this.elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
         seed: this.seed,
         colour: this.tint,
-      }).mul(HERO.gain),
+      }).mul(perLuminance(this.tint).mul(HERO.gain)),
       1,
     );
     this.sphere = new Mesh(this.geometry, this.sphereMaterial);
@@ -196,7 +196,11 @@ export class HeroStar {
     const r = q.length().mul(half);
     const fromRim = max(r.sub(1), 0);
     const angle = atan(q.y, q.x);
-    const agree = RAY_WAVES.map(({ count, turn }) => sin(angle.mul(count).add(this.elapsed.mul(turn))))
+    // `turn` turns a wave round the rim, radians per second; `shimmer` moves its phase, so where the
+    // waves agree — where rays are long — changes: the rays grow and shrink.
+    const agree = RAY_WAVES.map(({ count, turn, shimmer }) =>
+      sin(angle.add(this.elapsed.mul(turn)).mul(count).add(this.elapsed.mul(shimmer))),
+    )
       .reduce((sum, wave) => sum.add(wave), float(0))
       .div(RAY_WAVES.length);
     const reach = mix(float(SHORTEST_RAY), float(1), smoothstep(-0.3, 0.9, agree));

@@ -34,12 +34,12 @@ import {
 } from 'three/webgpu';
 import type { Star } from '../game/stars';
 import { KNOWLEDGE_STAR, STAR_TEMPERATURE, type Rgb } from './look';
-import { plasma } from './plasma';
+import { perLuminance, plasma } from './plasma';
 
 /** Room for this many stars before the buffers first grow. */
 const FIRST_CAPACITY = 256;
-/** HDR gain of a burning surface: what makes it bloom. */
-const BURN_GAIN = 2.6;
+/** Luminance of a burning surface, whatever its hue: its hot cells bloom. */
+const BURN_GAIN = 1.3;
 /** Halo: how fast the glow falls off; how thin and how long the rays are. */
 const GLOW_FALLOFF = 11;
 const RAY_THINNESS = 140;
@@ -126,7 +126,9 @@ class StarBuffers {
     });
     // A star not yet visited is the same ball of plasma, banked low: cells, spots and the darker limb
     // keep it round (a flat fill read as a disc that had not loaded). A visited one burns and blooms.
-    const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), tint.w);
+    const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), tint.w).mul(
+      perLuminance(tint.xyz),
+    );
     material.colorNode = vec4(surface.mul(gain), 1);
     return material;
   }

@@ -137,8 +137,8 @@ export const KNOWLEDGE_STAR = {
   generalityForMax: 2_000,
   /** Halo around the sphere, in sphere radii. */
   haloRadii: 7,
-  /** A star the author has not visited is this bright, 0–1. */
-  dimBrightness: 1.4,
+  /** Luminance of a star the author has not visited, whatever its hue: its hottest cells stay under bloom. */
+  dimBrightness: 0.42,
   /** How fast the plasma moves, noise units per second. */
   plasmaSpeed: 0.12,
 } as const;
