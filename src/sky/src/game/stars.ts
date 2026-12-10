@@ -20,14 +20,15 @@ export interface Star extends KnowledgeBasics {
    */
   readonly kindled?: true;
   /**
-   * A flight to this star not visited before waits for the service's answer: the star stays dim until it
-   * says whether this was the first visit, so a late answer cannot set a burning star alight again.
+   * How many flights to this star, not burning before, wait for the service's answer: the star stays dim
+   * until the last says whether this was the first visit, so a late answer cannot set a burning star alight
+   * again.
    */
-  readonly awaiting?: true;
+  readonly awaiting?: number;
 }
 
 /** Whether `star` is drawn burning: the author has been there and no flight to it waits for its answer. */
-export const burns = (star: Star): boolean => star.visited && star.awaiting !== true;
+export const burns = (star: Star): boolean => star.visited && star.awaiting === undefined;
 
 /** A thread between two stars: a way in the colour of its family, or a route step when `family` is null. */
 export interface StarThread {
@@ -107,8 +108,8 @@ export class StarStore {
   /** A flight to `id` has begun: a star not yet visited waits dim for the service's answer. */
   expectVisit(id: KnowledgeId): void {
     const star = this.stars.get(id);
-    if (star === undefined || star.visited || star.awaiting === true) return;
-    this.stars.set(id, { ...star, awaiting: true });
+    if (star === undefined || burns(star)) return;
+    this.stars.set(id, { ...star, awaiting: (star.awaiting ?? 0) + 1 });
     this.counter.value += 1;
   }
 
@@ -121,7 +122,10 @@ export class StarStore {
     if (star === undefined) return;
     const { awaiting, ...answer } = star;
     if (awaiting === undefined && (!first || star.kindled === true)) return;
-    this.stars.set(id, first ? { ...answer, kindled: true } : answer);
+    // Each flight waits for its own answer: the star stays dim until the last one queued is answered.
+    const left = (awaiting ?? 1) - 1;
+    const waiting = left > 0 ? { ...answer, awaiting: left } : answer;
+    this.stars.set(id, first ? { ...waiting, kindled: true } : waiting);
     this.counter.value += 1;
   }
 
@@ -136,7 +140,7 @@ export class StarStore {
             position: known.position,
             visited: known.visited || star.visited,
             ...(known.kindled === true ? { kindled: true } : {}),
-            ...(known.awaiting === true ? { awaiting: true } : {}),
+            ...(known.awaiting === undefined ? {} : { awaiting: known.awaiting }),
           };
     this.stars.set(star.id, merged);
     return merged;
@@ -157,6 +161,10 @@ export class StarStore {
 export const settleVisit =
   (store: StarStore, id: KnowledgeId) =>
   (result: Result<Arrival>): Result<Arrival> => {
-    store.answered(id, result.ok && result.value.firstVisit);
+    const first = result.ok && result.value.firstVisit;
+    store.answered(id, first);
+    // A knowledge merged into another: the service wrote the visit to the one landed on.
+    const landed = result.ok ? result.value.knowledge.star.id : id;
+    if (landed !== id) store.answered(landed, first);
     return result;
   };

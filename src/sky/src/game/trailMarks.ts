@@ -53,7 +53,9 @@ export class TrailMarks {
    * else a star where `asked` stands. Returns that star.
    */
   renameTo(asked: Star, view: KnowledgeView): Star {
-    const landed = this.store.get(view.star.id) ?? { ...asked, ...view.star, visited: true };
+    // The asked star as it stands now: the answer may have marked it since (catching fire, StarStore.answered).
+    const now = this.store.get(asked.id) ?? asked;
+    const landed = this.store.get(view.star.id) ?? { ...now, ...view.star, visited: true };
     this.rename(asked.id, landed);
     // The author was there, whichever flight is the latest now.
     this.store.kindle(landed.id);

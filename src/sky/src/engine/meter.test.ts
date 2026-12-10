@@ -70,6 +70,18 @@ describe('frameCost', () => {
     expect(cost?.relitMs).toBeNull();
   });
 
+  it('gives no recompute frames when the light is switched on during the ordinary frames', async () => {
+    let lit = false;
+    let drawn = 0;
+    const relight = { force: () => undefined, active: () => lit };
+    const draw = (): void => {
+      drawn += 1;
+      if (drawn === 2) lit = true;
+    };
+    const cost = await frameCost(4, draw, done, relight);
+    expect(cost?.relitMs).toBeNull();
+  });
+
   it('has no recompute frames without a light volume, and nothing where it cannot wait', async () => {
     expect((await frameCost(3, nothing, done, null))?.relitMs).toBeNull();
     expect(await frameCost(3, nothing, () => Promise.resolve(false), null)).toBeNull();

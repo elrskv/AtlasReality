@@ -80,8 +80,9 @@ export interface Relight {
 /**
  * The cost of a frame: the median of `frames` frames of the game loop's own step; where `relight` is given
  * (the light volume is drawn), also the median of frames that each recompute it — a recompute frame, which a
- * median of ordinary frames would hide (spec F001, clarification 16); none when the light went off during
- * those frames, which then did not recompute. `null` when the browser cannot wait.
+ * median of ordinary frames would hide (spec F001, clarification 16). None when the light was off at the
+ * start or was switched during the measure: the two medians would not then be of the same scene. `null`
+ * when the browser cannot wait.
  */
 export async function frameCost(
   frames: number,
@@ -89,25 +90,24 @@ export async function frameCost(
   wait: () => Promise<boolean>,
   relight: Relight | null,
 ): Promise<FrameCost | null> {
-  const frameMs = await medianFrameMs(frames, draw, wait);
+  const litAtStart = relight?.active() ?? false;
+  const seen = { switched: false };
+  const switched = (): boolean => seen.switched;
+  const watched = (): void => {
+    if ((relight?.active() ?? false) !== litAtStart) seen.switched = true;
+    draw();
+  };
+  const frameMs = await medianFrameMs(frames, watched, wait);
   if (frameMs === null) return null;
-  if (relight === null || !relight.active()) return { frameMs, relitMs: null };
+  if (relight === null || !litAtStart || switched()) return { frameMs, relitMs: null };
   relight.force(true);
-  const seen = { dark: false };
   let relitMs: number | null;
   try {
-    relitMs = await medianFrameMs(
-      RELIT_FRAMES,
-      () => {
-        if (!relight.active()) seen.dark = true;
-        draw();
-      },
-      wait,
-    );
+    relitMs = await medianFrameMs(RELIT_FRAMES, watched, wait);
   } finally {
     relight.force(false);
   }
-  return { frameMs, relitMs: seen.dark || !relight.active() ? null : relitMs };
+  return { frameMs, relitMs: switched() || !relight.active() ? null : relitMs };
 }
 
 /**

@@ -105,6 +105,26 @@ describe('flights', () => {
     expect(lit?.kindled).toBe(true);
   });
 
+  it('keeps a star dim through a failed flight while another flight to it waits', async () => {
+    const answers: ((value: Result<Arrival>) => void)[] = [];
+    const journey = make(stubApi({ fly: () => new Promise((resolve) => answers.push(resolve)) }));
+    journey.enter(sky);
+    const flights = [journey.flyTo(2), journey.flyTo(3), journey.flyTo(2)];
+    await flush();
+    answers[0]?.(fail('offline', 'нет связи'));
+    await flush();
+    answers[1]?.(ok(arrival(3, null)));
+    await flush();
+    land(journey);
+    const waiting = stars.get(2);
+    expect(waiting !== undefined && burns(waiting)).toBe(false);
+    answers[2]?.(ok(arrival(2, null)));
+    await Promise.all(flights);
+    const lit = stars.get(2);
+    expect(lit !== undefined && burns(lit)).toBe(true);
+    expect(lit?.kindled).toBe(true);
+  });
+
   it('lets a star burn without catching fire when the flight was not written', async () => {
     const journey = make(stubApi({ fly: () => Promise.resolve(fail('offline', 'нет связи')) }));
     journey.enter(sky);
@@ -193,6 +213,8 @@ describe('flights', () => {
     // Not on the sky: a star for it where the asked one stands, with its ways around.
     expect(journey.standingAt.value).toBe(70);
     expect(stars.get(70)?.position).toEqual(stars.get(2)?.position);
+    // The visit was written to the knowledge landed on: that star catches fire.
+    expect(stars.get(70)?.kindled).toBe(true);
     expect(stars.get(10)).toBeDefined();
     // On the sky: the author is taken to it.
     await journey.flyTo(1);
