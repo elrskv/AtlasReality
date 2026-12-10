@@ -195,9 +195,9 @@ export class Journey {
       else if (this.standing.value === id) await this.look(id);
       return;
     }
-    const { trail, knowledge } = result.value;
+    const { trail, knowledge, firstVisit } = result.value;
     // The trail takes the knowledge landed on even when the author has moved on since.
-    const landed = knowledge.star.id === id ? star : this.marks.renameTo(star, knowledge);
+    const landed = knowledge.star.id === id ? star : this.marks.renameTo(star, knowledge, firstVisit);
     // A move made after this one is the author's latest wish (the same star may be asked twice); a
     // «Назад» queued behind goes on from the knowledge landed on.
     if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;

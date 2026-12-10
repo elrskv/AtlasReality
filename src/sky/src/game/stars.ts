@@ -129,6 +129,14 @@ export class StarStore {
     this.counter.value += 1;
   }
 
+  /** The service wrote the author's first visit to `id` by a flight to another star: it will catch fire. */
+  markFirst(id: KnowledgeId): void {
+    const star = this.stars.get(id);
+    if (star === undefined || star.kindled === true) return;
+    this.stars.set(id, { ...star, kindled: true });
+    this.counter.value += 1;
+  }
+
   /** The star as it stands now: the place it already has, and burning if it ever burned. */
   private merge(star: Star): Star {
     const known = this.stars.get(star.id);
@@ -162,9 +170,10 @@ export const settleVisit =
   (store: StarStore, id: KnowledgeId) =>
   (result: Result<Arrival>): Result<Arrival> => {
     const first = result.ok && result.value.firstVisit;
-    store.answered(id, first);
-    // A knowledge merged into another: the service wrote the visit to the one landed on.
     const landed = result.ok ? result.value.knowledge.star.id : id;
-    if (landed !== id) store.answered(landed, first);
+    // A knowledge merged into another: this flight's wait ends at the asked star, which does not catch fire;
+    // the service wrote the visit to the one landed on (made by TrailMarks.renameTo when the sky lacks it).
+    store.answered(id, first && landed === id);
+    if (first && landed !== id) store.markFirst(landed);
     return result;
   };

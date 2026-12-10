@@ -50,12 +50,13 @@ export class TrailMarks {
   /**
    * The service landed the author on another knowledge than `asked` (it was merged into that one, B001):
    * one flight was written, so the trail passes the knowledge landed on — its star when the sky has it,
-   * else a star where `asked` stands. Returns that star.
+   * else a star where `asked` stands, catching fire when `firstVisit` (the service wrote the visit to it).
+   * Returns that star.
    */
-  renameTo(asked: Star, view: KnowledgeView): Star {
-    // The asked star as it stands now: the answer may have marked it since (catching fire, StarStore.answered).
-    const now = this.store.get(asked.id) ?? asked;
-    const landed = this.store.get(view.star.id) ?? { ...now, ...view.star, visited: true };
+  renameTo(asked: Star, view: KnowledgeView, firstVisit: boolean): Star {
+    // A new star takes only the place of the asked one: flights still waiting wait at the asked star.
+    const made: Star = { ...view.star, position: asked.position, visited: true };
+    const landed = this.store.get(view.star.id) ?? (firstVisit ? { ...made, kindled: true } : made);
     this.rename(asked.id, landed);
     // The author was there, whichever flight is the latest now.
     this.store.kindle(landed.id);
