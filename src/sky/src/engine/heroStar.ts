@@ -33,7 +33,7 @@ import {
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import { burns, type Star } from '../game/stars';
-import { levelAt } from '../game/views';
+import { closeUpSize } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
 import { plasma } from './plasma';
@@ -52,17 +52,6 @@ import {
 
 /** How the close-up is framed and how it moves. */
 const HERO = {
-  /**
-   * The star's radius as a share of the eye's distance: probe 021's star (radius 10 seen from ~75). With
-   * the 48° lens of the probe (BUG-002) it fills about as much of the screen as the probe's star did.
-   */
-  share: 0.12,
-  /** Never larger than this, world units: the ways around the star stay clear of it. */
-  maxRadius: 30,
-  /** The eye looks at the star when the point it looks at is this near the star's centre, world units. */
-  lookingWithin: 4,
-  /** How quickly the size follows its goal: the share of the way covered per second (exponential). */
-  follow: 3,
   /** Luminance of the surface, whatever its hue: its colour shows, its hot cells bloom. */
   gain: 0.8,
   /** The corona's sprite spans this many star radii edge to edge. */
@@ -89,8 +78,6 @@ const CORONA_BREATH = 0.12;
 const CORONA_BREATH_SPEED = 0.9;
 /** Far out the corona cools: the share of red, green and blue left at its edge. */
 const CORONA_COOLING = [1.0, 0.6, 0.45] as const;
-/** The close-up's size may not exceed this share of the eye's distance: the eye stays outside it. */
-const MAX_SHARE_OF_DISTANCE = 0.5;
 /** Drawn after the knowledge stars and before the traveller's spark. */
 const CORONA_ORDER = 1;
 /**
@@ -118,6 +105,8 @@ export class HeroStar {
   private readonly corona: Sprite;
   private at: Star | null = null;
   private drawn = 0;
+  /** How far the star has grown towards its close-up, 0–1. */
+  private growth = 0;
   /** Where the star is and the colour of its light, for the gas around it. */
   readonly lightPosition: MutableVec = { x: 0, y: 0, z: 0 };
   lightColour: Rgb = [1, 1, 1];
@@ -160,15 +149,15 @@ export class HeroStar {
   /** How strongly it lights the gas around it, 0–1: as much as it has grown towards the close-up. */
   get lightStrength(): number {
     if (this.at === null) return 0;
-    const base = starRadius(this.at.generality);
-    return Math.min(Math.max((this.drawn - base) / (HERO.maxRadius - base), 0), 1);
+    return this.growth;
   }
 
   /**
-   * Follow the star `standing` (or none), grown while the eye at `eye` looks at it from `target`.
-   * Runs every frame: nothing is created.
+   * Follow the star `standing` (or none), grown by how near the eye at `eye` is (views.ts, `closeUpSize`):
+   * the size depends on where the eye is, not on time, so a zoom never makes it swell and shrink back
+   * (BUG-003). Runs every frame: nothing is created.
    */
-  update(seconds: number, standing: Star | null, eye: MutableVec, target: MutableVec, aspect: number): void {
+  update(seconds: number, standing: Star | null, eye: MutableVec, aspect: number): void {
     this.elapsed.value += seconds;
     if (standing?.id !== this.at?.id) this.take(standing);
     else if (standing !== this.at && standing !== null) this.refresh(standing);
@@ -180,14 +169,9 @@ export class HeroStar {
     const [x, y, z] = star.position;
     const base = starRadius(star.generality);
     const away = Math.hypot(eye.x - x, eye.y - y, eye.z - z);
-    // Only at the distance of a star (not of a constellation of one star, not zoomed out over it).
-    const looking =
-      Math.hypot(target.x - x, target.y - y, target.z - z) <= HERO.lookingWithin &&
-      levelAt(away, aspect) === 'star';
-    const goal = looking ? Math.min(Math.max(away * HERO.share, base), HERO.maxRadius) : base;
-    this.drawn += (goal - this.drawn) * (1 - Math.exp(-HERO.follow * seconds));
-    // The size lags behind its goal; a quick zoom in must still leave the eye outside the star.
-    this.drawn = Math.min(this.drawn, Math.max(base, away * MAX_SHARE_OF_DISTANCE));
+    this.drawn = closeUpSize(away, base, aspect);
+    const grown = closeUpSize(0, base, aspect);
+    this.growth = grown > base ? (this.drawn - base) / (grown - base) : 0;
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
     this.sphere.scale.setScalar(this.drawn);

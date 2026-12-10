@@ -44,6 +44,39 @@ export function starOrbit(position: Vec3, aspect = 1): Orbit {
   return orbitFrom(position, add(inward, scale(UP, LIFT)), STAR_DISTANCE * narrowness(aspect));
 }
 
+/**
+ * The star the author stands at, in close-up (BUG-003): one size while the eye is at a star's distance or
+ * nearer, so zooming in shows it larger; the eye stops `CLOSE_UP_NEAREST` of its radii from the centre.
+ * Its radius is a share of the star view's distance — probe 021's star, radius 10 seen from ~75 — and never
+ * more than `CLOSE_UP_MAX`, so the ways around it stay clear. On the way out to a constellation's distance it
+ * eases down to the star's own size, where its instance takes over.
+ */
+const CLOSE_UP_SHARE = 0.12;
+const CLOSE_UP_MAX = 30;
+const CLOSE_UP_NEAREST = 3;
+const CLOSE_UP_FULL_TO = STAR_DISTANCE * 1.1;
+
+/** The radius of the star in close-up on a screen `aspect` wide, world units. */
+export function closeUpRadius(aspect = 1): number {
+  return Math.min(STAR_DISTANCE * narrowness(aspect) * CLOSE_UP_SHARE, CLOSE_UP_MAX);
+}
+
+/** The nearest the eye comes to the centre of the star in close-up. */
+export function closeUpNearest(aspect = 1): number {
+  return closeUpRadius(aspect) * CLOSE_UP_NEAREST;
+}
+
+/** The radius the star of own radius `base` is drawn with when the eye is `eyeDistance` from it. */
+export function closeUpSize(eyeDistance: number, base: number, aspect = 1): number {
+  const d = eyeDistance / narrowness(aspect);
+  const t = Math.min(
+    Math.max((d - CLOSE_UP_FULL_TO) / (CONSTELLATION_MIN_DISTANCE - CLOSE_UP_FULL_TO), 0),
+    1,
+  );
+  const grown = Math.max(closeUpRadius(aspect), base);
+  return grown + (base - grown) * t * t * (3 - 2 * t);
+}
+
 /** Looking at the stars at `positions` as one constellation. */
 export function constellationOrbit(positions: readonly Vec3[], aspect = 1): Orbit {
   if (positions.length === 0) return skyOrbit([], aspect);

@@ -322,7 +322,7 @@ export class Journey {
   /** Advance by `seconds`: the camera, and the spark of a flight; kindle the star on arrival. */
   update(seconds: number): void {
     this.camera.update(seconds);
-    this.framing.refresh();
+    this.framing.refresh(this.store, this.standing.value);
     const arrived = this.spark.update(seconds);
     if (arrived === null) return;
     this.store.kindle(arrived);

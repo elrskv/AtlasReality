@@ -312,7 +312,6 @@ export class Engine {
       seconds,
       standing === null ? null : (world.stars.get(standing) ?? null),
       world.eye,
-      world.target,
       this.camera.aspect,
     );
     this.shine(this.lightOn ? this.hero.lightStrength : 0);

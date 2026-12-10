@@ -138,3 +138,34 @@ describe('orbitFrom', () => {
     expect(orbitFrom([0, 0, 0], [0, 0, 0], 10).distance).toBe(10);
   });
 });
+
+describe('CameraRig near the star in close-up', () => {
+  const star: [number, number, number] = [0, 0, 0];
+  const eyeOff = (rig: CameraRig): number => Math.hypot(rig.eye.x, rig.eye.y, rig.eye.z);
+
+  it('stops a zoom at the nearest the eye may come, and the point stays on the star', () => {
+    const rig = new CameraRig({ ...start, distance: 222 });
+    rig.avoid(star, 48);
+    for (let i = 0; i < 200; i++) rig.dolly(3);
+    rig.update(1 / 60);
+    expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
+    expect(rig.lookingAt()).toEqual([0, 0, 0]);
+  });
+
+  it('does not let a zoom carry the eye into the star when the point was moved off it', () => {
+    const rig = new CameraRig({ target: [0, 0, 60], distance: 100, yaw: 0, pitch: 0 });
+    rig.avoid(star, 48);
+    for (let i = 0; i < 400; i++) {
+      rig.dolly(3);
+      rig.update(1 / 60);
+      expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
+    }
+  });
+
+  it('zooms down to the usual near limit with no star to avoid', () => {
+    const rig = new CameraRig({ ...start, distance: 222 });
+    rig.avoid(null, 48);
+    for (let i = 0; i < 200; i++) rig.dolly(3);
+    expect(rig.distance).toBe(MIN_DISTANCE);
+  });
+});

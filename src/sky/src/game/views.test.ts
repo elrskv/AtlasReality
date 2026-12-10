@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera';
 import {
+  closeUpNearest,
+  closeUpRadius,
+  closeUpSize,
   constellationOrbit,
   FIELD_OF_VIEW_DEG,
   levelAt,
@@ -43,6 +46,29 @@ describe('views', () => {
       ]).distance;
     expect(levelAt(around(250))).toBe('constellation');
     expect(levelAt(around(270))).toBe('sky');
+  });
+
+  it('keeps the star in close-up one size while the eye comes nearer, so zooming in makes it larger', () => {
+    const base = 8;
+    const atStar = closeUpSize(STAR_DISTANCE, base);
+    expect(atStar).toBe(closeUpRadius());
+    for (let d = STAR_DISTANCE; d >= closeUpNearest(); d -= 1) expect(closeUpSize(d, base)).toBe(atStar);
+  });
+
+  it('lets the star in close-up shrink to its own size only on the way out to a constellation', () => {
+    const base = 8;
+    let last = closeUpSize(STAR_DISTANCE, base);
+    for (let d = STAR_DISTANCE; d <= 400; d += 2) {
+      const size = closeUpSize(d, base);
+      expect(size).toBeLessThanOrEqual(last);
+      last = size;
+    }
+    expect(closeUpSize(304, base)).toBe(base);
+  });
+
+  it('stops the eye outside the star in close-up', () => {
+    expect(closeUpNearest()).toBeGreaterThan(closeUpRadius());
+    expect(closeUpNearest(9 / 16)).toBeGreaterThan(closeUpRadius(9 / 16));
   });
 
   it('frames a constellation by its spread', () => {

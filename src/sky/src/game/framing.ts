@@ -7,7 +7,7 @@ import type { KnowledgeId, ConstellationInfo } from './model';
 import { drawnBack } from './placing';
 import type { StarStore } from './stars';
 import type { Vec3 } from './vec';
-import { constellationOrbit, levelAt, skyOrbit, starOrbit, type Level } from './views';
+import { closeUpNearest, constellationOrbit, levelAt, skyOrbit, starOrbit, type Level } from './views';
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 
 /** Where the camera was and what it was sent to, to put it back. */
@@ -84,8 +84,11 @@ export class Framing {
     return this.aimed() ? this.aim.level : levelAt(this.camera.goalDistance, this.camera.aspect);
   }
 
-  /** Read the level the camera is at now; every frame. */
-  refresh(): void {
+  /** Read the level the camera is at now, and keep the eye out of the star stood at; every frame. */
+  refresh(store: StarStore, standing: KnowledgeId | null): void {
+    // The eye keeps out of the star in close-up (BUG-003).
+    const star = standing === null ? undefined : store.get(standing);
+    this.camera.avoid(star?.position ?? null, closeUpNearest(this.camera.aspect));
     this.levelNow.value = this.aimed() ? this.aim.level : levelAt(this.camera.distance, this.camera.aspect);
   }
 

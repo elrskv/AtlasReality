@@ -63,6 +63,9 @@ export class CameraRig {
   private flying = false;
   private held = false;
   private anchor: Orbit | null = null;
+  /** The star in close-up the eye may not enter by zooming (BUG-003): its centre, or none; how near it may come. */
+  private keepOut: Vec3 | null = null;
+  private keepNearest = 0;
   private readonly shifted = signal(false);
   private readonly selfTurn = new SelfTurn();
 
@@ -145,12 +148,46 @@ export class CameraRig {
     this.keepInside();
   }
 
-  /** Go nearer (`amount` > 0) or farther; at the near limit the point itself goes forward. */
+  /** From now on zooming never brings the eye nearer than `nearest` to `centre` (`null`: no star to avoid). */
+  avoid(centre: Vec3 | null, nearest: number): void {
+    this.keepOut = centre;
+    this.keepNearest = nearest;
+  }
+
+  /**
+   * Go nearer (`amount` > 0) or farther; at the near limit the point itself goes forward. Looking at the star
+   * in close-up, the zoom stops short of it instead; nothing carries the eye into it.
+   */
   dolly(amount: number): void {
     this.selfTurn.disturb();
     this.takeOver();
     this.shifted.value = true;
     const wanted = this.distance * Math.exp(-amount * DOLLY_RATE);
+    const off = this.fromKeptOut(this.pose[X] ?? 0, this.pose[Y] ?? 0, this.pose[Z] ?? 0);
+    if (off < this.keepNearest) {
+      // The eye is at least `distance − off` from the star's centre.
+      this.pose[DISTANCE] = clamp(wanted, Math.max(MIN_DISTANCE, this.keepNearest + off), MAX_DISTANCE);
+      return;
+    }
+    const before = Float64Array.from(this.pose);
+    const eyeBefore = this.eyeFromKeptOut();
+    this.zoom(wanted);
+    const eyeAfter = this.eyeFromKeptOut();
+    // A step that would bring the eye into the star is not taken; one that leads out always is.
+    if (eyeAfter < this.keepNearest && eyeAfter < eyeBefore) this.pose.set(before);
+  }
+
+  private eyeFromKeptOut(): number {
+    const [bx, by, bz] = this.backward();
+    const d = this.distance;
+    return this.fromKeptOut(
+      (this.pose[X] ?? 0) + bx * d,
+      (this.pose[Y] ?? 0) + by * d,
+      (this.pose[Z] ?? 0) + bz * d,
+    );
+  }
+
+  private zoom(wanted: number): void {
     const next = clamp(wanted, MIN_DISTANCE, MAX_DISTANCE);
     const forward = Math.max(MIN_DISTANCE - wanted, 0);
     if (forward > 0) {
@@ -161,6 +198,12 @@ export class CameraRig {
       this.keepInside();
     }
     this.pose[DISTANCE] = next;
+  }
+
+  /** How far the point `x`, `y`, `z` is from the star kept out; infinitely far when there is none. */
+  private fromKeptOut(x: number, y: number, z: number): number {
+    const c = this.keepOut;
+    return c === null ? Infinity : Math.hypot(x - c[0], y - c[1], z - c[2]);
   }
 
   /** Glide to `orbit`; it becomes the view «⌖» returns to. */
