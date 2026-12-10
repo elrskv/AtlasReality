@@ -44,6 +44,7 @@ src/
     Persistence/                два DbContext, конфигурации, миграции, команда migrate, пробный прогон
     Readers/                    чтение на SQL PostgreSQL за интерфейсами Application
     Ai/                         claude -p и replay
+    Network/                    план прослушивания: адреса, хосты, свои источники (B002)
   Atlas.Api/
     Program.cs
     Features/                   те же папки, что в Application [Р, §104]
@@ -55,9 +56,12 @@ src/
     Platform/
       Setup.cs                  сборка служб
       Endpoints/                IEndpoint, регистрация адресов
-      Errors/                   обработчик исключений, таблица ошибок, ProblemDetails
+      Errors/                   обработчик исключений, таблица ошибок, ProblemDetails, общий писатель тела
+      Localization/             тексты ответов по языкам, Messages.resx (ADR 0009)
+      Network/                  Kestrel из плана, хосты, отказ по Origin, описание только на ПК, сжатие, nosniff
+      Sky/                      файлы неба из src/sky/dist, 503 без сборки (B002)
       XmlDocs*.cs               описания и примеры для Swagger из XML-комментариев
-    wwwroot/  openapi/
+    openapi/
   Atlas.Tests/
 ```
 

@@ -44,6 +44,7 @@ src/
     Persistence/                two DbContexts, configurations, migrations, the migrate command, dry run
     Readers/                    reading on SQL PostgreSQL behind the Application interfaces
     Ai/                         claude -p and replay
+    Network/                    the listen plan: addresses, hosts, own origins (B002)
   Atlas.Api/
     Program.cs
     Features/                   the same folders as in Application [D, §104]
@@ -55,9 +56,12 @@ src/
     Platform/
       Setup.cs                  service wiring
       Endpoints/                IEndpoint, endpoint registration
-      Errors/                   exception handler, error table, ProblemDetails
+      Errors/                   exception handler, error table, ProblemDetails, the shared body writer
+      Localization/             response texts per language, Messages.resx (ADR 0009)
+      Network/                  Kestrel from the plan, hosts, Origin refusal, docs only on the PC, compression, nosniff
+      Sky/                      sky files from src/sky/dist, 503 without a build (B002)
       XmlDocs*.cs               descriptions and examples for Swagger from XML comments
-    wwwroot/  openapi/
+    openapi/
   Atlas.Tests/
 ```
 
