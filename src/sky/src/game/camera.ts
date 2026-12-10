@@ -253,7 +253,9 @@ export class CameraRig {
    */
   refit(distance: number): void {
     if (this.anchor !== null) this.anchor = { ...this.anchor, distance };
-    this.glide({ ...this.orbit(), distance });
+    // A flight under way keeps its speed: only its goal's distance changes.
+    if (this.flying) this.goal[DISTANCE] = distance;
+    else this.glide({ ...this.orbit(), distance });
   }
 
   /** Glide back to the last view a flight set. */

@@ -9,7 +9,8 @@ import type { LinkGlow } from '../game/linkGlow';
 import type { LinkSet } from '../game/linkSet';
 import { LINK } from './look';
 import { RibbonBuffers, type RibbonArrays, type RibbonBuffer } from './ribbonBuffers';
-import { makePixelAngle, RIBBON_ATTRIBUTE, ribbonMaterial, ribbonPosition, routeLook } from './ribbonNodes';
+import { RIBBON_ATTRIBUTE } from './ribbonBuffers';
+import { makePixelAngle, ribbonMaterial, ribbonPosition, routeLook } from './ribbonNodes';
 import { makeWayCrowd, makeWayGlow, NO_SLOT, setWayCrowd, wayLook } from './wayNodes';
 
 /** Which array fills which vertex attribute. */

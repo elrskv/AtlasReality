@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Link, LinkSet } from '../game/linkSet';
 import { LINK, ROUTE_COLOUR } from './look';
 import { linkColour, RibbonBuffer, RibbonBuffers } from './ribbonBuffers';
-import { RIBBON_ATTRIBUTE } from './ribbonNodes';
+import { RIBBON_ATTRIBUTE } from './ribbonBuffers';
 import { starColour } from './starColour';
 
 function make(over: Partial<Link> & Pick<Link, 'kind'>): Link {

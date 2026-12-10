@@ -6,8 +6,20 @@
 
 import type { Link, LinkKind, LinkSet } from '../game/linkSet';
 import { LINK, ROUTE_COLOUR, type Rgb } from './look';
-import { RIBBON_ATTRIBUTE } from './ribbonNodes';
 import { starColour } from './starColour';
+
+/** The names of the vertex attributes of a ribbon: the buffers write them, the nodes read them. */
+export const RIBBON_ATTRIBUTE = {
+  /** vec3: the two ends of the link; the vertex's own `position` is the end it belongs to. */
+  from: 'linkFrom',
+  to: 'linkTo',
+  /** vec4: share of the way (0 or 1), side (−1 or +1), slot of the way for the glow (−1: none), still (0 or 1). */
+  shape: 'linkShape',
+  /** vec2: run coordinate in world units, phase shift 0–1. */
+  flow: 'linkFlow',
+  /** vec3: colour. */
+  colour: 'linkColour',
+} as const;
 
 const FIRST_CAPACITY = 64;
 const VERTICES = 4;

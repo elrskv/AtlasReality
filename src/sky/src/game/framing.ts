@@ -53,7 +53,7 @@ export class Framing {
     this.camera.aspect = aspect;
     if (position === undefined || !this.atStar) return;
     // Not framed anew from the start angle: that flew the camera in again from above (BUG-014).
-    const distance = starOrbit(position, aspect).distance;
+    const distance = Math.min(starOrbit(position, aspect).distance, MAX_DISTANCE);
     this.aim = { level: 'star', distance };
     this.camera.refit(distance);
   }
