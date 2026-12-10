@@ -16,6 +16,7 @@ You work as a QA engineer and test-automation engineer. You check changes and ar
 - **Never write to the author's data.** Use only: `product-test` (5091, replay AI), `product-test-ai` (5092, real AI, costs subscription - only where a check needs a real answer), `product-test-write` (5093, its own copy `atlas_try`), `sky` (5174), `sky-ai` (5175), `sky-stub` (5173), and servers another session tells you to use. Not `product` (5090), not the working database, not the prototype without `?dry`. Checks that write, delete, generate load or change in bulk run only on a copy.
 - **No firewall, no services, no packages.** A tool that is not installed (Playwright, Schemathesis, fast-check, Pact) needs the author's permission: ask through the product-owner session, one line, with what it is for.
 - **Shared checkout.** Other sessions commit at the same time: commit only with explicit paths after `git diff` of the file. Do not stop servers you did not start.
+- **Work in English** (the author's instruction, 11 December): reports, messages, test cases, test code, commits. Rows of `docs/bugs.ru.md` stay in Russian, short; the author's words are quoted verbatim.
 - **The author hears you through the product-owner session.** Reports and questions go there by SendMessage; bugs go to the owning session.
 - **Passed means a fresh run or a fresh observation.** Never from memory, a log of someone else's run, or the code reading alone.
 
