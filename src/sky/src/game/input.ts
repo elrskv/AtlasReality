@@ -55,6 +55,8 @@ const WHEEL_PIXELS = 100;
 const WHEEL_MAX = 3;
 /** Dolly per doubling of the distance between two fingers. */
 const PINCH_GAIN = 4.6;
+/** A pinch step waits this long for the other finger's step, ms: two frames at 60 per second. */
+const PINCH_WAIT_MS = 34;
 /** One key press: units of dolly, pixels of move. */
 const KEY_DOLLY = 0.6;
 const KEY_PAN = 40;
@@ -87,10 +89,12 @@ export class Gestures {
    * A pinch moves the camera once per round of both fingers (BUG-005): the browser tells one finger's step
    * after the other's, and taken apart they swing the middle between them back and forth — the view would
    * pan away and back at every step, and near the star in close-up those pans walk the eye round it.
-   * `pinchMiddle` — the middle at the last step taken; `pinchMoved` — the fingers that moved since.
+   * `pinchMiddle` — the middle at the last step taken; `pinchMoved` — the fingers that moved since, the
+   * first of them at `pinchSince` (ms).
    */
   private readonly pinchMiddle = { x: 0, y: 0 };
   private readonly pinchMoved = new Set<number>();
+  private pinchSince = 0;
 
   constructor(private readonly controls: Controls) {}
 
@@ -122,7 +126,7 @@ export class Gestures {
     const dx = e.x - contact.x;
     const dy = e.y - contact.y;
     if (this.mode === 'pinch') {
-      this.pinch(e.id, e.x, e.y);
+      this.pinch(e.id, e.x, e.y, e.time);
       return;
     }
     contact.x = e.x;
@@ -160,6 +164,8 @@ export class Gestures {
   /** Called every frame: a press held long enough opens the card. */
   tick(now: number): void {
     this.flushClick(now);
+    // One finger moves while the other rests: its step is not held back for long.
+    if (this.pinchMoved.size > 0 && now - this.pinchSince > PINCH_WAIT_MS) this.pinchStep();
     if (this.mode !== 'press' || this.longPressDone || this.contacts.size !== 1) return;
     const contact = this.contacts.values().next().value;
     if (contact === undefined || now - contact.startTime < LONG_PRESS_MS) return;
@@ -252,15 +258,21 @@ export class Gestures {
     }
   }
 
-  /** A finger of a pinch moved: the camera follows once both have, or when this one moves a second time. */
-  private pinch(id: number, x: number, y: number): void {
+  /**
+   * A finger of a pinch moved at `time`: the camera follows once both fingers of the pinch — the first two
+   * down — have, or when this one moves a second time; a third finger only rests.
+   */
+  private pinch(id: number, x: number, y: number, time: number): void {
     const contact = this.contacts.get(id);
     if (contact === undefined) return;
     if (this.pinchMoved.has(id)) this.pinchStep();
     contact.x = x;
     contact.y = y;
+    const [first, second] = this.contacts.keys();
+    if (id !== first && id !== second) return;
+    if (this.pinchMoved.size === 0) this.pinchSince = time;
     this.pinchMoved.add(id);
-    if (this.pinchMoved.size === this.contacts.size) this.pinchStep();
+    if (this.pinchMoved.size === 2) this.pinchStep();
   }
 
   /** Move the camera by what the fingers of a pinch did since the last step: the middle pans, the span zooms. */

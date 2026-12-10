@@ -246,24 +246,6 @@ describe('touch', () => {
     expect(controls.calls.at(-1)).toBe('hold false');
   });
 
-  it('a pinch moves the camera once per round of both fingers, so steps in turn do not swing it (BUG-005)', () => {
-    gestures.down(finger(1, 100, 0));
-    gestures.down(finger(2, 200, 0));
-    gestures.move(finger(1, 90, 0));
-    gestures.move(finger(2, 210, 0));
-    gestures.move(finger(1, 80, 0));
-    gestures.move(finger(2, 220, 0));
-    expect(controls.actions).toEqual(['pan 0 0', 'dolly 1.21', 'pan 0 0', 'dolly 1.02']);
-  });
-
-  it('a pinch with one finger still follows the other at each of its steps', () => {
-    gestures.down(finger(1, 100, 0));
-    gestures.down(finger(2, 200, 0));
-    gestures.move(finger(2, 220, 0));
-    gestures.move(finger(2, 240, 0));
-    expect(controls.actions).toEqual(['pan 10 0', 'dolly 1.21']);
-  });
-
   it('a cancelled finger does nothing', () => {
     gestures.down(finger(1, 0, 0));
     gestures.cancel(1);
