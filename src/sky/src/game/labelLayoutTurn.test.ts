@@ -1,12 +1,35 @@
 // A full turn of the camera round a star with 40 ways (plan F001 1.2, «Проверка», criterion 7).
 
 import { describe, expect, it } from 'vitest';
-import { LabelState, type LabelLayout } from './labelLayout';
-import { apart, boxOf, FRAME, layoutOf, MARGIN, orbit, shownIndices, sky } from './labelLayoutTesting';
+import { LabelState, type LabelLayout, type Room } from './labelLayout';
+import {
+  apart,
+  boxOf,
+  FRAME,
+  HEIGHT,
+  layoutOf,
+  MARGIN,
+  orbit,
+  shownIndices,
+  sky,
+  WIDTH,
+  type Box,
+} from './labelLayoutTesting';
 import { LABEL_RULES, LabelKind } from './starLabels';
 
 const STEPS = 720;
 const TURN = (Math.PI * 2) / STEPS;
+/** The top bar and the row of the area, as the windows reserve them. */
+const ROOMS: readonly Room[] = [
+  { left: 0, top: 0, width: WIDTH, height: 48 },
+  { left: 340, top: HEIGHT - 64, width: 600, height: 48 },
+];
+const asBox = (r: Room): Box => ({
+  left: r.left,
+  top: r.top,
+  right: r.left + r.width,
+  bottom: r.top + r.height,
+});
 
 /** Whether label `i` left because it is off the screen, behind a nearer label, or past the cap. */
 function pushedOut(layout: LabelLayout, i: number, maxWays: number): boolean {
@@ -31,11 +54,15 @@ describe('LabelLayout, a full turn of the camera over 40 ways', () => {
     'in %s mode: no two labels closer than 4 px, caps kept, the current star always shown',
     (_name, rules) => {
       const layout = layoutOf(sky(40, 5), rules);
+      layout.setReserved(ROOMS);
       let shownWays = 0;
       for (let step = 0; step < STEPS; step++) {
         layout.layout(step * FRAME, orbit(step * TURN));
         const shown = shownIndices(layout);
         expect(layout.stateOf(0)).toBe(LabelState.Shown);
+        // The current star's label always stands; no other may touch the top bar or the area row.
+        for (const i of shown.filter((k) => layout.kindOf(k) !== LabelKind.Current))
+          for (const room of ROOMS) expect(apart(boxOf(layout, i), asBox(room), MARGIN)).toBe(true);
         const ways = shown.filter((i) => layout.kindOf(i) === LabelKind.Way).length;
         expect(ways).toBeLessThanOrEqual(rules.maxWays);
         shownWays = Math.max(shownWays, ways);

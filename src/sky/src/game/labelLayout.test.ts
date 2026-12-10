@@ -168,6 +168,46 @@ describe('LabelLayout', () => {
     }
   });
 
+  it('always stands the star under the cursor, over a label, a full room and the cap', () => {
+    const set = [
+      candidate(1, LabelKind.Current, [0, 0, 0]),
+      candidate(2, LabelKind.Named, [0, 0, 0]),
+      ...sky(40, 0).slice(1),
+    ];
+    const layout = layoutOf(set, { maxWays: 0, fontPx: 13, currentPx: 16 });
+    layout.setReserved([{ left: 0, top: 0, width: WIDTH, height: HEIGHT }]);
+    layout.layout(0, orbit(0));
+    expect(layout.stateOf(0)).toBe(LabelState.Shown);
+    expect(layout.stateOf(1)).toBe(LabelState.Shown);
+    // It stands beside its star, whatever the room, the cap and the other labels say.
+    expect(layout.leftOf(1)).toBeGreaterThan(WIDTH / 2);
+  });
+
+  it('ranks the ways from the current star even when it is off the screen', () => {
+    const base = orbit(0);
+    const far: Projector = {
+      viewport: base.viewport,
+      project(position, into) {
+        const ok = base.project(position, into);
+        if (position[0] === 0 && position[1] === 0 && position[2] === 0) into.x += 5000;
+        return ok;
+      },
+    };
+    const set = [
+      candidate(1, LabelKind.Current, [0, 0, 0]),
+      candidate(2, LabelKind.Way, [60, -40, 0]),
+      candidate(3, LabelKind.Way, [-150, -40, 0]),
+    ];
+    const layout = layoutOf(set);
+    layout.setSize(1, 700, 18);
+    layout.setSize(2, 700, 18);
+    layout.layout(0, far);
+    expect(layout.stateOf(0)).toBe(LabelState.Hidden);
+    // Screen-right of the way at -150 is nearer to the current star, which lies far to the right.
+    expect(layout.stateOf(2)).toBe(LabelState.Shown);
+    expect(layout.stateOf(1)).toBe(LabelState.Hidden);
+  });
+
   it('has no labels for an empty set', () => {
     const layout = layoutOf([]);
     layout.layout(0, orbit(0));

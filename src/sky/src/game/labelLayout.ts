@@ -62,6 +62,8 @@ export class LabelLayout {
   private readonly point: ScreenPoint = { x: 0, y: 0, depth: 0, scale: 0, radius: 0 };
   /** The ball of the current star this frame, for the ways that would hang on it. */
   private readonly hero = { set: false, x: 0, y: 0, radius: 0, depth: 0 };
+  /** Where the current star projects this frame, on the screen or not: the point the ways rank from. */
+  private readonly focus = { set: false, x: 0, y: 0 };
 
   constructor(private rules: LabelRules) {}
 
@@ -188,10 +190,13 @@ export class LabelLayout {
   /** Where every star is on the screen, where its label would stand, and how it ranks. */
   private projectAll(projector: Projector): void {
     this.hero.set = false;
+    this.focus.set = false;
     for (let i = 0; i < this.count_; i++) {
       const c = this.candidates[i];
       this.on[i] = 0;
       if (c === undefined || !projector.project(c.position, this.point)) continue;
+      // The ways rank by nearness to the current star even when it is off the screen or not drawn.
+      if (c.kind === LabelKind.Current) this.takeFocus();
       if (!onScreen(this.point, projector.viewport) || (this.width[i] ?? 0) === 0) continue;
       this.x[i] = this.point.x;
       this.y[i] = this.point.y;
@@ -206,6 +211,12 @@ export class LabelLayout {
       this.stand(i, c.kind, projector.viewport);
       this.key[i] = c.kind * KIND_SPAN + this.rankIn(i, c, projector.viewport);
     }
+  }
+
+  private takeFocus(): void {
+    this.focus.set = true;
+    this.focus.x = this.point.x;
+    this.focus.y = this.point.y;
   }
 
   private takeHero(i: number): void {
@@ -227,8 +238,8 @@ export class LabelLayout {
   /** Place in its kind: the step of a route star, the pixels from the current star for a way. */
   private rankIn(i: number, c: LabelCandidate, viewport: Projector['viewport']): number {
     if (c.kind !== LabelKind.Way) return c.order;
-    const fromX = this.hero.set ? this.hero.x : viewport.width / 2;
-    const fromY = this.hero.set ? this.hero.y : viewport.height / 2;
+    const fromX = this.focus.set ? this.focus.x : viewport.width / 2;
+    const fromY = this.focus.set ? this.focus.y : viewport.height / 2;
     return Math.hypot((this.x[i] ?? 0) - fromX, (this.y[i] ?? 0) - fromY);
   }
 

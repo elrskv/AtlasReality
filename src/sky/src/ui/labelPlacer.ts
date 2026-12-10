@@ -13,6 +13,8 @@ import type { Vec3 } from '../game/vec';
 
 /** What the names keep clear of: the top line, its buttons, and the buttons at the current star. */
 const RESERVED = '.topbar__place, .topbar__button, .ways__row';
+/** The rooms whose size or text moves with the page: observed, so that a change is measured at once. */
+const WATCHED = '.topbar__place, .ways__row';
 /** The class of a label that is drawn; the stylesheet fades it in and out over `LABEL_FADE_SECONDS`. */
 const SHOWN_CLASS = 'star-label--shown';
 
@@ -56,9 +58,29 @@ export class LabelPlacer {
   private readonly writtenX = new Float64Array(LABEL_CAPACITY);
   private readonly writtenY = new Float64Array(LABEL_CAPACITY);
 
+  /** Watches the top line and the row of the area: a change of their size or text re-reads the rooms. */
+  private readonly roomWatch: ResizeObserver | null =
+    typeof ResizeObserver === 'undefined'
+      ? null
+      : new ResizeObserver(() => {
+          this.measure();
+        });
+  private watched: Element[] = [];
+
   /** Where points of the sky land on the screen, once there is a renderer. */
   attach(projector: Projector): void {
     this.projector = projector;
+  }
+
+  /** Observe the elements that hold the rooms, again, since the page may have drawn new ones. */
+  private watchRooms(): void {
+    const watch = this.roomWatch;
+    if (watch === null) return;
+    const now = Array.from(document.querySelectorAll(WATCHED));
+    if (now.length === this.watched.length && now.every((e, i) => e === this.watched[i])) return;
+    watch.disconnect();
+    this.watched = now;
+    for (const element of now) watch.observe(element);
   }
 
   /**
@@ -104,12 +126,13 @@ export class LabelPlacer {
     this.measure();
   }
 
-  /** The window changed shape, or a room the names keep clear of did: measure again. */
+  /** The window changed shape, or a room the names keep clear of did (its observer calls this): measure again. */
   measure(): void {
     this.elements.forEach((element, i) => {
       if (element !== null) this.layout.setSize(i, element.offsetWidth, element.offsetHeight);
     });
     this.layout.setReserved(readRooms());
+    this.watchRooms();
   }
 
   /** Once a frame, after the camera has moved. Allocates nothing: no iterator, no pair per label. */
