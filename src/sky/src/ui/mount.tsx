@@ -17,6 +17,7 @@ import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
 import type { AreaLabel, Plate } from '../game/labels';
 import { BootScreen } from './BootScreen';
+import { locale } from './locale';
 import { Meter } from './Meter';
 import type { LabelPlacer } from './labelPlacer';
 import { NoticeLine } from './NoticeLine';
@@ -106,6 +107,8 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
 }
 
 export function mountUi(root: HTMLElement, model: UiModel): () => void {
+  document.title = locale.page.title;
+  model.canvas.setAttribute('aria-label', locale.page.canvasLabel);
   render(<Overlay model={model} />, root);
   return () => {
     render(null, root);

@@ -8,7 +8,7 @@ import type { CardState } from '../game/cardViews';
 import type { KnowledgeView, KnownStar, Way } from '../game/model';
 import { cssColour, FAMILY_COLOURS } from '../game/palette';
 import type { SkyJourney } from './SkyWindows';
-import { LARGE_AREA_NAMES, STRINGS, VERIFICATION_MARKS } from './strings';
+import { locale } from './locale';
 import { useModal } from './useModal';
 import './card.css';
 
@@ -20,7 +20,7 @@ interface Fly {
 function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.Element {
   return (
     <section class="card__section">
-      <h3 class="card__heading">{STRINGS.cardLinks}</h3>
+      <h3 class="card__heading">{locale.strings.cardLinks}</h3>
       <ul class="card__list">
         {links.map((link, i) => (
           // Two links may lead to the same knowledge under different captions.
@@ -46,7 +46,7 @@ function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.El
 function Areas({ areas, fly }: Fly & { readonly areas: KnowledgeView['areaNodes'] }): JSX.Element {
   return (
     <section class="card__section">
-      <h3 class="card__heading">{STRINGS.cardAreas}</h3>
+      <h3 class="card__heading">{locale.strings.cardAreas}</h3>
       <ul class="card__list card__list--areas">
         {areas.map((area) => (
           <li key={area.id}>
@@ -71,10 +71,10 @@ function Text({ view }: { readonly view: KnowledgeView }): JSX.Element {
   if (card === null) {
     return (
       <section class="card__section">
-        <p class="card__dim">{STRINGS.cardNoCard}</p>
+        <p class="card__dim">{locale.strings.cardNoCard}</p>
         {view.origin === 'wikipedia' && view.articleStart !== null && (
           <>
-            <h3 class="card__heading">{STRINGS.cardArticle}</h3>
+            <h3 class="card__heading">{locale.strings.cardArticle}</h3>
             <p class="card__text">{view.articleStart}</p>
           </>
         )}
@@ -88,7 +88,7 @@ function Text({ view }: { readonly view: KnowledgeView }): JSX.Element {
           {paragraph}
         </p>
       ))}
-      <p class="card__mark">{VERIFICATION_MARKS[card.verification]}</p>
+      <p class="card__mark">{locale.verification[card.verification]}</p>
     </section>
   );
 }
@@ -100,13 +100,13 @@ function Shown({ view, fly }: Fly & { readonly view: KnowledgeView }): JSX.Eleme
   return (
     <>
       <header class="card__head">
-        {area !== undefined && <div class="card__area-name">{LARGE_AREA_NAMES[area]}</div>}
+        {area !== undefined && <div class="card__area-name">{locale.largeAreas[area]}</div>}
         <h2 id="card-title" class="card__title">
           {view.star.name}
         </h2>
       </header>
       <Text view={view} />
-      {noArticle && <p class="card__dim">{STRINGS.cardNoArticle}</p>}
+      {noArticle && <p class="card__dim">{locale.strings.cardNoArticle}</p>}
       {view.card !== null && view.card.links.length > 0 && <Links links={view.card.links} fly={fly} />}
       {view.areaNodes.length > 0 && <Areas areas={view.areaNodes} fly={fly} />}
     </>
@@ -115,7 +115,7 @@ function Shown({ view, fly }: Fly & { readonly view: KnowledgeView }): JSX.Eleme
 
 function Content({ state, fly }: Fly & { readonly state: CardState }): JSX.Element | null {
   if (state.status === 'shown') return <Shown view={state.view} fly={fly} />;
-  const text = state.status === 'failed' ? STRINGS.cardFailed : STRINGS.cardLoading;
+  const text = state.status === 'failed' ? locale.strings.cardFailed : locale.strings.cardLoading;
   return (
     <p id="card-title" class={state.status === 'failed' ? 'card__problem' : 'card__dim'}>
       {text}
@@ -150,11 +150,11 @@ function Frame({ close, children }: FrameProps): JSX.Element {
       }}
     >
       <section class="card" role="dialog" aria-modal="true" aria-labelledby="card-title" ref={root}>
-        <button type="button" class="card__close" aria-label={STRINGS.closeLabel} onClick={close}>
+        <button type="button" class="card__close" aria-label={locale.strings.closeLabel} onClick={close}>
           <span aria-hidden="true">×</span>
         </button>
         {/* Focusable, so a long card with no buttons in it scrolls from the keyboard. */}
-        <div class="card__scroll" tabIndex={0} aria-label={STRINGS.cardText}>
+        <div class="card__scroll" tabIndex={0} aria-label={locale.strings.cardText}>
           {children}
         </div>
       </section>

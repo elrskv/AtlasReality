@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { TEST_TEXTS } from './testing';
 import { StubService } from '../../dev/stubService';
 import { Asking } from '../game/asking';
 import { MemoryPending } from '../game/askingTesting';
@@ -28,7 +29,7 @@ function stubFetch(service: StubService, lose: (method: string, path: string) =>
 }
 
 const apiOver = (service: StubService, lose?: (method: string, path: string) => boolean): AtlasApi =>
-  createAtlasApi({ dryRun: false, fetch: stubFetch(service, lose) });
+  createAtlasApi({ texts: TEST_TEXTS, dryRun: false, fetch: stubFetch(service, lose) });
 
 function value<T>(result: Result<T>): T {
   if (!result.ok) throw new Error(`expected success, got ${result.error.kind}: ${result.error.message}`);

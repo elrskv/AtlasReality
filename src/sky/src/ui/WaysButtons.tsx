@@ -5,12 +5,12 @@
 import type { JSX } from 'preact';
 import type { WaysMode } from '../game/ways';
 import type { SkyWindowsModel } from './SkyWindows';
-import { STRINGS } from './strings';
+import { locale } from './locale';
 import './ways.css';
 
 const MODES: readonly { readonly mode: WaysMode; readonly text: string }[] = [
-  { mode: 'explorer', text: STRINGS.modeExplorer },
-  { mode: 'atlas', text: STRINGS.modeAtlas },
+  { mode: 'explorer', text: locale.strings.modeExplorer },
+  { mode: 'atlas', text: locale.strings.modeAtlas },
 ];
 
 function Buttons({ model }: { readonly model: SkyWindowsModel }): JSX.Element {
@@ -24,12 +24,12 @@ function Buttons({ model }: { readonly model: SkyWindowsModel }): JSX.Element {
       <button
         type="button"
         class="ways__button"
-        aria-label={STRINGS.readLabel}
+        aria-label={locale.strings.readLabel}
         onClick={() => {
           journey.openCard(null);
         }}
       >
-        {STRINGS.read}
+        {locale.strings.read}
       </button>
       {next !== null && (
         <button
@@ -39,7 +39,7 @@ function Buttons({ model }: { readonly model: SkyWindowsModel }): JSX.Element {
             void journey.flyTo(next);
           }}
         >
-          {STRINGS.nextOnRoute}
+          {locale.strings.nextOnRoute}
           {nextName !== undefined && <span class="ways__sub">{nextName}</span>}
         </button>
       )}
@@ -51,10 +51,10 @@ function Buttons({ model }: { readonly model: SkyWindowsModel }): JSX.Element {
             journey.moreWays();
           }}
         >
-          {STRINGS.moreWays}
+          {locale.strings.moreWays}
           {left > 0 && (
             <span class="ways__sub">
-              {STRINGS.waysLeft} {left}
+              {locale.strings.waysLeft} {left}
             </span>
           )}
         </button>
@@ -68,7 +68,7 @@ export function ModeSwitch({ model }: { readonly model: SkyWindowsModel }): JSX.
   const { journey } = model;
   if (journey.standingAt.value === null) return null;
   return (
-    <div class="ways__modes" role="group" aria-label={STRINGS.mode}>
+    <div class="ways__modes" role="group" aria-label={locale.strings.mode}>
       {MODES.map(({ mode, text }) => (
         <button
           key={mode}
@@ -89,7 +89,7 @@ export function ModeSwitch({ model }: { readonly model: SkyWindowsModel }): JSX.
 export function WaysButtons({ model }: { readonly model: SkyWindowsModel }): JSX.Element | null {
   if (model.journey.standingAt.value === null) return null;
   return (
-    <nav class="ways" aria-label={STRINGS.waysBar}>
+    <nav class="ways" aria-label={locale.strings.waysBar}>
       <Buttons model={model} />
     </nav>
   );

@@ -4,10 +4,10 @@
 import { createAtlasApi } from './api/client';
 import { sessionPending } from './api/pending';
 import { Asking } from './game/asking';
-import { detectAbilities } from './engine/abilities';
 import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserHaptics } from './engine/device';
 import { Engine } from './engine/engine';
+import { requestGpu } from './engine/gpu';
 import { Boot } from './game/boot';
 import { CameraRig } from './game/camera';
 import { CardViews } from './game/cardViews';
@@ -20,8 +20,9 @@ import type { AtlasApi } from './game/ports';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
-import { chooseTier, type QualityTier } from './game/quality';
+import { tierFor, type QualityTier } from './game/quality';
 import { LabelPlacer } from './ui/labelPlacer';
+import { errorText, locale } from './ui/locale';
 import { mountUi, type UiModel } from './ui/mount';
 import type { SkyWindowsModel } from './ui/SkyWindows';
 
@@ -37,6 +38,7 @@ const MEASURED_FRAMES = 30;
 /** Create the renderer and build its shaders; on failure free what was made and return `null`. */
 async function startEngine(
   tier: QualityTier,
+  device: GPUDevice | null,
   meter: FrameMeter,
   timeGpu: boolean,
   update: (seconds: number) => void,
@@ -45,7 +47,7 @@ async function startEngine(
   try {
     engine = await Engine.create(
       element('sky', HTMLCanvasElement),
-      { tier, timeGpu },
+      { tier, device, timeGpu },
       {
         update,
         reportFrame: (stats) => {
@@ -176,7 +178,11 @@ function mountWindows(
 
 async function main(): Promise<void> {
   const query = new URLSearchParams(window.location.search);
-  const api = createAtlasApi({ dryRun: query.has('dry'), fetch: window.fetch.bind(window) });
+  const api = createAtlasApi({
+    dryRun: query.has('dry'),
+    fetch: window.fetch.bind(window),
+    texts: { ...locale.api, forCode: errorText },
+  });
   const boot = new Boot(api, browserClock);
   const meter = new FrameMeter();
   const game = makeGame(api);
@@ -186,12 +192,16 @@ async function main(): Promise<void> {
   let engine: Engine | null = null;
   mountWindows(api, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
-  const choice = chooseTier(query.get('tier'), await detectAbilities());
-  if (!choice.supported) {
+  const tier = tierFor(query.get('tier'), import.meta.env.PROD);
+  // WebGPU only (ADR 0006, addendum 1): without an adapter and a device the sky shows its message.
+  const gpu = tier === 'full' ? await requestGpu('gpu' in navigator ? navigator.gpu : undefined) : null;
+  if (gpu?.ok === false) {
+    console.warn('WebGPU did not start:', gpu.reason);
     boot.graphicsUnsupported();
     return;
   }
-  engine = await startEngine(choice.tier, meter, query.has('meter'), (seconds) => {
+  const device = gpu?.ok === true ? gpu.device : null;
+  engine = await startEngine(tier, device, meter, query.has('meter'), (seconds) => {
     if (engine !== null) game.journey.fit(engine.aspect);
     game.journey.update(seconds);
     gestures.tick(performance.now());

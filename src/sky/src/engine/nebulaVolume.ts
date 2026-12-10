@@ -27,7 +27,7 @@ import {
   Storage3DTexture,
   type Node,
   type Texture,
-  type WebGPURenderer,
+  type Renderer,
 } from 'three/webgpu';
 import { NEBULA } from './look';
 import { ValueNoise } from './noise';
@@ -158,7 +158,7 @@ function densityGpu(p: Node<'vec3'>): Node<'float'> {
 }
 
 /** Fill a `size`³ volume with a compute shader (full tier). */
-export async function volumeOnGpu(renderer: WebGPURenderer, size: number): Promise<Texture> {
+export async function volumeOnGpu(renderer: Renderer, size: number): Promise<Texture> {
   const texture = new Storage3DTexture(size, size, size);
   texture.minFilter = LinearFilter;
   texture.magFilter = LinearFilter;

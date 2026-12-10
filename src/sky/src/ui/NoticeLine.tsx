@@ -4,7 +4,7 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import type { Notice } from '../game/journey';
-import { STRINGS } from './strings';
+import { locale } from './locale';
 
 interface Props {
   readonly notice: ReadonlySignal<Notice | null>;
@@ -12,9 +12,9 @@ interface Props {
 }
 
 const TEXTS: Readonly<Record<Notice, string>> = {
-  'flight-not-written': STRINGS.flightNotWritten,
-  'flight-refused': STRINGS.flightRefused,
-  'back-failed': STRINGS.backFailed,
+  'flight-not-written': locale.strings.flightNotWritten,
+  'flight-refused': locale.strings.flightRefused,
+  'back-failed': locale.strings.backFailed,
 };
 
 /** The live region stays in the page, so a screen reader hears the line when it appears. */

@@ -96,6 +96,27 @@ export default defineConfig(
     languageOptions: { globals: globals.browser },
   },
   {
+    // Interface text is Russian and lives in the locale (spec F001, item 13, article 15); comments may be Russian.
+    files: ['src/**'],
+    ignores: [
+      'src/ui/locales/**',
+      '**/*.test.ts',
+      '**/*.test.tsx',
+      'src/game/testing.ts',
+      'src/game/journeyTesting.ts',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          'Literal[value=/[А-Яа-яЁё]/]',
+          'TemplateElement[value.raw=/[А-Яа-яЁё]/]',
+          'JSXText[value=/[А-Яа-яЁё]/]',
+        ].map((selector) => ({ selector, message: 'Interface text goes to src/ui/locales.' })),
+      ],
+    },
+  },
+  {
     files: ['**/*.test.ts', '**/*.test.tsx'],
     rules: { 'max-lines-per-function': 'off' },
   },

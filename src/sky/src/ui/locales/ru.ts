@@ -1,0 +1,120 @@
+// The Russian locale: every text the author sees. The content of the atlas is Russian (constitution,
+// article 15). Another locale has the same keys (type `Locale`) and its own text; no module outside
+// `src/ui/locales` holds a Cyrillic string (lint rule `no-restricted-syntax`).
+
+import type { LargeArea, Verification } from '../../game/model';
+
+/** Every text widened to `string`: another locale must have the same keys, but its own text. */
+type Widen<T> = T extends string ? string : { readonly [K in keyof T]: Widen<T[K]> };
+
+export const ru = {
+  /** Windows and lines of the sky. */
+  strings: {
+    title: 'Атлас',
+    starting: 'Небо собирается…',
+    offline: 'атлас не отвечает',
+    offlineRetry: 'Спрошу ещё раз через несколько секунд',
+    broken: 'атлас ответил ошибкой',
+    failed: 'небо не смогло запуститься',
+    failedHint: 'Обновите страницу; если не поможет — откройте атлас в другом браузере',
+    flightNotWritten: 'перелёт не записан, нет связи с атласом',
+    flightRefused: 'атлас не записал перелёт',
+    backFailed: 'вернуться не вышло: атлас не ответил',
+    back: 'Назад',
+    backLabel: 'Назад, к прошлой звезде',
+    resetView: 'Вернуть вид к звезде',
+    read: 'Читать',
+    readLabel: 'Читать карточку этой звезды',
+    nextOnRoute: 'Дальше по маршруту',
+    moreWays: 'Другие пути',
+    waysLeft: 'ещё',
+    mode: 'Как показывать пути',
+    modeExplorer: 'исследователь',
+    modeAtlas: 'атлас',
+    waysBar: 'Пути от звезды',
+    closeLabel: 'Закрыть карточку',
+    cardLoading: 'Открываю карточку…',
+    cardFailed: 'карточка не открылась: атлас не ответил',
+    cardAreas: 'Области',
+    cardLinks: 'Связи',
+    cardText: 'Текст карточки',
+    cardArticle: 'Начало статьи',
+    cardNoCard: 'карточки пока нет',
+    cardNoArticle: 'статьи в Википедии нет',
+    ask: 'Спросить',
+    askLabel: 'Ваш вопрос',
+    askPlaceholder: 'О чём хочется узнать?',
+    askClose: 'Закрыть',
+    waiting: 'ИИ отвечает…',
+    waitingHint: 'Пока он думает, небо можно осматривать',
+    answerRoute: 'Маршрут',
+    answerNext: 'Спросить дальше',
+    answerClose: 'Закрыть',
+    askNotSent: 'вопрос не ушёл: нет связи с атласом',
+    askLost: 'ответа не нашлось: за четыре минуты атлас его не записал',
+    meterFrame: 'кадр',
+    meterCost: 'процессор',
+    meterMeasure: 'замерить',
+    meterMeasuring: 'меряю…',
+    meterMeasured: 'кадр с видеокартой, медиана:',
+    meterNoWait: 'браузер не даёт дождаться видеокарты',
+    meterTier: { full: 'полный', simple: 'простой' },
+    ms: 'мс',
+  },
+  noWebGpu: {
+    line: 'Атласу нужна видеокарта, а этот браузер не даёт WebGPU.',
+    hint: 'На ПК откройте в Chrome или Edge; на телефоне — адрес атласа по https',
+  },
+  /** Page title and the label of the canvas (set when the interface mounts). */
+  page: { title: 'Атлас', canvasLabel: 'Трёхмерное небо знаний' },
+  /** Names of the large areas as the author sees them (`draft.large_area.name`, probe 020). */
+  largeAreas: {
+    math: 'Математика и логика',
+    physics: 'Физика',
+    chemistry: 'Химия и вещества',
+    space: 'Космос',
+    earth: 'Земля',
+    life: 'Живая природа',
+    medicine: 'Медицина и здоровье',
+    mind: 'Психика и поведение',
+    language: 'Язык и письменность',
+    tech: 'Техника',
+    society: 'Общество',
+    history: 'История',
+    military: 'Военное дело',
+    religion: 'Религия и мифология',
+    philosophy: 'Философия',
+    art: 'Искусство и развлечения',
+    sport: 'Спорт',
+    everyday: 'Культура и быт',
+  } satisfies Record<LargeArea, string>,
+  /**
+   * The mark under an answer and a card (constitution, article 10; section 93): while there is no second AI
+   * pass the service says `ai_created`, and the mark is «создано ИИ».
+   */
+  verification: {
+    ai_created: 'создано ИИ',
+    ai_verified: 'создано ИИ и проверено им же',
+    has_source: 'создано ИИ, есть источник',
+    human_verified: 'создано ИИ, проверено человеком',
+  } satisfies Record<Verification, string>,
+  /** Texts of the service's error codes (ProblemDetails `type`, ADR 0008); a code not listed here has none. */
+  errors: {
+    'invalid-input': 'атлас не понял запрос',
+    'not-found': 'такого знания в атласе нет',
+    'ai-timeout': 'ИИ не ответил вовремя',
+    'ai-bad-answer': 'ИИ ответил в непонятной форме',
+    'ai-unavailable': 'ИИ сейчас недоступен',
+    'nothing-behind': 'позади ничего нет',
+    'forbidden-origin': 'атлас не принимает запросы с чужого сайта',
+  },
+  /** Texts the api layer gives when the service gave none. */
+  api: {
+    offline: 'нет связи с атласом',
+    serviceError: 'атлас ответил ошибкой',
+    malformed: 'атлас ответил непонятно',
+  },
+} as const;
+
+/** The shape of a locale, derived from `ru`: a locale missing a key does not compile. */
+export type Locale = Widen<typeof ru>;

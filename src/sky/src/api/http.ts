@@ -2,8 +2,9 @@
 // exceptions:
 // - a lost connection, a call that took too long, or a gateway with no answer from the service is
 //   `offline`;
-// - an error answer is `service`, with the service's Russian text and code (ProblemDetails `detail` and
-//   `type`, spec B001, clarification 4);
+// - an error answer is `service`, with its code (ProblemDetails `type`, spec B001, clarification 4) and the
+//   interface's text for that code; the service's own text only where the interface has none for the code
+//   (spec F001, item 13);
 // - a malformed answer is `service` too, and is logged for the developer.
 // A bug in this code is not an expected failure: it is thrown, not disguised as «offline».
 
@@ -12,13 +13,22 @@ import { DecodeError, fields, type Decoder } from './decode';
 import type { components } from './types.gen';
 
 type Wire = components['schemas'];
-import { API_TEXT } from './text';
+
+/** The texts an error is told with: the interface's locale, handed in by the assembly (main.ts). */
+export interface ErrorTexts {
+  readonly offline: string;
+  readonly serviceError: string;
+  readonly malformed: string;
+  /** The text for a service error code (ProblemDetails `type`); `null` when the locale does not know it. */
+  readonly forCode: (code: string) => string | null;
+}
 
 export interface HttpOptions {
   /** Every writing call carries `dry=true`: the service rolls the transaction back (spec F001, item 11). */
   readonly dryRun: boolean;
   /** `fetch`, injected for tests. */
   readonly fetch: typeof fetch;
+  readonly texts: ErrorTexts;
 }
 
 export interface Request<T> {
@@ -73,26 +83,36 @@ const readText = async (response: Response): Promise<string | null> => {
   }
 };
 
-const failed = <T>(status: number, text: string): Result<T> => {
+const failed = <T>(status: number, text: string, texts: ErrorTexts): Result<T> => {
   const problem = readProblem(text);
-  if (problem.code === null && GATEWAY_STATUSES.has(status)) return fail('offline', API_TEXT.offline);
-  return fail('service', problem.detail ?? API_TEXT.serviceError, problem.code, status);
+  if (problem.code === null && GATEWAY_STATUSES.has(status)) return fail('offline', texts.offline);
+  // The locale's text for a known code wins (spec F001, item 13); else the service's own text, else a generic one.
+  const known = problem.code === null ? null : texts.forCode(problem.code);
+  const message = known ?? problem.detail ?? texts.serviceError;
+  return fail('service', message, problem.code, status);
 };
 
-const decoded = <T>(path: string, text: string, decode: Decoder<T, unknown>): Result<T> => {
+const decoded = <T>(
+  path: string,
+  text: string,
+  decode: Decoder<T, unknown>,
+  texts: ErrorTexts,
+): Result<T> => {
   try {
     const parsed: unknown = text === '' ? null : JSON.parse(text);
     return ok(decode(parsed, path));
   } catch (error: unknown) {
     if (!(error instanceof DecodeError || error instanceof SyntaxError)) throw error;
     console.error(`Unexpected answer from ${path}:`, error.message);
-    return fail('service', API_TEXT.malformed);
+    return fail('service', texts.malformed);
   }
 };
 
 export async function call<T>(options: HttpOptions, request: Request<T>): Promise<Result<T>> {
   const response = await send(options, request);
   const text = response === null ? null : await readText(response);
-  if (response === null || text === null) return fail('offline', API_TEXT.offline);
-  return response.ok ? decoded(request.path, text, request.decode) : failed(response.status, text);
+  if (response === null || text === null) return fail('offline', options.texts.offline);
+  return response.ok
+    ? decoded(request.path, text, request.decode, options.texts)
+    : failed(response.status, text, options.texts);
 }

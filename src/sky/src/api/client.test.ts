@@ -4,7 +4,7 @@ import type { AtlasApi } from '../game/ports';
 import type { Result } from '../game/result';
 import { createAtlasApi } from './client';
 import { decodeAnswer } from './contract';
-import { API_TEXT } from './text';
+import { TEST_TEXTS } from './testing';
 
 /** `fetch` served by the stand-in service in memory: the same code the dev server uses. */
 function stubFetch(service: StubService): typeof fetch {
@@ -23,7 +23,7 @@ function stubFetch(service: StubService): typeof fetch {
 }
 
 const apiOver = (service = new StubService(), dryRun = false): AtlasApi =>
-  createAtlasApi({ dryRun, fetch: stubFetch(service) });
+  createAtlasApi({ dryRun, fetch: stubFetch(service), texts: TEST_TEXTS });
 
 function value<T>(result: Result<T>): T {
   if (!result.ok) throw new Error(`expected success, got ${result.error.kind}: ${result.error.message}`);
@@ -139,22 +139,27 @@ describe('AtlasApi over the stand-in service', () => {
   });
 
   it('reports a lost connection as offline', async () => {
-    const api = createAtlasApi({ dryRun: false, fetch: () => Promise.reject(new TypeError('failed')) });
+    const api = createAtlasApi({
+      dryRun: false,
+      fetch: () => Promise.reject(new TypeError('failed')),
+      texts: TEST_TEXTS,
+    });
     expect(await api.sky()).toEqual({
       ok: false,
-      error: { kind: 'offline', message: API_TEXT.offline, code: null },
+      error: { kind: 'offline', message: TEST_TEXTS.offline, code: null },
     });
   });
 
   it('refuses an answer of the wrong shape', async () => {
     const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const api = createAtlasApi({
+      texts: TEST_TEXTS,
       dryRun: false,
       fetch: () => Promise.resolve(new Response(JSON.stringify({ constellations: 'nope' }))),
     });
     expect(await api.sky()).toEqual({
       ok: false,
-      error: { kind: 'service', message: API_TEXT.malformed, code: null },
+      error: { kind: 'service', message: TEST_TEXTS.malformed, code: null },
     });
     expect(quiet).toHaveBeenCalledOnce();
     quiet.mockRestore();

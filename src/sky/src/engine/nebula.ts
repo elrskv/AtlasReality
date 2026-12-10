@@ -40,7 +40,7 @@ import {
   type Node,
   type Object3D,
   type Texture,
-  type WebGPURenderer,
+  type Renderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import { NEBULA, type Rgb, type TierLook } from './look';
@@ -100,7 +100,7 @@ export class Nebula {
   }
 
   /** Make the volume: on the GPU when `gpu`, else on the processor. Shows the nebula when done. */
-  async prepare(renderer: WebGPURenderer, gpu: boolean): Promise<void> {
+  async prepare(renderer: Renderer, gpu: boolean): Promise<void> {
     const size = this.look.nebulaVoxels;
     this.volume = gpu ? await volumeOnGpu(renderer, size) : volumeOnCpu(size);
     this.material.colorNode = this.march(this.volume);

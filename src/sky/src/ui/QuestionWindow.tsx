@@ -12,7 +12,7 @@ import type { AskFailure } from '../game/asking';
 import type { AnsweredQuestion } from '../game/model';
 import { MAX_QUESTION } from '../game/pending';
 import './question.css';
-import { STRINGS, VERIFICATION_MARKS } from './strings';
+import { locale } from './locale';
 import { useModal } from './useModal';
 
 /** What the windows need of asking; `Asking` fits it. */
@@ -42,7 +42,7 @@ function showing(model: QuestionModel): Showing {
 
 const failureText = (failure: AskFailure): string => {
   if (failure.reason === 'service') return failure.message;
-  return failure.reason === 'lost' ? STRINGS.askLost : STRINGS.askNotSent;
+  return failure.reason === 'lost' ? locale.strings.askLost : locale.strings.askNotSent;
 };
 
 /** Why the last question got no answer, when it did not. */
@@ -77,8 +77,8 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
       <textarea
         ref={input}
         class="question__input"
-        aria-label={STRINGS.askLabel}
-        placeholder={STRINGS.askPlaceholder}
+        aria-label={locale.strings.askLabel}
+        placeholder={locale.strings.askPlaceholder}
         maxLength={MAX_QUESTION}
         rows={3}
         value={model.draft.value}
@@ -98,10 +98,10 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
             closeField(model);
           }}
         >
-          {STRINGS.askClose}
+          {locale.strings.askClose}
         </button>
         <button type="submit" class="question-button question-button--main">
-          {STRINGS.ask}
+          {locale.strings.ask}
         </button>
       </div>
     </form>
@@ -128,8 +128,8 @@ function closeField(model: QuestionModel): void {
 function Waiting(): JSX.Element {
   return (
     <div class="question-window question__waiting" aria-hidden="true">
-      <span class="question__pulse">{STRINGS.waiting}</span>
-      <span class="question__hint">{STRINGS.waitingHint}</span>
+      <span class="question__pulse">{locale.strings.waiting}</span>
+      <span class="question__hint">{locale.strings.waitingHint}</span>
     </div>
   );
 }
@@ -145,7 +145,7 @@ function NextQuestions({
   if (next.length === 0) return null;
   return (
     <>
-      <h3 class="question__subtitle">{STRINGS.answerNext}</h3>
+      <h3 class="question__subtitle">{locale.strings.answerNext}</h3>
       <div class="question__next">
         {next.map((text, i) => (
           // The same suggestion may stand twice.
@@ -188,7 +188,7 @@ function Answer({
     >
       <h2 class="question__title">{answer.question}</h2>
       <p class="question__text">{answer.answer}</p>
-      <h3 class="question__subtitle">{STRINGS.answerRoute}</h3>
+      <h3 class="question__subtitle">{locale.strings.answerRoute}</h3>
       <ol class="question__route">
         {answer.route.map((step) => (
           <li key={step.knowledge}>
@@ -196,7 +196,7 @@ function Answer({
           </li>
         ))}
       </ol>
-      <p class="question__mark">{VERIFICATION_MARKS[answer.verification]}</p>
+      <p class="question__mark">{locale.verification[answer.verification]}</p>
       <FailureLine model={model} />
       <NextQuestions model={model} next={answer.next} />
       <button
@@ -206,7 +206,7 @@ function Answer({
           model.closeAnswer();
         }}
       >
-        {STRINGS.answerClose}
+        {locale.strings.answerClose}
       </button>
     </div>
   );
@@ -230,7 +230,7 @@ export function AskCorner({ model }: { readonly model: QuestionModel }): JSX.Ele
     <>
       {/* Always in the page: a screen reader tells a status line only when its text changes. */}
       <span class="question__status" role="status">
-        {now === 'waiting' ? `${STRINGS.waiting} ${STRINGS.waitingHint}` : ''}
+        {now === 'waiting' ? `${locale.strings.waiting} ${locale.strings.waitingHint}` : ''}
       </span>
       {now === 'waiting' && <Waiting />}
       {now === 'button' && (
@@ -241,7 +241,7 @@ export function AskCorner({ model }: { readonly model: QuestionModel }): JSX.Ele
             model.openField();
           }}
         >
-          {STRINGS.ask}
+          {locale.strings.ask}
         </button>
       )}
     </>

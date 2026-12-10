@@ -8,7 +8,7 @@ import type { JSX } from 'preact';
 import type { AreaLabel, Plate } from '../game/labels';
 import { FAMILY_COLOURS, cssColour } from '../game/palette';
 import type { LabelPlacer } from './labelPlacer';
-import { LARGE_AREA_NAMES } from './strings';
+import { locale } from './locale';
 
 interface Props {
   readonly plate: ReadonlySignal<Plate | null>;
@@ -27,7 +27,7 @@ function PlateView({ plate, placer }: { readonly plate: Plate; readonly placer: 
           {plate.caption}
         </span>
       )}
-      {plate.area !== null && <span class="plate__area">{LARGE_AREA_NAMES[plate.area]}</span>}
+      {plate.area !== null && <span class="plate__area">{locale.largeAreas[plate.area]}</span>}
     </div>
   );
 }
@@ -38,7 +38,7 @@ export function SkyLabels({ plate, areas, placer }: Props): JSX.Element {
     <>
       {areas.value.map((label) => (
         <div class="area-label" key={label.questionId} ref={placer.bind(label.position, 'above')}>
-          {LARGE_AREA_NAMES[label.area]}
+          {locale.largeAreas[label.area]}
         </div>
       ))}
       {current !== null && <PlateView key={current.id} plate={current} placer={placer} />}

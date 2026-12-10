@@ -3,7 +3,7 @@
 
 import type { JSX } from 'preact';
 import type { SkyJourney } from './SkyWindows';
-import { LARGE_AREA_NAMES, STRINGS } from './strings';
+import { locale } from './locale';
 import './topbar.css';
 
 interface Props {
@@ -18,22 +18,22 @@ export function TopBar({ journey, resetView }: Props): JSX.Element {
       <button
         type="button"
         class="topbar__button"
-        aria-label={STRINGS.backLabel}
+        aria-label={locale.strings.backLabel}
         onClick={() => {
           void journey.back();
         }}
       >
-        <span aria-hidden="true">←</span> {STRINGS.back}
+        <span aria-hidden="true">←</span> {locale.strings.back}
       </button>
       <div class="topbar__place" aria-live="polite">
-        {area !== null && <div class="topbar__area">{LARGE_AREA_NAMES[area]}</div>}
+        {area !== null && <div class="topbar__area">{locale.largeAreas[area]}</div>}
         <div class="topbar__name">{journey.standingName.value}</div>
       </div>
       <button
         type="button"
         class="topbar__button topbar__button--round"
-        aria-label={STRINGS.resetView}
-        title={STRINGS.resetView}
+        aria-label={locale.strings.resetView}
+        title={locale.strings.resetView}
         onClick={resetView}
       >
         <span aria-hidden="true">⌖</span>

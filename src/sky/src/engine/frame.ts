@@ -8,7 +8,7 @@
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { pass, renderOutput } from 'three/tsl';
-import { RenderPipeline, type Camera, type Node, type Scene, type WebGPURenderer } from 'three/webgpu';
+import { RenderPipeline, type Camera, type Node, type Scene, type Renderer } from 'three/webgpu';
 import { BLOOM } from './look';
 
 export class FrameChain {
@@ -16,7 +16,7 @@ export class FrameChain {
   /** The nodes that own render targets: the pipeline does not free them. */
   private readonly owners: readonly Node[];
 
-  constructor(renderer: WebGPURenderer, scene: Scene, camera: Camera, msaaSamples: number) {
+  constructor(renderer: Renderer, scene: Scene, camera: Camera, msaaSamples: number) {
     this.pipeline = new RenderPipeline(renderer);
     const scenePass = pass(scene, camera, { samples: msaaSamples });
     const colour = scenePass.getTextureNode('output');

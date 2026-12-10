@@ -10,6 +10,7 @@ import {
   Vector3,
   TimestampQuery,
   WebGPURenderer,
+  type Renderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import type { FrameStats } from '../game/frameStats';
@@ -20,6 +21,7 @@ import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
 import { FrameChain } from './frame';
+import { canTimeGpu, webGpuRenderer } from './gpu';
 import { HeroStar } from './heroStar';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
 import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, SPACE_COLOUR, TIER_LOOK } from './look';
@@ -51,6 +53,8 @@ export interface EngineHooks {
 
 export interface EngineOptions {
   readonly tier: QualityTier;
+  /** The WebGPU device the client got itself (gpu.ts); the `simple` tier, kept for the dev server only, has none. */
+  readonly device: GPUDevice | null;
   /** Turn on timestamp queries: the meter's measurement (`?meter`) waits for the video card with them. */
   readonly timeGpu: boolean;
 }
@@ -84,11 +88,13 @@ export class Engine {
 
   private constructor(
     private readonly canvas: HTMLCanvasElement,
-    private readonly renderer: WebGPURenderer,
+    private readonly renderer: Renderer,
     private readonly hooks: EngineHooks,
-    /** The tier actually drawn: `full` asked for on a device that refuses WebGPU falls back to `simple`. */
+    /** The tier drawn: `full` on WebGPU; `simple` only when asked for on the dev server. */
     readonly tier: QualityTier,
     private readonly timeGpu: boolean,
+    /** The device the client asked for itself; three.js does not destroy a device handed to it. */
+    private readonly device: GPUDevice | null,
   ) {
     const look = TIER_LOOK[tier];
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -115,28 +121,30 @@ export class Engine {
     this.resize();
   }
 
-  /** Create the renderer on `canvas`. The `simple` tier forces WebGL 2 even where WebGPU exists. */
+  /**
+   * Create the renderer on `canvas`: on the WebGPU device the client got (ADR 0006, addendum 1), with no
+   * fallback. The `simple` tier (WebGL 2) is reachable only on the dev server; its code goes once WebGPU is
+   * checked on the author's phone.
+   */
   static async create(
     canvas: HTMLCanvasElement,
     options: EngineOptions,
     hooks: EngineHooks,
   ): Promise<Engine> {
-    const { tier, timeGpu } = options;
-    const renderer = new WebGPURenderer({
-      canvas,
-      antialias: false,
-      forceWebGL: tier === 'simple',
-      trackTimestamp: timeGpu,
-    });
+    const { tier, timeGpu, device } = options;
+    if (device !== null) {
+      const renderer = await webGpuRenderer(canvas, device, timeGpu);
+      return new Engine(canvas, renderer, hooks, 'full', timeGpu && canTimeGpu(device), device);
+    }
+    if (tier !== 'simple') throw new Error('The full tier needs a WebGPU device');
+    const renderer = new WebGPURenderer({ canvas, antialias: false, forceWebGL: true });
     try {
       await renderer.init();
     } catch (error: unknown) {
       void renderer.dispose();
       throw error;
     }
-    // three.js silently falls back to WebGL 2 when WebGPU fails to give a device.
-    const drawn: QualityTier = 'isWebGPUBackend' in renderer.backend ? tier : 'simple';
-    return new Engine(canvas, renderer, hooks, drawn, timeGpu);
+    return new Engine(canvas, renderer, hooks, 'simple', false, null);
   }
 
   /**
@@ -232,6 +240,7 @@ export class Engine {
     this.traveller.dispose();
     this.chain.dispose();
     void this.renderer.dispose();
+    this.device?.destroy();
   }
 
   private frame(startedAt: number): void {
