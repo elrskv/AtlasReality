@@ -4,7 +4,8 @@
 // the sky only with the last batch that shows it. The engine redraws when `revision` moves.
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
-import type { KnowledgeBasics, KnowledgeId, LinkFamily } from './model';
+import type { Arrival, KnowledgeBasics, KnowledgeId, LinkFamily } from './model';
+import type { Result } from './result';
 import type { Vec3 } from './vec';
 
 /** A knowledge placed on the sky. */
@@ -18,7 +19,15 @@ export interface Star extends KnowledgeBasics {
    * burning from the service, or that the author first visited elsewhere, does not.
    */
   readonly kindled?: true;
+  /**
+   * A flight to this star not visited before waits for the service's answer: the star stays dim until it
+   * says whether this was the first visit, so a late answer cannot set a burning star alight again.
+   */
+  readonly awaiting?: true;
 }
+
+/** Whether `star` is drawn burning: the author has been there and no flight to it waits for its answer. */
+export const burns = (star: Star): boolean => star.visited && star.awaiting !== true;
 
 /** A thread between two stars: a way in the colour of its family, or a route step when `family` is null. */
 export interface StarThread {
@@ -95,11 +104,24 @@ export class StarStore {
     this.counter.value += 1;
   }
 
-  /** The service says the flight to `id` was the author's first visit there: the star will catch fire. */
-  firstVisit(id: KnowledgeId): void {
+  /** A flight to `id` has begun: a star not yet visited waits dim for the service's answer. */
+  expectVisit(id: KnowledgeId): void {
     const star = this.stars.get(id);
-    if (star === undefined || star.kindled === true) return;
-    this.stars.set(id, { ...star, kindled: true });
+    if (star === undefined || star.visited || star.awaiting === true) return;
+    this.stars.set(id, { ...star, awaiting: true });
+    this.counter.value += 1;
+  }
+
+  /**
+   * The service answered the flight to `id`: `first` — it wrote the author's first visit there, and the star
+   * catches fire once they are there; otherwise (visited elsewhere, or the flight not written) it just burns.
+   */
+  answered(id: KnowledgeId, first: boolean): void {
+    const star = this.stars.get(id);
+    if (star === undefined) return;
+    const { awaiting, ...answer } = star;
+    if (awaiting === undefined && (!first || star.kindled === true)) return;
+    this.stars.set(id, first ? { ...answer, kindled: true } : answer);
     this.counter.value += 1;
   }
 
@@ -114,6 +136,7 @@ export class StarStore {
             position: known.position,
             visited: known.visited || star.visited,
             ...(known.kindled === true ? { kindled: true } : {}),
+            ...(known.awaiting === true ? { awaiting: true } : {}),
           };
     this.stars.set(star.id, merged);
     return merged;
@@ -125,3 +148,15 @@ export class StarStore {
     for (const id of [...this.stars.keys()]) if (!shown.has(id)) this.stars.delete(id);
   }
 }
+
+/**
+ * What the answer to the flight to `id` does to its star, which waited dim since the flight began
+ * (`StarStore.expectVisit`): it burns — catching fire on the author's eyes when the service wrote their first
+ * visit now, not when it was written elsewhere before or the flight was not written at all.
+ */
+export const settleVisit =
+  (store: StarStore, id: KnowledgeId) =>
+  (result: Result<Arrival>): Result<Arrival> => {
+    store.answered(id, result.ok && result.value.firstVisit);
+    return result;
+  };

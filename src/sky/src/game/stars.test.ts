@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { StarStore, type Star } from './stars';
+import { burns, StarStore, type Star } from './stars';
 
 const star = (id: number, position: Star['position'] = [id, 0, 0], visited = false): Star => ({
   id,
@@ -77,15 +77,33 @@ describe('StarStore', () => {
     store.put('sky', { stars: [star(1), star(2)], threads: [] });
     store.kindle(1);
     store.kindle(2);
-    store.firstVisit(1);
+    store.answered(1, true);
     const after = store.revision.value;
-    store.firstVisit(1);
-    store.firstVisit(42);
+    store.answered(1, true);
+    store.answered(2, false);
+    store.answered(42, true);
     expect(store.revision.value).toBe(after);
     expect(store.get(1)?.kindled).toBe(true);
     expect(store.get(2)?.kindled).toBeUndefined();
     store.put('sky', { stars: [star(1), star(2)], threads: [] });
     expect(store.get(1)?.kindled).toBe(true);
     expect(store.get(2)?.kindled).toBeUndefined();
+  });
+
+  it('keeps a star dim while the flight to it waits for its answer, through a re-put', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [star(1), star(2)], threads: [] });
+    store.kindle(2);
+    store.expectVisit(2);
+    store.expectVisit(1);
+    store.kindle(1);
+    store.put('sky', { stars: [star(1), star(2)], threads: [] });
+    const waiting = store.get(1);
+    expect(waiting !== undefined && burns(waiting)).toBe(false);
+    expect(store.get(2)?.awaiting).toBeUndefined();
+    store.answered(1, false);
+    const answered = store.get(1);
+    expect(answered !== undefined && burns(answered)).toBe(true);
+    expect(answered?.kindled).toBeUndefined();
   });
 });

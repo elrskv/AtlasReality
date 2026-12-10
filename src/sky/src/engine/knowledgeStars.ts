@@ -39,7 +39,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
-import type { Star } from '../game/stars';
+import { burns, type Star } from '../game/stars';
 import { KNOWLEDGE_STAR, STAR_TEMPERATURE, type Rgb } from './look';
 import { plasma } from './plasma';
 import {
@@ -328,7 +328,7 @@ export class KnowledgeStars {
     const [x, y, z] = star.position;
     this.matrix.makeScale(radius, radius, radius).setPosition(x, y, z);
     this.buffers.spheres.setMatrixAt(i, this.matrix);
-    this.buffers.tints.array.set([...temperature(share), star.visited ? 1 : 0], i * 4);
+    this.buffers.tints.array.set([...temperature(share), burns(star) ? 1 : 0], i * 4);
     this.buffers.centres.array.set([x, y, z, radius], i * 4);
     this.buffers.reveals.array[i] = this.reveals.startOf(star);
   }

@@ -29,36 +29,49 @@ describe('medianFrameMs', () => {
 
 describe('frameCost', () => {
   const done = (): Promise<boolean> => Promise.resolve(true);
+  const nothing = (): void => undefined;
+  /** A light volume, on at first, that goes off after `offAfter` frames drawn with the recompute forced. */
+  const light = (offAfter = Infinity) => {
+    const log: boolean[] = [];
+    let forced = false;
+    let lit = true;
+    let drawnForced = 0;
+    return {
+      log,
+      relight: {
+        force: (on: boolean) => {
+          forced = on;
+          log.push(on);
+        },
+        active: () => lit,
+      },
+      draw: () => {
+        if (!forced) return;
+        drawnForced += 1;
+        if (drawnForced >= offAfter) lit = false;
+      },
+      drawnForced: () => drawnForced,
+    };
+  };
 
-  it('measures recompute frames apart, with the recompute switched on only for them', async () => {
-    const relit: boolean[] = [];
-    let drawnWhileOn = 0;
-    let on = false;
-    const cost = await frameCost(
-      4,
-      () => {
-        if (on) drawnWhileOn += 1;
-      },
-      done,
-      (value) => {
-        on = value;
-        relit.push(value);
-      },
-    );
-    expect(relit).toEqual([true, false]);
-    expect(drawnWhileOn).toBeGreaterThan(0);
+  it('measures recompute frames apart, with the recompute forced only for them', async () => {
+    const volume = light();
+    const cost = await frameCost(4, volume.draw, done, volume.relight);
+    expect(volume.log).toEqual([true, false]);
+    expect(volume.drawnForced()).toBeGreaterThan(0);
     expect(cost?.relitMs).not.toBeNull();
   });
 
-  it('has no recompute frames where no light volume is drawn, and nothing where it cannot wait', async () => {
-    expect((await frameCost(3, () => undefined, done, null))?.relitMs).toBeNull();
-    expect(
-      await frameCost(
-        3,
-        () => undefined,
-        () => Promise.resolve(false),
-        null,
-      ),
-    ).toBeNull();
+  it('gives no recompute frames when the light goes off during them', async () => {
+    const volume = light(2);
+    const cost = await frameCost(4, volume.draw, done, volume.relight);
+    expect(volume.log).toEqual([true, false]);
+    expect(cost?.frameMs).not.toBeNull();
+    expect(cost?.relitMs).toBeNull();
+  });
+
+  it('has no recompute frames without a light volume, and nothing where it cannot wait', async () => {
+    expect((await frameCost(3, nothing, done, null))?.relitMs).toBeNull();
+    expect(await frameCost(3, nothing, () => Promise.resolve(false), null)).toBeNull();
   });
 });

@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { requestGpu, type AdapterSource, type GpuSource } from './gpu';
+import {
+  requestGpu,
+  type AdapterSource,
+  type GpuSource,
+  started,
+  webGpuContext,
+  WebGpuStartError,
+} from './gpu';
 
 interface StubDevice {
   readonly name: string;
@@ -38,5 +45,38 @@ describe('requestGpu', () => {
     const features = ['timestamp-query', 'shader-f16', 'chromium-experimental-something'];
     expect(await requestGpu(gpuWith({ features, requestDevice }))).toEqual({ ok: true, device });
     expect(requestDevice).toHaveBeenCalledWith({ requiredFeatures: ['timestamp-query', 'shader-f16'] });
+  });
+});
+
+describe('the start of the renderer', () => {
+  it('frees the renderer and the device when init fails, and says WebGPU did not start', async () => {
+    const destroy = vi.fn();
+    const dispose = vi.fn(() => Promise.reject(new Error('init failed')));
+    const renderer = { init: () => Promise.reject(new Error('init failed')), dispose };
+    await expect(started(renderer, { destroy })).rejects.toBeInstanceOf(WebGpuStartError);
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(destroy).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the device of a renderer that started', async () => {
+    const destroy = vi.fn();
+    await started({ init: () => Promise.resolve(), dispose: () => Promise.resolve() }, { destroy });
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it('asks the canvas for a WebGPU context only, and frees the device when there is none', () => {
+    const destroy = vi.fn();
+    const asked: string[] = [];
+    const canvas = (context: object | null) => ({
+      getContext: (kind: 'webgpu') => {
+        asked.push(kind);
+        return context;
+      },
+    });
+    const context = {};
+    expect(webGpuContext(canvas(context), { destroy })).toBe(context);
+    expect(() => webGpuContext(canvas(null), { destroy })).toThrow(WebGpuStartError);
+    expect(asked).toEqual(['webgpu', 'webgpu']);
+    expect(destroy).toHaveBeenCalledOnce();
   });
 });

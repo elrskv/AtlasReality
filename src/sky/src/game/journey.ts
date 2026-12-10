@@ -27,7 +27,7 @@ import { placedNear, positionsOf } from './placing';
 import { standingSignals } from './standing';
 import { Spark } from './spark';
 import { isRefusal } from './result';
-import type { Star, StarStore } from './stars';
+import { settleVisit, type Star, type StarStore } from './stars';
 import { TrailMarks } from './trailMarks';
 import type { Vec3 } from './vec';
 import type { Level } from './views';
@@ -183,7 +183,8 @@ export class Journey {
     const move = this.moves.flight();
     const before = remember(this.standing.value, this.came.value, by, this.spark, this.framing);
     const threaded = this.travel(star, familyTo(this.view.value, id));
-    const result = await this.moves.write(() => this.api.fly(id));
+    this.store.expectVisit(id);
+    const result = await this.moves.write(() => this.api.fly(id).then(settleVisit(this.store, id)));
     this.moves.flightAnswered(result);
     if (!result.ok) {
       // The flight stays on the screen; the author is told even if they have flown on since.
@@ -200,8 +201,6 @@ export class Journey {
     // A move made after this one is the author's latest wish (the same star may be asked twice); a
     // «Назад» queued behind goes on from the knowledge landed on.
     if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;
-    // The visit was written now: the star catches fire on the author's eyes (not when it was written elsewhere).
-    if (result.value.firstVisit) this.store.firstVisit(landed.id);
     if (!this.moves.isLatest(move)) return;
     if (landed.id !== id) moveOn(landed, star, this.spark, this.store, this.framing);
     this.came.value = trail.cameFrom;

@@ -6,7 +6,7 @@
 import { exp, float, smoothstep } from 'three/tsl';
 import type { Node } from 'three/webgpu';
 import type { KnowledgeId } from '../game/model';
-import type { Star } from '../game/stars';
+import { burns, type Star } from '../game/stars';
 
 const FLASH_DECAY = 8;
 /** What the flash adds to the brightness of the surface, of the halo and of the rays, at its height. */
@@ -54,12 +54,12 @@ export class RevealBook {
   now = 0;
 
   /**
-   * The moment `star` began to catch fire: stamped now the first time it is seen both visited (the author is
-   * there) and kindled (the service wrote the first visit), whichever came last.
+   * The moment `star` began to catch fire: stamped now the first time it is seen both burning (the author is
+   * there and the service has answered) and kindled (the answer was a first visit).
    */
   startOf(star: Star): number {
     let start = this.starts.get(star.id);
-    if (start === undefined && star.kindled === true && star.visited) {
+    if (start === undefined && star.kindled === true && burns(star)) {
       start = this.now;
       this.starts.set(star.id, start);
     }

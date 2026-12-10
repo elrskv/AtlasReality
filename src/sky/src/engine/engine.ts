@@ -221,12 +221,11 @@ export class Engine {
       const draw = (): void => {
         this.step(performance.now());
       };
-      return await frameCost(
-        frames,
-        draw,
-        wait,
-        nebula.relightable ? (on) => (nebula.forceRelight = on) : null,
-      );
+      const relight = {
+        force: (on: boolean) => (nebula.forceRelight = on),
+        active: () => nebula.relightable,
+      };
+      return await frameCost(frames, draw, wait, relight);
     } finally {
       if (!this.disposed) this.start();
     }

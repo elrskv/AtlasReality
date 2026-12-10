@@ -105,13 +105,7 @@ export async function webGpuRenderer(
   device: GPUDevice,
   timeGpu: boolean,
 ): Promise<Renderer> {
-  // The canvas's WebGPU context, asked for here rather than at the first frame (three.js asks lazily): a
-  // browser that gives a device but no context cannot draw either, and says so now, with the message.
-  const context = canvas.getContext('webgpu');
-  if (context === null) {
-    device.destroy();
-    throw new WebGpuStartError(new Error('The canvas gave no WebGPU context'));
-  }
+  const context = webGpuContext(canvas, device);
   const backend = new WebGPUBackend({
     canvas,
     context,
@@ -121,6 +115,38 @@ export async function webGpuRenderer(
   const renderer = new Renderer(backend, { antialias: false });
   // What WebGPURenderer would set in its constructor: the node library that maps materials to nodes.
   renderer.library = new StandardNodeLibrary();
+  await started(renderer, device);
+  // ADR 0006, addendum 1: after the start, the renderer draws through WebGPU. The base Renderer has no other
+  // backend to fall back to; the check stands guard should a later three.js swap it.
+  if (renderer.backend !== backend) {
+    releaseGpu(renderer, device);
+    throw new WebGpuStartError(new Error('The renderer did not start on WebGPU'));
+  }
+  return renderer;
+}
+
+/** A device as the start uses it: what to destroy when the start fails. */
+export interface Destroyable {
+  destroy(): void;
+}
+
+/**
+ * The canvas's WebGPU context, asked for at the start rather than at the first frame (three.js asks lazily):
+ * a browser that gives a device but no context cannot draw either, and says so now, with the message. The
+ * canvas is asked for no other context.
+ */
+export function webGpuContext<C>(canvas: { getContext(kind: 'webgpu'): C | null }, device: Destroyable): C {
+  const context = canvas.getContext('webgpu');
+  if (context !== null) return context;
+  device.destroy();
+  throw new WebGpuStartError(new Error('The canvas gave no WebGPU context'));
+}
+
+/** Start `renderer`; when it fails, free it and `device`, and say so with WebGpuStartError. */
+export async function started(
+  renderer: { init(): Promise<unknown>; dispose(): Promise<unknown> },
+  device: Destroyable,
+): Promise<void> {
   try {
     await renderer.init();
   } catch (error: unknown) {
@@ -130,13 +156,6 @@ export async function webGpuRenderer(
     device.destroy();
     throw new WebGpuStartError(error);
   }
-  // ADR 0006, addendum 1: after the start, the renderer draws through WebGPU. The base Renderer has no other
-  // backend to fall back to; the check stands guard should a later three.js swap it.
-  if (renderer.backend !== backend) {
-    releaseGpu(renderer, device);
-    throw new WebGpuStartError(new Error('The renderer did not start on WebGPU'));
-  }
-  return renderer;
 }
 
 /** Free `renderer`, then `device` (three.js does not destroy a device handed to it). */

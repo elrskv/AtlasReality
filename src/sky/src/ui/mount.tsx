@@ -75,6 +75,8 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   return (
     <>
       <BootScreen phase={model.phase} problem={model.problem} />
+      {/* The meter is a tool beside the game: the answer and the card, drawn later, lie above it. */}
+      {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
       {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}
       {model.phase.value === 'ready' && (
         <>
@@ -89,7 +91,6 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
         </>
       )}
       <Reticle canvas={model.canvas} closed={model.onWay} />
-      {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
     </>
   );
 }

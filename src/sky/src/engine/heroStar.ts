@@ -32,7 +32,7 @@ import {
   type Object3D,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
-import type { Star } from '../game/stars';
+import { burns, type Star } from '../game/stars';
 import { levelAt } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
@@ -212,7 +212,7 @@ export class HeroStar {
   /** The same star, rewritten by the store (its generality arrived, it kindled): colour, seed, fire; same size now. */
   private refresh(star: Star): void {
     this.at = star;
-    this.burning.value = star.visited ? 1 : 0;
+    this.burning.value = burns(star) ? 1 : 0;
     this.revealAt.value = this.reveals.startOf(star);
     const colour = starColour(star.generality);
     this.lightColour = colour;

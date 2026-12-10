@@ -69,25 +69,45 @@ export async function medianFrameMs(
 /** Frames drawn with the light volume recomputed in each: enough for a median, few enough to be quick. */
 const RELIT_FRAMES = 9;
 
+/** The light volume of the star the author stands at, as the frame cost drives it. */
+export interface Relight {
+  /** Recompute the volume in every frame (`true`), or as the game does (`false`). */
+  force(on: boolean): void;
+  /** Whether the volume is drawn and recomputed now: the light is on. */
+  active(): boolean;
+}
+
 /**
  * The cost of a frame: the median of `frames` frames of the game loop's own step; where `relight` is given
  * (the light volume is drawn), also the median of frames that each recompute it — a recompute frame, which a
- * median of ordinary frames would hide (spec F001, clarification 16). `null` when the browser cannot wait.
+ * median of ordinary frames would hide (spec F001, clarification 16); none when the light went off during
+ * those frames, which then did not recompute. `null` when the browser cannot wait.
  */
 export async function frameCost(
   frames: number,
   draw: () => void,
   wait: () => Promise<boolean>,
-  relight: ((on: boolean) => void) | null,
+  relight: Relight | null,
 ): Promise<FrameCost | null> {
   const frameMs = await medianFrameMs(frames, draw, wait);
-  if (frameMs === null || relight === null) return frameMs === null ? null : { frameMs, relitMs: null };
-  relight(true);
+  if (frameMs === null) return null;
+  if (relight === null || !relight.active()) return { frameMs, relitMs: null };
+  relight.force(true);
+  const seen = { dark: false };
+  let relitMs: number | null;
   try {
-    return { frameMs, relitMs: await medianFrameMs(RELIT_FRAMES, draw, wait) };
+    relitMs = await medianFrameMs(
+      RELIT_FRAMES,
+      () => {
+        if (!relight.active()) seen.dark = true;
+        draw();
+      },
+      wait,
+    );
   } finally {
-    relight(false);
+    relight.force(false);
   }
+  return { frameMs, relitMs: seen.dark || !relight.active() ? null : relitMs };
 }
 
 /**
