@@ -113,6 +113,13 @@ Origin: null
 POST {{testHost}}/api/trail/back
 Origin: http://localhost:5091
 
+### 24a. B002 criterion 10: a dry question from the service's own page (Origin 127.0.0.1) - goes through, not 403
+POST {{testHost}}/api/questions?dry=true
+Origin: http://127.0.0.1:5091
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
 ### 25. B002 criterion 11: a reading request from a foreign site - answered (GET never writes)
 GET {{testHost}}/api/sky
 Origin: http://example.com

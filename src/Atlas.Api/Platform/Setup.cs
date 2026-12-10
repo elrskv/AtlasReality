@@ -35,12 +35,8 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
-        // The texts of the service come from resources (ADR 0009); the language of a request is set by UseAtlasLocalization.
-        services.AddLocalization();
-        services.AddAtlasNetwork(serves);
+        services.AddAtlasNetwork(serves: serves);
         services.AddAtlasSky(builder.Configuration);
-        // One line in the log after the start; not under the build of the OpenAPI description.
-        StartupReport.AddAtlasStartupReport(services);
         // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).
         services.AddOptions<QuestionOptions>().Bind(builder.Configuration.GetSection(QuestionOptions.Section)).ValidateOnStart();
         // Here, not in Application: the validation source generator describes the input types of the endpoints in the assembly that

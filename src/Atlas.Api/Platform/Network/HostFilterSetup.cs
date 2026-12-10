@@ -6,7 +6,7 @@ namespace Atlas.Api.Platform.Network;
 
 /// <summary>
 /// The hosts a request may name in its <c>Host</c> header come from the <see cref="ListenPlan"/>, not from <c>AllowedHosts</c>
-/// (spec B002, clarification 12): another name, for example <c>example.com</c> or <c>[::1]</c>, gets 400 from the host filter of the
+/// (spec B002, clarification 8): another name, for example <c>example.com</c> or <c>[::1]</c>, gets 400 from the host filter of the
 /// framework. A DNS-rebinding page cannot reach the service under its own name.
 /// </summary>
 internal sealed class HostFilterSetup(IServiceProvider services) : IPostConfigureOptions<HostFilteringOptions>

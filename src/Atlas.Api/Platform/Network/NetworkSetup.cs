@@ -32,6 +32,10 @@ internal static class NetworkSetup
         }
 
         services.AddSingleton<IPostConfigureOptions<HostFilteringOptions>, HostFilterSetup>();
+        // The texts of the service come from resources (ADR 0009); the language of a request is set by UseAtlasLocalization.
+        services.AddLocalization();
+        // One line in the log after the start; not under the build of the OpenAPI description.
+        StartupReport.AddAtlasStartupReport(services);
         return services.AddAtlasCompression();
     }
 }

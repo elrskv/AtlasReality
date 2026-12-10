@@ -1,6 +1,6 @@
 using System.Reflection;
 
-namespace Atlas.Api.Platform;
+namespace Atlas.Api.Platform.Network;
 
 /// <summary>Tells which tool runs the program: the build of the OpenAPI description starts the host without serving anything.</summary>
 internal static class BuildMode

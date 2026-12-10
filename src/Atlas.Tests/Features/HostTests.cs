@@ -20,7 +20,7 @@ public sealed class HostTests(AtlasFactory factory) : IClassFixture<AtlasFactory
     [InlineData("example.com:{port}")]
     [InlineData("[::1]:{port}")]
     [InlineData("[::1]")]
-    [InlineData("192.168.0.3:{port}")]
+    [InlineData("192.168.50.10:{port}")]
     [InlineData("localhost.example.com")]
     public async Task A_name_outside_the_plan_is_400_with_nosniff(string host)
     {

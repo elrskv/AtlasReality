@@ -1,11 +1,11 @@
 using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
-namespace Atlas.Api.Platform;
+namespace Atlas.Api.Platform.Network;
 
 /// <summary>
 /// One line in the log after the service has started: which database it writes to and whether it can write at all. The first line of a
-/// manual check on a running instance is read from here (spec B002, plan: Network). Not registered under the build of the OpenAPI
+/// manual check on a running instance is read from here (plan of B002, Network). Not registered under the build of the OpenAPI
 /// description (<see cref="BuildMode"/>); the <c>migrate</c> mode never starts the host, so it never runs there either.
 /// </summary>
 internal sealed partial class StartupReport(

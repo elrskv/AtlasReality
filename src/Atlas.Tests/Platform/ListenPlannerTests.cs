@@ -56,7 +56,7 @@ public sealed class ListenPlannerTests
     [InlineData("http://0.0.0.0:5090")]
     [InlineData("http://*:5090")]
     [InlineData("http://[::1]:5090")]
-    [InlineData("http://192.168.0.3:5090")]
+    [InlineData("http://192.168.50.10:5090")]
     [InlineData("http://127.0.0.1:5090/path")]
     [InlineData("http://127.0.0.1:5090;http://127.0.0.1:5091")]
     [InlineData("http://127.0.0.1:5090;http://localhost:5090")]

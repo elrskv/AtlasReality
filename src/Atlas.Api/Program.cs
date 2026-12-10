@@ -46,7 +46,7 @@ app.UseExceptionHandler();
 app.UseAtlasStatusCodePages();
 // Before the compression, the files, the session and the addresses: a request from a foreign site is refused without touching them.
 app.UseMiddleware<OriginGuard>();
-// Right after it: the description and its page answer only a connection on 127.0.0.1, any other gets 404 (spec B002, clarification 8).
+// Right after it: the description and its page answer only a connection on 127.0.0.1, any other gets 404 (spec B002, clarification 9).
 app.UseMiddleware<LocalOnlyGuard>();
 // Compression stands before the files and the addresses, so both are compressed.
 app.UseResponseCompression();

@@ -6,10 +6,10 @@ using Microsoft.Extensions.Options;
 namespace Atlas.Api.Platform.Network;
 
 /// <summary>
-/// Sets the endpoints of Kestrel in code from the <see cref="ListenPlan"/> (spec B002, "Адреса и договорённости"). The plan is the only
-/// source: a <c>Kestrel</c> section that defines endpoints, or <c>PreferHostingUrls</c>, would add or choose endpoints behind its back,
-/// so the service refuses to start with either. Read when the server is built, never in <c>migrate</c> mode or at the build of the
-/// OpenAPI description (no server is started there).
+/// Sets the endpoints of Kestrel in code from the <see cref="ListenPlan"/> (plan of B002, section on addresses and agreements).
+/// The plan is the only source: a <c>Kestrel</c> section that defines endpoints, or <c>PreferHostingUrls</c>, would add or choose
+/// endpoints behind its back, so the service refuses to start with either. Read when the server is built, never in <c>migrate</c>
+/// mode or at the build of the OpenAPI description (no server is started there).
 /// </summary>
 internal sealed class KestrelSetup(ListenPlan plan, IConfiguration configuration) : IConfigureOptions<KestrelServerOptions>
 {

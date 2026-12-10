@@ -4,7 +4,7 @@ namespace Atlas.Api.Platform.Network;
 
 /// <summary>
 /// The description of the API and its page (<c>/openapi...</c>, <c>/swagger...</c>) are for the PC itself: a request is answered only
-/// when the connection was accepted on <c>127.0.0.1</c> (spec B002, clarification 8, criterion 8). Any other local address, or none, gets
+/// when the connection was accepted on <c>127.0.0.1</c> (spec B002, clarification 9, criterion 8). Any other local address, or none, gets
 /// 404 as if the path did not exist; the status-code pages give it the body of B001. The step stands right after <see cref="OriginGuard"/>,
 /// so a writing request with a foreign <c>Origin</c> is still refused with 403 first.
 /// </summary>

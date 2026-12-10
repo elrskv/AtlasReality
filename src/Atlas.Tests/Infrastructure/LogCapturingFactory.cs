@@ -18,7 +18,7 @@ public sealed class LogCapturingFactory(bool forceDry = false) : AtlasFactory
             return new Dictionary<string, string?>
             {
                 // The factory keeps the log at Warning; the report of the start is Information.
-                ["Logging:LogLevel:Atlas.Api.Platform.StartupReport"] = "Information",
+                ["Logging:LogLevel:Atlas.Api.Platform.Network.StartupReport"] = "Information",
                 ["Atlas:ForceDry"] = forceDry ? "true" : "false",
             };
         }

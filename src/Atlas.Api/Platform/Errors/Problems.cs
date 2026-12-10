@@ -23,7 +23,7 @@ internal static class Problems
 
     /// <summary>
     /// The status-code pages: an empty answer with an error status (an unknown address, a closed description) gets the body of the
-    /// service for any <c>Accept</c>, not the framework's own page or text (spec B002, "Отказ по Origin").
+    /// service for any <c>Accept</c>, not the framework's own page or text (spec B002, clarification 7).
     /// </summary>
     /// <param name="app">The pipeline.</param>
     public static IApplicationBuilder UseAtlasStatusCodePages(this IApplicationBuilder app)
