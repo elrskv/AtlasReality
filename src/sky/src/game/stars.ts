@@ -14,6 +14,11 @@ export interface Star extends KnowledgeBasics {
   /** The author has been here: the star burns. */
   readonly visited: boolean;
   /**
+   * Its generality is a stand-in: a way star whose own knowledge the sky has not loaded (a way carries no
+   * generality). Its link stays neutral until it is loaded (§143); a loaded generality is never replaced by one.
+   */
+  readonly guessed?: true;
+  /**
    * The service wrote the author's first visit to this star during this sky (the flight's `firstVisit`): it
    * catches fire on the author's eyes once they are there (spec F001, clarification 22). A star that came
    * burning from the service, or that the author first visited elsewhere, does not.
@@ -29,6 +34,13 @@ export interface Star extends KnowledgeBasics {
 
 /** Whether `star` is drawn burning: the author has been there and no flight to it waits for its answer. */
 export const burns = (star: Star): boolean => star.visited && star.awaiting === undefined;
+
+/** `star` with a loaded `generality` in place of its stand-in. */
+function loaded(star: Star, generality: number): Star {
+  const result: { -readonly [K in keyof Star]: Star[K] } = { ...star, generality };
+  delete result.guessed;
+  return result;
+}
 
 /** A thread between two stars: a way in the colour of its family, or a route step when `family` is null. */
 export interface StarThread {
@@ -138,8 +150,11 @@ export class StarStore {
   }
 
   /** The star as it stands now: the place it already has, and burning if it ever burned. */
-  private merge(star: Star): Star {
-    const known = this.stars.get(star.id);
+  private merge(incoming: Star): Star {
+    const known = this.stars.get(incoming.id);
+    // A stand-in generality never replaces a loaded one.
+    const keepLoaded = incoming.guessed === true && known !== undefined && known.guessed !== true;
+    const star = keepLoaded ? loaded(incoming, known.generality) : incoming;
     const merged: Star =
       known === undefined
         ? star

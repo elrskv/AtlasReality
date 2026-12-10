@@ -25,8 +25,11 @@ export interface Link {
    * `null` for a route, which has its own colour.
    */
   readonly neighbour: KnowledgeId | null;
-  /** The generality of `neighbour`; 0 for a route. */
-  readonly generality: number;
+  /**
+   * The generality of `neighbour`; null for a route, and for a way star the sky has not loaded yet: such a
+   * link is drawn neutral until the star loads (§143).
+   */
+  readonly generality: number | null;
   /** The number of a way for the glow under the cursor (see `LinkSet.places`); -1 when there is none. */
   readonly place: number;
   /** Where the running starts and ends, in world units: along a route from the first star of its constellation. */
@@ -139,7 +142,7 @@ function link(
     fromAt: from.position,
     toAt: to.position,
     neighbour: neighbour === null ? null : neighbour.id,
-    generality: neighbour === null ? 0 : neighbour.generality,
+    generality: neighbour === null || neighbour.guessed === true ? null : neighbour.generality,
     place,
     flowFrom,
     flowTo,

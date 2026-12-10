@@ -30,6 +30,22 @@ describe('StarStore', () => {
     expect(store.get(1)).toMatchObject({ position: [5, 5, 5], visited: true });
   });
 
+  it('keeps a loaded generality when the star comes again as a way with a stand-in (§143)', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [{ ...star(1), generality: 30 }], threads: [] });
+    store.put('ways', { stars: [{ ...star(1), generality: 0, guessed: true }], threads: [] });
+    expect(store.get(1)?.generality).toBe(30);
+    expect(store.get(1)?.guessed).toBeUndefined();
+  });
+
+  it('takes the loaded generality when a way star is loaded later', () => {
+    const store = new StarStore();
+    store.put('ways', { stars: [{ ...star(1), generality: 0, guessed: true }], threads: [] });
+    store.put('sky', { stars: [{ ...star(1), generality: 30 }], threads: [] });
+    expect(store.get(1)?.generality).toBe(30);
+    expect(store.get(1)?.guessed).toBeUndefined();
+  });
+
   it('replaces a batch and forgets stars no batch shows', () => {
     const store = new StarStore();
     store.put('ways', { stars: [star(1), star(2)], threads: [] });

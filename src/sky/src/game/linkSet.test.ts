@@ -200,6 +200,18 @@ describe('linkSet: the generality that colours a link', () => {
   it('has none for a route', () => {
     const set = linkSet(input({ threads: [thread(1, 2)], constellations: [constellation([1, 2])] }));
     expect(set.links[0]?.neighbour).toBeNull();
+    expect(set.links[0]?.generality).toBeNull();
+  });
+
+  it('is unknown — a neutral link — while the neighbour is a way star not loaded yet (§143)', () => {
+    const known = new Map([
+      [1, star(1)],
+      [5, { ...star(5, 0), guessed: true as const }],
+    ]);
+    const set = linkSet(
+      input({ threads: [thread(1, 5)], standingAt: 1, ways: [way(5)], star: (id) => known.get(id) }),
+    );
+    expect(set.links[0]?.generality).toBeNull();
   });
 });
 

@@ -192,6 +192,7 @@ export function waysBatch(
       kind: way.kind,
       largeArea: null,
       generality: 0,
+      guessed: true,
       position,
       visited: false,
     });
