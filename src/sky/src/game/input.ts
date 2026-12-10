@@ -55,6 +55,8 @@ const WHEEL_PIXELS = 100;
 const WHEEL_MAX = 3;
 /** Dolly per doubling of the distance between two fingers. */
 const PINCH_GAIN = 4.6;
+/** Pixels of a ctrl-wheel (a touchpad pinch) per unit of dolly: a doubling of its scale is 100·ln 2 pixels. */
+const PINCH_WHEEL_PIXELS = (100 * Math.LN2) / PINCH_GAIN;
 /** A pinch step waits this long for the other finger's step, ms: two frames at 60 per second. */
 const PINCH_WAIT_MS = 34;
 /** One key press: units of dolly, pixels of move. */
@@ -173,8 +175,13 @@ export class Gestures {
     this.controls.openCard({ x: contact.x, y: contact.y });
   }
 
-  wheel(deltaY: number): void {
-    const amount = Math.max(-WHEEL_MAX, Math.min(WHEEL_MAX, -deltaY / WHEEL_PIXELS));
+  /**
+   * The wheel; `pinch` — the wheel came with ctrl, which is how a browser sends a touchpad pinch. Such a pinch
+   * scales by e^(−deltaY/100) and goes as far as a pinch of two fingers does on a screen (BUG-011).
+   */
+  wheel(deltaY: number, pinch = false): void {
+    const pixels = pinch ? PINCH_WHEEL_PIXELS : WHEEL_PIXELS;
+    const amount = Math.max(-WHEEL_MAX, Math.min(WHEEL_MAX, -deltaY / pixels));
     this.controls.dolly(amount);
   }
 

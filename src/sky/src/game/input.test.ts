@@ -213,6 +213,18 @@ describe('mouse', () => {
     expect(controls.actions).toEqual(['dolly 1.00', 'dolly -3.00']);
   });
 
+  it('a touchpad pinch (the wheel with ctrl) goes as far as a pinch of two fingers', () => {
+    // A browser sends a pinch that doubles the scale as small ctrl-wheel steps adding up to −100·ln 2 pixels.
+    for (let i = 0; i < 10; i += 1) gestures.wheel((-100 * Math.LN2) / 10, true);
+    const total = controls.actions.reduce((sum, action) => sum + Number(action.split(' ')[1]), 0);
+    expect(total).toBeCloseTo(4.6, 1);
+  });
+
+  it('a mouse wheel notch is not a pinch', () => {
+    gestures.wheel(-100, false);
+    expect(controls.actions).toEqual(['dolly 1.00']);
+  });
+
   it('a lifted button that was never pressed does nothing', () => {
     gestures.up(mouse(1, 1));
     expect(controls.calls).toEqual([]);

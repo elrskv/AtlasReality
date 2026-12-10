@@ -43,7 +43,7 @@ export class CanvasInput {
     // Not passive: the page must not scroll or zoom under the wheel.
     this.on('wheel', (e) => {
       e.preventDefault();
-      gestures.wheel(this.wheelPixels(e));
+      gestures.wheel(this.wheelPixels(e), e.ctrlKey);
     });
     window.addEventListener(
       'blur',
