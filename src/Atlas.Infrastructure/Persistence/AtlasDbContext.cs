@@ -1,6 +1,7 @@
 using Atlas.Application.Common.Persistence;
 using Atlas.Domain;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Atlas.Infrastructure.Persistence;
 
@@ -45,6 +46,27 @@ public sealed class AtlasDbContext(DbContextOptions<AtlasDbContext> options) : D
 
     /// <summary>Table <c>atlas.draft_load</c>.</summary>
     public DbSet<DraftLoad> DraftLoads => Set<DraftLoad>();
+
+    /// <summary>
+    /// Writes the tracked changes. A broken unique index or constraint (PostgreSQL 23505) comes out as <see
+    /// cref="UniqueConflictException"/>
+    /// with the name of the index, so a caller that expects a collision (the number of a submission) can tell it from any other failure.
+    /// </summary>
+    /// <param name="acceptAllChangesOnSuccess">As in EF Core.</param>
+    /// <param name="cancellationToken">Cancels the write.</param>
+    /// <exception cref="UniqueConflictException">A unique index or constraint was broken.</exception>
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } pg)
+        {
+            throw new UniqueConflictException(pg.ConstraintName ?? "", exception);
+        }
+    }
 
     /// <inheritdoc />
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder) =>

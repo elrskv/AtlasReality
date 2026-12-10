@@ -1,10 +1,11 @@
-# The nine addresses of spec B001 (criterion 8).
-# Requests 1-12: the author accepts criteria 9-11 on the product (5090): it writes to the author's layer and asks the real AI.
-# Requests 13-18: dry runs (criterion 14), never on the product: on product-test-write (5093), which writes to its own copy
-# atlas_try (src/tools/New-Copy.ps1 -Name atlas_try) and answers from recorded files.
+# The ten addresses of spec B001 (criterion 8).
+# Since B001 1.3 the writing requests (1-12 and 28-33) go to product-test-write (5093) by default: it writes to its own copy atlas_try
+# (src/tools/New-Copy.ps1 -Name atlas_try) and answers from recorded files, and the log of its start names atlas_try - look at it
+# before the first writing request. To run them on the product (5090, the author's layer, the real AI) change @host by hand.
+# Requests 13-18: dry runs (criterion 14), also on product-test-write (5093).
 # Testers and agents use product-test (5091): it cannot write at all.
 # Numbers from answers go into the variables below by hand, so the file works the same in Visual Studio, Rider and VS Code.
-@host = http://127.0.0.1:5090
+@host = http://127.0.0.1:5093
 @tryHost = http://127.0.0.1:5093
 # The "id" from the answer to request 1
 @question = 1
@@ -12,6 +13,8 @@
 @star = 5376
 # The "id" from the answer to request 13 (a question on the copy)
 @tryQuestion = 1
+# A number of submission for requests 28-33: any UUID, a new one for each new question (the Idempotency-Key of the sky)
+@submission = 6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5
 # Spec B002 (requests 19-27): on product-test (5091), which cannot write
 @testHost = http://127.0.0.1:5091
 
@@ -131,3 +134,37 @@ Host: example.com
 ### 27. B002 criterion 12: the loopback name of IPv6 - 400 (the service listens on 127.0.0.1 only)
 GET {{testHost}}/api/sky
 Host: [::1]:5091
+
+### 28. B001 1.3, criterion 15a: ask with a number of submission (Idempotency-Key); the first time the AI is asked and the question is written
+POST {{host}}/api/questions
+Content-Type: application/json
+Idempotency-Key: {{submission}}
+
+{ "question": "Почему небо голубое?" }
+
+### 29. The same retry - 200 with the same "id", the AI is not asked, no row is added. Differing only in spaces is the same question.
+POST {{host}}/api/questions
+Content-Type: application/json
+Idempotency-Key: {{submission}}
+
+{ "question": "  Почему   небо голубое? " }
+
+### 30. The same number with another text - 422 submission-mismatch (so it is with another next question or another address)
+POST {{host}}/api/questions
+Content-Type: application/json
+Idempotency-Key: {{submission}}
+
+{ "question": "Почему трава зелёная?" }
+
+### 31. The question found by its number - 200, the same answer as request 29; Cache-Control: no-store. While it is being written - 409
+GET {{host}}/api/questions/by-submission/{{submission}}
+
+### 32. A number nobody used - 404 not-found; Cache-Control: no-store (the request may be on its way, so look again later)
+GET {{host}}/api/questions/by-submission/00000000-0000-4000-8000-000000000000
+
+### 33. A number that is not a UUID - 400 invalid-input
+POST {{host}}/api/questions
+Content-Type: application/json
+Idempotency-Key: not-a-uuid
+
+{ "question": "Почему небо голубое?" }

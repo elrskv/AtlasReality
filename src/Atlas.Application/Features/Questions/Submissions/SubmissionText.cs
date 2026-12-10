@@ -1,0 +1,76 @@
+using System.Globalization;
+using System.Text;
+
+namespace Atlas.Application.Features.Questions.Submissions;
+
+/// <summary>
+/// The canonical form of a question text for the fingerprint of a submission (spec B001 1.3.1, clarification 17). It is not the cleaning
+/// that goes before the write (<c>HumanText.Clean</c> cuts at the limit): changing that cleaning or the limit must not change a
+/// fingerprint, only a change of this form does, and then the version of the fingerprint changes too.
+/// </summary>
+internal static class SubmissionText
+{
+    /// <summary>
+    /// A lone surrogate becomes U+FFFD, then NFC; format characters (Cf, zero-width ones too) are removed; white space and control
+    /// characters (Cc) become a space; spaces are collapsed and the ends trimmed. The length is never cut.
+    /// </summary>
+    /// <param name="text">The text as it came in the request.</param>
+    public static string Canonical(string text)
+    {
+        // A lone surrogate cannot be normalised (Normalize throws), so it goes first.
+        string normalised = ReplaceLoneSurrogates(text).Normalize(NormalizationForm.FormC);
+        var result = new StringBuilder(normalised.Length);
+        bool space = false;
+        foreach (Rune rune in normalised.EnumerateRunes())
+        {
+            UnicodeCategory category = Rune.GetUnicodeCategory(rune);
+            if (category == UnicodeCategory.Format)
+            {
+                // Invisible, so it must not make two texts that look the same different - a zero-width space inside a word included.
+                continue;
+            }
+
+            if (category == UnicodeCategory.Control || Rune.IsWhiteSpace(rune))
+            {
+                space = true;
+                continue;
+            }
+
+            if (space && result.Length > 0)
+            {
+                result.Append(' ');
+            }
+
+            space = false;
+            result.Append(rune);
+        }
+
+        return result.ToString();
+    }
+
+    private static string ReplaceLoneSurrogates(string text)
+    {
+        StringBuilder? fixedText = null;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            bool pair = char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]);
+            if (pair)
+            {
+                fixedText?.Append(c).Append(text[i + 1]);
+                i++;
+            }
+            else if (char.IsSurrogate(c))
+            {
+                fixedText ??= new StringBuilder(text, 0, i, text.Length);
+                fixedText.Append('�');
+            }
+            else
+            {
+                fixedText?.Append(c);
+            }
+        }
+
+        return fixedText?.ToString() ?? text;
+    }
+}

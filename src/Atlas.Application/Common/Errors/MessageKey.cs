@@ -17,6 +17,12 @@ public static class MessageKey
     /// <summary>The number of the next question is not 1..3.</summary>
     public static readonly MessageKey0 NextQuestionNumber = new("invalid-input.detail.next-question-number");
 
+    /// <summary>The number of the submission (<c>Idempotency-Key</c>) is not a UUID.</summary>
+    public static readonly MessageKey0 SubmissionIdInvalid = new("invalid-input.detail.submission-id");
+
+    /// <summary>No question was asked with this number of submission.</summary>
+    public static readonly MessageKey0 SubmissionMissing = new("not-found.detail.submission");
+
     /// <summary>There is no such question; <c>{0}</c> is its number.</summary>
     public static readonly MessageKey1<int> QuestionMissing = new("not-found.detail.question");
 

@@ -34,6 +34,14 @@
             }
           },
           {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "The number of this submission, a UUID the sky makes for each send. With it a retry gets the written question instead of a second one, and the answer can be found by it after the connection dropped. Optional: without it every request is a new question.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "dry",
             "in": "query",
             "description": "True for a dry run: everything is done and answered, nothing stays in the database.",
@@ -118,6 +126,26 @@
               }
             }
           },
+          "409": {
+            "description": "question-in-progress: the same submission is being answered now; ask again later.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "submission-mismatch: the number belongs to another question.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
           "502": {
             "description": "The AI could not be reached or answered in a wrong form.",
             "content": {
@@ -149,6 +177,14 @@
         "summary": "Asks a question and gets the answer, a route of knowledge and three next questions; everything is written.",
         "operationId": "AskQuestion",
         "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "The number of this submission, a UUID the sky makes for each send. With it a retry gets the written question instead of a second one, and the answer can be found by it after the connection dropped. Optional: without it every request is a new question.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "dry",
             "in": "query",
@@ -229,6 +265,26 @@
           },
           "403": {
             "description": "forbidden-origin: the request came from a foreign site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "question-in-progress: the same submission is being answered now; ask again later.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "submission-mismatch: the number belongs to another question.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -390,6 +446,94 @@
           },
           "404": {
             "description": "There is no such asked question.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/questions/by-submission/{submissionId}": {
+      "get": {
+        "tags": [
+          "Atlas.Api"
+        ],
+        "summary": "Returns the question that was asked with this number of submission, with its answer, route and next questions. Never cached: the 404 means only that nothing is written yet, and the same address answers 200 a moment later.",
+        "operationId": "GetQuestionBySubmission",
+        "parameters": [
+          {
+            "name": "submissionId",
+            "in": "path",
+            "description": "The number of the submission, the `Idempotency-Key` the question was sent with.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The question with its answer, route and next questions.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionView"
+                },
+                "example": {
+                  "id": 7,
+                  "question": "Почему небо голубое?",
+                  "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+                  "verification": "ai_created",
+                  "route": [
+                    {
+                      "knowledgeId": 12034,
+                      "name": "Свет",
+                      "said": "Свет",
+                      "why": "Солнечный свет состоит из волн разной длины.",
+                      "outcome": "found"
+                    },
+                    {
+                      "knowledgeId": 48211,
+                      "name": "Рассеяние света",
+                      "said": "Рэлеевское рассеяние",
+                      "why": "Короткие волны рассеиваются сильнее длинных.",
+                      "outcome": "synonym"
+                    },
+                    {
+                      "knowledgeId": 9102,
+                      "name": "Атмосфера Земли",
+                      "said": "Атмосфера",
+                      "why": "Рассеивают свет молекулы её газов.",
+                      "outcome": "found"
+                    }
+                  ],
+                  "next": [
+                    "Почему закат красный?",
+                    "Из чего состоит атмосфера Земли?",
+                    "Почему космос чёрный?"
+                  ],
+                  "askedAt": "2026-12-09T10:15:30.123456+00:00"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not-found: no question has this number; it may be on its way, look again.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "question-in-progress: the question is being answered now; look again later.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1275,7 +1419,7 @@
           "has_source",
           "human_verified"
         ],
-        "description": "Verification step of a description or a claim. Stored as text in snake_case: `ai_created`, `ai_verified`, `has_source`, `human_verified`."
+        "description": "Verification step of a description or a claim. Stored as text in snake_case: `ai_created`, `ai_verified`,\r\n            `has_source`, `human_verified`."
       },
       "Way": {
         "required": [

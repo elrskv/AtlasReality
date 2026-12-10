@@ -1,6 +1,7 @@
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
+using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Domain;
 using Microsoft.EntityFrameworkCore;
 
@@ -14,7 +15,8 @@ internal sealed class Handler(
     IQuestionAnswering answering, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
     : ICommandHandler<Command, QuestionView>
 {
-    /// <summary>First key of the advisory lock on one suggested question (the second is its number); visits use 1, test runs 2.</summary>
+    /// <summary>First key of the advisory lock on one suggested question (the second is its number); see
+    /// <c>IWriteTransaction</c>.</summary>
     private const int SuggestionLock = 3;
 
     /// <summary>Answers the suggested question and writes the answer, the route and the next questions.</summary>
@@ -49,6 +51,8 @@ internal sealed class Handler(
         // Disposing without Commit rolls back, so any failure below leaves nothing; in a dry run Commit does nothing and the dry run rolls
         // back.
         await using IWriteTransaction transaction = await transactions.BeginAsync(ct);
+        // The locks of the new names come first, the lock of the suggestion after them: one order for every question that writes.
+        answered = await answering.LockNewNamesAsync(transaction, answered, ct);
         await transaction.LockAsync(SuggestionLock, suggested.Id, ct);
         // Reload, not a new query: the entity is already tracked and must show the state another request committed.
         await db.Entry(suggested).ReloadAsync(ct);
@@ -60,10 +64,14 @@ internal sealed class Handler(
             question = new Question { Body = suggested.Body, ParentId = command.QuestionId };
             db.Questions.Add(question);
         }
+        // The number of the submission goes into the row that becomes the asked question (clarification 17).
+        SubmissionFingerprint.Stamp(command, question);
         // Everything is added to the context and written by one SaveChanges: the answer is all or nothing.
         IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
-        await transaction.CommitAsync(ct);
+        // The deadline may run out up to here; the commit that has begun is not cancelled (see AskQuestion).
+        ct.ThrowIfCancellationRequested();
+        await transaction.CommitAsync(CancellationToken.None);
         return answering.View(question, answered, steps);
     }
 }

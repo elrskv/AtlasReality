@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.Submissions;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -25,7 +26,10 @@ public static class ApplicationSetup
             cfg.RegisterServicesFromAssembly(typeof(ApplicationSetup).Assembly);
             // Outermost: it times the whole request, including a refused input.
             cfg.AddOpenBehavior(typeof(LoggingBehavior<,>));
-            // After logging (a refused input is logged with its duration), before the dry run (nothing to roll back yet).
+            // After logging, before validation: a retry of a written question is answered before its text is checked again (the limit may
+            // have been lowered since), and the deadline of a question covers the validation too (spec B001, clarification 17).
+            cfg.AddOpenBehavior(typeof(SubmissionBehavior<,>));
+            // After submission (a refused input is logged with its duration), before the dry run (nothing to roll back yet).
             cfg.AddOpenBehavior(typeof(ValidationBehavior<,>));
             // Innermost: it wraps only the handler, so the rollback covers exactly what the command wrote (section 55).
             cfg.AddOpenBehavior(typeof(DryRunBehavior<,>));
@@ -36,6 +40,8 @@ public static class ApplicationSetup
         services.AddSingleton<IValidateOptions<QuestionOptions>, QuestionOptionsValidator>();
         // Scoped: it shares the request's DbContext.
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
+        // A singleton: it holds the numbers of submission that requests of this process are handling now (ADR 0010; one instance only).
+        services.AddSingleton<ISubmissionLock, SubmissionLock>();
         return services;
     }
 }

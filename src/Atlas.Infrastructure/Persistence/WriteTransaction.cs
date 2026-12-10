@@ -1,3 +1,4 @@
+using System.Text;
 using Atlas.Application.Common.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -12,17 +13,52 @@ internal sealed class WriteTransaction(AtlasDbContext db, IDbContextTransaction?
     /// <inheritdoc />
     // Raw SQL: EF Core has no API for advisory locks. pg_advisory_xact_lock waits for the lock and releases it at the end of the
     // transaction, so it must run inside the one this object holds (a dry run holds it in the interceptor). The values go as
-    // parameters (ExecuteSqlAsync takes an interpolated string), not as text. Kinds: 1 visits, 3 suggestions.
+    // parameters (ExecuteSqlAsync takes an interpolated string), not as text. Kinds: see IWriteTransaction.
     public async Task LockAsync(int kind, int key, CancellationToken ct) =>
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({kind}, {key})", ct);
+
+    /// <inheritdoc />
+    public async Task LockAllAsync(int kind, IReadOnlyList<int> keys, CancellationToken ct)
+    {
+        if (keys.Count == 0)
+        {
+            return;
+        }
+
+        // One command of separate statements, taken one after another in the order given: a single SELECT over a list would not
+        // promise the order in which the function is evaluated for the rows. {0} is the kind, {1}.. are the keys: placeholders of
+        // ExecuteSqlRawAsync, so the values still go as parameters; only the numbers of the placeholders are put into the text.
+        var sql = new StringBuilder();
+        var values = new List<object> { kind };
+        foreach (int key in keys)
+        {
+            values.Add(key);
+            sql.Append(System.Globalization.CultureInfo.InvariantCulture, $"SELECT pg_advisory_xact_lock({{0}}, {{{values.Count - 1}}});");
+        }
+
+#pragma warning disable EF1002 // Only the numbers of the placeholders are composed into the text; every value is a parameter.
+        await db.Database.ExecuteSqlRawAsync(sql.ToString(), values, ct);
+#pragma warning restore EF1002
+    }
 
     /// <inheritdoc />
     public async Task CommitAsync(CancellationToken ct)
     {
         // Null in a dry run: nothing to commit, the interceptor rolls its transaction back.
-        if (transaction is not null)
+        if (transaction is null)
+        {
+            return;
+        }
+
+        try
         {
             await transaction.CommitAsync(ct);
+        }
+        catch (Exception exception)
+        {
+            // Whatever went wrong at COMMIT, the caller cannot tell whether the rows are stored: the confirmation may be lost after
+            // the server has done its part. It reads the database again and decides (spec B001, clarification 17).
+            throw new CommitOutcomeUnknownException(exception);
         }
     }
 

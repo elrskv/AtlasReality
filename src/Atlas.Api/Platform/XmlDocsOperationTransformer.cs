@@ -46,7 +46,9 @@ internal sealed class XmlDocsOperationTransformer(IXmlDocs docs) : IOpenApiOpera
     {
         foreach (OpenApiParameter parameter in operation.Parameters?.OfType<OpenApiParameter>() ?? [])
         {
-            XElement? described = comment.Elements("param").FirstOrDefault(p => (string?)p.Attribute("name") == parameter.Name);
+            // A header has its own name ("Idempotency-Key"), the C# parameter another (idempotencyKey): compared without the dashes
+            // and case.
+            XElement? described = comment.Elements("param").FirstOrDefault(p => SameName((string?)p.Attribute("name"), parameter.Name));
             // Never overwrite with null: a parameter without a comment keeps what the generator wrote.
             if (docs.Text(described) is { } text)
             {
@@ -54,6 +56,9 @@ internal sealed class XmlDocsOperationTransformer(IXmlDocs docs) : IOpenApiOpera
             }
         }
     }
+
+    private static bool SameName(string? parameterName, string? openApiName) =>
+        string.Equals(parameterName, openApiName?.Replace("-", "", StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
 
     private void DescribeResponses(OpenApiOperation operation, XElement comment)
     {

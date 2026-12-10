@@ -30,6 +30,55 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
     }
 
     /// <inheritdoc />
+    public async Task<Answered> LockNewNamesAsync(IWriteTransaction transaction, Answered answered, CancellationToken ct)
+    {
+        // The normal forms of the names this question is about to create, once each.
+        string[] norms = [.. answered.Resolutions
+            .Where(r => r.Outcome == ReconciliationOutcome.Created)
+            .Select(r => r.Norm!)
+            .Distinct(StringComparer.Ordinal)];
+        if (norms.Length == 0)
+        {
+            return answered;
+        }
+
+        // All at once and in ascending order: questions with the names "A, B" and "B, A" then never wait for each other in a circle.
+        await transaction.LockAllAsync(NameLockKeys.Kind, NameLockKeys.Of(norms), ct);
+
+        // Under the locks, on the same connection: whatever another question has committed with these names is visible now. When
+        // several knowledge rows have the name the smaller number wins, as in the reconciliation rule (clarification 22).
+        Dictionary<string, int> made = await db.Names
+            .AsNoTracking()
+            .Where(n => norms.Contains(n.Norm))
+            .GroupBy(n => n.Norm)
+            .Select(g => new { Norm = g.Key, KnowledgeId = g.Min(n => n.Knowledge!.MergedIntoId ?? n.KnowledgeId) })
+            .ToDictionaryAsync(n => n.Norm, n => n.KnowledgeId, StringComparer.Ordinal, ct);
+        if (made.Count == 0)
+        {
+            return answered;
+        }
+
+        int[] ids = [.. made.Values.Distinct()];
+        Dictionary<int, string> titles = await db.Knowledge
+            .AsNoTracking()
+            .Where(k => ids.Contains(k.Id))
+            .ToDictionaryAsync(k => k.Id, k => k.Title, ct);
+        Resolution[] resolutions =
+        [
+            .. answered.Resolutions.Select(r => r is { Outcome: ReconciliationOutcome.Created } && made.TryGetValue(r.Norm!, out int id)
+                ? r with { Outcome = ReconciliationOutcome.Found, KnowledgeId = id, Norm = null }
+                : r),
+        ];
+        var allTitles = new Dictionary<int, string>(answered.Titles);
+        foreach ((int id, string title) in titles)
+        {
+            allTitles[id] = title;
+        }
+
+        return answered with { Resolutions = resolutions, Titles = allTitles };
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> Attach(
         Question question, Answered answered, DateTimeOffset now)
     {
@@ -48,7 +97,8 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
         // PostgreSQL keeps microseconds: the answer shows the moment as it is stored.
         question.AskedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
 
-        // The same unknown name twice in one route is one new knowledge, not two.
+        // The same unknown name twice in one route is one new knowledge, not two - and two spellings that differ only in case or
+        // punctuation are the same name: they are grouped by the normal form, not by the way they are written (clarification 24).
         var created = new Dictionary<string, Knowledge>(StringComparer.Ordinal);
         var steps = new List<(RouteStep, Reconciliation)>();
         for (int i = 0; i < answered.Resolutions.Count; i++)
@@ -56,14 +106,14 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
             Resolution resolution = answered.Resolutions[i];
             // fresh stays null for an existing knowledge: the step then holds only its id.
             Knowledge? fresh = null;
-            if (resolution.Outcome == ReconciliationOutcome.Created && !created.TryGetValue(resolution.Name, out fresh))
+            if (resolution.Outcome == ReconciliationOutcome.Created && !created.TryGetValue(resolution.Norm!, out fresh))
             {
                 // Outside the registry: no article, no kind (section 28).
                 fresh = new Knowledge { Title = resolution.Name, Origin = KnowledgeOrigin.Ai };
                 db.Knowledge.Add(fresh);
                 db.Names.Add(
                     new KnowledgeName { Knowledge = fresh, Name = resolution.Name, Norm = resolution.Norm!, Source = NameSource.Ai });
-                created[resolution.Name] = fresh;
+                created[resolution.Norm!] = fresh;
             }
 
             var reconciliation = new Reconciliation

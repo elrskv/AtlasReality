@@ -1,4 +1,4 @@
-using Atlas.Application.Common.Messaging;
+using Atlas.Application.Features.Questions.Submissions;
 
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
 
@@ -8,4 +8,9 @@ namespace Atlas.Application.Features.Questions.AskNextQuestion;
 /// </summary>
 /// <param name="QuestionId">The question whose answer suggested the next ones.</param>
 /// <param name="N">Which of the three suggestions, from 1 (the order of their ids).</param>
-public sealed record Command(int QuestionId, int N) : ICommand<QuestionView>;
+/// <param name="SubmissionId">The number of the submission from <c>Idempotency-Key</c>; null when the request had none.</param>
+public sealed record Command(int QuestionId, int N, Guid? SubmissionId = null) : ISubmittedCommand
+{
+    /// <inheritdoc />
+    public SubmissionForm Form => SubmissionForm.Next(QuestionId, N);
+}

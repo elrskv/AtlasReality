@@ -92,6 +92,12 @@
   <data name="invalid-input.detail.next-question-number" xml:space="preserve">
     <value>Следующих вопросов три: номер от 1 до 3.</value>
   </data>
+  <data name="invalid-input.detail.submission-id" xml:space="preserve">
+    <value>Номер отправки должен быть UUID.</value>
+  </data>
+  <data name="not-found.detail.submission" xml:space="preserve">
+    <value>Вопроса с таким номером отправки нет.</value>
+  </data>
   <data name="not-found.detail.address" xml:space="preserve">
     <value>Такого адреса нет.</value>
   </data>
