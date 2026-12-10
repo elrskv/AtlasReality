@@ -21,8 +21,8 @@ export interface MutableVec {
   z: number;
 }
 
-/** Radians of turn per pixel dragged. */
-const TURN_PER_PIXEL = 0.005;
+/** Radians of turn per pixel dragged: as fast as probe 021's orbit (2π over a 945-pixel-high screen). */
+const TURN_PER_PIXEL = 0.0066;
 /** World units moved per pixel dragged, per unit of distance: far away the sky moves fast, near — finely. */
 const SHIFT_PER_PIXEL = 0.0016;
 /** How much one unit of `dolly` changes the distance, as a share (exponential). */

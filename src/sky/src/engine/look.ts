@@ -138,7 +138,7 @@ export const KNOWLEDGE_STAR = {
   /** Halo around the sphere, in sphere radii. */
   haloRadii: 7,
   /** A star the author has not visited is this bright, 0–1. */
-  dimBrightness: 0.75,
+  dimBrightness: 1.4,
   /** How fast the plasma moves, noise units per second. */
   plasmaSpeed: 0.12,
 } as const;
@@ -148,9 +148,9 @@ export const KNOWLEDGE_STAR = {
  * general knowledge blue, with warm white between.
  */
 export const STAR_TEMPERATURE = {
-  particular: [1.0, 0.38, 0.1] satisfies Rgb,
-  middle: [1.0, 0.72, 0.42] satisfies Rgb,
-  general: [0.4, 0.62, 1.0] satisfies Rgb,
+  particular: [1.0, 0.14, 0.02] satisfies Rgb,
+  middle: [1.0, 0.36, 0.06] satisfies Rgb,
+  general: [0.1, 0.28, 1.0] satisfies Rgb,
 } as const;
 
 /** The traveller: a spark at the current star that runs along the thread in a flight. */

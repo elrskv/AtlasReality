@@ -13,6 +13,7 @@ import {
   normalLocal,
   normalView,
   positionViewDirection,
+  sin,
   uniform,
   uv,
   vec3,
@@ -44,6 +45,14 @@ const GLOW_FALLOFF = 11;
 const RAY_THINNESS = 140;
 const RAY_LENGTH = 6.4;
 const HALO_GAIN = 2.6;
+/** The halo breathes and the rays shiver, each star in its own phase: how much and how fast. */
+const BREATH_DEPTH = 0.12;
+const BREATH_SPEED = 1.1;
+const SHIVER_DEPTH = 0.3;
+const SHIVER_SPEED = 2.3;
+/** Turns a star's centre into the phase of its breath. */
+const PHASE_SCALE_X = 0.37;
+const PHASE_SCALE_Z = 0.53;
 /** The glow of a dim star, against 1 for a burning one. */
 const DIM_GLOW = 0.6;
 /** How much of the plasma's pattern shows on a dim star: enough to read as a ball, not as a spotted one. */
@@ -127,9 +136,14 @@ class StarBuffers {
     const centre = instancedBufferAttribute<'vec4'>(this.centres, 'vec4');
     const p = uv().sub(0.5).mul(2);
     const r = p.length();
-    const glow = exp(r.mul(-GLOW_FALLOFF));
-    const rayX = exp(p.y.abs().mul(-RAY_THINNESS)).mul(exp(p.x.abs().mul(-RAY_LENGTH)));
-    const rayY = exp(p.x.abs().mul(-RAY_THINNESS)).mul(exp(p.y.abs().mul(-RAY_LENGTH)));
+    const phase = centre.x.mul(PHASE_SCALE_X).add(centre.z.mul(PHASE_SCALE_Z));
+    const breath = sin(this.elapsed.mul(BREATH_SPEED).add(phase)).mul(BREATH_DEPTH).add(1);
+    const shiver = sin(this.elapsed.mul(SHIVER_SPEED).add(phase.mul(3)))
+      .mul(SHIVER_DEPTH)
+      .add(1);
+    const glow = exp(r.mul(-GLOW_FALLOFF).div(breath));
+    const rayX = exp(p.y.abs().mul(-RAY_THINNESS)).mul(exp(p.x.abs().mul(-RAY_LENGTH).mul(shiver)));
+    const rayY = exp(p.x.abs().mul(-RAY_THINNESS)).mul(exp(p.y.abs().mul(-RAY_LENGTH).mul(shiver)));
     const rays = max(rayX, rayY).mul(tint.w);
     const light = glow.mul(mix(float(DIM_GLOW), float(1), tint.w)).add(rays);
     const m = this.haloMaterial;

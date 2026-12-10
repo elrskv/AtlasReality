@@ -48,7 +48,7 @@ const HERO = {
   /** How quickly the size follows its goal: the share of the way covered per second (exponential). */
   follow: 3,
   /** HDR gain of the surface: its colour shows, its bright cells bloom. */
-  gain: 1.05,
+  gain: 1.3,
   /** The corona's sprite spans this many star radii edge to edge. */
   coronaRadii: 9,
 } as const;
@@ -58,14 +58,17 @@ const HERO = {
  * ray's glow falls off as 1 / (1 + (k·d / reach)²) from the rim.
  */
 const RAY_WAVES: readonly { count: number; turn: number }[] = [
-  { count: 17, turn: 0.04 },
-  { count: 29, turn: -0.03 },
-  { count: 43, turn: 0.02 },
+  { count: 17, turn: 0.6 },
+  { count: 29, turn: -0.45 },
+  { count: 43, turn: 0.35 },
 ];
 /** Falloff of the glow per star radius beyond the rim; the shortest ray's reach as a share of the longest. */
 const CORONA_TIGHTNESS = 3;
 const SHORTEST_RAY = 0.3;
 const CORONA_GAIN = 1.6;
+/** The corona breathes: how much and how fast (radians per second). */
+const CORONA_BREATH = 0.12;
+const CORONA_BREATH_SPEED = 0.9;
 /** Far out the corona cools: the share of red, green and blue left at its edge. */
 const CORONA_COOLING = [1.0, 0.6, 0.45] as const;
 /** The close-up's size may not exceed this share of the eye's distance: the eye stays outside it. */
@@ -203,7 +206,8 @@ export class HeroStar {
     const colour = mix(this.tint, this.tint.mul(vec3(...CORONA_COOLING)), smoothstep(1, half * 0.5, r));
     const m = this.coronaMaterial;
     // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.
-    m.colorNode = vec4(colour.mul(glow).mul(shown).mul(float(CORONA_GAIN)), 1);
+    const breath = sin(this.elapsed.mul(CORONA_BREATH_SPEED)).mul(CORONA_BREATH).add(1);
+    m.colorNode = vec4(colour.mul(glow).mul(shown).mul(breath).mul(float(CORONA_GAIN)), 1);
     m.transparent = true;
     m.depthWrite = false;
     m.blending = AdditiveBlending;
