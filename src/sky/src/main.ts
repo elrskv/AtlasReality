@@ -276,7 +276,10 @@ async function main(): Promise<void> {
   const meter = watchedMeter();
   const game = makeGame(api);
   const gestures = new Gestures(
-    gameControls(game.journey, game.camera, { pick: (x, y) => engine?.pick(x, y) ?? null }),
+    // A name drawn over the sky is its star's (BUG-016): it is looked for first.
+    gameControls(game.journey, game.camera, {
+      pick: (x, y) => game.placer.nameAt(x, y) ?? engine?.pick(x, y) ?? null,
+    }),
   );
   let engine: Engine | null = null;
   mountWindows(api, boot, meter, game, query);

@@ -5,6 +5,7 @@
 // screen, or when it would run into a larger one's), and the names of the stars (`LabelLayout` decides which
 // stand and where; this class only writes it into the elements).
 
+import { NameHit } from '../game/labelHit';
 import { LabelLayout, LabelState, type Room } from '../game/labelLayout';
 import { LabelRoom, onScreen, type Projector, type ScreenPoint } from '../game/labels';
 import type { KnowledgeId } from '../game/model';
@@ -56,6 +57,7 @@ export class LabelPlacer {
   private readonly room = new LabelRoom();
 
   private readonly layout = new LabelLayout(LABEL_RULES.full);
+  private readonly nameHit = new NameHit();
   /** The elements of the names, by star; the plate of a star under the cursor is one of them. */
   private readonly named = new Map<KnowledgeId, HTMLElement>();
   /** The element of each candidate of the layout, in its order; `null` where none is drawn yet. */
@@ -140,6 +142,11 @@ export class LabelPlacer {
     });
     this.layout.setReserved(readRooms());
     this.watchRooms();
+  }
+
+  /** The star whose shown name is under `x`, `y` (CSS pixels of the sky): a tap on a name is on its star (BUG-016). */
+  nameAt(x: number, y: number): KnowledgeId | null {
+    return this.nameHit.at(this.layout, x, y);
   }
 
   /** Once a frame, after the camera has moved. Allocates nothing: no iterator, no pair per label. */
