@@ -113,16 +113,21 @@ export async function webGpuRenderer(
   device: GPUDevice,
   timeGpu: boolean,
 ): Promise<Renderer> {
-  const context = webGpuContext(canvas, device);
-  const backend = new WebGPUBackend({
-    canvas,
-    context,
-    device,
-    trackTimestamp: timeGpu && canTimeGpu(device),
-  });
-  const renderer = new Renderer(backend, { antialias: false });
-  // What WebGPURenderer would set in its constructor: the node library that maps materials to nodes.
-  renderer.library = new StandardNodeLibrary();
+  let backend: WebGPUBackend;
+  let renderer: Renderer;
+  try {
+    const context = webGpuContext(canvas, device);
+    backend = new WebGPUBackend({ canvas, context, device, trackTimestamp: timeGpu && canTimeGpu(device) });
+    renderer = new Renderer(backend, { antialias: false });
+    // What WebGPURenderer would set in its constructor: the node library that maps materials to nodes.
+    renderer.library = new StandardNodeLibrary();
+  } catch (error: unknown) {
+    // webGpuContext has freed the device already.
+    if (error instanceof WebGpuStartError) throw error;
+    // Nothing was made to free but the device: three.js does not destroy a device handed to it.
+    device.destroy();
+    throw new WebGpuStartError(error);
+  }
   await started(renderer, device);
   // ADR 0006, addendum 1: after the start, the renderer draws through WebGPU. The base Renderer has no other
   // backend to fall back to; the check stands guard should a later three.js swap it.

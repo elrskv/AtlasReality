@@ -56,7 +56,8 @@ async function startEngine(
     gpu: () => ('gpu' in navigator ? navigator.gpu : undefined),
     webGl: () => requestWebGl<WebGL2RenderingContext>(canvas),
     fullRenderer: (device) => webGpuRenderer(canvas, device, timeGpu),
-    simpleRenderer: (grant) => webGlRenderer(canvas, grant, { chain: 'hdr', timeGpu }),
+    // No time queries on WebGL 2 until the meter reads them (T51): unread, they would only fill the pool.
+    simpleRenderer: (grant) => webGlRenderer(canvas, grant, { chain: 'hdr', timeGpu: false }),
   });
   if (!launched.ok) return launched.phase;
   let engine: Engine | null = null;
