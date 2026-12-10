@@ -432,7 +432,9 @@ When everything is right, reply {"fixes": [], "links": [], "corrections": []}. D
 | `card-any.json` | `*`, `product-card-1` | годная карточка для любого знания: два упоминания, четыре связи `own` к известным статьям |
 | `card-more-any.json` | `*`, `product-card-more-1` | абзац и одна связь |
 | `verify-any.json` | `*` | `{"fixes":[],"links":[],"corrections":[]}` |
-| `card-slow.json` | звезда А | `delayMs` 10 000 |
+| `card-slow.json` | звезда А | `delayMs` 20 000, не меньше четырёх связей (дольше медианы 8 с) |
+| `card-slow-2.json` | звезда J | `delayMs` 20 000 |
+| `card-wait.json` | звезда K | `delayMs` 60 000 — замер кадра и восстановление после перезагрузки (F002) |
 | `card-timeout.json` | звезда Б | `delayMs` 185 000 → `ai-timeout` |
 | `card-broken.json` | звезда В | `text` не по форме → `ai-bad-answer` |
 | `card-retry.json` | звезда Г | `answers`: не по форме, затем годный |
@@ -441,6 +443,12 @@ When everything is right, reply {"fixes": [], "links": [], "corrections": []}. D
 | `verify-slow.json` | звезда Ж | `delayMs` 60 000 (критерий 3) |
 | `verify-broken.json` | звезда З | `find`, которого нет в тексте → `failed` |
 | `card-more-long.json` | звезда И, `product-card-more-1` | абзац длиннее описания — обрезка |
+| `verify-queue-1.json`, `verify-queue-2.json` | звёзды L и M | `verify` по 120 000 — вторая ждёт около четырёх минут (очередь по одной) |
+| `verify-drop-all.json` | звезда N — знание без статьи | `verify` снимает все связи (`$1`…`$n`) — у звезды нет путей |
+| `card-more-slow.json` | звезда P, `product-card-more-1` | «ещё» с `delayMs` 20 000 (карточка — из `card-any`) |
+| `card-more-broken.json` | звезда Q, `product-card-more-1` | «ещё» не по форме → `ai-bad-answer` |
+
+Состав набора сведён с F002 (уточнение 16 F002): звёзды J, K, L, M, N, P, Q — по просьбе сессии неба.
 
 ## Порядок работ
 
