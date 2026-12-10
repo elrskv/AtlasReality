@@ -1,7 +1,7 @@
 # Spec B001 — data model and service skeleton
 
 - **Version:** 1.3.3
-- **Status:** approved
+- **Status:** implemented
 - **Date:** 11 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
 
