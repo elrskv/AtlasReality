@@ -27,7 +27,7 @@ const TURN_PER_PIXEL = 0.0066;
 /** World units moved per pixel dragged, per unit of distance: far away the sky moves fast, near — finely. */
 const SHIFT_PER_PIXEL = 0.0016;
 /** How much one unit of `dolly` changes the distance, as a share (exponential). */
-const DOLLY_RATE = 0.15;
+export const DOLLY_RATE = 0.15;
 /** Nearest and farthest the eye stands from the point; how far the point may leave the centre. */
 export const MIN_DISTANCE = 12;
 export const MAX_DISTANCE = 3_040;

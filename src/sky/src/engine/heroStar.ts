@@ -100,6 +100,8 @@ export class HeroStar {
   /** 1 when the star is visited, 0 when not yet; the moment it began to catch fire (NO_REVEAL: it did not). */
   private readonly burning = uniform(1);
   private readonly revealAt = uniform(NO_REVEAL);
+  /** How much of its corona the star shows: as much as it has grown into its close-up (BUG-006), 0–1. */
+  private readonly coronaShare = uniform(0);
   private readonly sphereMaterial = new MeshBasicNodeMaterial();
   private readonly coronaMaterial = new SpriteNodeMaterial();
   private readonly geometry: SphereGeometry;
@@ -183,6 +185,8 @@ export class HeroStar {
     const away = Math.hypot(eye.x - x, eye.y - y, eye.z - z);
     const eased = this.presence * this.presence * (3 - 2 * this.presence);
     this.drawn = base + (closeUpSize(away, base, aspect) - base) * eased;
+    const full = closeUpSize(0, base, aspect);
+    this.coronaShare.value = full > base ? (this.drawn - base) / (full - base) : 0;
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
     this.sphere.scale.setScalar(this.drawn);
@@ -253,7 +257,7 @@ export class HeroStar {
     // like the longest ray: its light stays round this star (clarification 22).
     const halo = float(1).div(fromRim.mul(CORONA_TIGHTNESS).pow(2).add(1)).mul(flash.mul(FLASH_HALO));
     const lit = glow.mul(breath).mul(fire).add(halo).mul(shown).add(wave);
-    m.colorNode = vec4(colour.mul(lit).mul(float(CORONA_GAIN)), 1);
+    m.colorNode = vec4(colour.mul(lit).mul(float(CORONA_GAIN)).mul(this.coronaShare), 1);
     m.transparent = true;
     m.depthWrite = false;
     m.blending = AdditiveBlending;

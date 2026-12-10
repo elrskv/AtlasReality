@@ -4,7 +4,7 @@
 // The distances were set for a 55° lens and grew by tan(27.5°)/tan(24°) ≈ 1.17 with the 48° one, so each
 // view frames the same height as before.
 
-import { orbitFrom, type Orbit } from './camera';
+import { DOLLY_RATE, orbitFrom, type Orbit } from './camera';
 import { add, distance, length, normalize, scale, UP, ZERO, type Vec3 } from './vec';
 
 export type Level = 'star' | 'constellation' | 'sky';
@@ -48,13 +48,17 @@ export function starOrbit(position: Vec3, aspect = 1): Orbit {
  * The star the author stands at, in close-up (BUG-003): one size while the eye is at a star's distance or
  * nearer, so zooming in shows it larger; the eye stops `CLOSE_UP_NEAREST` of its radii from the centre.
  * Its radius is a share of the star view's distance — probe 021's star, radius 10 seen from ~75 — and never
- * more than `CLOSE_UP_MAX`, so the ways around it stay clear. On the way out to a constellation's distance it
- * eases down to the star's own size, where its instance takes over.
+ * more than `CLOSE_UP_MAX`, so the ways around it stay clear. Farther than a star's distance it shrinks
+ * towards the star's own size, where its instance takes over — slowly, over the whole range of distances:
+ * per step of the wheel it grows at most `CLOSE_UP_GROWTH_PER_STEP` times more than its neighbours do, so
+ * zooming never makes it jump (BUG-006).
  */
 const CLOSE_UP_SHARE = 0.12;
 export const CLOSE_UP_MAX = 30;
 const CLOSE_UP_NEAREST = 3;
-const CLOSE_UP_FULL_TO = STAR_DISTANCE * 1.1;
+const CLOSE_UP_GROWTH_PER_STEP = 1.1;
+/** The radius goes as distance to the power −`CLOSE_UP_SLOPE`: one wheel step changes the distance e^DOLLY_RATE times. */
+const CLOSE_UP_SLOPE = Math.log(CLOSE_UP_GROWTH_PER_STEP) / DOLLY_RATE;
 
 /** The radius of the star in close-up on a screen `aspect` wide, world units. */
 export function closeUpRadius(aspect = 1): number {
@@ -69,12 +73,9 @@ export function closeUpNearest(aspect = 1): number {
 /** The radius the star of own radius `base` is drawn with when the eye is `eyeDistance` from it. */
 export function closeUpSize(eyeDistance: number, base: number, aspect = 1): number {
   const d = eyeDistance / narrowness(aspect);
-  const t = Math.min(
-    Math.max((d - CLOSE_UP_FULL_TO) / (CONSTELLATION_MIN_DISTANCE - CLOSE_UP_FULL_TO), 0),
-    1,
-  );
   const grown = Math.max(closeUpRadius(aspect), base);
-  return grown + (base - grown) * t * t * (3 - 2 * t);
+  const shrunk = d <= STAR_DISTANCE ? grown : grown * (STAR_DISTANCE / d) ** CLOSE_UP_SLOPE;
+  return Math.max(shrunk, base);
 }
 
 /** Looking at the stars at `positions` as one constellation. */

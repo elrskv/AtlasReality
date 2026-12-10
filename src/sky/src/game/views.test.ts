@@ -55,15 +55,20 @@ describe('views', () => {
     for (let d = STAR_DISTANCE; d >= closeUpNearest(); d -= 1) expect(closeUpSize(d, base)).toBe(atStar);
   });
 
-  it('lets the star in close-up shrink to its own size only on the way out to a constellation', () => {
-    const base = 8;
-    let last = closeUpSize(STAR_DISTANCE, base);
-    for (let d = STAR_DISTANCE; d <= 400; d += 2) {
-      const size = closeUpSize(d, base);
-      expect(size).toBeLessThanOrEqual(last);
-      last = size;
+  it('grows the star in close-up by at most a tenth more than its neighbours per wheel tick, never shrinking (BUG-006)', () => {
+    const tick = Math.exp(-0.15);
+    for (const base of [3, 8, 11]) {
+      for (let d = 3_040; d * tick >= closeUpNearest(); d *= tick) {
+        const ratio = closeUpSize(d * tick, base) / closeUpSize(d, base);
+        expect(ratio).toBeGreaterThanOrEqual(1 - 1e-9);
+        expect(ratio).toBeLessThanOrEqual(1.1 + 1e-9);
+      }
     }
-    expect(closeUpSize(304, base)).toBe(base);
+  });
+
+  it('draws a star at its own size when the eye is far, never smaller', () => {
+    expect(closeUpSize(3_040, 11)).toBe(11);
+    expect(closeUpSize(3_040, 3)).toBeGreaterThanOrEqual(3);
   });
 
   it('stops the eye outside the star in close-up', () => {
