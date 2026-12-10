@@ -1,8 +1,8 @@
 // Threads between stars: the routes of questions and the ways of a star in the colour of their family
-// (game design, section 6). Thin lines, added to the light. The game keeps them in batches with the stars;
+// (game design, section 6). Thin quiet lines, added to the light, fainter the farther they are from the eye. The game keeps them in batches with the stars;
 // here they are one buffer, rewritten when the sky changes and grown only when it outgrows it.
 
-import { vec4, attribute } from 'three/tsl';
+import { attribute, float, mix, positionView, smoothstep, vec4 } from 'three/tsl';
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -13,7 +13,7 @@ import {
 } from 'three/webgpu';
 import type { LinkFamily } from '../game/model';
 import type { Vec3 } from '../game/vec';
-import { FAMILY_COLOURS, ROUTE_COLOUR, THREAD_BRIGHTNESS } from './look';
+import { FAMILY_COLOURS, ROUTE_COLOUR, THREAD } from './look';
 
 const FIRST_CAPACITY = 256;
 const VERTICES_PER_THREAD = 2;
@@ -32,7 +32,9 @@ export class Threads {
   private capacity = FIRST_CAPACITY;
 
   constructor() {
-    this.material.colorNode = vec4(attribute<'vec3'>('colour', 'vec3').mul(THREAD_BRIGHTNESS), 1);
+    const away = smoothstep(THREAD.fadeFrom, THREAD.fadeTo, positionView.z.negate());
+    const brightness = mix(float(THREAD.brightness), float(THREAD.brightness * THREAD.farShare), away);
+    this.material.colorNode = vec4(attribute<'vec3'>('colour', 'vec3').mul(brightness), 1);
     this.material.transparent = true;
     this.material.depthWrite = false;
     this.material.blending = AdditiveBlending;

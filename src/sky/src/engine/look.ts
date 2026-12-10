@@ -192,5 +192,8 @@ export const TRAVELLER = {
 /** The thread of a constellation (a question's route). */
 export const ROUTE_COLOUR: Rgb = [0.7, 0.78, 1.0];
 
-/** Brightness of threads, 0–1. */
-export const THREAD_BRIGHTNESS = 0.55;
+/**
+ * Threads are quiet, under the stars (§127: «нити графов слишком отчетливые»): their brightness, 0–1, near
+ * the eye; from `fadeFrom` world units away they fade, down to `farShare` of it at `fadeTo` and beyond.
+ */
+export const THREAD = { brightness: 0.2, fadeFrom: 250, fadeTo: 1_500, farShare: 0.35 } as const;
