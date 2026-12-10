@@ -15,7 +15,7 @@ Atlas of Knowledge (repository AtlasReality): the author's personal tool for exp
 ## The author and the language
 
 - The author is a Senior .NET backend developer / team lead: write about code for a developer. He reads documents and decides; proposals and all implementation are the assistant's. Be a partner: judge ideas critically, keep his decisions apart from your hypotheses — what he has not said is a hypothesis.
-- Talk to the author in Russian. Everything else is English: code, comments, commits, skills, messages between sessions, the tester's work. His words are quoted verbatim in Russian.
+- **Only the product-owner session talks to the author in Russian.** Every other session speaks and thinks in English, also to the author in its own window (§149, mandatory). Code, comments, commits, skills, messages between sessions are English; his words are quoted verbatim in Russian.
 - Documents come in two versions under one English name: `name.ru.md` (he reads and approves it) and `name.en.md` (for documents worth showing to investors or employers; edit both in one commit). Atlas content is Russian only.
 - Do not make him judge single cases (§39): technical rules you decide yourself and record as his to cancel (§41, §88); rule-level questions go to him briefly, at most five at once.
 
