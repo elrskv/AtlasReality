@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera';
-import { constellationOrbit, levelAt, skyOrbit, STAR_DISTANCE, starOrbit } from './views';
+import {
+  constellationOrbit,
+  FIELD_OF_VIEW_DEG,
+  levelAt,
+  skyOrbit,
+  STAR_DISTANCE,
+  starOrbit,
+  WAYS_REACH,
+} from './views';
+
+const degrees = (radians: number): number => (radians * 180) / Math.PI;
+const halfView = Math.tan((FIELD_OF_VIEW_DEG * Math.PI) / 360);
 
 describe('views', () => {
   it('looks at a star from the side of the centre', () => {
@@ -13,6 +24,15 @@ describe('views', () => {
   it('steps back from a star on a narrow screen, so the ways fit across it', () => {
     expect(starOrbit([0, 0, 400], 9 / 16).distance).toBeGreaterThan(STAR_DISTANCE);
     expect(starOrbit([0, 0, 400], 2).distance).toBe(STAR_DISTANCE);
+  });
+
+  it('sees through the 48° lens of probe 021, so stars at the sides of a wide screen stay round (BUG-002)', () => {
+    const across = degrees(2 * Math.atan(halfView * (1920 / 945)));
+    expect(across).toBeLessThan(85);
+  });
+
+  it('keeps the ways of a star in view on a wide screen at that lens', () => {
+    expect(starOrbit([0, 0, 400], 2).distance * halfView).toBeGreaterThanOrEqual(WAYS_REACH);
   });
 
   it('frames a constellation by its spread', () => {

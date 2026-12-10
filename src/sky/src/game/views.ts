@@ -1,29 +1,33 @@
 // The three distances of the camera (game design, section 5): a star, a constellation, the whole sky.
 // Near a star and a constellation the eye stands on the side of the centre and looks out, so what lies
 // behind the star is open space rather than the crowded core; the whole sky is seen from outside.
+// The distances were set for a 55° lens and grew by tan(27.5°)/tan(24°) ≈ 1.17 with the 48° one, so each
+// view frames the same height as before.
 
 import { orbitFrom, type Orbit } from './camera';
 import { add, distance, length, normalize, scale, UP, ZERO, type Vec3 } from './vec';
 
 export type Level = 'star' | 'constellation' | 'sky';
 
-/** The camera's vertical field of view, degrees. */
-export const FIELD_OF_VIEW_DEG = 55;
+/** The camera's vertical field of view, degrees: probe 021's lens; wider stretches the stars at a wide screen's sides (BUG-002, §125). */
+export const FIELD_OF_VIEW_DEG = 48;
 
 /** How far the eye stands from a star (its ways in view); the least it stands from a constellation's middle. */
-export const STAR_DISTANCE = 190;
-const CONSTELLATION_MIN_DISTANCE = 260;
+export const STAR_DISTANCE = 222;
+const CONSTELLATION_MIN_DISTANCE = 304;
 /** A constellation fills the screen when the eye stands this many of its spreads away. */
-const CONSTELLATION_FRAME = 2.4;
+const CONSTELLATION_FRAME = 2.8;
 /** The whole sky: this many of its radii away, a little from above. */
-const SKY_FRAME = 2.3;
+const SKY_FRAME = 2.7;
 const SKY_SIDE: Vec3 = [0, 0.35, 1];
 /** How much the eye rises above the line to the centre, so the view is not flat-on. */
 const LIFT = 0.3;
 /** The whole sky is never seen from nearer than this: farther than any constellation is framed from. */
-const SKY_MIN_DISTANCE = 700;
+const SKY_MIN_DISTANCE = 820;
+/** From this distance on the eye is at the whole sky's level: a constellation of spread 260 framed. */
+const SKY_LEVEL_FROM = 730;
 /** How far the ways reach from their star to any side, with room for a finger: all of it is in view. */
-const WAYS_REACH = 95;
+export const WAYS_REACH = 95;
 const HALF_VIEW = Math.tan((FIELD_OF_VIEW_DEG * Math.PI) / 360);
 
 /**
@@ -61,5 +65,5 @@ export function skyOrbit(positions: readonly Vec3[], aspect = 1): Orbit {
 export function levelAt(eyeDistance: number, aspect = 1): Level {
   const d = eyeDistance / narrowness(aspect);
   if (d < (STAR_DISTANCE + CONSTELLATION_MIN_DISTANCE) / 2) return 'star';
-  return d < CONSTELLATION_MIN_DISTANCE * CONSTELLATION_FRAME ? 'constellation' : 'sky';
+  return d < SKY_LEVEL_FROM ? 'constellation' : 'sky';
 }
