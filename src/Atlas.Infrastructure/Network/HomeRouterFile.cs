@@ -8,12 +8,16 @@ namespace Atlas.Infrastructure.Network;
 /// <summary>
 /// The file of the router in the folder of <c>Atlas:Network:Path</c>. The folder must lie inside the <c>data</c> folder of the
 /// repository (two levels above the content root): the repository is public and the MAC of the router can tell where the house is.
-/// The check is made when the folder is first needed, not at launch (plan B002 1.1, amendment 12).
+/// The check is made by <see cref="CheckFolder"/>, which the planner calls whenever the home address is set and the command
+/// <c>home-network remember</c> on every run (spec B002 1.1.2); reading and writing check again.
 /// </summary>
 public sealed class HomeRouterFile(IOptions<NetworkOptions> options, IHostEnvironment environment) : IHomeRouterFile
 {
     /// <summary>The name of the file in the folder.</summary>
     public const string FileName = "home-router.txt";
+
+    /// <inheritdoc />
+    public void CheckFolder() => _ = Folder();
 
     /// <inheritdoc />
     public PhysicalAddress? Read()

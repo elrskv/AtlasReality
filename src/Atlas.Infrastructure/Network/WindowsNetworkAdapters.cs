@@ -62,8 +62,24 @@ public sealed partial class WindowsNetworkAdapters : INetworkAdapters
         }
 
         // The call may hold the thread for seconds when the router is silent: it runs apart and the answer is waited for a limited time.
-        Task<PhysicalAddress?> call = Task.Run(() => Resolve(adapter));
-        return call.Wait(ResolveLimit) ? call.Result : null;
+        return Await(Task.Run(() => Resolve(adapter)), ResolveLimit);
+    }
+
+    /// <summary>
+    /// Waits for the question a limited time. A question that did not come back, or failed, is "no answer" (null), never an
+    /// <see cref="AggregateException"/> of the task; an all-zero address is no answer either.
+    /// </summary>
+    /// <param name="call">The question, already started.</param>
+    /// <param name="limit">The longest wait.</param>
+    internal static PhysicalAddress? Await(Task<PhysicalAddress?> call, TimeSpan limit)
+    {
+        // WaitAny, not Wait: Wait rethrows what a faulted task holds as an AggregateException, and here a failure is "no answer".
+        if (Task.WaitAny([call], limit) < 0 || !call.IsCompletedSuccessfully)
+        {
+            return null;
+        }
+
+        return call.Result is { } mac && RouterMac.IsUsable(mac) ? mac : null;
     }
 
     private static PhysicalAddress? Resolve(NetworkAdapter adapter)

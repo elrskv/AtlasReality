@@ -248,15 +248,62 @@ public sealed class ListenPlannerTests
         Assert.Contains("Atlas:Network:HomeAddress", error.Message, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public void A_file_outside_data_stops_the_start_with_the_message_of_the_file()
+    // Spec 1.1.2: with a home address set the folder is checked at once, whatever the adapters and the router say afterwards.
+    [Theory]
+    [InlineData("auto", 0)]
+    [InlineData("auto", 2)]
+    [InlineData("auto", 1)]
+    [InlineData("10.255.255.254", 1)]
+    [InlineData("192.168.50.10", 1)]
+    public void A_folder_outside_data_stops_the_start_for_any_home_address_that_is_set(string home, int adapterCount)
     {
-        var planner = new ListenPlanner(
-            Options.Create(new NetworkOptions { HomeAddress = "auto" }), _adapters, new RefusingFile());
+        _adapters.Adapters = [.. new[]
+        {
+            TestNetwork.Home(), TestNetwork.Adapter("Wi-Fi", 9, "10.0.0.8", "10.0.0.1"),
+        }.Take(adapterCount)];
+        _file.Refusal = "Atlas:Network:Path is outside the data folder.";
+        _file.Remembered = null;
 
-        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => planner.Plan(Urls));
+        InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => Planner(home).Plan(Urls));
 
         Assert.Contains("Atlas:Network:Path", error.Message, StringComparison.Ordinal);
+        Assert.Equal(1, _file.Checks);
+        Assert.Equal(0, _adapters.ListCalls);
+        Assert.Equal(0, _adapters.ResolveCalls);
+    }
+
+    [Fact]
+    public void A_folder_outside_data_stops_the_start_when_the_router_is_silent()
+    {
+        _file.Refusal = "Atlas:Network:Path is outside the data folder.";
+        _adapters.Answer = _ => null;
+
+        Assert.Throws<InvalidOperationException>(() => Planner("192.168.50.10").Plan(Urls));
+    }
+
+    [Fact]
+    public void An_empty_home_address_does_not_look_at_the_folder()
+    {
+        _file.Refusal = "Atlas:Network:Path is outside the data folder.";
+
+        ListenPlan plan = Planner().Plan(Urls);
+
+        Assert.Null(plan.Home);
+        Assert.Equal(0, _file.Checks);
+    }
+
+    // An all-zero MAC is no address of a router: it is never a match, even when the file somehow holds it.
+    [Fact]
+    public void An_all_zero_MAC_is_never_the_router()
+    {
+        var zero =PhysicalAddress.Parse("00-00-00-00-00-00");
+        _adapters.Answer = _ => zero;
+        _file.Remembered = zero;
+
+        ListenPlan plan = Planner("192.168.50.10").Plan(Urls);
+
+        AssertLoopbackOnly(plan);
+        Assert.Single(plan.Warnings);
     }
 
     private static void AssertLoopbackOnly(ListenPlan plan)
@@ -265,12 +312,5 @@ public sealed class ListenPlannerTests
         Assert.Equal(["localhost", "127.0.0.1"], plan.Hosts);
         Assert.Equal(["http://localhost:5090", "http://127.0.0.1:5090"], plan.Origins);
         Assert.Null(plan.Home);
-    }
-
-    private sealed class RefusingFile : IHomeRouterFile
-    {
-        public PhysicalAddress? Read() => throw new InvalidOperationException("Atlas:Network:Path is outside the data folder.");
-
-        public void Write(PhysicalAddress mac) => throw new InvalidOperationException("Atlas:Network:Path is outside the data folder.");
     }
 }

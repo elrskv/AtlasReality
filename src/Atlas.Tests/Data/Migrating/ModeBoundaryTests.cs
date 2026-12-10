@@ -74,6 +74,8 @@ public sealed class ModeBoundaryTests(TestDatabase database)
 
         public PhysicalAddress? ResolveGatewayMac(NetworkAdapter adapter) => throw new InvalidOperationException("The router was asked.");
 
+        public void CheckFolder() => throw new InvalidOperationException("The folder of the router was checked.");
+
         public PhysicalAddress? Read() => throw new InvalidOperationException("The file of the router was read.");
 
         public void Write(PhysicalAddress mac) => throw new InvalidOperationException("The file of the router was written.");

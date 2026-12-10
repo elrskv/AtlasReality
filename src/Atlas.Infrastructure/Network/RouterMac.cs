@@ -12,7 +12,14 @@ public static class RouterMac
         =>
         string.Join('-', mac.GetAddressBytes().Select(b => b.ToString("X2", CultureInfo.InvariantCulture)));
 
-    /// <summary>Reads six hex pairs separated by hyphens or colons, or twelve hex digits; anything else is not an address.</summary>
+    /// <summary>True for an address a router can have: six bytes, not all zero (what an empty neighbour entry holds).</summary>
+    /// <param name="mac">The address to check.</param>
+    public static bool IsUsable(PhysicalAddress mac)
+        => mac.GetAddressBytes() is { Length: 6 } bytes && bytes.Any(b => b != 0);
+
+    /// <summary>
+    /// Reads six hex pairs separated by hyphens or colons, or twelve hex digits; anything else, or all zeros, is not an address.
+    /// </summary>
     /// <param name="text">The text of the file.</param>
     /// <param name="mac">The address when the text is one.</param>
     public static bool TryParse(string? text, out PhysicalAddress mac)
@@ -24,7 +31,13 @@ public static class RouterMac
             return false;
         }
 
-        mac = PhysicalAddress.Parse(digits);
+        var parsed = PhysicalAddress.Parse(digits);
+        if (!IsUsable(parsed))
+        {
+            return false;
+        }
+
+        mac = parsed;
         return true;
     }
 }

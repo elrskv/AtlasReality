@@ -3,39 +3,60 @@ using Atlas.Api.Platform;
 using Atlas.Api.Platform.Commands;
 using Atlas.Infrastructure.Network;
 using Atlas.Infrastructure.Persistence.Migrating;
+using Atlas.Infrastructure.Settings;
 using Atlas.Tests.Infrastructure;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace Atlas.Tests.Platform;
 
 /// <summary>
-/// The command <c>home-network remember</c> and the reading of the command line (spec B002, clarification 6; plan 1.1, T30). Adapters and
-/// the file of the router are the test's own: the real <c>data\network</c> is never touched and no command asks the real network.
+/// The command <c>home-network remember</c> and the reading of the command line (spec B002, clarification 6; plan 1.1, T30). The adapters
+/// are the test's own; the file of the router is the real <see cref="HomeRouterFile"/> on a temporary repository, so the check of the
+/// folder is the real one too. The real <c>data\network</c> is never touched and no command asks the real network.
 /// </summary>
 public sealed class HomeNetworkCommandTests : IDisposable
 {
-    private readonly StubNetworkAdapters _adapters = new StubNetworkAdapters(TestNetwork.Home());
+    // <temp>/<guid>/src/api is the content root, so <temp>/<guid>/data is the data folder two levels above it.
+    private readonly string _repository = Path.Combine(Path.GetTempPath(), "atlas-tests-" + Guid.NewGuid().ToString("N"));
 
-    private readonly StubHomeRouterFile _file = new StubHomeRouterFile();
+    private readonly StubNetworkAdapters _adapters = new StubNetworkAdapters(TestNetwork.Home());
 
     private readonly StringWriter _output = new StringWriter();
 
-    public void Dispose() => _output.Dispose();
+    private string ContentRoot => Path.Combine(_repository, "src", "api");
 
-    private HomeNetworkCommand Command(INetworkAdapters? adapters = null, IHomeRouterFile? file = null)
-        => new HomeNetworkCommand(new HomeCandidateFinder(adapters ?? _adapters), adapters ?? _adapters, file ?? _file);
+    private string NetworkFolder => Path.Combine(_repository, "data", "network");
+
+    public void Dispose()
+    {
+        _output.Dispose();
+        if (Directory.Exists(_repository))
+        {
+            Directory.Delete(_repository, recursive: true);
+        }
+
+        GC.SuppressFinalize(this);
+    }
+
+    private HomeRouterFile FileIn(string path = "../../data/network")
+        => new HomeRouterFile(Options.Create(new NetworkOptions { Path = path }), new FakeHostEnvironment(ContentRoot));
+
+    private HomeNetworkCommand Command(IHomeRouterFile file)
+        => new HomeNetworkCommand(new HomeCandidateFinder(_adapters), _adapters, file);
 
     [Fact]
     public void One_candidate_is_remembered_and_the_adapter_the_address_and_the_MAC_are_printed()
     {
-        int exit = Command().Run(_output);
+        HomeRouterFile file = FileIn();
+
+        int exit = Command(file).Run(_output);
 
         Assert.Equal(0, exit);
-        Assert.Equal(TestNetwork.Router, _file.Remembered);
-        Assert.Equal(1, _file.Writes);
+        Assert.Equal(TestNetwork.Router, file.Read());
         string report = _output.ToString();
         Assert.Contains("Ethernet", report, StringComparison.Ordinal);
         Assert.Contains("192.168.50.10", report, StringComparison.Ordinal);
@@ -47,10 +68,10 @@ public sealed class HomeNetworkCommandTests : IDisposable
     {
         _adapters.Adapters = [];
 
-        int exit = Command().Run(_output);
+        int exit = Command(FileIn()).Run(_output);
 
         Assert.Equal(1, exit);
-        Assert.Equal(0, _file.Writes);
+        Assert.False(Directory.Exists(NetworkFolder));
         Assert.Equal(0, _adapters.ResolveCalls);
         Assert.Contains("Refused", _output.ToString(), StringComparison.Ordinal);
     }
@@ -61,10 +82,10 @@ public sealed class HomeNetworkCommandTests : IDisposable
     {
         _adapters.Adapters = [TestNetwork.Home(), TestNetwork.Adapter("Wi-Fi", 9, "10.0.0.8", "10.0.0.1")];
 
-        int exit = Command().Run(_output);
+        int exit = Command(FileIn()).Run(_output);
 
         Assert.Equal(1, exit);
-        Assert.Equal(0, _file.Writes);
+        Assert.False(Directory.Exists(NetworkFolder));
         Assert.Equal(0, _adapters.ResolveCalls);
         string report = _output.ToString();
         Assert.Contains("192.168.50.10", report, StringComparison.Ordinal);
@@ -77,17 +98,55 @@ public sealed class HomeNetworkCommandTests : IDisposable
     {
         _adapters.Answer = _ => null;
 
-        int exit = Command().Run(_output);
+        int exit = Command(FileIn()).Run(_output);
 
         Assert.Equal(1, exit);
-        Assert.Equal(0, _file.Writes);
+        Assert.False(Directory.Exists(NetworkFolder));
         Assert.Contains("did not answer", _output.ToString(), StringComparison.Ordinal);
     }
 
+    // An all-zero MAC is no router: it is never remembered.
     [Fact]
-    public void A_folder_outside_data_is_a_refusal_that_names_the_setting()
+    public void An_all_zero_MAC_is_a_refusal_and_nothing_is_written()
     {
-        int exit = Command(file: new RefusingFile()).Run(_output);
+        _adapters.Answer = _ => PhysicalAddress.Parse("00-00-00-00-00-00");
+
+        int exit = Command(FileIn()).Run(_output);
+
+        Assert.Equal(1, exit);
+        Assert.False(Directory.Exists(NetworkFolder));
+        Assert.Contains("did not answer", _output.ToString(), StringComparison.Ordinal);
+    }
+
+    // Spec 1.1.2: the folder is checked on every run, before the adapters are looked at: a refusal about the folder, not about the PC.
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void A_folder_outside_data_is_a_refusal_that_names_the_setting_whatever_the_adapters_are(int adapterCount)
+    {
+        _adapters.Adapters = [.. new[]
+        {
+            TestNetwork.Home(), TestNetwork.Adapter("Wi-Fi", 9, "10.0.0.8", "10.0.0.1"),
+        }.Take(adapterCount)];
+
+        int exit = Command(FileIn("../../elsewhere")).Run(_output);
+
+        Assert.Equal(1, exit);
+        string report = _output.ToString();
+        Assert.Contains("Atlas:Network:Path", report, StringComparison.Ordinal);
+        Assert.Contains("Refused", report, StringComparison.Ordinal);
+        Assert.Equal(0, _adapters.ListCalls);
+        Assert.Equal(0, _adapters.ResolveCalls);
+        Assert.False(Directory.Exists(Path.Combine(_repository, "elsewhere")));
+    }
+
+    [Fact]
+    public void A_folder_outside_data_is_a_refusal_for_a_silent_router_too()
+    {
+        _adapters.Answer = _ => null;
+
+        int exit = Command(FileIn("../../elsewhere")).Run(_output);
 
         Assert.Equal(1, exit);
         Assert.Contains("Atlas:Network:Path", _output.ToString(), StringComparison.Ordinal);
@@ -141,35 +200,70 @@ public sealed class HomeNetworkCommandTests : IDisposable
         Assert.Contains("first", error.Message, StringComparison.Ordinal);
     }
 
-    // The host of the command is built as Program.cs builds it, with no database, no password file, no Urls and a wrong home address;
-    // the command still runs on the adapters and the file the test puts in (the former step 0.2 of the plan).
+    // A typo of a command word must never become a start of the service: serve-mode arguments always start with "-".
+    [Theory]
+    [InlineData("homenetwork", "remember")]
+    [InlineData("home_network", "remember")]
+    [InlineData("Migrate", "--database", "atlas_test")]
+    [InlineData("migrat")]
+    [InlineData("remember")]
+    [InlineData("http://127.0.0.1:5091")]
+    public void A_first_argument_that_is_no_command_word_and_does_not_start_with_a_hyphen_is_an_argument_error(params string[] args)
+    {
+        ArgumentException error = Assert.Throws<ArgumentException>(() => CommandLine.Parse(args));
+
+        Assert.Contains("nothing was started", error.Message, StringComparison.Ordinal);
+    }
+
+    // The host of the command is built as Program.cs builds it, with no database, no password file and no Urls; the command still runs
+    // on the adapters the test puts in and the real file of a temporary repository (the former step 0.2 of the plan).
     [Fact]
-    public void The_host_of_the_command_is_built_without_a_database_a_password_file_or_a_valid_network_setting()
+    public void The_host_of_the_command_is_built_without_a_database_a_password_file_or_Urls()
+    {
+        using WebApplication app = BuildHost(file: FileIn(), homeAddress: "");
+
+        int exit = app.Services.GetRequiredService<IHomeNetworkCommand>().Run(_output);
+
+        Assert.Equal(0, exit);
+        Assert.Equal(TestNetwork.Router, FileIn().Read());
+    }
+
+    // The command asks for the options of the file, and the options check the whole section: a wrong home address refuses the command
+    // with the message of the check, never with a stack trace.
+    [Fact]
+    public void A_wrong_home_address_in_the_settings_is_a_refusal_with_the_message_and_not_an_exception()
+    {
+        using WebApplication app = BuildHost(file: null, homeAddress: "nonsense");
+
+        int exit = app.Services.GetRequiredService<IHomeNetworkCommand>().Run(_output);
+
+        Assert.Equal(1, exit);
+        string report = _output.ToString();
+        Assert.Contains("Refused", report, StringComparison.Ordinal);
+        Assert.Contains("Atlas:Network:HomeAddress", report, StringComparison.Ordinal);
+        Assert.Equal(0, _adapters.ListCalls);
+    }
+
+    private WebApplication BuildHost(IHomeRouterFile? file, string homeAddress)
     {
         WebApplicationBuilder builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { ContentRootPath = TestSettings.ServiceContentRoot, EnvironmentName = "Test" });
         builder.Configuration["Atlas:Db:Database"] = "";
         builder.Configuration["Atlas:Db:PasswordFile"] = Path.Combine(Path.GetTempPath(), "no-password-" + Guid.NewGuid().ToString("N"));
-        builder.Configuration["Atlas:Network:HomeAddress"] = "nonsense";
+        builder.Configuration["Atlas:Network:HomeAddress"] = homeAddress;
+        // Never the real data folder: this path is outside it, so even a file that is reached refuses.
+        builder.Configuration["Atlas:Network:Path"] = Path.Combine(_repository, "elsewhere");
         builder.Configuration["Urls"] = null;
         builder.Logging.SetMinimumLevel(LogLevel.Warning);
         builder.AddAtlasPlatform(serves: false);
         builder.Services.RemoveAll<INetworkAdapters>();
         builder.Services.AddSingleton<INetworkAdapters>(_adapters);
-        builder.Services.RemoveAll<IHomeRouterFile>();
-        builder.Services.AddSingleton<IHomeRouterFile>(_file);
-        using WebApplication app = builder.Build();
+        if (file is not null)
+        {
+            builder.Services.RemoveAll<IHomeRouterFile>();
+            builder.Services.AddSingleton(file);
+        }
 
-        int exit = app.Services.GetRequiredService<IHomeNetworkCommand>().Run(_output);
-
-        Assert.Equal(0, exit);
-        Assert.Equal(TestNetwork.Router, _file.Remembered);
-    }
-
-    private sealed class RefusingFile : IHomeRouterFile
-    {
-        public PhysicalAddress? Read() => throw new InvalidOperationException("Atlas:Network:Path is outside the data folder.");
-
-        public void Write(PhysicalAddress mac) => throw new InvalidOperationException("Atlas:Network:Path is outside the data folder.");
+        return builder.Build();
     }
 }

@@ -11,6 +11,7 @@ public sealed class HomeNetworkVerifier(INetworkAdapters adapters)
     public bool IsStillHome(HomeNetwork home)
     {
         NetworkAdapter? adapter = new HomeCandidateFinder(adapters).Find(home.Address);
-        return adapter is not null && adapters.ResolveGatewayMac(adapter)?.Equals(home.RouterMac) == true;
+        return adapter is not null
+            && adapters.ResolveGatewayMac(adapter) is { } mac && RouterMac.IsUsable(mac) && mac.Equals(home.RouterMac);
     }
 }

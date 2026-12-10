@@ -30,6 +30,9 @@ public sealed partial class ListenPlanner(IOptions<NetworkOptions> options, INet
             return Build(port, null, []);
         }
 
+        // Spec 1.1.2: whenever a home address is set the folder of the router must lie inside data\, whatever the PC and the router
+        // say after; a folder outside stops the start (the exception names Atlas:Network:Path), as reading the file would have.
+        routerFile.CheckFolder();
         if (home == NetworkOptions.Auto)
         {
             return PlanAuto(port);
@@ -73,7 +76,7 @@ public sealed partial class ListenPlanner(IOptions<NetworkOptions> options, INet
         }
 
         PhysicalAddress? found = adapters.ResolveGatewayMac(adapter);
-        if (found is not null && found.Equals(remembered))
+        if (found is not null && RouterMac.IsUsable(found) && found.Equals(remembered))
         {
             return Build(port, new HomeNetwork(adapter.Address, found), []);
         }

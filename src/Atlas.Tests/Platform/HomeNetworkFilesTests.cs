@@ -158,6 +158,54 @@ public sealed class HomeNetworkFilesTests : IDisposable
         Assert.False(RouterMac.TryParse(null, out _));
     }
 
+    // An all-zero MAC is no router: not read from a file, not an answer of the adapters.
+    [Theory]
+    [InlineData("00-00-00-00-00-00")]
+    [InlineData("000000000000")]
+    public void An_all_zero_MAC_is_not_an_address(string text)
+    {
+        Assert.False(RouterMac.TryParse(text, out _));
+        Assert.False(RouterMac.IsUsable(PhysicalAddress.Parse("00-00-00-00-00-00")));
+        Assert.True(RouterMac.IsUsable(TestNetwork.Router));
+    }
+
+    [Fact]
+    public void A_file_that_holds_an_all_zero_MAC_is_read_as_no_file()
+    {
+        string folder = Path.Combine(_repository, "data", "network");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "home-router.txt"), "00-00-00-00-00-00");
+
+        Assert.Null(FileIn("../../data/network").Read());
+    }
+
+    // A call of the system that failed reads as "not confirmed", not as an exception of the task.
+    [Fact]
+    public void A_faulted_question_to_the_router_reads_as_no_answer()
+    {
+        Task<PhysicalAddress?> faulted = Task.FromException<PhysicalAddress?>(new InvalidOperationException("boom"));
+
+        Assert.Null(WindowsNetworkAdapters.Await(faulted, TimeSpan.FromSeconds(5)));
+    }
+
+    [Fact]
+    public void A_question_that_never_returns_reads_as_no_answer_after_its_limit()
+    {
+        var never = new TaskCompletionSource<PhysicalAddress?>();
+
+        Assert.Null(WindowsNetworkAdapters.Await(never.Task, TimeSpan.FromMilliseconds(20)));
+    }
+
+    [Fact]
+    public void A_question_that_returns_gives_its_answer_unless_it_is_all_zero()
+    {
+        Assert.Equal(
+            TestNetwork.Router,
+            WindowsNetworkAdapters.Await(Task.FromResult<PhysicalAddress?>(TestNetwork.Router), TimeSpan.FromSeconds(5)));
+        Assert.Null(WindowsNetworkAdapters.Await(
+            Task.FromResult<PhysicalAddress?>(PhysicalAddress.Parse("00-00-00-00-00-00")), TimeSpan.FromSeconds(5)));
+    }
+
     // Smoke test only: it reads the adapters of this PC and asserts nothing about the network (no MAC, no address is looked at).
     [Fact]
     public void The_real_adapters_can_be_listed_without_failing()

@@ -41,7 +41,8 @@ public static class PrivateAddress
 
     private static bool IsOctet(string part)
     {
-        return part.Length is >= 1 and <= 3 && part.All(char.IsAsciiDigit)
+        // A leading zero is refused: some parsers read 010 as octal, so "192.168.010.1" is not the address it looks like.
+        return part.Length is >= 1 and <= 3 && part.All(char.IsAsciiDigit) && (part.Length == 1 || part[0] != '0')
             && int.Parse(part, CultureInfo.InvariantCulture) <= 255;
     }
 }

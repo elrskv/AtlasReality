@@ -1,11 +1,13 @@
 using System.Net.NetworkInformation;
+using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Network;
 
 /// <summary>
-/// The command: it picks the adapter by the rule of <c>auto</c> (exactly one private address with a gateway; the spec does not let it
-/// guess between Wi-Fi, Ethernet and a VPN), asks the router for the MAC anew and writes it. It reads no database and no settings but
-/// the network ones, so the host of the command is built without them.
+/// The command: it first checks that the folder of the router lies inside <c>data</c> (spec B002 1.1.2), then picks the adapter by the
+/// rule of <c>auto</c> (exactly one private address with a gateway; the spec does not let it guess between Wi-Fi, Ethernet and a VPN),
+/// asks the router for the MAC anew and writes it. It reads no database and no settings but the network ones, so the host of the
+/// command is built without them.
 /// </summary>
 public sealed class HomeNetworkCommand(HomeCandidateFinder finder, INetworkAdapters adapters, IHomeRouterFile routerFile)
     : IHomeNetworkCommand
@@ -13,6 +15,17 @@ public sealed class HomeNetworkCommand(HomeCandidateFinder finder, INetworkAdapt
     /// <inheritdoc />
     public int Run(TextWriter output)
     {
+        // The folder first: a folder outside data is refused whatever the PC and the router are (the message names the setting). The
+        // options of the file may be refused too (a wrong value of a network setting); that is a refusal with the message, not a crash.
+        try
+        {
+            routerFile.CheckFolder();
+        }
+        catch (Exception e) when (e is InvalidOperationException or OptionsValidationException)
+        {
+            return Refuse(output, e.Message);
+        }
+
         IReadOnlyList<NetworkAdapter> found = finder.All();
         if (found.Count != 1)
         {
@@ -21,7 +34,7 @@ public sealed class HomeNetworkCommand(HomeCandidateFinder finder, INetworkAdapt
 
         NetworkAdapter adapter = found[0];
         PhysicalAddress? mac = adapters.ResolveGatewayMac(adapter);
-        if (mac is null)
+        if (mac is null || !RouterMac.IsUsable(mac))
         {
             output.WriteLine($"Refused: the router behind {adapter.Name} ({adapter.Address}) did not answer. Nothing was remembered.");
             return 1;
@@ -31,15 +44,20 @@ public sealed class HomeNetworkCommand(HomeCandidateFinder finder, INetworkAdapt
         {
             routerFile.Write(mac);
         }
-        catch (InvalidOperationException e)
+        catch (Exception e) when (e is InvalidOperationException or OptionsValidationException)
         {
-            output.WriteLine($"Refused: {e.Message}");
-            return 1;
+            return Refuse(output, e.Message);
         }
 
         output.WriteLine(
             $"Remembered the router of the home network: adapter {adapter.Name}, address {adapter.Address}, MAC {RouterMac.Format(mac)}.");
         return 0;
+    }
+
+    private static int Refuse(TextWriter output, string message)
+    {
+        output.WriteLine($"Refused: {message} Nothing was remembered.");
+        return 1;
     }
 
     private static int Refuse(TextWriter output, IReadOnlyList<NetworkAdapter> found)

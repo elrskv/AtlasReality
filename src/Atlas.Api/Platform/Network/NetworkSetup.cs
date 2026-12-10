@@ -16,8 +16,10 @@ internal static class NetworkSetup
     /// <param name="services">The service collection of the host.</param>
     /// <param name="configuration">Where <c>Atlas:Network:HomeAddress</c> is read from; the watch is added only when it is set.</param>
     /// <param name="serves">
-    /// False in the <c>migrate</c> mode: building the host asks for the server, the server for its options, and the setup of the options
-    /// for the plan; without it the plan, and with it the network settings, are never asked for.
+    /// False in a command mode (<c>migrate</c>, <c>home-network remember</c>): building the host asks for the server, the server for its
+    /// options, and the setup of the options for the plan; without it the plan is never asked for and the network settings are not
+    /// validated at launch. A command that reads them (<c>home-network remember</c>, through the file of the router) gets the
+    /// validation error of a wrong value as a refusal with the message.
     /// </param>
     public static IServiceCollection AddAtlasNetwork(this IServiceCollection services, IConfiguration configuration, bool serves = true)
     {

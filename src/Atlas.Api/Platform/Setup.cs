@@ -26,8 +26,9 @@ public static class Setup
     /// </summary>
     /// <param name="builder">The builder of the host.</param>
     /// <param name="serves">
-    /// False for the <c>migrate</c> mode: the host is built but never serves, so what Kestrel listens on is not configured and the
-    /// network settings are never read (spec B002, task T12).
+    /// False in a command mode (<c>migrate</c>, <c>home-network remember</c>): the host is built but never serves, so what Kestrel
+    /// listens on is not configured and the network settings are not checked at launch (spec B002, task T12). <c>migrate</c> never reads
+    /// them; <c>home-network remember</c> reads them through the file of the router and refuses with the message when one is wrong.
     /// </param>
     public static WebApplicationBuilder AddAtlasPlatform(this WebApplicationBuilder builder, bool serves = true)
     {
@@ -101,8 +102,9 @@ public static class Setup
         }));
 
         // The trail lives in the session over IDistributedCache (section 52). 30 days of idle time is the assistant's choice; the
-        // cache is in memory, so a trail does not survive a restart (spec B001, Behaviour). Secure is not set: the product listens on
-        // 127.0.0.1:5090 and the sky reaches it through the same origin or the Vite proxy (plan B001, Trail).
+        // cache is in memory, so a trail does not survive a restart (spec B001, Behaviour). Secure is not set: the service answers over
+        // plain http, on 127.0.0.1 and, with a confirmed home address, on that address in the home network (spec B002); the sky reaches
+        // it through the same origin or the Vite proxy (plan B001, Trail).
         services.AddDistributedMemoryCache();
         // Scoped like the DbContext it is used with; it reaches the session of the current request through the accessor.
         services.AddScoped<ITrailStore, SessionTrailStore>();

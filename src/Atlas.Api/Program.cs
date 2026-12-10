@@ -35,7 +35,9 @@ if (!serves)
 {
     builder.Logging.SetMinimumLevel(LogLevel.Warning);
 }
-// A command never serves: the network is not configured for it, a wrong address cannot stop it (spec B002, task T12).
+// A command never serves: the network is not configured for it and its settings are not checked at launch, so a wrong address does not
+// stop `migrate` (spec B002, task T12). `home-network remember` reads them through the file of the router: a wrong value is a refusal
+// with the message (exit 1).
 builder.AddAtlasPlatform(serves: serves);
 
 WebApplication app = builder.Build();
