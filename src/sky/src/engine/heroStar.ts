@@ -33,7 +33,7 @@ import {
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import { burns, type Star } from '../game/stars';
-import { closeUpSize } from '../game/views';
+import { CLOSE_UP_MAX, closeUpSize } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
 import { plasma } from './plasma';
@@ -87,6 +87,8 @@ const CORONA_ORDER = 1;
 const DIM_SHARE = 0.32;
 const DIM_CONTRAST = 0.45;
 const DIM_CORONA = 0.35;
+/** How long the star left shrinks to its own size, and then the star come to grows into its close-up, seconds. */
+const HANDOVER_SECONDS = 0.35;
 /** The size below which the close-up is not drawn at all: the instance shows the star. */
 const SHOWN_FROM = 1.02;
 
@@ -105,8 +107,9 @@ export class HeroStar {
   private readonly corona: Sprite;
   private at: Star | null = null;
   private drawn = 0;
-  /** How far the star has grown towards its close-up, 0–1. */
-  private growth = 0;
+  /** The star's own size; how much of its close-up it has while the close-up passes between stars, 0–1. */
+  private base = 0;
+  private presence = 0;
   /** Where the star is and the colour of its light, for the gas around it. */
   readonly lightPosition: MutableVec = { x: 0, y: 0, z: 0 };
   lightColour: Rgb = [1, 1, 1];
@@ -149,18 +152,26 @@ export class HeroStar {
   /** How strongly it lights the gas around it, 0–1: as much as it has grown towards the close-up. */
   get lightStrength(): number {
     if (this.at === null) return 0;
-    return this.growth;
+    return Math.min(Math.max((this.drawn - this.base) / (CLOSE_UP_MAX - this.base), 0), 1);
   }
 
   /**
    * Follow the star `standing` (or none), grown by how near the eye at `eye` is (views.ts, `closeUpSize`):
    * the size depends on where the eye is, not on time, so a zoom never makes it swell and shrink back
-   * (BUG-003). Runs every frame: nothing is created.
+   * (BUG-003). Only when the star stood at changes does time count: the close-up passes over in
+   * `HANDOVER_SECONDS` each way instead of jumping. Runs every frame: nothing is created.
    */
   update(seconds: number, standing: Star | null, eye: MutableVec, aspect: number): void {
     this.elapsed.value += seconds;
-    if (standing?.id !== this.at?.id) this.take(standing);
-    else if (standing !== this.at && standing !== null) this.refresh(standing);
+    const step = seconds / HANDOVER_SECONDS;
+    if (standing?.id !== this.at?.id) {
+      // The star left shrinks to its own size first; then the close-up passes to the new one, which grows in.
+      this.presence = Math.max(this.presence - step, 0);
+      if (this.presence === 0 || this.at === null) this.take(standing);
+    } else {
+      if (standing !== this.at && standing !== null) this.refresh(standing);
+      this.presence = Math.min(this.presence + step, 1);
+    }
     const star = this.at;
     if (star === null) {
       this.group.visible = false;
@@ -168,10 +179,10 @@ export class HeroStar {
     }
     const [x, y, z] = star.position;
     const base = starRadius(star.generality);
+    this.base = base;
     const away = Math.hypot(eye.x - x, eye.y - y, eye.z - z);
-    this.drawn = closeUpSize(away, base, aspect);
-    const grown = closeUpSize(0, base, aspect);
-    this.growth = grown > base ? (this.drawn - base) / (grown - base) : 0;
+    const eased = this.presence * this.presence * (3 - 2 * this.presence);
+    this.drawn = base + (closeUpSize(away, base, aspect) - base) * eased;
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
     this.sphere.scale.setScalar(this.drawn);
@@ -191,9 +202,8 @@ export class HeroStar {
   /** A new star to stand at: it starts at its own size and grows from there. */
   private take(star: Star | null): void {
     this.at = star;
-    if (star === null) return;
-    this.refresh(star);
-    this.drawn = starRadius(star.generality);
+    this.presence = 0;
+    if (star !== null) this.refresh(star);
   }
 
   /** The same star, rewritten by the store (its generality arrived, it kindled): colour, seed, fire; same size now. */

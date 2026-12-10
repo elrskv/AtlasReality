@@ -148,7 +148,7 @@ describe('CameraRig near the star in close-up', () => {
     rig.avoid(star, 48);
     for (let i = 0; i < 200; i++) rig.dolly(3);
     rig.update(1 / 60);
-    expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
+    expect(eyeOff(rig)).toBeCloseTo(48, 6);
     expect(rig.lookingAt()).toEqual([0, 0, 0]);
   });
 
@@ -157,6 +157,32 @@ describe('CameraRig near the star in close-up', () => {
     rig.avoid(star, 48);
     for (let i = 0; i < 400; i++) {
       rig.dolly(3);
+      rig.update(1 / 60);
+      expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
+    }
+    expect(eyeOff(rig)).toBeCloseTo(48, 6);
+  });
+
+  it('zooms freely past the star when its line of sight misses it', () => {
+    const rig = new CameraRig({ target: [50, 0, 0], distance: 80, yaw: 0, pitch: 0 });
+    rig.avoid(star, 48);
+    rig.dolly(1);
+    expect(rig.distance).toBeLessThan(80);
+    rig.dolly(-2);
+    expect(rig.distance).toBeGreaterThan(80);
+  });
+
+  it('does not let turning, or coasting after it, sweep the eye into the star', () => {
+    const rig = new CameraRig({ target: [50, 0, 0], distance: 60, yaw: 0, pitch: 0 });
+    rig.avoid(star, 48);
+    rig.hold(true);
+    for (let i = 0; i < 100; i++) {
+      rig.rotate(10, 0);
+      rig.update(1 / 60);
+      expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
+    }
+    rig.hold(false);
+    for (let i = 0; i < 300; i++) {
       rig.update(1 / 60);
       expect(eyeOff(rig)).toBeGreaterThanOrEqual(48 - 1e-6);
     }

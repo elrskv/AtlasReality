@@ -52,7 +52,7 @@ export function starOrbit(position: Vec3, aspect = 1): Orbit {
  * eases down to the star's own size, where its instance takes over.
  */
 const CLOSE_UP_SHARE = 0.12;
-const CLOSE_UP_MAX = 30;
+export const CLOSE_UP_MAX = 30;
 const CLOSE_UP_NEAREST = 3;
 const CLOSE_UP_FULL_TO = STAR_DISTANCE * 1.1;
 

@@ -66,6 +66,8 @@ export class CameraRig {
   /** The star in close-up the eye may not enter by zooming (BUG-003): its centre, or none; how near it may come. */
   private keepOut: Vec3 | null = null;
   private keepNearest = 0;
+  /** The pose before the last move by hand or coasting, to undo it if it took the eye into that star. */
+  private readonly saved = new Float64Array(PARTS);
   private readonly shifted = signal(false);
   private readonly selfTurn = new SelfTurn();
 
@@ -130,9 +132,11 @@ export class CameraRig {
   rotate(dx: number, dy: number): void {
     this.selfTurn.disturb();
     this.takeOver();
+    const before = this.save();
     this.nudge(YAW, -dx * TURN_PER_PIXEL);
     this.nudge(PITCH, dy * TURN_PER_PIXEL);
     this.pose[PITCH] = clamp(this.pose[PITCH] ?? 0, -MAX_PITCH, MAX_PITCH);
+    this.keepOutside(before);
   }
 
   /** Move the point by a drag of `dx`, `dy` pixels: the sky follows the hand. */
@@ -142,10 +146,12 @@ export class CameraRig {
     this.shifted.value = true;
     const k = SHIFT_PER_PIXEL * this.distance;
     const { right, up } = this.axes();
+    const before = this.save();
     this.nudge(X, (-right[0] * dx + up[0] * dy) * k);
     this.nudge(Y, (-right[1] * dx + up[1] * dy) * k);
     this.nudge(Z, (-right[2] * dx + up[2] * dy) * k);
     this.keepInside();
+    this.keepOutside(before);
   }
 
   /** From now on zooming never brings the eye nearer than `nearest` to `centre` (`null`: no star to avoid). */
@@ -163,28 +169,8 @@ export class CameraRig {
     this.takeOver();
     this.shifted.value = true;
     const wanted = this.distance * Math.exp(-amount * DOLLY_RATE);
-    const off = this.fromKeptOut(this.pose[X] ?? 0, this.pose[Y] ?? 0, this.pose[Z] ?? 0);
-    if (off < this.keepNearest) {
-      // The eye is at least `distance − off` from the star's centre.
-      this.pose[DISTANCE] = clamp(wanted, Math.max(MIN_DISTANCE, this.keepNearest + off), MAX_DISTANCE);
-      return;
-    }
-    const before = Float64Array.from(this.pose);
-    const eyeBefore = this.eyeFromKeptOut();
-    this.zoom(wanted);
-    const eyeAfter = this.eyeFromKeptOut();
-    // A step that would bring the eye into the star is not taken; one that leads out always is.
-    if (eyeAfter < this.keepNearest && eyeAfter < eyeBefore) this.pose.set(before);
-  }
-
-  private eyeFromKeptOut(): number {
-    const [bx, by, bz] = this.backward();
-    const d = this.distance;
-    return this.fromKeptOut(
-      (this.pose[X] ?? 0) + bx * d,
-      (this.pose[Y] ?? 0) + by * d,
-      (this.pose[Z] ?? 0) + bz * d,
-    );
+    // The eye moves along its line of sight by `distance − wanted`, the point going forward or not.
+    this.zoom(Math.max(wanted, this.distance - this.clearAhead()));
   }
 
   private zoom(wanted: number): void {
@@ -198,6 +184,50 @@ export class CameraRig {
       this.keepInside();
     }
     this.pose[DISTANCE] = next;
+  }
+
+  /**
+   * How far the eye may go straight ahead before it enters the star kept out: 0 when it is inside already,
+   * infinitely far when the star is not in its way (or there is none).
+   */
+  private clearAhead(): number {
+    const c = this.keepOut;
+    if (c === null) return Infinity;
+    const [bx, by, bz] = this.backward();
+    const d = this.distance;
+    const ux = (this.pose[X] ?? 0) + bx * d - c[0];
+    const uy = (this.pose[Y] ?? 0) + by * d - c[1];
+    const uz = (this.pose[Z] ?? 0) + bz * d - c[2];
+    const far = ux * ux + uy * uy + uz * uz - this.keepNearest * this.keepNearest;
+    if (far <= 0) return 0;
+    // The centre lies `ahead` in front of the eye; the line of sight meets the sphere where t² − 2·ahead·t + far = 0.
+    const ahead = bx * ux + by * uy + bz * uz;
+    const square = ahead * ahead - far;
+    return ahead <= 0 || square < 0 ? Infinity : ahead - Math.sqrt(square);
+  }
+
+  /** Remember the pose before a move by hand or coasting; how far the eye stands from the star kept out. */
+  private save(): number {
+    this.saved.set(this.pose);
+    return this.eyeOff();
+  }
+
+  /** Undo the move since `save` if it took the eye into the star kept out (and not out of it). */
+  private keepOutside(before: number): void {
+    const now = this.eyeOff();
+    if (now >= this.keepNearest || now >= before) return;
+    this.pose.set(this.saved);
+    this.velocity.fill(0);
+  }
+
+  private eyeOff(): number {
+    const [bx, by, bz] = this.backward();
+    const d = this.distance;
+    return this.fromKeptOut(
+      (this.pose[X] ?? 0) + bx * d,
+      (this.pose[Y] ?? 0) + by * d,
+      (this.pose[Z] ?? 0) + bz * d,
+    );
   }
 
   /** How far the point `x`, `y`, `z` is from the star kept out; infinitely far when there is none. */
@@ -223,12 +253,15 @@ export class CameraRig {
   /** Advance by `seconds`: coast, or follow the flight's spring; then write `eye` and `target`. */
   update(seconds: number): void {
     if (seconds > 0) {
+      const before = this.save();
       if (this.flying) this.followSpring(seconds);
       else if (this.held) this.learnSpeed(seconds);
       else this.coast(seconds);
       // Turning around the point looked at is a change of the yaw alone: the distance holds, and nothing
       // is eased toward (no flight is on while it turns).
       this.pose[YAW] = (this.pose[YAW] ?? 0) + this.selfTurn.advance(seconds, this.flying || this.held);
+      // A flight goes to its view whatever lies on the way; coasting and the self-turn keep out of the star.
+      if (!this.flying) this.keepOutside(before);
     }
     this.handMoved.fill(0);
     this.writeOut();
