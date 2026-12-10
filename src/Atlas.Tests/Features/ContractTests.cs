@@ -6,7 +6,7 @@ using Atlas.Tests.Infrastructure;
 namespace Atlas.Tests.Features;
 
 /// <summary>
-/// Criterion 8: the description lists the nine addresses, the file in git is the one the service serves, the .http file asks each.
+/// Criterion 8: the description lists the ten addresses, the file in git is the one the service serves, the .http file asks each.
 /// </summary>
 public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
 {
@@ -16,6 +16,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         "POST /api/questions/{id}/next/{n}",
         "GET /api/questions",
         "GET /api/questions/{id}",
+        "GET /api/questions/by-submission/{submissionId}",
         "GET /api/knowledge/{id}",
         "GET /api/sky",
         "GET /api/trail",
@@ -24,7 +25,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
     ];
 
     [Fact]
-    public async Task The_description_has_the_nine_addresses_and_matches_the_file()
+    public async Task The_description_has_the_ten_addresses_and_matches_the_file()
     {
         using HttpClient client = factory.CreateClient();
         string served = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);

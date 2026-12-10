@@ -1,6 +1,9 @@
+using Atlas.Application;
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.Submissions;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -56,6 +59,29 @@ public sealed class PipelineTests
         Assert.Equal(0, recorder.RolledBack);
     }
 
+    // MediatR 12.5.0 builds the chain from the registrations in the order they were added, the first one outermost (ADR 0005 left it
+    // unverified): the order of the pipeline of a question is log, submission, validation, dry run, handler (spec B001, clarification 17).
+    [Fact]
+    public void The_behaviors_of_a_question_run_in_the_order_log_submission_validation_dry_run()
+    {
+        using ServiceProvider services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(TimeProvider.System)
+            .AddOptions<QuestionOptions>().Services
+            .AddScoped<WriteMode>()
+            .AddScoped<ISubmissionReader, NoSubmissionReader>()
+            .AddAtlasApplication()
+            .BuildServiceProvider(validateScopes: true);
+        using IServiceScope scope = services.CreateScope();
+
+        Type[] order = [.. scope.ServiceProvider
+            .GetServices<IPipelineBehavior<Atlas.Application.Features.Questions.AskQuestion.Command, QuestionView>>()
+            .Select(b => b.GetType().GetGenericTypeDefinition())];
+
+        Assert.Equal(
+            [typeof(LoggingBehavior<,>), typeof(SubmissionBehavior<,>), typeof(ValidationBehavior<,>), typeof(DryRunBehavior<,>)], order);
+    }
+
     private static (ISender Sender, Recorder Recorder) Build(bool dry)
     {
         var recorder = new Recorder();
@@ -93,6 +119,11 @@ public sealed class PipelineTests
     internal sealed class ReadHandler : IQueryHandler<Read, string>
     {
         public Task<string> Handle(Read request, CancellationToken cancellationToken) => Task.FromResult("read");
+    }
+
+    private sealed class NoSubmissionReader : ISubmissionReader
+    {
+        public Task<SubmittedQuestion?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult<SubmittedQuestion?>(null);
     }
 
     private sealed class Recorder : IDryRunScope

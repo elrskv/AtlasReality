@@ -31,6 +31,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         ["POST /api/questions/{id}/next/{n}"] = (null, typeof(QuestionView)),
         ["GET /api/questions"] = (null, typeof(List<QuestionSummary>)),
         ["GET /api/questions/{id}"] = (null, typeof(QuestionView)),
+        ["GET /api/questions/by-submission/{submissionId}"] = (null, typeof(QuestionView)),
         ["GET /api/knowledge/{id}"] = (null, typeof(KnowledgeView)),
         ["GET /api/sky"] = (null, typeof(SkySnapshot)),
         ["GET /api/trail"] = (null, typeof(TrailView)),

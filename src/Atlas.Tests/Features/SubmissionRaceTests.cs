@@ -1,0 +1,162 @@
+using System.Net;
+using Atlas.Application.Features.Questions;
+using Atlas.Tests.Infrastructure;
+using Atlas.Tests.Infrastructure.Gates;
+
+namespace Atlas.Tests.Features;
+
+/// <summary>
+/// Criterion 15a, the races (spec B001 1.3, clarification 17): the lock between the look and the write, the unique index as the last
+/// defence, a commit whose confirmation is lost. The test stops the service at the points of <see cref="GateHooks"/>.
+/// </summary>
+public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory factory)
+    : SubmissionScenario(database, factory), IClassFixture<GatedFactory>
+{
+    [Fact]
+    public async Task A_number_written_between_the_look_and_the_write_with_the_same_command_gives_the_written_question()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        var gate = new Gate();
+        Hooks.AiBefore = (_, ct) => gate.PassAsync(ct);
+
+        Task<HttpResponseMessage> asking = AskAsync(text, key);
+        await gate.ReachedAsync();
+        // Another writer commits the same submission while the AI is still answering: the index is what stops the second row.
+        int other = await InsertQuestionAsync(key, FingerprintOf(text), text);
+        gate.Open();
+        QuestionView view = await OkAsync(await asking);
+
+        Assert.Equal(other, view.Id);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+        Assert.Equal(1, Hooks.AiCalls);
+    }
+
+    [Fact]
+    public async Task A_number_written_between_the_look_and_the_write_with_another_command_is_a_mismatch()
+    {
+        var key = Guid.NewGuid();
+        var gate = new Gate();
+        Hooks.AiBefore = (_, ct) => gate.PassAsync(ct);
+
+        Task<HttpResponseMessage> asking = AskAsync(Fresh(), key);
+        await gate.ReachedAsync();
+        await InsertQuestionAsync(key, FingerprintOf("Совсем другой вопрос"), "Совсем другой вопрос");
+        gate.Open();
+        HttpResponseMessage response = await asking;
+
+        await Expect.AssertAsync(response, (HttpStatusCode)422, "submission-mismatch", "Номер отправки занят", Expect.Any);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
+    [Fact]
+    public async Task A_lock_taken_by_another_text_right_after_the_write_does_not_hide_the_written_question()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        var aiGate = new Gate();
+        var afterLook = new Gate();
+        var checking = new Gate();
+        Hooks.AiBefore = (_, ct) => aiGate.PassAsync(ct);
+        // The looks for this number are counted: A makes the first two, B (another text) the third and the fourth. B is stopped after
+        // its first look (it has seen no question) and again after its look in the lock, where it holds the number as "checking".
+        Hooks.AfterFind = (_, look) => look switch
+        {
+            3 => afterLook.PassAsync(),
+            4 => checking.PassAsync(),
+            _ => Task.CompletedTask,
+        };
+
+        // A asks and is stopped in the AI; B looks, finds nothing and is stopped before it takes the number.
+        Task<HttpResponseMessage> a = AskAsync(text, key);
+        await aiGate.ReachedAsync();
+        Task<HttpResponseMessage> b = AskAsync(Fresh("Другой"), key);
+        await afterLook.ReachedAsync();
+        // A writes and lets the number go; B then takes it free.
+        aiGate.Open();
+        QuestionView written = await OkAsync(await a);
+        afterLook.Open();
+        await checking.ReachedAsync();
+
+        // B holds the number as "checking", with A's question already in the database: A's retry and the lookup by number must be answered
+        // with it, not with 409 or 422.
+        QuestionView retry = await OkAsync(await AskAsync(text, key));
+        Task<HttpResponseMessage> lookup = FindAsync(key);
+        await Task.Delay(200, Ct);
+        Assert.False(lookup.IsCompleted, "the lookup answered while B was only checking");
+        checking.Open();
+
+        Assert.Equal(written.Id, retry.Id);
+        await Expect.AssertAsync(await b, (HttpStatusCode)422, "submission-mismatch", "Номер отправки занят", Expect.Any);
+        HttpResponseMessage found = await lookup;
+        Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+        Assert.Equal(written.Id, (await ReadAsync<QuestionView>(found)).Id);
+        Assert.Equal(1, Hooks.AiCalls);
+    }
+
+    [Fact]
+    public async Task The_move_from_being_written_to_written_is_never_a_not_found()
+    {
+        var key = Guid.NewGuid();
+        var release = new Gate();
+        // The commit is made; the number is not let go yet. A lookup in this moment must see the question or "in progress", never 404.
+        Hooks.BeforeRelease = () => release.PassAsync();
+
+        Task<HttpResponseMessage> asking = AskAsync(Fresh(), key);
+        await release.ReachedAsync();
+        HttpResponseMessage during = await FindAsync(key);
+        release.Open();
+        QuestionView written = await OkAsync(await asking);
+
+        Assert.Equal(HttpStatusCode.Conflict, during.StatusCode);
+        Assert.Equal(written.Id, (await ReadAsync<QuestionView>(await FindAsync(key))).Id);
+    }
+
+    [Fact]
+    public async Task A_lost_confirmation_of_a_commit_that_was_made_gives_the_written_question_to_the_same_request()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        Hooks.Commit = CommitMode.LoseConfirmation;
+
+        QuestionView view = await OkAsync(await AskAsync(text, key));
+        Hooks.Commit = CommitMode.Real;
+        QuestionView again = await OkAsync(await AskAsync(text, key));
+
+        Assert.Equal(view.Id, again.Id);
+        Assert.Equal(1, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
+    [Fact]
+    public async Task A_lost_commit_that_was_not_made_is_a_failure_and_the_repeat_is_in_progress_meanwhile_and_asks_again_afterwards()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        var reading = new Gate();
+        Hooks.Commit = CommitMode.FailBeforeCommit;
+        // The looks: two before the write, then the one that learns the outcome of the commit (the third): it is stopped.
+        Hooks.AfterFind = (_, look) => look == 3 ? reading.PassAsync() : Task.CompletedTask;
+
+        Task<HttpResponseMessage> asking = AskAsync(text, key);
+        await reading.ReachedAsync();
+        Hooks.AfterFind = null;
+        Hooks.Commit = CommitMode.Real;
+        HttpResponseMessage meanwhile = await AskAsync(text, key);
+        HttpResponseMessage lookup = await FindAsync(key);
+        reading.Open();
+        HttpResponseMessage failed = await asking;
+
+        await Expect.AssertAsync(meanwhile, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
+        Assert.Equal(HttpStatusCode.Conflict, lookup.StatusCode);
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        Assert.Equal(0, await CountAsync("question", $"submission_id = '{key}'"));
+        Assert.Equal(HttpStatusCode.NotFound, (await FindAsync(key)).StatusCode);
+
+        QuestionView again = await OkAsync(await AskAsync(text, key));
+
+        Assert.True(again.Id > 0);
+        Assert.Equal(2, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+}

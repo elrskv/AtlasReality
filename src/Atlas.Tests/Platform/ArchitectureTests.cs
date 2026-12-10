@@ -189,11 +189,18 @@ public sealed partial class ArchitectureTests(AtlasFactory factory) : IClassFixt
     {
         foreach (string feature in Directory.GetDirectories(featuresRoot))
         {
-            foreach (string scenario in Directory.GetDirectories(feature))
+            // A folder without a Command or a Query is shared by the scenarios of the feature (Submissions), not a scenario of its own.
+            foreach (string scenario in Directory.GetDirectories(feature).Where(IsScenario))
             {
                 yield return $"{Path.GetFileName(feature)}/{Path.GetFileName(scenario)}";
             }
         }
+    }
+
+    private static bool IsScenario(string folder)
+    {
+        string[] files = ["Command.cs", "Query.cs", "Endpoint.cs"];
+        return files.Any(file => File.Exists(Path.Combine(folder, file)));
     }
 
     private static string SourceRoot() => Path.GetFullPath(Path.Combine(TestSettings.ServiceContentRoot, ".."));
