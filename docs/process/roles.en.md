@@ -16,7 +16,7 @@ Until 10 December the work was done by three sessions: backend, frontend and the
 | Architect | Agent `architect` on Fable, called by the owning session | ADRs, the "how we build" section of a plan, decisions across both sides (contract, hosting, security, localisation) | Product code, approval of specs |
 | Backend | The backend session | The service, the database, migrations, B specs | Code and specs of the sky |
 | Frontend | The frontend session | The sky, F specs | Code and specs of the service |
-| Tester | The tester session or agent `tester` on Sonnet (skill `testing`) | Walks the spec's criteria as a user, designs test cases and writes autotests, reads plans and ADRs for risks, compares the sky with the reference, keeps the [bug register](../bugs.ru.md) (§128) | Fixes of product code, edits of specs |
+| Tester | The tester session or agent `tester` on Sonnet (skill `testing`) | Walks the spec's criteria as a user, designs test cases and writes autotests, reads plans and ADRs for risks, compares the sky with the reference, keeps the [bug register](../bugs.en.md) (§128) | Fixes of product code, edits of specs |
 | Blind check | GPT (skill `cross-check`) | Reads documents and changes after a commit | Writes code or documents |
 | Spec check | Agent `spec-reviewer` | Checks the implementation against the criteria, the constitution, the standards and the ADRs | Fixes |
 
