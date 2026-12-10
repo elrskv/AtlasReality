@@ -230,7 +230,7 @@ export const LINK = {
   slotTolerance: 0.5,
   /** Share of white in the colour of a way: the star's own colour, softened (§139). */
   wayWhite: 0.3,
-  /** The colour of a way to a star the sky has not loaded yet (§143): pale, near white; T63 tunes it by the shots. */
+  /** The colour of a way to a star the sky has not loaded yet (§143): pale, near white; kept as it was by T63. */
   neutral: [0.75, 0.78, 0.85] satisfies Rgb,
   /** The filament of a way under the cursor. */
   hover: {
@@ -281,9 +281,12 @@ export const LINK = {
     core: 0.85,
     coreFalloff: 50,
     coreWhite: 0.5,
-    /** Lights: world units between them, steps of the spacing per second, their length and brightness. */
-    spacing: 64,
-    speed: 0.25,
+    /**
+     * Lights: world units between them and steps of the spacing per second (spec F001 1.3: 26 and 0.55),
+     * their length and brightness (T63, by the shots).
+     */
+    spacing: 26,
+    speed: 0.55,
     beadLength: 5,
     /** Where in its spacing step a light is brightest, as a share of the step. */
     beadAt: 0.5,
