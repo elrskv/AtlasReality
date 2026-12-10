@@ -24,7 +24,7 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
         string dir = Path.GetFullPath(options.Value.Ai.ReplayDir ?? "replay", environment.ContentRootPath);
         if (!Directory.Exists(dir))
         {
-            throw new AiUnavailableException($"Нет папки записанных ответов {dir}.");
+            throw new AiUnavailableException(MessageKey.AiReplayFolderMissing.With(dir));
         }
 
         // Files are read in name order so the choice among several matches does not depend on the file system; an exact key beats "*".
@@ -44,7 +44,7 @@ internal sealed class ReplayGateway(IOptions<AtlasOptions> options, IHostEnviron
 
         if (fallback is null)
         {
-            throw new AiUnavailableException($"Нет записанного ответа на «{request.ReplayKey}».");
+            throw new AiUnavailableException(MessageKey.AiReplayMissing.With(request.ReplayKey));
         }
         return await AnswerAsync(fallback, started, ct);
     }

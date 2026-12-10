@@ -26,7 +26,7 @@ internal sealed class Handler(
         // Only an asked question has suggestions worth following; a bare suggestion is not a parent.
         if (!await db.Questions.AnyAsync(q => q.Id == command.QuestionId && q.AskedAt != null, ct))
         {
-            throw new NotFoundException($"Вопроса {command.QuestionId} нет.");
+            throw new NotFoundException(MessageKey.QuestionMissing.With(command.QuestionId));
         }
 
         // The suggestions are the children of the question; their ids give the stable order that N counts in.
@@ -37,7 +37,7 @@ internal sealed class Handler(
             .FirstOrDefaultAsync(ct);
         if (suggested is null)
         {
-            throw new NotFoundException($"У вопроса {command.QuestionId} нет следующего вопроса {command.N}.");
+            throw new NotFoundException(MessageKey.NextQuestionMissing.With(command.QuestionId, command.N));
         }
 
         // The slow part (seconds) runs before the transaction opens: a connection and a lock are never held while the AI answers (backend

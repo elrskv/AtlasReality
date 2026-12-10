@@ -19,7 +19,7 @@ internal sealed class Handler(IAtlasReadDb db) : IQueryHandler<Query, QuestionVi
         var question = await db.Questions
             .Where(q => q.Id == query.Id && q.AskedAt != null)
             .Select(q => new { q.Id, q.Body, q.Answer, AskedAt = q.AskedAt!.Value })
-            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException($"Вопроса {query.Id} нет.");
+            .SingleOrDefaultAsync(ct) ?? throw new NotFoundException(MessageKey.QuestionMissing.With(query.Id));
         List<RouteStepView> route = await ReadRouteAsync(query.Id, ct);
         List<string> next = await ReadNextAsync(query.Id, ct);
 

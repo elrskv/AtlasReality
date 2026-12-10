@@ -29,7 +29,7 @@ public sealed class QuestionLimitTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/questions?dry=true", new { question = new string('я', 1001) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 1000 знаков.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос длиннее 1000 знаков.");
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public sealed class QuestionLimitTests(
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions", new { question = new string('я', 501) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 500 знаков.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос длиннее 500 знаков.");
         Assert.Equal(before, await AtlasRowsAsync());
     }
 
@@ -67,7 +67,7 @@ public sealed class QuestionLimitTests(
     {
         HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions?dry=true", new { question = new string(' ', 501) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 500 знаков.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос длиннее 500 знаков.");
     }
 
     [Fact]
@@ -79,7 +79,7 @@ public sealed class QuestionLimitTests(
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/questions?dry=true", new { question = new string(' ', 2000) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 1000 знаков.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос длиннее 1000 знаков.");
     }
 
     [Theory]

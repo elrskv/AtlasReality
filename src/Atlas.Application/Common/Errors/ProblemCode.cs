@@ -15,4 +15,8 @@ public enum ProblemCode
     AiUnavailable,
     /// <summary>A step back along an empty trail (409).</summary>
     NothingBehind,
+    /// <summary>The answer to this question is still being written (409).</summary>
+    QuestionInProgress,
+    /// <summary>The submission number is taken by another question (422).</summary>
+    SubmissionMismatch,
 }

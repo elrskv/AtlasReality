@@ -31,7 +31,7 @@ internal sealed class SkyMissingStep(RequestDelegate next, ISkyFiles sky)
         response.Headers.CacheControl = "no-store";
         if (!HttpMethods.IsHead(request.Method))
         {
-            await response.WriteAsync(localizer[MessageKeys.SkyMissingText].Value, Encoding.UTF8, context.RequestAborted);
+            await response.WriteAsync(localizer[MessageKeys.SkyMissingText.Name].Value, Encoding.UTF8, context.RequestAborted);
         }
     }
 }

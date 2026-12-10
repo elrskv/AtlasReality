@@ -11,5 +11,5 @@ internal sealed class Handler(IKnowledgeReader reader) : IQueryHandler<Query, Kn
     /// <param name="ct">Cancels the reads.</param>
     /// <exception cref="NotFoundException">There is no such knowledge.</exception>
     public async Task<KnowledgeView> Handle(Query query, CancellationToken ct) =>
-        await reader.ReadAsync(query.Id, ct) ?? throw new NotFoundException($"Знания {query.Id} нет.");
+        await reader.ReadAsync(query.Id, ct) ?? throw new NotFoundException(MessageKey.KnowledgeMissing.With(query.Id));
 }

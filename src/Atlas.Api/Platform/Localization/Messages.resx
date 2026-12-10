@@ -34,12 +34,154 @@
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
   </resheader>
   <!-- Messages of the service (ADR 0009). Russian is the neutral language; one file per language. Keys are in MessageKeys.cs. -->
+  <data name="invalid-input.title" xml:space="preserve">
+    <value>Неверный запрос</value>
+    <comment>title of ProblemDetails (spec B001, clarification 19)</comment>
+  </data>
+  <data name="not-found.title" xml:space="preserve">
+    <value>Не найдено</value>
+  </data>
+  <data name="ai-timeout.title" xml:space="preserve">
+    <value>ИИ не ответил вовремя</value>
+  </data>
+  <data name="ai-bad-answer.title" xml:space="preserve">
+    <value>ИИ ответил не по форме</value>
+  </data>
+  <data name="ai-unavailable.title" xml:space="preserve">
+    <value>ИИ недоступен</value>
+  </data>
+  <data name="nothing-behind.title" xml:space="preserve">
+    <value>Позади ничего нет</value>
+  </data>
+  <data name="question-in-progress.title" xml:space="preserve">
+    <value>Ответ ещё пишется</value>
+  </data>
+  <data name="submission-mismatch.title" xml:space="preserve">
+    <value>Номер отправки занят</value>
+  </data>
   <data name="forbidden-origin.title" xml:space="preserve">
-    <value>Forbidden origin</value>
-    <comment>title of ProblemDetails; the value is fixed by the contract (spec B002, clarification 7)</comment>
+    <value>Запрос с чужого сайта</value>
+    <comment>title of ProblemDetails (spec B002, clarification 7; Russian since B001 1.3)</comment>
+  </data>
+  <data name="method-not-allowed.title" xml:space="preserve">
+    <value>Метод не разрешён</value>
+  </data>
+  <data name="unsupported-media-type.title" xml:space="preserve">
+    <value>Неподдерживаемый тип тела</value>
+  </data>
+  <data name="unexpected.title" xml:space="preserve">
+    <value>Неожиданная ошибка</value>
+  </data>
+  <data name="http-error.title" xml:space="preserve">
+    <value>Ошибка запроса</value>
+    <comment>title of every http-&lt;status&gt; answer</comment>
+  </data>
+  <data name="invalid-input.detail.request" xml:space="preserve">
+    <value>Неверный запрос.</value>
+  </data>
+  <data name="invalid-input.detail.unreadable" xml:space="preserve">
+    <value>Тело или параметр запроса не удаётся прочитать.</value>
+  </data>
+  <data name="invalid-input.detail.question-empty" xml:space="preserve">
+    <value>Вопрос пуст.</value>
+  </data>
+  <data name="invalid-input.detail.question-too-long" xml:space="preserve">
+    <value>Вопрос длиннее {0} знаков.</value>
+    <comment>{0} is the limit</comment>
+  </data>
+  <data name="invalid-input.detail.next-question-number" xml:space="preserve">
+    <value>Следующих вопросов три: номер от 1 до 3.</value>
+  </data>
+  <data name="not-found.detail.address" xml:space="preserve">
+    <value>Такого адреса нет.</value>
+  </data>
+  <data name="not-found.detail.question" xml:space="preserve">
+    <value>Вопроса {0} нет.</value>
+    <comment>{0} is the number of the question</comment>
+  </data>
+  <data name="not-found.detail.knowledge" xml:space="preserve">
+    <value>Знания {0} нет.</value>
+    <comment>{0} is the number of the knowledge</comment>
+  </data>
+  <data name="not-found.detail.next-question" xml:space="preserve">
+    <value>У вопроса {0} нет следующего вопроса {1}.</value>
+    <comment>{0} is the question, {1} the number of the next one</comment>
+  </data>
+  <data name="nothing-behind.detail" xml:space="preserve">
+    <value>Позади ничего нет.</value>
+  </data>
+  <data name="question-in-progress.detail" xml:space="preserve">
+    <value>Ответ на этот вопрос ещё пишется.</value>
+  </data>
+  <data name="submission-mismatch.detail" xml:space="preserve">
+    <value>Этот номер отправки уже занят другим вопросом.</value>
   </data>
   <data name="forbidden-origin.detail" xml:space="preserve">
     <value>Запрос с чужого сайта отклонён.</value>
+  </data>
+  <data name="method-not-allowed.detail" xml:space="preserve">
+    <value>Адрес не принимает такой метод запроса.</value>
+  </data>
+  <data name="unsupported-media-type.detail" xml:space="preserve">
+    <value>Тело запроса должно быть JSON.</value>
+  </data>
+  <data name="unexpected.detail" xml:space="preserve">
+    <value>Неожиданная ошибка сервиса. Подробности — в журнале.</value>
+  </data>
+  <data name="http-error.detail" xml:space="preserve">
+    <value>Запрос отклонён (HTTP {0}).</value>
+    <comment>{0} is the status</comment>
+  </data>
+  <data name="ai-timeout.detail" xml:space="preserve">
+    <value>Ответ не успел прийти вовремя.</value>
+    <comment>one text for every missed term (spec B001, clarification 26)</comment>
+  </data>
+  <data name="ai-bad-answer.detail.no-json-object" xml:space="preserve">
+    <value>ИИ ответил не по форме: в нём нет объекта JSON.</value>
+  </data>
+  <data name="ai-bad-answer.detail.not-json" xml:space="preserve">
+    <value>ИИ ответил не по форме: это не JSON.</value>
+    <comment>the text of the parser goes to the log</comment>
+  </data>
+  <data name="ai-bad-answer.detail.no-answer" xml:space="preserve">
+    <value>ИИ ответил не по форме: нет ответа (answer).</value>
+  </data>
+  <data name="ai-bad-answer.detail.no-route" xml:space="preserve">
+    <value>ИИ ответил не по форме: нет маршрута (route).</value>
+  </data>
+  <data name="ai-bad-answer.detail.step-without-name" xml:space="preserve">
+    <value>ИИ ответил не по форме: у шага {0} маршрута нет названия (name).</value>
+    <comment>{0} is the number of the step</comment>
+  </data>
+  <data name="ai-bad-answer.detail.step-count" xml:space="preserve">
+    <value>ИИ ответил не по форме: в маршруте {0} шагов, нужно от 1 до {1}.</value>
+    <comment>{0} is how many steps, {1} the most allowed</comment>
+  </data>
+  <data name="ai-bad-answer.detail.no-next" xml:space="preserve">
+    <value>ИИ ответил не по форме: нет следующих вопросов (next).</value>
+  </data>
+  <data name="ai-bad-answer.detail.next-count" xml:space="preserve">
+    <value>ИИ ответил не по форме: следующих вопросов должно быть ровно три, непустых.</value>
+  </data>
+  <data name="ai-unavailable.detail.command-missing" xml:space="preserve">
+    <value>Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.</value>
+  </data>
+  <data name="ai-unavailable.detail.command-not-started" xml:space="preserve">
+    <value>Не удалось запустить команду claude.</value>
+  </data>
+  <data name="ai-unavailable.detail.command-failed" xml:space="preserve">
+    <value>ИИ не ответил: команда claude завершилась с ошибкой.</value>
+  </data>
+  <data name="ai-unavailable.detail.reported-error" xml:space="preserve">
+    <value>ИИ не ответил: Claude Code сообщил об ошибке.</value>
+  </data>
+  <data name="ai-unavailable.detail.replay-folder-missing" xml:space="preserve">
+    <value>Нет папки записанных ответов {0}.</value>
+    <comment>{0} is the path</comment>
+  </data>
+  <data name="ai-unavailable.detail.replay-missing" xml:space="preserve">
+    <value>Нет записанного ответа на «{0}».</value>
+    <comment>{0} is the question</comment>
   </data>
   <data name="sky-missing.text" xml:space="preserve">
     <value>Небо не собрано: выполните npm run build в src/sky</value>

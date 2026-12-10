@@ -30,8 +30,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     {
         if (_command.Value is not { } command)
         {
-            throw new AiUnavailableException(
-                "Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.");
+            throw new AiUnavailableException(MessageKey.AiCommandMissing.With());
         }
 
         // The wait is cancellable: a call queued behind two others leaves the queue when the application stops.
@@ -56,7 +55,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         using var process = Process.Start(StartInfo(command, request));
         if (process is null)
         {
-            throw new AiUnavailableException("Не удалось запустить команду claude.");
+            throw new AiUnavailableException(MessageKey.AiCommandNotStarted.With());
         }
 
         await process.StandardInput.WriteAsync(request.Prompt.AsMemory(), ct);
@@ -123,7 +122,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
             process.Kill(entireProcessTree: true);
             // If the caller's token ended the wait, it is a cancellation, not a timeout.
             ct.ThrowIfCancellationRequested();
-            throw new AiTimeoutException($"ИИ не ответил за {_ai.TimeoutSeconds} с.");
+            throw new AiTimeoutException();
         }
     }
 
@@ -141,7 +140,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
         catch (JsonException)
         {
-            throw new AiUnavailableException("ИИ не ответил: команда claude завершилась с ошибкой.");
+            throw new AiUnavailableException(MessageKey.AiCommandFailed.With());
         }
 
         using (document)
@@ -149,7 +148,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                throw new AiUnavailableException("ИИ не ответил: команда claude завершилась с ошибкой.");
+                throw new AiUnavailableException(MessageKey.AiCommandFailed.With());
             }
 
             string text = root.TryGetProperty("result", out JsonElement result) && result.ValueKind == JsonValueKind.String
@@ -157,7 +156,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
                 : "";
             if (root.TryGetProperty("is_error", out JsonElement error) && error.ValueKind == JsonValueKind.True)
             {
-                throw new AiUnavailableException("ИИ не ответил: Claude Code сообщил об ошибке.");
+                throw new AiUnavailableException(MessageKey.AiReportedError.With());
             }
 
             // The command also lists a small helper model; the one asked for wrote the answer.

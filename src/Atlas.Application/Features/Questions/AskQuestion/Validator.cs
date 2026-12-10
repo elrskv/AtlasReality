@@ -1,4 +1,6 @@
+using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Input;
+using Atlas.Application.Common.Pipeline;
 using FluentValidation;
 using Microsoft.Extensions.Options;
 
@@ -19,8 +21,8 @@ internal sealed class Validator : AbstractValidator<Command>
         // Cleaning can empty a text that only looks full (control characters, spaces); the attributes of Request cannot see that (TD-09).
         RuleFor(c => c.Question)
             .Cascade(CascadeMode.Stop)
-            .NotNull().WithMessage("Вопрос пуст.")
-            .Must(text => text.Length <= max).WithMessage($"Вопрос длиннее {max} знаков.")
-            .Must(text => HumanText.Clean(text, max).Length > 0).WithMessage("Вопрос пуст.");
+            .NotNull().WithMessageKey(MessageKey.QuestionEmpty.With())
+            .Must(text => text.Length <= max).WithMessageKey(MessageKey.QuestionTooLong.With(max))
+            .Must(text => HumanText.Clean(text, max).Length > 0).WithMessageKey(MessageKey.QuestionEmpty.With());
     }
 }

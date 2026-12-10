@@ -26,7 +26,10 @@ internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValid
             if (!result.IsValid)
             {
                 // Only the first message goes out, so the body is the same 400 the handler gave before (ADR 0008, addendum 1).
-                throw new InvalidInputException(result.Errors[0].ErrorMessage);
+                // A rule without WithMessageKey is a programming error: its default English text must not reach a client.
+                throw new InvalidInputException(result.Errors[0].CustomState as Message
+                    ?? throw new InvalidOperationException(
+                        $"The rule for {result.Errors[0].PropertyName} has no message key: use WithMessageKey."));
             }
         }
         return await next(cancellationToken);

@@ -1,3 +1,5 @@
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Pipeline;
 using FluentValidation;
 
 namespace Atlas.Application.Features.Questions.AskNextQuestion;
@@ -11,6 +13,6 @@ internal sealed class Validator : AbstractValidator<Command>
         // The check is here and not on the route constraint: a number outside 1..3 must be the same 400 as any other bad input (ADR 0008).
         RuleFor(c => c.N)
             .InclusiveBetween(1, 3)
-            .WithMessage("Следующих вопросов три: номер от 1 до 3.");
+            .WithMessageKey(MessageKey.NextQuestionNumber.With());
     }
 }

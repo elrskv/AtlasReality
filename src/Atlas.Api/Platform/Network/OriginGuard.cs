@@ -1,8 +1,7 @@
 using Atlas.Api.Platform.Errors;
 using Atlas.Api.Platform.Localization;
+using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Network;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Primitives;
 
 namespace Atlas.Api.Platform.Network;
@@ -19,9 +18,7 @@ internal sealed class OriginGuard(RequestDelegate next)
     /// <param name="context">The request.</param>
     /// <param name="plan">The plan; its origins are the service's own.</param>
     /// <param name="writer">Writes the body of the refusal.</param>
-    /// <param name="localizer">The messages of the service (ADR 0009).</param>
-    public async Task InvokeAsync(
-        HttpContext context, ListenPlan plan, IProblemWriter writer, IStringLocalizer<Messages> localizer)
+    public async Task InvokeAsync(HttpContext context, ListenPlan plan, IProblemWriter writer)
     {
         if (!IsForeign(context.Request, plan))
         {
@@ -29,14 +26,8 @@ internal sealed class OriginGuard(RequestDelegate next)
             return;
         }
 
-        var problem = new ProblemDetails
-        {
-            Status = ProblemTable.ForbiddenOrigin.Status,
-            Type = ProblemTable.ForbiddenOrigin.Type,
-            Title = localizer[MessageKeys.ForbiddenOriginTitle].Value,
-            Detail = localizer[MessageKeys.ForbiddenOriginDetail].Value,
-        };
-        await writer.WriteAsync(context, problem, null, context.RequestAborted);
+        Message detail = MessageKeys.ForbiddenOriginDetail.With();
+        await writer.WriteAsync(context, ProblemTable.ForbiddenOrigin, detail, null, context.RequestAborted);
     }
 
     private static bool IsForeign(HttpRequest request, ListenPlan plan)

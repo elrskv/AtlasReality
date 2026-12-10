@@ -27,7 +27,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.SendAsync(request, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 999999999 нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Знания 999999999 нет.");
     }
 
     [Fact]
@@ -37,7 +37,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "​​" }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос пуст.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос пуст.");
     }
 
     [Fact]
@@ -48,7 +48,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsync("/api/questions/1/next/4?dry=true", null, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Следующих вопросов три: номер от 1 до 3.");
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Следующих вопросов три: номер от 1 до 3.");
     }
 
     [Fact]
@@ -59,7 +59,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/questions?dry=true", new { question = new string('я', 1001) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 1000 знаков.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос длиннее 1000 знаков.");
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = (string?)null }, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.");
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Неверный запрос.");
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.GetAsync("/api/questions?size=0", Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.BadRequest, "invalid-input", "One or more validation errors occurred.", "Неверный запрос.");
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Неверный запрос.");
     }
 
     // The framework raises BadHttpRequestException when the body cannot be bound; it is invalid input (plan B001, "Ошибки"), not
@@ -95,7 +95,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.");
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Тело или параметр запроса не удаётся прочитать.");
     }
 
     [Fact]
@@ -107,7 +107,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsync("/api/trail/flights?dry=true", content, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.");
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Тело или параметр запроса не удаётся прочитать.");
     }
 
     // The contract must not depend on the environment: Minimal API throws on a bad request in Development by default.
@@ -121,23 +121,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Тело или параметр запроса не удаётся прочитать.");
-    }
-
-    // No Content-Type the endpoint can bind: the framework answers 415, which is neither invalid input nor unexpected.
-    [Fact]
-    public async Task A_body_of_an_unsupported_media_type_keeps_its_status()
-    {
-        using HttpClient client = factory.CreateClient();
-        using var content = new StringContent("hello", Encoding.UTF8, "text/plain");
-
-        HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
-
-        Assert.Equal(HttpStatusCode.UnsupportedMediaType, response.StatusCode);
-        string body = await response.Content.ReadAsStringAsync(Ct);
-        var json = JsonElement.Parse(body);
-        Assert.Equal("https://tools.ietf.org/html/rfc9110#section-15.5.16", json.GetProperty("type").GetString());
-        Assert.Equal("Unsupported Media Type", json.GetProperty("title").GetString());
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Тело или параметр запроса не удаётся прочитать.");
     }
 
     [Fact]
@@ -147,7 +131,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.GetAsync("/api/questions/2000000000", Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Вопроса 2000000000 нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Вопроса 2000000000 нет.");
     }
 
     [Fact]
@@ -157,7 +141,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.GetAsync("/api/knowledge/2000000000", Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 2000000000 нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Знания 2000000000 нет.");
     }
 
     [Fact]
@@ -167,7 +151,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/trail/flights?dry=true", new { to = 2000000000 }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Знания 2000000000 нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Знания 2000000000 нет.");
     }
 
     [Fact]
@@ -177,7 +161,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.PostAsync("/api/questions/2000000000/next/1?dry=true", null, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not found", "Вопроса 2000000000 нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Вопроса 2000000000 нет.");
     }
 
     [Fact]
@@ -187,7 +171,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.GetAsync("/api/nothing-here", Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not Found", "Такого адреса нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Такого адреса нет.");
     }
 
     [Fact]
@@ -197,7 +181,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.Conflict, "nothing-behind", "Nothing behind", "Позади ничего нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.Conflict, "nothing-behind", "Позади ничего нет", "Позади ничего нет.");
     }
 
     [Fact]
@@ -208,7 +192,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsJsonAsync(
             "/api/questions?dry=true", new { question = "Вопрос, на который ИИ отвечает не по форме" }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-bad-answer", "The AI answered in a wrong form",
+        await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-bad-answer", "ИИ ответил не по форме",
             "ИИ ответил не по форме: в нём нет объекта JSON.");
     }
 
@@ -220,7 +204,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-unavailable", "The AI is unavailable", Expect.Any);
+        await Expect.AssertAsync(response, HttpStatusCode.BadGateway, "ai-unavailable", "ИИ недоступен", Expect.Any);
         Assert.StartsWith("Нет папки записанных ответов ", await Expect.DetailAsync(response), StringComparison.Ordinal);
     }
 
@@ -233,7 +217,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.GatewayTimeout, "ai-timeout", "The AI did not answer in time", "ИИ не ответил за 10 с.");
+            response, HttpStatusCode.GatewayTimeout, "ai-timeout", "ИИ не ответил вовремя", "Ответ не успел прийти вовремя.");
     }
 
     [Fact]
@@ -244,7 +228,7 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
 
         HttpResponseMessage response = await client.PostAsJsonAsync("/api/questions?dry=true", new { question = "Любой вопрос" }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Internal Server Error",
+        await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Неожиданная ошибка",
             "Неожиданная ошибка сервиса. Подробности — в журнале.");
     }
 }

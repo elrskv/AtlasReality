@@ -26,7 +26,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
             HttpResponseMessage response = await Send(HttpMethod.Post, "/api/trail/back?dry=true", origin);
 
             // Not 403: the request reaches the scenario, which has nothing behind in a new session.
-            await Expect.AssertAsync(response, HttpStatusCode.Conflict, "nothing-behind", "Nothing behind", "Позади ничего нет.");
+            await Expect.AssertAsync(response, HttpStatusCode.Conflict, "nothing-behind", "Позади ничего нет", "Позади ничего нет.");
         }
     }
 
@@ -44,7 +44,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
 
         HttpResponseMessage response = await Send(HttpMethod.Post, "/api/trail/back?dry=true", foreign, accept);
 
-        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", Detail);
     }
 
     [Theory]
@@ -59,7 +59,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
 
         HttpResponseMessage response = await Client.SendAsync(request, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", Detail);
     }
 
     [Theory]
@@ -70,7 +70,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
     {
         HttpResponseMessage response = await Send(new HttpMethod(method), "/api/trail/back?dry=true", "http://example.com");
 
-        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", Detail);
     }
 
     [Theory]
@@ -81,7 +81,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
     {
         HttpResponseMessage response = await Send(new HttpMethod(method), "/api/knowledge/1", "http://example.com");
 
-        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", Detail);
     }
 
     [Fact]
@@ -169,7 +169,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
     {
         HttpResponseMessage response = await Send(HttpMethod.Post, "/swagger", "http://example.com", "text/html");
 
-        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", Detail);
+        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", Detail);
     }
 
     [Theory]
@@ -181,7 +181,7 @@ public sealed class OriginTests(TestDatabase database, CountingAiFactory factory
     {
         HttpResponseMessage response = await Send(HttpMethod.Get, "/no/such/page", null, accept);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not Found", "Такого адреса нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Такого адреса нет.");
     }
 
     private Task<HttpResponseMessage> Send(HttpMethod method, string path, string? origin, string? accept = null)

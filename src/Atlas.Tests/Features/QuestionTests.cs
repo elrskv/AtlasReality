@@ -67,7 +67,7 @@ public sealed class QuestionTests(
         // The validator of the command, with the limit from the setting (spec B001, clarification 9a).
         HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions", new { question = new string('я', 1001) }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос длиннее 1000 знаков.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос длиннее 1000 знаков.");
     }
 
     [Theory]
@@ -112,7 +112,7 @@ public sealed class QuestionTests(
     {
         HttpResponseMessage response = await Client.PostAsJsonAsync("/api/questions", new { question }, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input", "Вопрос пуст.");
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Вопрос пуст.");
     }
 
     [Fact]

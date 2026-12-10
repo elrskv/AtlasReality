@@ -37,7 +37,7 @@ public sealed class LocalOnlyTests(AtlasFactory factory) : IClassFixture<AtlasFa
     {
         HttpResponseMessage response = await Get(path, local, accept);
 
-        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Not Found", "Такого адреса нет.");
+        await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Такого адреса нет.");
     }
 
     [Fact]
@@ -62,7 +62,7 @@ public sealed class LocalOnlyTests(AtlasFactory factory) : IClassFixture<AtlasFa
         HttpResponseMessage response = await client.SendAsync(request, Ct);
 
         await Expect.AssertAsync(
-            response, HttpStatusCode.Forbidden, "forbidden-origin", "Forbidden origin", "Запрос с чужого сайта отклонён.");
+            response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", "Запрос с чужого сайта отклонён.");
     }
 
     private async Task<HttpResponseMessage> Get(string path, string? local, string? accept)

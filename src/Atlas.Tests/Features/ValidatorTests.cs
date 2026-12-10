@@ -1,3 +1,4 @@
+using Atlas.Application.Common.Errors;
 using Atlas.Application.Features.Questions;
 using FluentValidation.Results;
 using Microsoft.Extensions.Options;
@@ -12,6 +13,14 @@ public sealed class ValidatorTests
     private static Ask.Validator Questions(int max = QuestionOptions.DefaultMaxLength) =>
         new(Options.Create(new QuestionOptions { MaxLength = max }));
 
+    // A rule names its message by a key and values, never by a text (ADR 0009): the first failure carries them in CustomState.
+    private static void AssertMessage(ValidationResult result, string key, params object[] arguments)
+    {
+        Message message = Assert.IsType<Message>(result.Errors[0].CustomState);
+        Assert.Equal(key, message.Key);
+        Assert.Equal(arguments, message.Arguments);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
@@ -22,7 +31,7 @@ public sealed class ValidatorTests
         ValidationResult result = Questions().Validate(new Ask.Command(text));
 
         Assert.False(result.IsValid);
-        Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
+        AssertMessage(result, "invalid-input.detail.question-empty");
     }
 
     [Fact]
@@ -31,7 +40,7 @@ public sealed class ValidatorTests
         ValidationResult result = Questions().Validate(new Ask.Command(null!));
 
         Assert.False(result.IsValid);
-        Assert.Equal("Вопрос пуст.", result.Errors[0].ErrorMessage);
+        AssertMessage(result, "invalid-input.detail.question-empty");
     }
 
     [Fact]
@@ -42,7 +51,7 @@ public sealed class ValidatorTests
         ValidationResult result = Questions(500).Validate(new Ask.Command(new string('я', 501)));
 
         Assert.False(result.IsValid);
-        Assert.Equal("Вопрос длиннее 500 знаков.", result.Errors[0].ErrorMessage);
+        AssertMessage(result, "invalid-input.detail.question-too-long", 500);
     }
 
     [Fact]
@@ -50,7 +59,8 @@ public sealed class ValidatorTests
     {
         ValidationResult result = Questions(1000).Validate(new Ask.Command(new string(' ', 2000)));
 
-        Assert.Equal("Вопрос длиннее 1000 знаков.", Assert.Single(result.Errors).ErrorMessage);
+        Assert.Single(result.Errors);
+        AssertMessage(result, "invalid-input.detail.question-too-long", 1000);
     }
 
     [Fact]
@@ -84,7 +94,7 @@ public sealed class ValidatorTests
         ValidationResult result = new AskNext.Validator().Validate(new AskNext.Command(1, n));
 
         Assert.False(result.IsValid);
-        Assert.Equal("Следующих вопросов три: номер от 1 до 3.", result.Errors[0].ErrorMessage);
+        AssertMessage(result, "invalid-input.detail.next-question-number");
     }
 
     [Theory]

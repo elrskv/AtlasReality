@@ -37,7 +37,7 @@ public sealed class UnexpectedErrorTests(ThrowingAiFactory factory) : IClassFixt
 
         HttpResponseMessage response = await client.SendAsync(request, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Internal Server Error",
+        await Expect.AssertAsync(response, HttpStatusCode.InternalServerError, "unexpected", "Неожиданная ошибка",
             "Неожиданная ошибка сервиса. Подробности — в журнале.");
         Assert.DoesNotContain("The AI is broken", await response.Content.ReadAsStringAsync(Ct), StringComparison.Ordinal);
     }
@@ -103,7 +103,7 @@ public sealed class UnexpectedErrorTests(ThrowingAiFactory factory) : IClassFixt
 
         HttpResponseMessage response = await client.SendAsync(request, Ct);
 
-        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Invalid input",
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос",
             "Тело или параметр запроса не удаётся прочитать.");
         Assert.Empty(bad.Errors.Snapshot());
     }

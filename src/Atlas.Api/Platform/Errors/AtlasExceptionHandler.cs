@@ -1,12 +1,11 @@
 using Atlas.Application.Common.Errors;
 using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Mvc;
 
 namespace Atlas.Api.Platform.Errors;
 
 /// <summary>
 /// Writes an <see cref="AtlasException"/> as ProblemDetails from <see cref="ProblemTable"/> (ADR 0008). Any other exception
-/// is written as <c>unexpected</c> with no details (or with the status of a <see cref="BadHttpRequestException"/>), for any
+/// is written as <c>unexpected</c> with no details (or as the answer of its <see cref="BadHttpRequestException"/> status), for any
 /// <c>Accept</c>; the exception goes to the log.
 /// </summary>
 internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogger<AtlasExceptionHandler> logger)
@@ -23,8 +22,8 @@ internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogg
         if (exception is not AtlasException failure)
         {
             // Every exception is answered here, not left to the framework: without a JSON writer for the Accept header the
-            // framework's own answer would be an empty 500 (see ProblemWriter). Problems.Fill makes it "unexpected" (or keeps the
-            // status of a BadHttpRequestException).
+            // framework's own answer would be an empty 500 (see ProblemWriter). ProblemTable.Describe makes it "unexpected" (or keeps
+            // the status of a BadHttpRequestException).
             int status = StatusCodes.Status500InternalServerError;
             if (exception is BadHttpRequestException bad)
             {
@@ -37,14 +36,14 @@ internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogg
                 LogUnexpected(logger, exception);
             }
 
-            await writer.WriteAsync(httpContext, new ProblemDetails { Status = status }, exception, cancellationToken);
+            (ProblemInfo other, Message otherDetail) = ProblemTable.Describe(status, exception);
+            await writer.WriteAsync(httpContext, other, otherDetail, exception, cancellationToken);
             return true;
         }
 
         ProblemInfo info = ProblemTable.Of(failure.Code);
         LogHandled(logger, info.Type, failure.Message);
-        var problem = new ProblemDetails { Status = info.Status, Title = info.Title, Type = info.Type, Detail = failure.Message };
-        await writer.WriteAsync(httpContext, problem, failure, cancellationToken);
+        await writer.WriteAsync(httpContext, info, failure.Detail, failure, cancellationToken);
         return true;
     }
 

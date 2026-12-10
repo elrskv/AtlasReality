@@ -23,7 +23,7 @@ internal static class RouteAnswerParser
         int start = text.IndexOf('{', StringComparison.Ordinal), end = text.LastIndexOf('}');
         if (start < 0 || end <= start)
         {
-            throw Bad("в нём нет объекта JSON");
+            throw Bad(MessageKey.AiNoJsonObject.With());
         }
 
         // JsonDocument is disposed by the using below; the parse itself is outside it because the catch must wrap only parsing.
@@ -34,7 +34,7 @@ internal static class RouteAnswerParser
         }
         catch (JsonException e)
         {
-            throw Bad("это не JSON: " + e.Message);
+            throw Bad(MessageKey.AiNotJson.With(), e);
         }
 
         using (document)
@@ -42,7 +42,7 @@ internal static class RouteAnswerParser
             JsonElement root = document.RootElement;
             if (Text(root, "answer", MaxText) is not { } answer)
             {
-                throw Bad("нет ответа (answer)");
+                throw Bad(MessageKey.AiNoAnswer.With());
             }
             return new RouteAnswer(answer, ReadRoute(root), ReadNext(root));
         }
@@ -52,7 +52,7 @@ internal static class RouteAnswerParser
     {
         if (!root.TryGetProperty("route", out JsonElement route) || route.ValueKind != JsonValueKind.Array)
         {
-            throw Bad("нет маршрута (route)");
+            throw Bad(MessageKey.AiNoRoute.With());
         }
 
         var steps = new List<RouteAnswerStep>();
@@ -60,13 +60,13 @@ internal static class RouteAnswerParser
         {
             if (step.ValueKind != JsonValueKind.Object || Text(step, "name", MaxName) is not { } name)
             {
-                throw Bad($"у шага {steps.Count + 1} маршрута нет названия (name)");
+                throw Bad(MessageKey.AiStepWithoutName.With(steps.Count + 1));
             }
             steps.Add(new RouteAnswerStep(name, Text(step, "why", MaxText) ?? ""));
         }
         if (steps.Count is 0 or > MaxSteps)
         {
-            throw Bad($"в маршруте {steps.Count} шагов, нужно от 1 до {MaxSteps}");
+            throw Bad(MessageKey.AiStepCount.With(steps.Count, MaxSteps));
         }
         return steps;
     }
@@ -75,7 +75,7 @@ internal static class RouteAnswerParser
     {
         if (!root.TryGetProperty("next", out JsonElement next) || next.ValueKind != JsonValueKind.Array)
         {
-            throw Bad("нет следующих вопросов (next)");
+            throw Bad(MessageKey.AiNoNext.With());
         }
 
         // Exactly three: the prompt asks for exactly three (RoutePrompt); fewer or more means the AI did not follow the form.
@@ -84,7 +84,7 @@ internal static class RouteAnswerParser
             .ToList();
         if (questions.Count != 3 || questions.Any(q => q.Length is 0 or > MaxText))
         {
-            throw Bad("следующих вопросов должно быть ровно три, непустых");
+            throw Bad(MessageKey.AiNextCount.With());
         }
         return questions;
     }
@@ -98,6 +98,7 @@ internal static class RouteAnswerParser
             : null;
     }
 
-    // Message for a person, in Russian: it reaches the client as the detail of the 502 problem.
-    private static AiBadAnswerException Bad(string why) => new("ИИ ответил не по форме: " + why + ".");
+    // The message is a key (ADR 0009): its Russian text reaches the client as the detail of the 502 problem. The inner exception, if any,
+    // keeps the English text of the parser for the log only.
+    private static AiBadAnswerException Bad(Message why, Exception? inner = null) => new(why, inner);
 }

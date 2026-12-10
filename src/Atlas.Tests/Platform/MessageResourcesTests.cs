@@ -5,37 +5,25 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Atlas.Api.Platform.Errors;
 using Atlas.Api.Platform.Localization;
+using Atlas.Application.Common.Errors;
 using Atlas.Tests.Infrastructure;
 
 namespace Atlas.Tests.Platform;
 
 /// <summary>
-/// The messages of the service come from resources (ADR 0009, section 4). The checks: every key has an entry in every language,
-/// no entry is without a key, the substitutions <c>{n}</c> agree across languages, and no string literal of the service has Cyrillic
-/// letters outside a short, explicit list.
+/// The messages of the service come from resources (ADR 0009, section 4, addenda 3 and 4). The checks: every code of the table has its
+/// title and every key has an entry in every language, no entry is without a key, every text parses and has exactly the placeholders
+/// <c>{0}</c>..<c>{n-1}</c> of its key, and no string literal of the service has Cyrillic letters outside a short list of data.
 /// </summary>
 public sealed partial class MessageResourcesTests
 {
     private static readonly ResourceManager Resources = new(typeof(Messages));
 
-    // Check (g) of ADR 0009: the files that still carry texts in literals. Until B001 1.3 (TD-19) moves the texts of the answers of
-    // B001 into the resources they are the validators, handlers and gateways of the AI and Problems.cs; the data of the AI (the
-    // prompt, the replies) is not in a literal of C# at all. The list only shrinks (the last test checks that every file on it
-    // still has such a literal).
-    private static readonly string[] CyrillicLiteralsAllowed =
+    // Check (г) of ADR 0009: files with a Cyrillic literal that is not a message. The texts of B001 are all in the resources since
+    // B001 1.3 (TD-19), so the list holds only data: the names of the link families. The list only shrinks (the last test checks that
+    // every file on it still has such a literal); RoutePrompt is not on it because its text is not a literal of C#.
+    private static readonly string[] NotMessages =
     [
-        "Atlas.Api/Platform/Errors/Problems.cs",
-        "Atlas.Application/Common/Ai/RouteAnswerParser.cs",
-        "Atlas.Application/Features/Questions/AskNextQuestion/Handler.cs",
-        "Atlas.Application/Features/Questions/AskNextQuestion/Validator.cs",
-        "Atlas.Application/Features/Questions/AskQuestion/Validator.cs",
-        "Atlas.Application/Features/Questions/GetQuestion/Handler.cs",
-        "Atlas.Application/Features/Stars/GetKnowledge/Handler.cs",
-        "Atlas.Application/Features/Travel/FlyTo/Handler.cs",
-        "Atlas.Application/Features/Travel/GoBack/Handler.cs",
-        "Atlas.Infrastructure/Ai/ClaudeCliGateway.cs",
-        "Atlas.Infrastructure/Ai/ReplayGateway.cs",
-        // Data, not a message: the names of the link families.
         "Atlas.Infrastructure/Persistence/Configurations/Atlas/LinkFamilyConfiguration.cs",
     ];
 
@@ -45,46 +33,92 @@ public sealed partial class MessageResourcesTests
         foreach (CultureInfo language in Languages.All)
         {
             ResourceSet set = SetOf(language);
-            foreach (string key in KeyConstants())
+            foreach (KeyOf key in Keys())
             {
-                Assert.True(set.GetString(key) is { Length: > 0 }, $"{language.Name}: no entry for the key '{key}'");
+                Assert.True(set.GetString(key.Name) is { Length: > 0 }, $"{language.Name}: no entry for the key '{key.Name}'");
             }
         }
     }
 
+    // (а) Every code of the table has a title, and the fall-back http-<status> has its pair of keys.
     [Fact]
-    public void The_keys_of_the_error_codes_in_resources_are_the_constants_of_the_table()
+    public void Every_code_of_the_table_has_a_title_and_the_fall_back_has_its_pair()
     {
-        // B002 owns the keys of forbidden-origin; the six codes of B001 move their titles in B001 1.3 (TD-19) and this check grows then.
-        string type = ProblemTable.ForbiddenOrigin.Type;
+        string[] names = [.. Keys().Select(k => k.Name)];
 
-        Assert.Equal(MessageKeys.ForbiddenOriginTitle, $"{type}.title");
-        Assert.Equal(MessageKeys.ForbiddenOriginDetail, $"{type}.detail");
+        Assert.All(ProblemTable.All, info => Assert.Equal($"{info.Type}.title", info.TitleKey.Name));
+        Assert.All(ProblemTable.All, info => Assert.Contains(info.TitleKey.Name, names));
+        Assert.Contains("http-error.title", names);
+        Assert.Contains("http-error.detail", names);
+        Assert.Equal(MessageKeys.HttpErrorTitle, ProblemTable.OfFrameworkStatus(413).TitleKey);
+        Assert.All(Enum.GetValues<ProblemCode>(), code => Assert.Contains(ProblemTable.Of(code), ProblemTable.All));
     }
 
     [Fact]
+    public void Every_code_has_a_detail_key_with_its_type()
+    {
+        string[] names = [.. Keys().Select(k => k.Name)];
+
+        foreach (ProblemInfo info in ProblemTable.All)
+        {
+            Assert.Contains(
+                names, name => name == $"{info.Type}.detail" || name.StartsWith($"{info.Type}.detail.", StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData(400, "invalid-input")]
+    [InlineData(404, "not-found")]
+    [InlineData(405, "method-not-allowed")]
+    [InlineData(415, "unsupported-media-type")]
+    [InlineData(409, "http-409")]
+    [InlineData(413, "http-413")]
+    [InlineData(422, "http-422")]
+    public void A_framework_status_has_the_type_of_clarification_18(int status, string type)
+    {
+        ProblemInfo info = ProblemTable.OfFrameworkStatus(status);
+
+        Assert.Equal(type, info.Type);
+        Assert.Equal(status, info.Status);
+    }
+
+    // (б)
+    [Fact]
     public void No_entry_is_without_a_key()
     {
-        string[] keys = [.. KeyConstants()];
+        string[] keys = [.. Keys().Select(k => k.Name)];
         foreach (CultureInfo language in Languages.All)
         {
             foreach (string name in Names(SetOf(language)))
             {
-                Assert.True(keys.Contains(name), $"{language.Name}: the entry '{name}' has no constant in MessageKeys");
+                Assert.True(keys.Contains(name), $"{language.Name}: the entry '{name}' has no key in MessageKey or MessageKeys");
             }
         }
     }
 
     [Fact]
-    public void Substitutions_are_the_same_in_every_language()
+    public void The_keys_are_unique()
     {
-        string[] keys = [.. KeyConstants()];
-        foreach (string key in keys)
+        string[] names = [.. Keys().Select(k => k.Name)];
+
+        Assert.Equal(names.Length, names.Distinct(StringComparer.Ordinal).Count());
+    }
+
+    // (в) Each text parses as a composite format and has exactly the placeholders {0}..{n-1} of its key, no more and no fewer.
+    [Fact]
+    public void Every_text_parses_and_has_exactly_the_placeholders_of_its_key()
+    {
+        foreach (CultureInfo language in Languages.All)
         {
-            string[][] perLanguage = [.. Languages.All.Select(l => Placeholders(SetOf(l).GetString(key) ?? ""))];
-            foreach (string[] placeholders in perLanguage)
+            ResourceSet set = SetOf(language);
+            foreach (KeyOf key in Keys())
             {
-                Assert.Equal(perLanguage[0], placeholders);
+                string text = set.GetString(key.Name) ?? "";
+                _ = CompositeFormat.Parse(text);
+                string[] expected = [.. Enumerable.Range(0, key.Arity).Select(i => $"{{{i}}}").Order(StringComparer.Ordinal)];
+                Assert.True(
+                    expected.SequenceEqual(Placeholders(text)),
+                    $"{language.Name}: '{key.Name}' takes {key.Arity} value(s), its text has {string.Join(" ", Placeholders(text))}");
             }
         }
     }
@@ -92,15 +126,16 @@ public sealed partial class MessageResourcesTests
     [Fact]
     public void Resources_of_the_service_are_read_in_russian_whatever_the_system_language()
     {
-        Assert.Equal("Запрос с чужого сайта отклонён.", Resources.GetString(MessageKeys.ForbiddenOriginDetail, Languages.Default));
-        Assert.Equal("Forbidden origin", Resources.GetString(MessageKeys.ForbiddenOriginTitle, Languages.Default));
+        Assert.Equal("Запрос с чужого сайта отклонён.", Resources.GetString(MessageKeys.ForbiddenOriginDetail.Name, Languages.Default));
+        Assert.Equal("Запрос с чужого сайта", Resources.GetString(MessageKeys.ForbiddenOriginTitle.Name, Languages.Default));
     }
 
+    // (г)
     [Fact]
     public void No_string_literal_of_the_service_has_cyrillic_letters_outside_the_list()
     {
         string src = Path.GetFullPath(Path.Combine(TestSettings.ServiceContentRoot, ".."));
-        string[] allowed = [.. CyrillicLiteralsAllowed.Select(p => p.Replace('/', Path.DirectorySeparatorChar))];
+        string[] allowed = [.. NotMessages.Select(p => p.Replace('/', Path.DirectorySeparatorChar))];
         List<string> found = [];
         foreach (string project in new[] { "Atlas.Api", "Atlas.Application", "Atlas.Infrastructure" })
         {
@@ -124,11 +159,11 @@ public sealed partial class MessageResourcesTests
     }
 
     [Fact]
-    public void The_allowed_files_really_have_cyrillic_literals()
+    public void The_files_that_are_not_messages_really_have_cyrillic_literals()
     {
         // The list only shrinks: a file that no longer has such a literal must leave it.
         string src = Path.GetFullPath(Path.Combine(TestSettings.ServiceContentRoot, ".."));
-        foreach (string path in CyrillicLiteralsAllowed)
+        foreach (string path in NotMessages)
         {
             string file = Path.Combine(src, path.Replace('/', Path.DirectorySeparatorChar));
             Assert.True(File.Exists(file), $"{path} is on the list and does not exist");
@@ -151,13 +186,23 @@ public sealed partial class MessageResourcesTests
         }
     }
 
-    // The constants of every class of keys of the assembly: today MessageKeys of Atlas.Api.
-    private static IEnumerable<string> KeyConstants()
+    /// <summary>A key of a message: its name in the resources and how many values its type takes.</summary>
+    private sealed record KeyOf(string Name, int Arity);
+
+    // The typed keys of both classes: MessageKey of Application and MessageKeys of Atlas.Api. The type of the field gives the arity.
+    private static IEnumerable<KeyOf> Keys()
     {
-        return typeof(MessageKeys)
-            .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly)
-            .Where(f => f.IsLiteral && f.FieldType == typeof(string))
-            .Select(f => (string)f.GetRawConstantValue()!);
+        foreach (Type holder in new[] { typeof(MessageKey), typeof(MessageKeys) })
+        {
+            foreach (FieldInfo field in holder.GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+            {
+                Type type = field.FieldType;
+                int arity = type == typeof(MessageKey0) ? 0 : type.IsGenericType ? type.GetGenericArguments().Length : -1;
+                Assert.True(arity >= 0, $"{holder.Name}.{field.Name} is not a typed key");
+                string name = (string)type.GetProperty("Name")!.GetValue(field.GetValue(null))!;
+                yield return new KeyOf(name, arity);
+            }
+        }
     }
 
     private static string[] Placeholders(string text)

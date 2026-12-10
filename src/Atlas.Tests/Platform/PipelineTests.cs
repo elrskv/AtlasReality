@@ -81,7 +81,8 @@ public sealed class PipelineTests
 
     internal sealed class FailHandler : ICommandHandler<Fail, string>
     {
-        public Task<string> Handle(Fail request, CancellationToken cancellationToken) => throw new NotFoundException("нет");
+        public Task<string> Handle(Fail request, CancellationToken cancellationToken) =>
+            throw new NotFoundException(MessageKey.KnowledgeMissing.With(1));
     }
 
     internal sealed class WriteHandler : ICommandHandler<Write, string>

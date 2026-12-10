@@ -19,7 +19,8 @@ public sealed class ValidationBehaviorTests
         InvalidInputException thrown = await Assert.ThrowsAsync<InvalidInputException>(
             () => sender.Send(new Probe(-1), TestContext.Current.CancellationToken));
 
-        Assert.Equal("first", thrown.Message);
+        Assert.Equal("test.first", thrown.Detail.Key);
+        Assert.Equal("test.first", thrown.Message);
         Assert.Equal(0, calls.Handled);
     }
 
@@ -58,7 +59,32 @@ public sealed class ValidationBehaviorTests
         InvalidInputException thrown = await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1),
             _ => Task.FromResult("done"), TestContext.Current.CancellationToken));
 
-        Assert.Equal("other validator", thrown.Message);
+        Assert.Equal("test.other", thrown.Detail.Key);
+    }
+
+    private static readonly MessageKey0 First = new("test.first");
+    private static readonly MessageKey0 Second = new("test.second");
+    private static readonly MessageKey0 Other = new("test.other");
+
+    [Fact]
+    public async Task A_rule_without_a_message_key_is_a_programming_error_not_an_english_text_for_the_client()
+    {
+        var behavior = new ValidationBehavior<Probe, string>([new BareValidator()]);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => behavior.Handle(new Probe(-1),
+            _ => Task.FromResult("done"), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task The_values_of_the_message_reach_the_exception()
+    {
+        var behavior = new ValidationBehavior<Probe, string>([new CountedValidator()]);
+
+        InvalidInputException thrown = await Assert.ThrowsAsync<InvalidInputException>(() => behavior.Handle(new Probe(-1),
+            _ => Task.FromResult("done"), TestContext.Current.CancellationToken));
+
+        Assert.Equal("invalid-input.detail.question-too-long", thrown.Detail.Key);
+        Assert.Equal([1000], thrown.Detail.Arguments);
     }
 
     private static ISender Build(Calls calls)
@@ -86,14 +112,24 @@ public sealed class ValidationBehaviorTests
     {
         public ProbeValidator()
         {
-            RuleFor(p => p.Value).GreaterThan(0).WithMessage("first");
-            RuleFor(p => p.Value).GreaterThan(5).WithMessage("second");
+            RuleFor(p => p.Value).GreaterThan(0).WithMessageKey(First.With());
+            RuleFor(p => p.Value).GreaterThan(5).WithMessageKey(Second.With());
         }
+    }
+
+    internal sealed class BareValidator : AbstractValidator<Probe>
+    {
+        public BareValidator() => RuleFor(p => p.Value).GreaterThan(0);
+    }
+
+    internal sealed class CountedValidator : AbstractValidator<Probe>
+    {
+        public CountedValidator() => RuleFor(p => p.Value).GreaterThan(0).WithMessageKey(MessageKey.QuestionTooLong.With(1000));
     }
 
     internal sealed class SecondValidator : AbstractValidator<Probe>
     {
-        public SecondValidator() => RuleFor(p => p.Value).GreaterThan(0).WithMessage("other validator");
+        public SecondValidator() => RuleFor(p => p.Value).GreaterThan(0).WithMessageKey(Other.With());
     }
 
     internal sealed class ProbeHandler(Calls calls) : ICommandHandler<Probe, string>

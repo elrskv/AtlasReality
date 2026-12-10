@@ -25,7 +25,7 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, IAtlas
         // A merged knowledge is read as the one it was merged into: the trail keeps that one.
         if (await reader.ReadAsync(command.To, ct) is not { } knowledge)
         {
-            throw new NotFoundException($"Знания {command.To} нет.");
+            throw new NotFoundException(MessageKey.KnowledgeMissing.With(command.To));
         }
 
         // The trail is in the session, not in the database (section 52); its top is the star the flight starts from.

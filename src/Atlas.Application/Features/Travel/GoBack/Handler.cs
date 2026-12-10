@@ -17,7 +17,7 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store) : ICom
         // Below two steps there is no star behind the one we stand on.
         if (trail.Count < 2)
         {
-            throw new NothingBehindException("Позади ничего нет.");
+            throw new NothingBehindException();
         }
 
         trail.RemoveAt(trail.Count - 1);
