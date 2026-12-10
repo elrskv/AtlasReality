@@ -54,9 +54,14 @@ internal sealed class WriteTransaction(AtlasDbContext db, IDbContextTransaction?
         {
             await transaction.CommitAsync(ct);
         }
+        catch (OperationCanceledException)
+        {
+            // A caller that passed a token asked to give up: that is a cancellation, not a commit whose outcome nobody knows.
+            throw;
+        }
         catch (Exception exception)
         {
-            // Whatever went wrong at COMMIT, the caller cannot tell whether the rows are stored: the confirmation may be lost after
+            // Whatever else went wrong at COMMIT, the caller cannot tell whether the rows are stored: the confirmation may be lost after
             // the server has done its part. It reads the database again and decides (spec B001, clarification 17).
             throw new CommitOutcomeUnknownException(exception);
         }

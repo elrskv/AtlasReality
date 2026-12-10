@@ -8,10 +8,18 @@ namespace Atlas.Application.Features.Stars;
 /// </summary>
 public static partial class CardText
 {
-    /// <summary>Replaces each link by its label, or by its target when it has none; text without links comes back as it is.</summary>
+    /// <summary>
+    /// Replaces each link by its label, or by its target when it has none or the label is empty or blank; text without links comes back
+    /// as it is.
+    /// </summary>
     /// <param name="body">The stored card text.</param>
-    public static string ForDisplay(string body)
-        => Link().Replace(body, m => m.Groups["label"].Success ? m.Groups["label"].Value : m.Groups["target"].Value);
+    public static string ForDisplay(string body) => Link().Replace(body, Words);
+
+    private static string Words(Match link)
+    {
+        string label = link.Groups["label"].Value;
+        return string.IsNullOrWhiteSpace(label) ? link.Groups["target"].Value : label;
+    }
 
     /// <summary>A link: no brackets inside, an optional label after the first bar.</summary>
     [GeneratedRegex(@"\[\[(?<target>[^\[\]|]+)(?:\|(?<label>[^\[\]]*))?\]\]")]

@@ -372,6 +372,23 @@ public sealed class SubmissionBehaviorTests
     }
 
     [Fact]
+    public async Task A_fault_of_the_look_after_a_lost_commit_that_is_not_the_database_ends_the_waiting_and_frees_the_number()
+    {
+        var h = new Harness();
+        Task<QuestionView> call = h.RunAsync(new Ask("why", Id), _ =>
+        {
+            h.Reader.OnFind = (_, _) => throw new InvalidOperationException("a bug, not a lost connection");
+            throw new CommitOutcomeUnknownException(new IOException("connection lost at COMMIT"));
+        });
+
+        // Not retried every second for ever: the request fails with the original failure, and the clock is never moved.
+        await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => call.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+
+        Assert.Null(h.Locks.Peek(Id));
+        Assert.Equal(1, h.Reader.Finds - 2);
+    }
+
+    [Fact]
     public async Task Another_request_goes_straight_through_without_a_deadline()
     {
         var h = new Harness();

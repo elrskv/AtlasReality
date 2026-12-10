@@ -58,26 +58,65 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
             throw new AiUnavailableException(MessageKey.AiCommandNotStarted.With());
         }
 
-        await process.StandardInput.WriteAsync(request.Prompt.AsMemory(), ct);
-        process.StandardInput.Close();
-        // Both streams are read while the process runs: if one pipe fills up the process blocks and never exits.
-        Task<string> stdout = process.StandardOutput.ReadToEndAsync(ct);
-        Task<string> stderr = process.StandardError.ReadToEndAsync(ct);
-        await WaitForExitAsync(process, ct);
-
-        string raw = await stdout;
-        int durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-        LogCall(logger, request.Purpose, durationMs, process.ExitCode);
-        string errors = await stderr;
+        // Whatever ends the call early - the token, a failed write, a failed read - the process must not outlive it: claude keeps
+        // spending the subscription. The registration also ends a write that is blocked because the process does not read its input:
+        // the write cannot be cancelled, but killing the process breaks the pipe.
+        using CancellationTokenRegistration killOnCancel = ct.Register(static state => Kill((Process)state!), process);
         try
         {
-            return Parse(raw, _ai.Model, durationMs);
+            await WriteAsync(process, request.Prompt, ct);
+            // Both streams are read while the process runs: if one pipe fills up the process blocks and never exits.
+            Task<string> stdout = process.StandardOutput.ReadToEndAsync(ct);
+            Task<string> stderr = process.StandardError.ReadToEndAsync(ct);
+            await WaitForExitAsync(process, ct);
+
+            string raw = await stdout;
+            int durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            LogCall(logger, request.Purpose, durationMs, process.ExitCode);
+            string errors = await stderr;
+            try
+            {
+                return Parse(raw, _ai.Model, durationMs);
+            }
+            catch (AiUnavailableException)
+            {
+                // What the process printed is for the log, not for the client.
+                LogRejected(logger, process.ExitCode, Cut(raw), Cut(errors));
+                throw;
+            }
         }
-        catch (AiUnavailableException)
+        catch
         {
-            // What the process printed is for the log, not for the client.
-            LogRejected(logger, process.ExitCode, Cut(raw), Cut(errors));
+            Kill(process);
             throw;
+        }
+    }
+
+    // The prompt goes in and the pipe is closed. A write that fails because the call was cancelled (the process was killed under it)
+    // is the cancellation, not a failure of the pipe.
+    private static async Task WriteAsync(Process process, string prompt, CancellationToken ct)
+    {
+        try
+        {
+            await process.StandardInput.WriteAsync(prompt.AsMemory(), ct);
+            process.StandardInput.Close();
+        }
+        catch (IOException) when (ct.IsCancellationRequested)
+        {
+            ct.ThrowIfCancellationRequested();
+        }
+    }
+
+    // The whole tree: claude starts helper processes that would keep running and keep spending the subscription.
+    private static void Kill(Process process)
+    {
+        try
+        {
+            process.Kill(entireProcessTree: true);
+        }
+        catch (InvalidOperationException)
+        {
+            // Already gone.
         }
     }
 
@@ -118,8 +157,7 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
         }
         catch (OperationCanceledException)
         {
-            // The whole tree: claude starts helper processes that would keep running and keep spending the subscription.
-            process.Kill(entireProcessTree: true);
+            Kill(process);
             // If the caller's token ended the wait, it is a cancellation, not a timeout.
             ct.ThrowIfCancellationRequested();
             throw new AiTimeoutException();

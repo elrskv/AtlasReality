@@ -11,26 +11,20 @@ namespace Atlas.Application.Features.Questions.Submissions;
 internal static class SubmissionText
 {
     /// <summary>
-    /// A lone surrogate becomes U+FFFD, then NFC; format characters (Cf, zero-width ones too) are removed; white space and control
-    /// characters (Cc) become a space; spaces are collapsed and the ends trimmed. The length is never cut.
+    /// In this order: a lone surrogate becomes U+FFFD; format characters (Cf, zero-width ones too) are removed; NFC; white space and
+    /// control characters (Cc) become a space; spaces are collapsed and the ends trimmed. The format characters go before NFC: a
+    /// zero-width joiner between a letter and its combining mark would otherwise keep the two from composing. The length is never cut.
     /// </summary>
     /// <param name="text">The text as it came in the request.</param>
     public static string Canonical(string text)
     {
         // A lone surrogate cannot be normalised (Normalize throws), so it goes first.
-        string normalised = ReplaceLoneSurrogates(text).Normalize(NormalizationForm.FormC);
+        string normalised = RemoveFormatCharacters(ReplaceLoneSurrogates(text)).Normalize(NormalizationForm.FormC);
         var result = new StringBuilder(normalised.Length);
         bool space = false;
         foreach (Rune rune in normalised.EnumerateRunes())
         {
-            UnicodeCategory category = Rune.GetUnicodeCategory(rune);
-            if (category == UnicodeCategory.Format)
-            {
-                // Invisible, so it must not make two texts that look the same different - a zero-width space inside a word included.
-                continue;
-            }
-
-            if (category == UnicodeCategory.Control || Rune.IsWhiteSpace(rune))
+            if (Rune.GetUnicodeCategory(rune) == UnicodeCategory.Control || Rune.IsWhiteSpace(rune))
             {
                 space = true;
                 continue;
@@ -46,6 +40,21 @@ internal static class SubmissionText
         }
 
         return result.ToString();
+    }
+
+    // Invisible, so it must not make two texts that look the same different - a zero-width space inside a word included.
+    private static string RemoveFormatCharacters(string text)
+    {
+        var kept = new StringBuilder(text.Length);
+        foreach (Rune rune in text.EnumerateRunes())
+        {
+            if (Rune.GetUnicodeCategory(rune) != UnicodeCategory.Format)
+            {
+                kept.Append(rune);
+            }
+        }
+
+        return kept.ToString();
     }
 
     private static string ReplaceLoneSurrogates(string text)

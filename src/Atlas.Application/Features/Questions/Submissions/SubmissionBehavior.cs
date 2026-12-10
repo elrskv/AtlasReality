@@ -1,6 +1,8 @@
 using Atlas.Application.Common.Errors;
+using System.Data.Common;
 using Atlas.Application.Common.Persistence;
 using MediatR;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -139,7 +141,8 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     }
 
     // The connection of the request is under suspicion after a lost commit, so the question is read in a scope of its own, and again
-    // every second until the database answers or the application stops.
+    // every second while the database is unreachable (a transient fault) until it answers or the application stops. Any other fault is
+    // not about the connection and retrying would not help: the waiting ends, the number is let go and the request fails as it was.
     private async Task<SubmittedQuestion?> ReadUntilAnsweredAsync(Guid id, CancellationToken stopping)
     {
         while (true)
@@ -148,12 +151,28 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
             {
                 return await ReadInNewScopeAsync(id, stopping);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            catch (Exception exception) when (exception is not OperationCanceledException && IsTransient(exception))
             {
                 LogRereadFailed(logger, id, exception);
                 await Task.Delay(QuestionDeadline.Reread, time, stopping);
             }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                LogRereadGaveUp(logger, id, exception);
+                return null;
+            }
         }
+    }
+
+    // A fault of the database or of the connection to it: the driver's, the network's, a timeout, or the retries of EF Core given up.
+    private static bool IsTransient(Exception exception)
+    {
+        if (exception is DbException or IOException or TimeoutException or RetryLimitExceededException)
+        {
+            return true;
+        }
+
+        return exception.InnerException is { } inner && IsTransient(inner);
     }
 
     private async Task<SubmittedQuestion?> ReadInNewScopeAsync(Guid id, CancellationToken ct)
@@ -172,4 +191,8 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading submission {SubmissionId} after a lost commit failed; trying again")]
     private static partial void LogRereadFailed(ILogger logger, Guid submissionId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error,
+        Message = "Reading submission {SubmissionId} after a lost commit failed for a reason that is not the connection; giving up")]
+    private static partial void LogRereadGaveUp(ILogger logger, Guid submissionId, Exception exception);
 }

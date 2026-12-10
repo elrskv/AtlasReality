@@ -468,7 +468,7 @@
           {
             "name": "submissionId",
             "in": "path",
-            "description": "The number of the submission, the `Idempotency-Key` the question was sent with.",
+            "description": "The number of the submission, the `Idempotency-Key` the question was sent with: a UUID in its usual form, in any letter case.",
             "required": true,
             "schema": {
               "type": "string",
@@ -518,6 +518,16 @@
                     "Почему космос чёрный?"
                   ],
                   "askedAt": "2026-12-09T10:15:30.123456+00:00"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid-input: the number is not a UUID.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
                 }
               }
             }

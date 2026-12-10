@@ -73,6 +73,14 @@ public sealed class SubmissionFingerprintTests
     public void Format_characters_are_removed_also_inside_a_word(string a, string b) => Assert.Equal(Fp(a), Fp(b));
 
     [Fact]
+    public void A_format_character_between_a_letter_and_its_combining_mark_does_not_keep_the_text_from_composing()
+    {
+        // е + zero-width joiner + a diaeresis: with the joiner gone it composes into ё, so it is the same text as ё.
+        Assert.Equal(Fp("ё"), Fp("е‍̈"));
+        Assert.Equal(Fp("почему ёж"), Fp("почему е​̈ж"));
+    }
+
+    [Fact]
     public void A_text_in_nfc_and_in_nfd_is_one_submission()
     {
         string nfc = "й ё é".Normalize(NormalizationForm.FormC);

@@ -145,6 +145,50 @@ public sealed class SubmissionTests(TestDatabase database, GatedFactory factory)
     }
 
     [Fact]
+    public async Task Two_requests_at_once_for_one_next_question_with_one_number_ask_the_ai_once_and_the_second_is_in_progress()
+    {
+        QuestionView parent = await OkAsync(await AskAsync(Fresh(), null));
+        var key = Guid.NewGuid();
+        var gate = new Gate();
+        Hooks.AiBefore = (_, ct) => gate.PassAsync(ct);
+
+        Task<HttpResponseMessage> first = AskNextAsync(parent.Id, 1, key);
+        await gate.ReachedAsync();
+        HttpResponseMessage second = await AskNextAsync(parent.Id, 1, key);
+        gate.Open();
+        QuestionView asked = await OkAsync(await first);
+
+        await Expect.AssertAsync(second, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
+        // The first question of the test and the one next question.
+        Assert.Equal(2, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}' AND id = {asked.Id}"));
+    }
+
+    [Fact]
+    public async Task A_retry_with_the_same_number_after_the_service_restarts_gives_the_written_question_without_the_ai()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        QuestionView asked = await OkAsync(await AskAsync(text, key));
+
+        // A new host on the same database: nothing of the first one is left in memory (the lock of the numbers included).
+        await using var restarted = new GatedFactory();
+        restarted.Hooks.Reset();
+        using HttpClient client = restarted.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/questions")
+        {
+            Content = new StringContent(AskJson(text), System.Text.Encoding.UTF8, "application/json"),
+        };
+        request.Headers.Add("Idempotency-Key", key.ToString());
+        QuestionView again = await OkAsync(await client.SendAsync(request, Ct));
+
+        Assert.Equal(asked.Id, again.Id);
+        Assert.Equal(0, restarted.Hooks.AiCalls);
+        Assert.Equal(1, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
+    [Fact]
     public async Task A_client_that_leaves_finds_its_answer_by_the_number_first_pending_then_written()
     {
         var key = Guid.NewGuid();
@@ -233,6 +277,32 @@ public sealed class SubmissionTests(TestDatabase database, GatedFactory factory)
         Assert.Equal(0, Hooks.AiCalls);
         HttpResponseMessage next = await AskNextAsyncWithHeader(number);
         await Expect.AssertAsync(next, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Номер отправки должен быть UUID.");
+    }
+
+    [Theory]
+    [InlineData("not-a-uuid")]
+    [InlineData("12345")]
+    [InlineData("{6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5}")]
+    [InlineData("(6f1c2d3e-4a5b-4c6d-8e7f-90a1b2c3d4e5)")]
+    [InlineData("6f1c2d3e4a5b4c6d8e7f90a1b2c3d4e5")]
+    public async Task A_number_that_is_not_a_uuid_in_the_lookup_is_invalid_input_and_never_cached(string number)
+    {
+        HttpResponseMessage response = await Client.GetAsync($"/api/questions/by-submission/{Uri.EscapeDataString(number)}", Ct);
+
+        await Expect.AssertAsync(response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос",
+            "Номер отправки должен быть UUID.");
+        AssertNoStore(response);
+    }
+
+    [Fact]
+    public async Task The_lookup_takes_a_number_in_upper_case_like_the_header_does()
+    {
+        var key = Guid.NewGuid();
+        QuestionView asked = await OkAsync(await AskAsync(Fresh(), key));
+
+        HttpResponseMessage found = await Client.GetAsync($"/api/questions/by-submission/{key.ToString().ToUpperInvariant()}", Ct);
+
+        Assert.Equal(asked.Id, (await ReadAsync<QuestionView>(found)).Id);
     }
 
     [Fact]
