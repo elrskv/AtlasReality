@@ -19,6 +19,16 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python .claude/hooks/src_shell_guard.py",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostToolUse": [
