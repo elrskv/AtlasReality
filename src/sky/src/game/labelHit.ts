@@ -1,9 +1,10 @@
 // A star's name is part of the star for a click or tap (BUG-016; spec F001, clarifications 9 and 25: the
 // names stand under their stars and a way is flown by pressing it). The name drawn over the sky is what
 // the finger sees: a tap on it picks its star, before any star the ray would find under that point. A
-// small name reaches a finger-sized band (§48). The first tap on the phone turns the name into the plate,
-// which may stand elsewhere: where the name was stays the star's while it is named, so the second tap on
-// the same spot flies. Reads the layout as it was last laid; allocates nothing.
+// small name reaches a finger-sized band (§48). The first tap on the phone names the star and turns its
+// name into the plate, which may stand elsewhere: while that star is the one named, the place its name had
+// beside it stays the star's, so the second tap on the same spot flies. That place is kept beside the star,
+// not on the screen: it goes where the star goes when the sky turns. Allocates nothing.
 
 import { LabelState } from './labelLayout';
 import type { KnowledgeId } from './model';
@@ -23,34 +24,45 @@ export interface PlacedLabels {
   topOf(i: number): number;
   widthOf(i: number): number;
   heightOf(i: number): number;
+  /** Where the star of name `i` stands on the screen. */
+  starXOf(i: number): number;
+  starYOf(i: number): number;
 }
 
 export class NameHit {
-  /** The star of the name last hit, and that name's box with its finger room. */
+  /** The star of the name last hit, and that name's box (with its finger room) from the star's point. */
   private id: KnowledgeId = NONE;
   private left = 0;
   private top = 0;
   private right = 0;
   private bottom = 0;
 
-  /** The star whose shown name is under `x`, `y` (CSS pixels of the sky), or `null`. */
-  at(labels: PlacedLabels, x: number, y: number): KnowledgeId | null {
+  /**
+   * The star whose name is under `x`, `y` (CSS pixels of the sky), or `null`. `named` is the star named
+   * now (the cursor's, or the first tap's): only its name's old place still answers for it.
+   */
+  at(labels: PlacedLabels, x: number, y: number, named: KnowledgeId | null): KnowledgeId | null {
+    if (named !== null && named === this.id) {
+      const i = indexOf(labels, named);
+      if (i !== NONE && labels.stateOf(i) === LabelState.Shown) {
+        const dx = x - labels.starXOf(i);
+        const dy = y - labels.starYOf(i);
+        if (dx >= this.left && dx <= this.right && dy >= this.top && dy <= this.bottom) return named;
+      }
+    }
     for (let i = 0; i < labels.count; i++) {
       if (labels.stateOf(i) !== LabelState.Shown) continue;
       const candidate = labels.candidateAt(i);
-      if (candidate === undefined || !this.box(labels, i, x, y)) continue;
-      this.id = candidate.id;
-      return candidate.id;
+      if (candidate !== undefined && this.hits(labels, i, x, y)) {
+        this.id = candidate.id;
+        return candidate.id;
+      }
     }
-    if (this.id === NONE || !shown(labels, this.id)) {
-      this.id = NONE;
-      return null;
-    }
-    return x >= this.left && x <= this.right && y >= this.top && y <= this.bottom ? this.id : null;
+    return null;
   }
 
-  /** Whether `x`, `y` is in the box of name `i`; a box hit is kept as the place of that star's name. */
-  private box(labels: PlacedLabels, i: number, x: number, y: number): boolean {
+  /** Whether `x`, `y` is in the box of name `i`; a box hit is kept, from its star's point. */
+  private hits(labels: PlacedLabels, i: number, x: number, y: number): boolean {
     const height = labels.heightOf(i);
     const rise = Math.max(0, (LEAST_TARGET - height) / 2);
     const left = labels.leftOf(i) - SIDE_ROOM;
@@ -58,17 +70,17 @@ export class NameHit {
     const right = left + labels.widthOf(i) + 2 * SIDE_ROOM;
     const bottom = top + height + 2 * rise;
     if (x < left || x > right || y < top || y > bottom) return false;
-    this.left = left;
-    this.top = top;
-    this.right = right;
-    this.bottom = bottom;
+    const sx = labels.starXOf(i);
+    const sy = labels.starYOf(i);
+    this.left = left - sx;
+    this.top = top - sy;
+    this.right = right - sx;
+    this.bottom = bottom - sy;
     return true;
   }
 }
 
-function shown(labels: PlacedLabels, id: KnowledgeId): boolean {
-  for (let i = 0; i < labels.count; i++) {
-    if (labels.candidateAt(i)?.id === id) return labels.stateOf(i) === LabelState.Shown;
-  }
-  return false;
+function indexOf(labels: PlacedLabels, id: KnowledgeId): number {
+  for (let i = 0; i < labels.count; i++) if (labels.candidateAt(i)?.id === id) return i;
+  return NONE;
 }

@@ -145,8 +145,8 @@ export class LabelPlacer {
   }
 
   /** The star whose shown name is under `x`, `y` (CSS pixels of the sky): a tap on a name is on its star (BUG-016). */
-  nameAt(x: number, y: number): KnowledgeId | null {
-    return this.nameHit.at(this.layout, x, y);
+  nameAt(x: number, y: number, named: KnowledgeId | null): KnowledgeId | null {
+    return this.nameHit.at(this.layout, x, y, named);
   }
 
   /** Once a frame, after the camera has moved. Allocates nothing: no iterator, no pair per label. */

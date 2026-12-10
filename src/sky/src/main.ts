@@ -278,7 +278,7 @@ async function main(): Promise<void> {
   const gestures = new Gestures(
     // A name drawn over the sky is its star's (BUG-016): it is looked for first.
     gameControls(game.journey, game.camera, {
-      pick: (x, y) => game.placer.nameAt(x, y) ?? engine?.pick(x, y) ?? null,
+      pick: (x, y) => game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine?.pick(x, y) ?? null,
     }),
   );
   let engine: Engine | null = null;

@@ -99,6 +99,15 @@ export class LabelLayout {
     return this.height[i] ?? 0;
   }
 
+  /** Where the star of label `i` stood on the screen in the last frame. */
+  starXOf(i: number): number {
+    return this.x[i] ?? 0;
+  }
+
+  starYOf(i: number): number {
+    return this.y[i] ?? 0;
+  }
+
   keyOf(i: number): number {
     return this.key[i] ?? 0;
   }
