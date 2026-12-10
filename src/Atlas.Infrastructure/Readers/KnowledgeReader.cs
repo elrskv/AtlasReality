@@ -119,7 +119,7 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
         Dictionary<int, Way> targets = await DetailsAsync([.. links.Select(l => l.ToId)], ct);
         // One way per target star: two links to the same star (different kinds) show once, the first by the order above.
         return new CardView(
-            description.Body,
+            CardText.ForDisplay(description.Body),
             description.Verification,
             [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })]);
     }

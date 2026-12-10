@@ -72,6 +72,18 @@ public sealed class KnowledgeTests(
     }
 
     [Fact]
+    public async Task The_card_text_comes_without_the_wiki_markup_of_its_links()
+    {
+        // BUG-008: the cards the probe wrote keep their links inline as [[target|label]]; the service gives the text to read
+        int light = await IdOfAsync("Свет");
+        await AddCardAsync(light, 1, "Свет — [[Электромагнитное излучение|излучение]], видимое глазом; см. [[Оптика]].");
+
+        KnowledgeView view = await GetAsync(light);
+
+        Assert.Equal("Свет — излучение, видимое глазом; см. Оптика.", view.Card?.Description);
+    }
+
+    [Fact]
     public async Task A_star_without_a_card_shows_twelve_ways_by_the_rule()
     {
         KnowledgeView light = await GetAsync(await IdOfAsync("Свет"));
@@ -84,14 +96,14 @@ public sealed class KnowledgeTests(
     /// Gives the knowledge a current card with links to its first candidates, in the order written; the first link has a kind of
     /// the last family on the compass, the others of the first. The clean-up removes the rows afterwards.
     /// </summary>
-    private async Task<int[]> AddCardAsync(int knowledgeId, int links)
+    private async Task<int[]> AddCardAsync(int knowledgeId, int links, string body = "test card")
     {
         await using NpgsqlConnection connection = await OpenAsync();
         await using var command = new NpgsqlCommand($"""
             WITH g AS (INSERT INTO atlas.generation (purpose, model) VALUES ('card', 'test') RETURNING id),
             d AS (
                 INSERT INTO atlas.description (knowledge_id, generation_id, body)
-                SELECT {knowledgeId}, id, 'test card' FROM g RETURNING id),
+                SELECT {knowledgeId}, id, @body FROM g RETURNING id),
             t AS (
                 SELECT c.to_id, row_number() OVER (ORDER BY c.to_id) AS n FROM draft.candidate c JOIN atlas.knowledge k ON k.id = c.to_id
                 WHERE c.from_id = {knowledgeId} AND c.to_id <> {knowledgeId} ORDER BY c.to_id LIMIT {links}),
@@ -106,6 +118,7 @@ public sealed class KnowledgeTests(
                 FROM t, g ORDER BY t.n RETURNING to_id, id)
             SELECT to_id FROM l ORDER BY id
             """, connection);
+        command.Parameters.AddWithValue("body", body);
         var ids = new List<int>();
         await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Ct);
         while (await reader.ReadAsync(Ct))
