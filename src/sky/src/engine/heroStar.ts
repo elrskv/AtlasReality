@@ -35,7 +35,8 @@ import type { MutableVec } from '../game/camera';
 import { burns, type Star } from '../game/stars';
 import { CLOSE_UP_MAX, closeUpLight, closeUpSize, roomAround } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
-import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
+import { starRadius, surfaceSeed } from './knowledgeStars';
+import { starColour } from './starColour';
 import { plasma } from './plasma';
 import {
   catching,

@@ -43,9 +43,6 @@ import { burns, type Star } from '../game/stars';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { plasma } from './plasma';
 import { generalityShare, temperature } from './starColour';
-
-// `starColour` moved to `starColour.ts`; the old import path stays for `heroStar.ts` and `dev/links` (deleted in T64).
-export { starColour } from './starColour';
 import {
   catching,
   FLASH_COLOUR,
