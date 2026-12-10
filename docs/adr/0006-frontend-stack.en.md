@@ -34,7 +34,7 @@ The platform and the rendering stack are accepted by §69; windows on Preact are
 
 ## Why this way
 
-- **three.js, not Babylon.js.** The sky is already written on three.js: the camera, movement and ways are carried over, not written anew. Babylon.js is richer in ready-made things (volumetric light, a material editor), and it is the fallback choice if shaders on three.js turn out to be too expensive.
+- **three.js, not Babylon.js.** The sky is already written on three.js: the camera, movement and ways are carried over, not written anew. Babylon.js is richer in ready-made things (volumetric light, a material editor), and it is the fallback choice if shaders on three.js turn out to be too expensive. *(Correction of 10 December, blind GPT check: "carried over" was written before article 27 (§74). The probes' code is not carried into the product — the sky is written from scratch. The argument holds in another form: probe 021's techniques were proven on three.js and TSL, their cost there is known and need not be learned again; on Babylon.js the volumetric nebula, the light and the frame chain would have to be proven by a probe once more.)*
 - **Preact with signals, not React.** The interface is thin — the question field, the answer window, the card, the trail. State comes from the game loop dozens of times a second; signals update one label without re-rendering the tree. The API is the same as React's.
 - **No ready-made web engines with an editor** (PlayCanvas): the scene is assembled by code and by data from the database; a scene editor is not needed.
 
@@ -52,7 +52,7 @@ The platform and the rendering stack are accepted by §69; windows on Preact are
 
 ## When to revisit
 
-- Probe 021 has shown that the picture or the models do not satisfy the author and the cause is the platform, not the techniques — a client on Godot on top of the same `/api`.
+- If the picture or the models do not satisfy the author and the cause turns out to be the platform, not the techniques — a client on Godot on top of the same `/api`.
 - The author has named what has to be a model, and it requires an editor and ready-made sets of models — compare with an engine once more. For now no model is required; the player's ship is the author's idea (§69).
 - The phone is no longer needed — then an engine has one cost fewer.
 
@@ -69,8 +69,9 @@ The author chose the first of the assistant's three options: "if 1 is recommende
 How the client carries out the decision. Hypotheses; the author can cancel them.
 
 - **No silent fallback.** By default three.js itself moves to WebGL 2 when the browser gives no WebGPU, and reports nothing. The client prevents this with two checks:
-  1. before creating the renderer it asks the browser for a WebGPU adapter. No WebGPU in the browser, or no adapter given — the renderer is not created and no WebGL context is requested;
+  1. before creating the renderer the client itself gets a WebGPU adapter and device from the browser (`requestAdapter`, `requestDevice`) and hands the device to the renderer. No WebGPU, no adapter given, or the device not created — the renderer is not created, no WebGL context is requested, the message is shown. Checking the adapter alone does not do: three.js 0.187 creates a fallback WebGL itself when starting WebGPU fails (`Renderer.init` → `WebGLBackend.init`);
   2. after the renderer has started it checks that the renderer really runs on WebGPU. If it is WebGL — the renderer is released, and the outcome is the same as in item 1.
+  The case of an adapter given but the device not created is checked too: the message, no `webgl2` context. *(Refined on 10 December after the blind GPT check.)*
 - **A clear message instead of the sky.** There is no reduced picture. The wording of the message, and whether it tells the causes apart (a browser without WebGPU; the page opened over http; the graphics card gave no adapter), belong to spec F001 1.1.
 - **A flag in the address bypasses nothing:** `?tier=simple` ceases to exist, and there is no parameter that turns WebGL on.
 - **TSL stays.** The argument "one shader works in both modes" no longer applies; TSL is the shader language of three.js for WebGPU. Compute shaders can now be used without a spare path on the processor.
@@ -78,9 +79,9 @@ How the client carries out the decision. Hypotheses; the author can cancel them.
 
 ### Consequences
 
-- **The simple tier goes entirely:** `?tier=simple`, the nebula volume on the processor, FXAA smoothing without MSAA, its numbers (80 thousand backdrop stars instead of 400 thousand, a 64³ volume instead of 192³, 26 ray steps instead of 72, a pixel ratio limit of 1.25 instead of 2) and its frame target (33 ms). When — is decided by spec F001 1.1 after the author's approval. Until then the code of the sky does not change: the F001 in force requires two tiers.
+- **The simple tier goes entirely:** `?tier=simple`, the nebula volume on the processor, FXAA smoothing without MSAA, its numbers (80 thousand backdrop stars instead of 400 thousand, a 64³ volume instead of 192³, 26 ray steps instead of 72, a pixel ratio limit of 1.25 instead of 2) and its frame target (33 ms). When — is decided by spec F001 1.1 after the author's approval. *(Refined on 10 December after the blind GPT check:)* the requirements of F001 1.0.1 for the simple tier are cancelled by article 26 — the constitution stands above a spec: no new work on the simple tier, no acceptance in it. The simple tier's code is removed no earlier than WebGPU starts on the author's phone (below).
 - **The phone needs two things.** The first is https on the home network address: over http the browser gives no WebGPU (only https and localhost). This is the work of spec B002. The second is a browser with WebGPU.
-- **Risk: the author's phone and browser have not been named.** Whether it supports WebGPU and can carry the full tier (the 16.6 ms target is set for the PC with an RTX 3080) is unknown. If not — the phone shows the message instead of the sky until the author decides otherwise.
+- **Risk: the author's phone and browser have not been named.** Whether it supports WebGPU and can carry the full tier (the 16.6 ms target is set for the PC with an RTX 3080) is unknown. If not — the phone shows the message instead of the sky until the author decides otherwise. So WebGPU on the phone is checked first, as soon as spec B002 gives https: a sky scene over https in the author's browser — whether WebGPU starts and the median frame over 15 minutes, separately. If it fails, the conflict with articles 8 and 26 goes to the author before F001 is accepted. *(Refined on 10 December after the blind GPT check.)*
 - **A WebGL-only machine** (an old graphics card, a browser without WebGPU, WebGPU switched off) gets the page and the message. There is no sky; and there is no game without the sky.
 - **Testing without a screen.** An automated check needs a browser with WebGPU. Headless Chrome with a graphics card works on the author's PC. A browser without a graphics card will not show the sky — it will show the message, and that too is an outcome that can be checked.
 - The standard [`../code-design/frontend.en.md`](../code-design/frontend.en.md) is edited together with F001 1.1.
