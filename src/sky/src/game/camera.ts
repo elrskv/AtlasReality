@@ -32,6 +32,8 @@ const DOLLY_RATE = 0.15;
 export const MIN_DISTANCE = 12;
 export const MAX_DISTANCE = 3_040;
 export const SKY_EDGE = 900;
+/** How far inside the star kept out the eye may be by rounding, world units. */
+const KEEP_OUT_SLACK = 1e-6;
 /** The eye never looks straight down or up: the horizon would spin. */
 const MAX_PITCH = 1.45;
 /** How fast coasting dies down, per second; how fast a flight converges, radians per second. */
@@ -215,9 +217,11 @@ export class CameraRig {
   /** Undo the move since `save` if it took the eye into the star kept out (and not out of it). */
   private keepOutside(before: number): void {
     const now = this.eyeOff();
-    if (now >= this.keepNearest || now >= before) return;
+    // A zoom stops the eye on the sphere itself, within rounding: turning there must stay free.
+    if (now >= this.keepNearest - KEEP_OUT_SLACK || now >= before - KEEP_OUT_SLACK) return;
     this.pose.set(this.saved);
     this.velocity.fill(0);
+    this.handMoved.fill(0);
   }
 
   private eyeOff(): number {

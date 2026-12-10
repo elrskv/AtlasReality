@@ -163,6 +163,24 @@ describe('CameraRig near the star in close-up', () => {
     expect(eyeOff(rig)).toBeCloseTo(48, 6);
   });
 
+  it('turns freely around the star once a zoom has stopped at it', () => {
+    // Not round numbers: the zoom stops the eye on the sphere within rounding.
+    const at: [number, number, number] = [13.7, -7.3, 401.9];
+    const rig = new CameraRig({ target: at, distance: 222, yaw: 0.73, pitch: 0.31 });
+    rig.avoid(at, 48.3);
+    for (let i = 0; i < 200; i++) rig.dolly(3);
+    rig.update(1 / 60);
+    const yaw = rig.orbit().yaw;
+    rig.hold(true);
+    for (let i = 0; i < 10; i++) rig.rotate(10, 0);
+    expect(rig.orbit().yaw).toBeCloseTo(yaw - 10 * 10 * 0.0066, 6);
+    rig.hold(false);
+    const turned = rig.orbit().yaw;
+    // The self-turn starts after QUIET_SECONDS without a touch.
+    for (let i = 0; i < 25 * 60; i++) rig.update(1 / 60);
+    expect(rig.orbit().yaw).not.toBeCloseTo(turned, 3);
+  });
+
   it('zooms freely past the star when its line of sight misses it', () => {
     const rig = new CameraRig({ target: [50, 0, 0], distance: 80, yaw: 0, pitch: 0 });
     rig.avoid(star, 48);
