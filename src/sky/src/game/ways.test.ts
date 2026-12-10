@@ -28,6 +28,17 @@ describe('waysShown', () => {
     expect(waysShown(carded, 'atlas', 0)).toEqual({ ways: links, remaining: 0, canPage: false });
   });
 
+  it('pages the links of the card, not the first ways, when the star has a card (article 11)', () => {
+    const links = [way(9, 'cause'), way(10, 'history'), way(11, 'structure'), way(12, 'application')];
+    const carded = knowledgeView(1, view.ways, { description: 'd', verification: 'ai_created', links });
+    expect(waysShown(carded, 'explorer', 0)).toEqual({
+      ways: links.slice(0, 3),
+      remaining: 1,
+      canPage: true,
+    });
+    expect(waysShown(carded, 'explorer', 1).ways).toEqual(links.slice(3));
+  });
+
   it('falls back to the explorer without a card', () => {
     expect(waysShown(view, 'atlas', 0).ways).toHaveLength(3);
   });

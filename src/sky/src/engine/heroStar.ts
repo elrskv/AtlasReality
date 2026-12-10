@@ -35,7 +35,7 @@ import type { Star } from '../game/stars';
 import { levelAt } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
-import { perLuminance, plasma } from './plasma';
+import { plasma } from './plasma';
 
 /** How the close-up is framed and how it moves. */
 const HERO = {
@@ -66,6 +66,8 @@ const RAY_WAVES: readonly { count: number; turn: number; shimmer: number }[] = [
 const CORONA_TIGHTNESS = 3;
 const SHORTEST_RAY = 0.3;
 const CORONA_GAIN = 1.6;
+/** How much each wave's weight swells and shrinks: the rays' length changes this much. */
+const SHIMMER_DEPTH = 0.4;
 /** The corona breathes: how much and how fast (radians per second). */
 const CORONA_BREATH = 0.12;
 const CORONA_BREATH_SPEED = 0.9;
@@ -104,7 +106,7 @@ export class HeroStar {
         flow: this.elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
         seed: this.seed,
         colour: this.tint,
-      }).mul(perLuminance(this.tint).mul(HERO.gain)),
+      }).mul(HERO.gain),
       1,
     );
     this.sphere = new Mesh(this.geometry, this.sphereMaterial);
@@ -196,10 +198,13 @@ export class HeroStar {
     const r = q.length().mul(half);
     const fromRim = max(r.sub(1), 0);
     const angle = atan(q.y, q.x);
-    // `turn` turns a wave round the rim, radians per second; `shimmer` moves its phase, so where the
-    // waves agree — where rays are long — changes: the rays grow and shrink.
+    // `turn` turns a wave round the rim, radians per second. `shimmer` swells and shrinks each wave's
+    // weight (radians per second of that swell): where the waves agree — where rays are long — changes
+    // without turning them any faster, so the rays grow and shrink.
     const agree = RAY_WAVES.map(({ count, turn, shimmer }) =>
-      sin(angle.add(this.elapsed.mul(turn)).mul(count).add(this.elapsed.mul(shimmer))),
+      sin(angle.add(this.elapsed.mul(turn)).mul(count)).mul(
+        sin(this.elapsed.mul(shimmer).add(count)).mul(SHIMMER_DEPTH).add(1),
+      ),
     )
       .reduce((sum, wave) => sum.add(wave), float(0))
       .div(RAY_WAVES.length);

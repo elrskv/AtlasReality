@@ -76,12 +76,9 @@ export interface PlasmaInputs {
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 const LEAST_LUMA = 0.2;
 
-/**
- * One over the luminance of `colour`: multiply a gain by it and every hue reaches the same brightness, so a
- * blue star blooms as readily as an orange one (bloom starts from a luminance).
- */
-export function perLuminance(colour: Node<'vec3'>): Node<'float'> {
-  return float(1).div(max(dot(colour, LUMA), LEAST_LUMA));
+/** `colour` scaled to luminance 1: every hue as bright as any other (bloom starts from a luminance). */
+function unitLuminance(colour: Node<'vec3'>): Node<'vec3'> {
+  return colour.div(max(dot(colour, LUMA), LEAST_LUMA));
 }
 
 /** The normal turned about the y axis by `angle`: the ball spins. */
@@ -107,12 +104,16 @@ function brightness(p: Node<'vec3'>, flow: Node<'float'>, contrast: Node<'float'
   return mix(float(1), raw, contrast);
 }
 
-/** Colour of the surface, about 0–1.5 per channel: the caller's gain makes it HDR. */
+/**
+ * Colour of the surface. Its luminance is the plasma's brightness (about 0.2–1.5) times the limb, whatever
+ * the star's hue: the caller's gain is a luminance, so a blue star and an orange one bloom at the same gain.
+ */
 export function plasma(inputs: PlasmaInputs): Node<'vec3'> {
   const p = spun(inputs.normal, inputs.flow.mul(SPIN)).add(SEED_SPREAD.mul(inputs.seed));
   const light = brightness(p, inputs.flow, inputs.contrast ?? float(1));
   const power = mix(float(DIM_POWER), float(HOT_POWER), smoothstep(POWER_FROM, POWER_TO, light));
-  const hue = pow(inputs.colour, vec3(power));
+  // Normalised after the power: the power changes the hue's luminance from cell to cell.
+  const hue = unitLuminance(pow(inputs.colour, vec3(power)));
   const facing = clamp(abs(dot(inputs.normalView, inputs.toCamera)), 0, 1);
   const limb = mix(float(LIMB_EDGE), float(1), pow(facing, LIMB_RISE));
   return hue

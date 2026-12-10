@@ -34,7 +34,7 @@ import {
 } from 'three/webgpu';
 import type { Star } from '../game/stars';
 import { KNOWLEDGE_STAR, STAR_TEMPERATURE, type Rgb } from './look';
-import { perLuminance, plasma } from './plasma';
+import { plasma } from './plasma';
 
 /** Room for this many stars before the buffers first grow. */
 const FIRST_CAPACITY = 256;
@@ -126,9 +126,7 @@ class StarBuffers {
     });
     // A star not yet visited is the same ball of plasma, banked low: cells, spots and the darker limb
     // keep it round (a flat fill read as a disc that had not loaded). A visited one burns and blooms.
-    const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), tint.w).mul(
-      perLuminance(tint.xyz),
-    );
+    const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), tint.w);
     material.colorNode = vec4(surface.mul(gain), 1);
     return material;
   }

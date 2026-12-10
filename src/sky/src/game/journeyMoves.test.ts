@@ -75,8 +75,15 @@ describe('the area of a way from the fog', () => {
 
 describe('ways', () => {
   it('pages three at a time and switches to the atlas mode', async () => {
-    const many = [way(10), way(11), way(12), way(13), way(14)];
-    const links = [way(20, 'cause'), way(21, 'history'), way(22, 'structure'), way(23, 'application')];
+    // With a card, the explorer pages the card's links, not the first ways (article 11).
+    const many = [way(30), way(31)];
+    const links = [
+      way(10, 'cause'),
+      way(11, 'history'),
+      way(12, 'structure'),
+      way(13, 'application'),
+      way(14),
+    ];
     const journey = make(
       stubApi({
         fly: (to) =>
@@ -97,7 +104,8 @@ describe('ways', () => {
     expect(stars.get(10)).toBeUndefined();
     journey.setMode('atlas');
     expect(journey.mode.value).toBe('atlas');
-    expect(stars.get(23)).toBeDefined();
+    expect(stars.get(10)).toBeDefined();
+    expect(stars.get(30)).toBeUndefined();
   });
 });
 
