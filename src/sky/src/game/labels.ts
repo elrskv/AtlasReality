@@ -17,6 +17,12 @@ import { add, distance, scale, type Vec3 } from './vec';
 export interface ScreenPoint {
   x: number;
   y: number;
+  /** How far the point is in front of the eye, world units. */
+  depth: number;
+  /** CSS pixels per world unit at that depth. */
+  scale: number;
+  /** The radius, in CSS pixels, the star at this point is drawn with in close-up; 0 for any other point. */
+  radius: number;
 }
 
 /** What the engine tells about the screen: its size and where a point of the sky lands on it. */
@@ -74,7 +80,7 @@ export function majorityArea(areas: readonly (LargeArea | null)[]): LargeArea | 
 }
 
 /** Whether `point` lies on the screen. */
-export function onScreen(point: ScreenPoint, viewport: Projector['viewport']): boolean {
+export function onScreen(point: Pick<ScreenPoint, 'x' | 'y'>, viewport: Projector['viewport']): boolean {
   return point.x >= 0 && point.x <= viewport.width && point.y >= 0 && point.y <= viewport.height;
 }
 
@@ -115,18 +121,35 @@ export function areaLabels(
 const ROOM_GAP = 6;
 const ROOM_GAP_SHOWN = 2;
 /** How many labels a frame keeps track of; past that they are shown without the check. */
-const ROOM_CAPACITY = 64;
+const ROOM_CAPACITY = 96;
 
 /**
- * The room on the screen taken by the area labels of one frame: a label that would run into one already
+ * The room on the screen taken by the labels of one frame: a label that would run into one already
  * placed gives way (is hidden). Reset at the start of every frame; allocates nothing after construction.
+ * The area labels keep the default gaps; the labels of stars ask for one gap for all (clarification 25).
  */
 export class LabelRoom {
   private readonly boxes = new Float64Array(ROOM_CAPACITY * 4);
   private count = 0;
 
+  constructor(
+    private readonly gap = ROOM_GAP,
+    private readonly gapShown = ROOM_GAP_SHOWN,
+  ) {}
+
   reset(): void {
     this.count = 0;
+  }
+
+  /** Take the box at `left`, `top` of `width` × `height` whether or not it runs into another. */
+  occupy(left: number, top: number, width: number, height: number): void {
+    if (this.count >= ROOM_CAPACITY) return;
+    const at = this.count * 4;
+    this.boxes[at] = left;
+    this.boxes[at + 1] = top;
+    this.boxes[at + 2] = left + width;
+    this.boxes[at + 3] = top + height;
+    this.count++;
   }
 
   /**
@@ -136,7 +159,7 @@ export class LabelRoom {
   take(left: number, top: number, width: number, height: number, shown = false): boolean {
     const right = left + width;
     const bottom = top + height;
-    const gap = shown ? ROOM_GAP_SHOWN : ROOM_GAP;
+    const gap = shown ? this.gapShown : this.gap;
     for (let i = 0; i < this.count; i++) {
       const at = i * 4;
       const clear =
@@ -146,14 +169,7 @@ export class LabelRoom {
         top >= (this.boxes[at + 3] ?? 0) + gap;
       if (!clear) return false;
     }
-    if (this.count < ROOM_CAPACITY) {
-      const at = this.count * 4;
-      this.boxes[at] = left;
-      this.boxes[at + 1] = top;
-      this.boxes[at + 2] = right;
-      this.boxes[at + 3] = bottom;
-      this.count++;
-    }
+    this.occupy(left, top, width, height);
     return true;
   }
 }

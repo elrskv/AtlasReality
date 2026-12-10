@@ -107,6 +107,23 @@ describe('LabelRoom', () => {
     room.take(0, 0, 100, 20);
     expect(room.take(103, 0, 50, 20, true)).toBe(true);
   });
+
+  it('keeps the gap it is given, the same for a label already shown', () => {
+    const room = new LabelRoom(4, 4);
+    room.take(0, 0, 100, 20);
+    expect(room.take(103, 0, 50, 20, true)).toBe(false);
+    expect(room.take(104, 0, 50, 20, true)).toBe(true);
+    expect(room.take(0, 23, 100, 20)).toBe(false);
+    expect(room.take(0, 24, 100, 20)).toBe(true);
+  });
+
+  it('keeps a box that is put there by force, and keeps others from it', () => {
+    const room = new LabelRoom(4, 4);
+    room.occupy(0, 0, 100, 20);
+    room.occupy(50, 10, 100, 20);
+    expect(room.take(120, 25, 20, 10)).toBe(false);
+    expect(room.take(0, 40, 100, 20)).toBe(true);
+  });
 });
 
 describe('plateFor', () => {

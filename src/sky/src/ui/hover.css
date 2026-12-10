@@ -1,7 +1,8 @@
 /* The labels over the sky and the game's own cursor (spec F001, «Что входит» 5 and 9). Look — probe 015. */
 
 .plate,
-.area-label {
+.area-label,
+.star-label {
   position: absolute;
   left: 0;
   top: 0;
@@ -9,6 +10,34 @@
   will-change: transform;
   pointer-events: none;
   white-space: nowrap;
+}
+
+/* The names of the stars come and go over 0.2 s (`LABEL_FADE_SECONDS`); the placer toggles the class and
+   the visibility, and keeps a fading name where it was. */
+.plate,
+.star-label {
+  opacity: 0;
+  transition: opacity 0.2s linear;
+}
+
+.star-label--shown {
+  opacity: 1;
+}
+
+/* The name of a star under it: small and soft over the nebula; the current star's is larger and bolder. */
+.star-label {
+  max-width: 14rem;
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  text-shadow:
+    0 0 3px rgb(2 3 10),
+    0 0 9px rgb(2 3 10 / 85%);
+}
+
+.star-label--current {
+  font-weight: 500;
 }
 
 .plate {
@@ -105,7 +134,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reticle__ticks {
+  .reticle__ticks,
+  .plate,
+  .star-label {
     transition: none;
   }
 }

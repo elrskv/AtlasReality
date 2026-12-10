@@ -183,6 +183,13 @@ export class Engine {
     const focal = this.viewport.height / 2 / Math.tan(MathUtils.degToRad(this.camera.fov) / 2);
     into.x = this.viewport.width / 2 + (point.x / depth) * focal;
     into.y = this.viewport.height / 2 - (point.y / depth) * focal;
+    into.depth = depth;
+    into.scale = focal / depth;
+    // The star in close-up is drawn larger than its instance: its label stands below the drawn ball.
+    const hero = this.hero.object.position;
+    const atHero =
+      this.hero.radius > 0 && hero.x === position[0] && hero.y === position[1] && hero.z === position[2];
+    into.radius = atHero ? this.hero.radius * into.scale : 0;
     return true;
   }
 

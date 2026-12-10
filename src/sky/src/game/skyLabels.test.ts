@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { Bench, land } from './journeyTesting';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
 import { SkyLabels } from './skyLabels';
+import { LabelKind } from './starLabels';
 import { StarStore, type Star } from './stars';
 import { knowledgeView, starInfo, stubApi, way } from './testing';
 import { levelAt, type Level } from './views';
+import type { WaysShown } from './ways';
 
 const star = (
   id: number,
@@ -27,6 +29,7 @@ function bench(): {
   store: StarStore;
   hinted: ReturnType<typeof signal<KnowledgeId | null>>;
   knowledge: ReturnType<typeof signal<KnowledgeView | null>>;
+  ways: ReturnType<typeof signal<WaysShown | null>>;
 } {
   const store = new StarStore();
   store.put('sky', { stars: [star(1, 'space'), star(2, 'space'), star(3, 'life')], threads: [] });
@@ -36,8 +39,21 @@ function bench(): {
   const constellations = signal<readonly ConstellationInfo[]>([
     { questionId: 1, question: 'q', steps: [1, 2, 3] },
   ]);
-  const labels = new SkyLabels({ knowledge, constellations, hinted, hintedArea: signal(null), level }, store);
-  return { labels, level, store, hinted, knowledge };
+  const ways = signal<WaysShown | null>({ ways: [way(2, 'cause')], remaining: 0, canPage: false });
+  const labels = new SkyLabels(
+    {
+      knowledge,
+      constellations,
+      hinted,
+      hintedArea: signal(null),
+      level,
+      standingAt: signal(1),
+      cameFrom: signal(null),
+      ways,
+    },
+    store,
+  );
+  return { labels, level, store, hinted, knowledge, ways };
 }
 
 describe('SkyLabels', () => {
@@ -80,6 +96,43 @@ describe('SkyLabels', () => {
     expect(labels.areas.value).toHaveLength(1);
     store.remove('sky');
     expect(labels.areas.value).toEqual([]);
+  });
+
+  it('names the stars of the route and the ways only below the whole sky', () => {
+    const { labels, level, ways, store } = bench();
+    store.put('ways', { stars: [star(4, null)], threads: [] });
+    expect(labels.starLabels.value).toEqual([]);
+    level.value = 'star';
+    expect(labels.starLabels.value.map((c) => [c.id, c.kind])).toEqual([
+      [1, LabelKind.Current],
+      [2, LabelKind.Route],
+      [3, LabelKind.Route],
+    ]);
+    // The way that is also a step is named once; a way off the route is named as a way.
+    ways.value = { ways: [way(3, 'cause'), way(4)], remaining: 0, canPage: false };
+    level.value = 'constellation';
+    expect(labels.starLabels.value.map((c) => c.id)).toEqual([1, 2, 3, 4]);
+    expect(labels.starLabels.value.at(-1)?.kind).toBe(LabelKind.Way);
+  });
+
+  it('names the current star by what the service says and follows the named star', () => {
+    const { labels, level, hinted, knowledge } = bench();
+    level.value = 'star';
+    expect(labels.starLabels.value[0]?.name).toBe('star 1');
+    knowledge.value = knowledgeView(1, [way(2, 'cause')]);
+    hinted.value = 3;
+    expect(labels.starLabels.value.map((c) => c.kind)).toEqual([
+      LabelKind.Current,
+      LabelKind.Named,
+      LabelKind.Route,
+    ]);
+    expect(labels.starLabels.value[1]?.id).toBe(3);
+  });
+
+  it('has no plate for the current star: its label stands under it already', () => {
+    const { labels, hinted } = bench();
+    hinted.value = 1;
+    expect(labels.plate.value).toBeNull();
   });
 
   it('makes a plate for the named star and closes the cursor on a way', () => {

@@ -6,8 +6,10 @@
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 import { areaLabels, plateFor, type AreaLabel, type Plate } from './labels';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
+import { labelCandidates, type LabelCandidate } from './starLabels';
 import type { StarStore } from './stars';
 import type { Level } from './views';
+import type { WaysShown } from './ways';
 
 /** The signals the labels follow. */
 export interface LabelSources {
@@ -18,6 +20,10 @@ export interface LabelSources {
   readonly hintedArea: ReadonlySignal<LargeArea | null>;
   /** At which of the three distances the camera is. */
   readonly level: ReadonlySignal<Level>;
+  /** The star the author stands at, the one he came from, and the ways shown now. */
+  readonly standingAt: ReadonlySignal<KnowledgeId | null>;
+  readonly cameFrom: ReadonlySignal<KnowledgeId | null>;
+  readonly ways: ReadonlySignal<WaysShown | null>;
 }
 
 const NONE: readonly AreaLabel[] = [];
@@ -35,6 +41,12 @@ export class SkyLabels {
   readonly areas: ReadonlySignal<readonly AreaLabel[]>;
   /** The named star is a way from the current one: the game's cursor closes. */
   readonly onWay: ReadonlySignal<boolean>;
+  /**
+   * The stars named without the cursor (clarification 25): the current star, the star under the cursor, the
+   * stars of the route and the ways. Moves only when that set changes, not with the camera; empty at the
+   * whole sky.
+   */
+  readonly starLabels: ReadonlySignal<readonly LabelCandidate[]>;
 
   constructor(
     sources: LabelSources,
@@ -42,12 +54,28 @@ export class SkyLabels {
   ) {
     this.plate = computed(() => {
       const { stars } = this.shown.value;
+      // The current star is named under itself already: no plate repeats it.
+      if (sources.hinted.value === sources.standingAt.value) return null;
       return plateFor(
         sources.hinted.value,
         sources.knowledge.value,
         { get: (id) => stars.find((star) => star.id === id) },
         sources.hintedArea.value,
       );
+    });
+    this.starLabels = computed(() => {
+      const { stars } = this.shown.value;
+      const byId = new Map(stars.map((star) => [star.id, star]));
+      return labelCandidates({
+        level: sources.level.value,
+        standing: sources.standingAt.value,
+        standingName: sources.knowledge.value?.star.name ?? null,
+        cameFrom: sources.cameFrom.value,
+        hinted: sources.hinted.value,
+        constellations: sources.constellations.value,
+        ways: sources.ways.value?.ways ?? [],
+        stars: byId,
+      });
     });
     this.onWay = computed(() => this.plate.value?.isWay === true);
     this.areas = computed(() =>

@@ -15,6 +15,7 @@ import type { BootPhase } from '../game/boot';
 import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
 import type { AreaLabel, Plate } from '../game/labels';
+import type { LabelCandidate } from '../game/starLabels';
 import { BootScreen } from './BootScreen';
 import { locale } from './locale';
 import { Meter, type MeterModel } from './Meter';
@@ -51,6 +52,8 @@ export interface UiModel {
   /** The plate of the named star, the areas at the constellations, and the crosshair's closing. */
   readonly plate: ReadonlySignal<Plate | null>;
   readonly areas: ReadonlySignal<readonly AreaLabel[]>;
+  /** The stars named without the cursor (clarification 25). */
+  readonly starLabels: ReadonlySignal<readonly LabelCandidate[]>;
   readonly onWay: ReadonlySignal<boolean>;
   /** Moves the labels with the camera, every frame. */
   readonly placer: LabelPlacer;
@@ -91,7 +94,13 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
         <>
           {/* The card holds the touches and the keys: what is under it is switched off. */}
           <Layer inert={model.sky.card.value.status !== 'closed'}>
-            <SkyLabels plate={model.plate} areas={model.areas} placer={model.placer} />
+            <SkyLabels
+              plate={model.plate}
+              areas={model.areas}
+              stars={model.starLabels}
+              tier={model.tier}
+              placer={model.placer}
+            />
             <TopBar journey={model.sky.journey} resetView={model.sky.resetView} />
             <Dock model={model} />
             <QuestionWindow model={model.question} />

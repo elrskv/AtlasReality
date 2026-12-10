@@ -163,11 +163,12 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
 /** What the windows need to label the sky and to draw the game's own cursor. */
 function labelModel(
   game: ReturnType<typeof makeGame>,
-): Pick<UiModel, 'canvas' | 'plate' | 'areas' | 'onWay' | 'placer'> {
+): Pick<UiModel, 'canvas' | 'plate' | 'starLabels' | 'areas' | 'onWay' | 'placer'> {
   const { labels, placer } = game;
   return {
     canvas: element('sky', HTMLCanvasElement),
     plate: labels.plate,
+    starLabels: labels.starLabels,
     areas: labels.areas,
     onWay: labels.onWay,
     placer,

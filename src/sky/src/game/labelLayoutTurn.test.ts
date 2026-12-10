@@ -1,0 +1,73 @@
+// A full turn of the camera round a star with 40 ways (plan F001 1.2, «Проверка», criterion 7).
+
+import { describe, expect, it } from 'vitest';
+import { LabelState, type LabelLayout } from './labelLayout';
+import { apart, boxOf, FRAME, layoutOf, MARGIN, orbit, shownIndices, sky } from './labelLayoutTesting';
+import { LABEL_RULES, LabelKind } from './starLabels';
+
+const STEPS = 720;
+const TURN = (Math.PI * 2) / STEPS;
+
+/** Whether label `i` left because it is off the screen, behind a nearer label, or past the cap. */
+function pushedOut(layout: LabelLayout, i: number, maxWays: number): boolean {
+  if (!layout.onScreenAt(i)) return true;
+  const box = boxOf(layout, i);
+  let ways = 0;
+  for (let j = 0; j < layout.count; j++) {
+    if (j === i || layout.stateOf(j) !== LabelState.Shown) continue;
+    if (layout.kindOf(j) === LabelKind.Way) ways++;
+    if (layout.keyOf(j) < layout.keyOf(i) && !apart(boxOf(layout, j), box, MARGIN)) return true;
+  }
+  return ways >= maxWays;
+}
+
+describe('LabelLayout, a full turn of the camera over 40 ways', () => {
+  const modes = [
+    ['full', LABEL_RULES.full],
+    ['simple', LABEL_RULES.simple],
+  ] as const;
+
+  it.each(modes)(
+    'in %s mode: no two labels closer than 4 px, caps kept, the current star always shown',
+    (_name, rules) => {
+      const layout = layoutOf(sky(40, 5), rules);
+      let shownWays = 0;
+      for (let step = 0; step < STEPS; step++) {
+        layout.layout(step * FRAME, orbit(step * TURN));
+        const shown = shownIndices(layout);
+        expect(layout.stateOf(0)).toBe(LabelState.Shown);
+        const ways = shown.filter((i) => layout.kindOf(i) === LabelKind.Way).length;
+        expect(ways).toBeLessThanOrEqual(rules.maxWays);
+        shownWays = Math.max(shownWays, ways);
+        shown.forEach((a, k) => {
+          for (const b of shown.slice(k + 1))
+            expect(apart(boxOf(layout, a), boxOf(layout, b), MARGIN)).toBe(true);
+        });
+      }
+      // The sky is crowded: the test does not pass on an empty one.
+      expect(shownWays).toBeGreaterThan(2);
+    },
+  );
+
+  it.each(modes)('in %s mode: a label leaves within 0.5 s of coming only when pushed out', (_name, rules) => {
+    const set = sky(40, 5);
+    const layout = layoutOf(set, rules);
+    const state = new Uint8Array(set.length);
+    const changed = new Float64Array(set.length).fill(-10);
+    let violations = 0;
+    for (let step = 0; step < STEPS; step++) {
+      const seconds = step * FRAME;
+      layout.layout(seconds, orbit(step * TURN));
+      for (let i = 0; i < layout.count; i++) {
+        const now = layout.stateOf(i);
+        const was = state[i] ?? 0;
+        const left = was === LabelState.Shown && now === LabelState.Fading;
+        const quick = seconds - (changed[i] ?? 0) < 0.5;
+        if (left && quick && !pushedOut(layout, i, rules.maxWays)) violations++;
+        if (now !== was) changed[i] = seconds;
+        state[i] = now;
+      }
+    }
+    expect(violations).toBe(0);
+  });
+});
