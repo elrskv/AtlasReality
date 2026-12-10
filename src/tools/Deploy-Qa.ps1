@@ -11,7 +11,8 @@ a database of its own, apart from the developers' instances.
 Run it in the configurations qa-write (5190, writes to atlas_qa, AI from replay files), qa-replay (5191, cannot write,
 AI from replay files) and qa-ai (5192, cannot write, real AI). All listen on 127.0.0.1 only.
 
-Refuses: a commit that is not on origin/main (unpushed), edits in the checkout, a qa-* instance still running (its files
+Refuses: a commit that is on no branch of origin (unpushed; main or a stream's branch such as card-backend is fine; the
+report and deployed.json name the branch), edits in the checkout, a qa-* instance still running (its files
 would be locked). Never touches the working database: the only database it names is atlas_qa.
 The tester is told before atlas_qa changes: whoever runs this with -ResetDatabase, or with a commit that brings new
 migrations, tells the QA session first (§134).
@@ -45,12 +46,16 @@ if ($running.Count -gt 0) {
     throw "a qa-* instance is running on port(s) $(($running.LocalPort | Sort-Object -Unique) -join ', '): stop it first"
 }
 
-# 2. Only a pushed commit: what the tester tests must be what everyone can see.
-Invoke-Git fetch -q origin
+# 2. Only a pushed commit: what the tester tests must be what everyone can see. Any branch of origin will do (main, or a
+#    stream's branch such as card-backend); main is named when the commit is on it.
+Invoke-Git fetch -q --prune origin
 $sha = (& git -C $repo rev-parse --verify --quiet "$Commit^{commit}")
 if ($LASTEXITCODE -ne 0 -or -not $sha) { throw "$Commit is not a commit of this repository" }
-& git -C $repo merge-base --is-ancestor $sha origin/main
-if ($LASTEXITCODE -ne 0) { throw "$Commit ($sha) is not on origin/main: push it first" }
+$branches = @(& git -C $repo branch -r --contains $sha --format='%(refname)' |
+    Where-Object { $_ -and $_ -ne 'refs/remotes/origin/HEAD' } | ForEach-Object { $_ -replace '^refs/remotes/', '' })
+if ($LASTEXITCODE -ne 0 -or $branches.Count -eq 0) { throw "$Commit ($sha) is on no branch of origin: push it first" }
+$branch = if ($branches -contains 'origin/main') { 'origin/main' } else { $branches -join ', ' }
+"commit $sha is on: $branch"
 
 # 3. The checkout: a worktree of its own, detached at the commit; edits in it are refused, not overwritten.
 if (-not (Test-Path (Join-Path $checkout '.git'))) {
@@ -104,18 +109,27 @@ Invoke-Step "$QaDb migrated" {
 }
 $after = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
 $applied = @($after | Where-Object { $before -notcontains $_ })
+# A commit of another branch may have left migrations in atlas_qa that this commit does not know (EF never undoes them).
+$known = @(Get-ChildItem (Join-Path $checkout 'src\Atlas.Infrastructure\Persistence\Migrations') -Filter '2*_*.cs' |
+    Where-Object { $_.Name -notlike '*.Designer.cs' } | ForEach-Object { $_.BaseName })
+$foreign = @($after | Where-Object { $known -notcontains $_ })
+if ($foreign.Count -gt 0) {
+    "WARNING: $QaDb has migrations this commit does not have (from another branch): $($foreign -join ', '); deploy again with -ResetDatabase, after telling the QA session"
+}
 
 $record = [ordered]@{
     commit = $sha
+    branch = $branch
     subject = (& git -C $repo log -1 --format=%s $sha)
     deployed = (Get-Date -Format 's')
     database = $QaDb
     databaseReset = [bool]$ResetDatabase
     migrationsApplied = $applied
     migrations = $after
+    foreignMigrations = $foreign
 }
 [IO.File]::WriteAllText((Join-Path $qa 'deployed.json'), ($record | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
 
-"deployed $sha to QA: $($record.subject)"
+"deployed $sha ($branch) to QA: $($record.subject)"
 "migrations applied to ${QaDb}: $(if ($applied.Count) { $applied -join ', ' } else { 'none' })"
 'start: qa-write (http://127.0.0.1:5190, writes), qa-replay (5191, cannot write), qa-ai (5192, cannot write, real AI)'
