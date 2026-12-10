@@ -19,6 +19,7 @@ import { FrameMeter } from './game/frameStats';
 import { Gestures } from './game/input';
 import { Journey } from './game/journey';
 import { SkyLabels } from './game/skyLabels';
+import { linksOff, SkyLinks } from './game/skyLinks';
 import type { AtlasApi } from './game/ports';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
@@ -99,13 +100,25 @@ function makeGame(api: AtlasApi): {
   labels: SkyLabels;
   placer: LabelPlacer;
   asking: Asking;
+  links: SkyLinks;
 } {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(api, stars, camera, browserHaptics);
+  const off = linksOff(new URLSearchParams(window.location.search).get('links'), !import.meta.env.PROD);
+  const links = new SkyLinks(
+    {
+      store: stars,
+      constellations: journey.constellations,
+      standingAt: journey.standingAt,
+      ways: journey.ways,
+      hinted: journey.hinted,
+    },
+    { off },
+  );
   const labels = new SkyLabels(journey, stars);
   const asking = new Asking(api, browserClock, sessionPending(window.sessionStorage), journey);
-  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking };
+  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links };
 }
 
 /** Draw the frames of the meter's «замерить» and say so if the browser cannot. */
@@ -150,7 +163,7 @@ function skyWindows(api: AtlasApi, game: ReturnType<typeof makeGame>): SkyWindow
 
 /** Hand the canvas's input to the game and the game's world to the engine. */
 function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestures): void {
-  const { stars, camera, journey, placer } = game;
+  const { stars, camera, journey, placer, links } = game;
   engine.show({
     stars,
     eye: camera.eye,
@@ -158,6 +171,8 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
     traveller: journey.traveller,
     travellerShown: () => journey.travellerShown,
     standing: () => journey.standingAt.peek(),
+    links: () => links.set.peek(),
+    glow: links.glow,
   });
   placer.attach(engine);
   engine.onFrame(() => {
@@ -270,6 +285,7 @@ async function main(): Promise<void> {
     (seconds) => {
       if (engine !== null) game.journey.fit(engine.aspect);
       game.journey.update(seconds);
+      game.links.advance(seconds);
       gestures.tick(performance.now());
     },
     query.get('chain'),

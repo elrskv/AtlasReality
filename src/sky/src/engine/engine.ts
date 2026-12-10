@@ -13,6 +13,8 @@ import {
 import type { MutableVec } from '../game/camera';
 import type { Drawn, FrameCost, FrameStats } from '../game/frameStats';
 import type { ScreenPoint } from '../game/labels';
+import type { LinkGlow } from '../game/linkGlow';
+import type { LinkSet } from '../game/linkSet';
 import type { KnowledgeId } from '../game/model';
 import type { FrameChainKind, QualityTier } from '../game/quality';
 import type { StarStore } from '../game/stars';
@@ -27,7 +29,7 @@ import { FrameClock, frameCost, gpuWaiter } from './meter';
 import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
 import { RevealBook } from './reveal';
-import { Threads, type ThreadLine } from './threads';
+import { Ribbons } from './ribbons';
 import { Traveller } from './traveller';
 
 /** What the engine draws, as the game keeps it; read every frame, never written. */
@@ -41,6 +43,9 @@ export interface World {
   readonly travellerShown: () => boolean;
   /** The knowledge whose star the author stands at, or `null`: it is drawn in close-up. */
   readonly standing: () => KnowledgeId | null;
+  /** The links on the sky (a new object whenever they change) and the light of the way under the cursor. */
+  readonly links: () => LinkSet;
+  readonly glow: LinkGlow;
 }
 
 export interface EngineHooks {
@@ -75,7 +80,7 @@ export class Engine {
   private readonly stars: KnowledgeStars;
   private readonly nebula: Nebula;
   private readonly hero: HeroStar;
-  private readonly threads = new Threads();
+  private readonly ribbons: Ribbons;
   private readonly traveller = new Traveller();
   private readonly picker = new Picker();
   private world: World | null = null;
@@ -114,11 +119,12 @@ export class Engine {
     this.stars = new KnowledgeStars(look.starSegments, this.reveals);
     this.nebula = new Nebula(look);
     this.hero = new HeroStar(look.heroSegments, this.reveals);
+    this.ribbons = new Ribbons(look.linkDashes);
     this.scene.add(
       this.hero.object,
       this.backdrop.object,
       this.nebula.object,
-      this.threads.object,
+      this.ribbons.object,
       this.stars.object,
       this.traveller.object,
     );
@@ -259,7 +265,7 @@ export class Engine {
     this.stars.dispose();
     this.nebula.dispose();
     this.hero.dispose();
-    this.threads.dispose();
+    this.ribbons.dispose();
     this.traveller.dispose();
     this.chain.dispose();
     releaseGpu(this.renderer, this.device);
@@ -315,6 +321,8 @@ export class Engine {
       this.camera.position,
       this.hero.radius,
     );
+    this.ribbons.show(world.links());
+    this.ribbons.update(seconds, world.glow);
     const revision = world.stars.revision.peek();
     if (revision === this.drawnRevision) return;
     this.drawnRevision = revision;
@@ -322,15 +330,6 @@ export class Engine {
     this.stars.show(stars);
     this.starCount = stars.length;
     this.targets = stars.map((star) => ({ star, radius: starRadius(star.generality) }));
-    const lines: ThreadLine[] = [];
-    for (const thread of world.stars.threads()) {
-      const from = world.stars.get(thread.from);
-      const to = world.stars.get(thread.to);
-      if (from !== undefined && to !== undefined) {
-        lines.push({ from: from.position, to: to.position, family: thread.family });
-      }
-    }
-    this.threads.show(lines);
   }
 
   private resize(): void {
@@ -343,6 +342,7 @@ export class Engine {
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.backdrop.setPixelAngle(MathUtils.degToRad(FIELD_OF_VIEW_DEG) / height);
+    this.ribbons.setPixelAngle((2 * Math.tan(MathUtils.degToRad(FIELD_OF_VIEW_DEG) / 2)) / height);
     this.watchPixelRatio();
   }
 

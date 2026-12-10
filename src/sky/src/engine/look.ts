@@ -2,11 +2,9 @@
 // (frontend standard, section 4). The look is matched by eye against probes 015 (version 3) and 021;
 // the numbers are the assistant's, the author judges the picture.
 
-import { FAMILY_COLOURS, type Rgb } from '../game/palette';
+import type { Rgb } from '../game/palette';
 import type { QualityTier } from '../game/quality';
 
-// The palette of the link families lives in the game layer: the windows paint the links in the same colours.
-export { FAMILY_COLOURS };
 export type { Rgb };
 
 /** Colour of empty space behind everything, sRGB hex. */
@@ -211,10 +209,10 @@ export const TRAVELLER = {
 export const ROUTE_COLOUR: Rgb = [1.0, 0.72, 0.36];
 
 /**
- * Threads are quiet, under the stars (§127: «нити графов слишком отчетливые»): their brightness, 0–1, near
- * the eye; from `fadeFrom` world units away they fade, down to `farShare` of it at `fadeTo` and beyond.
+ * Link ribbons are quiet, under the stars (§127: «нити графов слишком отчетливые»): from `fadeFrom` world
+ * units from the eye they fade, down to `farShare` of their light at `fadeTo` and beyond.
  */
-export const THREAD = { brightness: 0.2, fadeFrom: 250, fadeTo: 1_500, farShare: 0.35 } as const;
+export const THREAD = { fadeFrom: 250, fadeTo: 1_500, farShare: 0.35 } as const;
 
 /**
  * The link ribbons (F001 1.3, clarification 26; numbers of probe 027). Widths are half-widths in world
