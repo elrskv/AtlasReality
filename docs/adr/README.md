@@ -37,6 +37,6 @@ A spec links to ADRs and standards and does not retell them.
 | [0003](0003-data-access-ef-core.en.md) | Data access: EF Core for the author's layer, SQL where it is needed | accepted (§63) | 08.12.2026 |
 | [0004](0004-distributed-cache.en.md) | Cache and session — through `IDistributedCache` | accepted (§52, §63) | 08.12.2026 |
 | [0005](0005-mediator-library-license.en.md) | The mediator library: MediatR 12.5.0, the last one under Apache 2.0 | accepted (§67) | 08.12.2026 |
-| [0006](0006-frontend-stack.en.md) | The client stays on the web; the stack of the sky | **accepted** for the platform and the rendering stack (§69); windows on Preact are the assistant's choice | 08.12.2026 |
+| [0006](0006-frontend-stack.en.md) | The client stays on the web; the stack of the sky | **accepted** for the platform and the rendering stack (§69); windows on Preact are the assistant's choice; addendum 1 (§111, 10.12.2026): WebGPU only, no fallback to WebGL 2 | 08.12.2026 |
 | [0007](0007-database-outside-docker.en.md) | The database outside Docker: PostgreSQL as a Windows service, data as a folder on drive D | **accepted** (§86), done | 09.12.2026 |
 | [0008](0008-backend-assemblies-and-style.en.md) | The service is four assemblies (Domain, Application, Infrastructure, Api); a scenario is a folder, one type per file; endpoints in Api, Application without ASP.NET Core; services behind interfaces; errors are exceptions | **accepted** (§96–97, §101, §104); the design was written by Opus, addendum 2 by Fable; Fable and Opus reviews done, awaits a GPT check | 09.12.2026 |

@@ -1,8 +1,8 @@
 # ADR 0006 — The client stays on the web; the stack of the sky
 
-- **Status:** accepted for the platform and the rendering stack (§69): the author looked at probe 021 — "the quality itself reaches the bar". That this is an acceptance and not only a judgement of the picture is the assistant's reading; the author can cancel it. Windows on Preact were not checked by the probe and remain the assistant's choice
+- **Status:** accepted for the platform and the rendering stack (§69): the author looked at probe 021 — "the quality itself reaches the bar". That this is an acceptance and not only a judgement of the picture is the assistant's reading; the author can cancel it. Windows on Preact were not checked by the probe and remain the assistant's choice. **Addendum 1 (§111, 10 December 2026): WebGPU only, no fallback to WebGL 2 and no simple tier** — see the end of the document
 - **Date:** 8 December 2026
-- **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision); "the stack has to be approved for high quality of 3D graphics on the front end (both the models themselves and overall)" (§67)
+- **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision); "the stack has to be approved for high quality of 3D graphics on the front end (both the models themselves and overall)" (§67); for addendum 1 — §111 and article 26 of the constitution
 - **Russian version:** [`0006-frontend-stack.ru.md`](0006-frontend-stack.ru.md)
 
 ## Context
@@ -27,7 +27,7 @@ The platform and the rendering stack are accepted by §69; windows on Preact are
 
 - **The client is a web page** served by the service. The phone stays.
 - **TypeScript**, strict mode.
-- **three.js of the current version**, rendering through WebGPU with an automatic fallback to WebGL 2. Shaders are written in TSL, the node language of three.js: one shader works in both modes.
+- **three.js of the current version**, rendering through WebGPU with an automatic fallback to WebGL 2. Shaders are written in TSL, the node language of three.js: one shader works in both modes. *(The fallback to WebGL 2 is cancelled by addendum 1.)*
 - **The build is Vite.** All libraries are in the build, there are no external addresses: the sky works without the internet.
 - **Windows and text are ordinary markup (DOM) on top of the canvas**, on Preact with signals. Text is drawn by the browser, not by the graphics card.
 - **The client is thin:** it only draws and calls `/api`. There is no data in it.
@@ -47,7 +47,7 @@ The platform and the rendering stack are accepted by §69; windows on Preact are
 ## Consequences
 
 - **The build needs Node.js** on the development PC. The service does not need it at run time: the service serves ready-made files.
-- Two quality tiers: full (WebGPU) and simple (WebGL 2). The tier is chosen automatically.
+- Two quality tiers: full (WebGPU) and simple (WebGL 2). The tier is chosen automatically. *(Cancelled by addendum 1: there is one tier.)*
 - The code rules are in [`../code-design/frontend.en.md`](../code-design/frontend.en.md).
 
 ## When to revisit
@@ -55,3 +55,36 @@ The platform and the rendering stack are accepted by §69; windows on Preact are
 - Probe 021 has shown that the picture or the models do not satisfy the author and the cause is the platform, not the techniques — a client on Godot on top of the same `/api`.
 - The author has named what has to be a model, and it requires an editor and ready-made sets of models — compare with an engine once more. For now no model is required; the player's ship is the author's idea (§69).
 - The phone is no longer needed — then an engine has one cost fewer.
+
+## Addendum 1 — WebGPU only, no fallback to WebGL 2 (§111, 10 December 2026)
+
+The main text above is not rewritten. Where it speaks of a fallback to WebGL 2 and of two quality tiers, this addendum applies. Written by Fable; GPT has not checked it.
+
+**[D, §111]** The game is meant for devices with a graphics card. The sky is drawn only on WebGPU; the simple tier on WebGL 2 is removed. The phone in the home network opens the sky over https. The principle is article 26 of the constitution (version 0.9).
+
+The author chose the first of the assistant's three options: "if 1 is recommended, let's take it". Turned down: WebGPU on the PC and the simple tier for the phone; the PC only.
+
+### The assistant's proposals
+
+How the client carries out the decision. Hypotheses; the author can cancel them.
+
+- **No silent fallback.** By default three.js itself moves to WebGL 2 when the browser gives no WebGPU, and reports nothing. The client prevents this with two checks:
+  1. before creating the renderer it asks the browser for a WebGPU adapter. No WebGPU in the browser, or no adapter given — the renderer is not created and no WebGL context is requested;
+  2. after the renderer has started it checks that the renderer really runs on WebGPU. If it is WebGL — the renderer is released, and the outcome is the same as in item 1.
+- **A clear message instead of the sky.** There is no reduced picture. The wording of the message, and whether it tells the causes apart (a browser without WebGPU; the page opened over http; the graphics card gave no adapter), belong to spec F001 1.1.
+- **A flag in the address bypasses nothing:** `?tier=simple` ceases to exist, and there is no parameter that turns WebGL on.
+- **TSL stays.** The argument "one shader works in both modes" no longer applies; TSL is the shader language of three.js for WebGPU. Compute shaders can now be used without a spare path on the processor.
+- Whether three.js has a setting that forbids the fallback by itself has not been checked; the check after start is needed in any case.
+
+### Consequences
+
+- **The simple tier goes entirely:** `?tier=simple`, the nebula volume on the processor, FXAA smoothing without MSAA, its numbers (80 thousand backdrop stars instead of 400 thousand, a 64³ volume instead of 192³, 26 ray steps instead of 72, a pixel ratio limit of 1.25 instead of 2) and its frame target (33 ms). When — is decided by spec F001 1.1 after the author's approval. Until then the code of the sky does not change: the F001 in force requires two tiers.
+- **The phone needs two things.** The first is https on the home network address: over http the browser gives no WebGPU (only https and localhost). This is the work of spec B002. The second is a browser with WebGPU.
+- **Risk: the author's phone and browser have not been named.** Whether it supports WebGPU and can carry the full tier (the 16.6 ms target is set for the PC with an RTX 3080) is unknown. If not — the phone shows the message instead of the sky until the author decides otherwise.
+- **A WebGL-only machine** (an old graphics card, a browser without WebGPU, WebGPU switched off) gets the page and the message. There is no sky; and there is no game without the sky.
+- **Testing without a screen.** An automated check needs a browser with WebGPU. Headless Chrome with a graphics card works on the author's PC. A browser without a graphics card will not show the sky — it will show the message, and that too is an outcome that can be checked.
+- The standard [`../code-design/frontend.en.md`](../code-design/frontend.en.md) is edited together with F001 1.1.
+
+### When to revisit
+
+- The author's phone gives no WebGPU, or the full tier is too slow on it — the author decides anew: a phone without the sky, or a lighter tier on the same WebGPU. WebGL 2 comes back only on the author's word: that is an amendment to article 26.
