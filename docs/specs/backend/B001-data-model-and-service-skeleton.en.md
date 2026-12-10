@@ -1,6 +1,6 @@
 # Spec B001 — data model and service skeleton
 
-- **Version:** 1.3.1
+- **Version:** 1.3.2
 - **Status:** approved
 - **Date:** 11 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
@@ -99,7 +99,7 @@ Version 1.3 adds (clarifications 17–25):
 | `GET /api/questions/{id}` | A question with its answer, route and next questions |
 | `GET /api/questions/by-submission/{submissionId}` | A question by submission id: the same answer as `GET /api/questions/{id}`; while the answer is being written — 409 `question-in-progress` (version 1.3) |
 | `GET /api/knowledge/{id}` | A knowledge item: name, kind, large areas and area-knowledge, the generality measure, the beginning of the article, the first ways with the kind of knowledge and the link family, how many ways remain in the fog, the card if written. For a star with a card the first ways are only the card's links (version 1.3) |
-| `GET /api/sky` | The author's sky: question constellations (the route's knowledge items in order), visited stars, where the author stands; for each star — name, kind, large area, generality measure, whether it has been visited |
+| `GET /api/sky` | The author's sky: question constellations (the route's knowledge items in order), visited stars, where the author stands; for each star — name, kind, large area, generality measure, whether it has been visited. A layer without questions — 200 with empty `constellations` and `stars` and `standingAt: null` (first entry, F001 1.2, clarification 6); this address never answers 404 |
 | `GET /api/trail` | This session's trail: where the author stands and where they came from |
 | `POST /api/trail/flights` | Flight to a star. The first entry writes a visit; the response says whether it is the first entry |
 | `POST /api/trail/back` | Back to the previous star. Writes only the trail in the session |
@@ -299,3 +299,4 @@ Version 1.3 changes two places of the approved B002 (the history line in B002 �
 | 1.3 | 11.12.2026 | Approved by the author (§126: «дай почитаю. ссылки плз» ("let me read it, links please"), then «утверждаю» ("I approve"); the text 0133f80 was read; that one word refers to B001 1.3 and B002 1.1 — the reading of «Управление разработкой» (the product-owner session), the author may correct it). Together with it — agreement to two changes to the `atlas` schema in two migrations and to two changes of B002 | approved |
 | 1.3 | 11.12.2026 | Changed by spec B002 1.1 (§126): the home address is `http://`, no root file | approved |
 | 1.3.1 | 11.12.2026 | Editorial, at the plan (architect): the fingerprint type in the table «Что меняется в рабочей базе» is `text` (`v1:<hex>`), as in clarification 17 and ADR 0010 addendum 3, not `bytea`; canonicalisation refined so that criterion 15а holds for a zero-width character inside a word too: format characters are removed, not replaced by a space; the hash is of the form without the version prefix. The assistant's choice before the first fingerprint is written, the author may cancel; nothing changes for the author | approved |
+| 1.3.2 | 11.12.2026 | Wording only (at the sky session's request): `GET /api/sky` on a layer without questions — 200 with empty lists and `standingAt: null`, never 404; the service already works this way, behaviour unchanged | approved |
