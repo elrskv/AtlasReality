@@ -8,12 +8,11 @@ import {
   PerspectiveCamera,
   Scene,
   Vector3,
-  TimestampQuery,
   WebGPURenderer,
   type Renderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
-import type { FrameStats } from '../game/frameStats';
+import type { Drawn, FrameStats } from '../game/frameStats';
 import type { ScreenPoint } from '../game/labels';
 import type { KnowledgeId } from '../game/model';
 import type { QualityTier } from '../game/quality';
@@ -21,13 +20,14 @@ import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
 import { FrameChain } from './frame';
-import { canTimeGpu, webGpuRenderer } from './gpu';
+import { canTimeGpu, releaseGpu, webGpuRenderer } from './gpu';
 import { HeroStar } from './heroStar';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
 import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, SPACE_COLOUR, TIER_LOOK } from './look';
-import { FrameClock } from './meter';
+import { FrameClock, gpuWaiter, medianFrameMs } from './meter';
 import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
+import { RevealBook } from './reveal';
 import { Threads, type ThreadLine } from './threads';
 import { Traveller } from './traveller';
 
@@ -47,6 +47,8 @@ export interface World {
 export interface EngineHooks {
   /** Advance the game by `seconds`; called once per frame before drawing. */
   readonly update: (seconds: number) => void;
+  /** A frame of the screen's loop begins at `at` (ms on the page's clock); not called for the meter's own frames. */
+  readonly frameStarted: (at: number) => void;
   /** Averaged frame times, a few times a second. */
   readonly reportFrame: (stats: FrameStats) => void;
 }
@@ -61,6 +63,7 @@ export interface EngineOptions {
 
 export class Engine {
   private readonly scene = new Scene();
+  private readonly reveals = new RevealBook();
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW_DEG, 1, NEAR_PLANE, FAR_PLANE);
   private readonly resizeObserver: ResizeObserver;
   private readonly clock: FrameClock;
@@ -82,6 +85,8 @@ export class Engine {
   readonly viewport = { width: 1, height: 1 };
   private pixelRatioQuery: MediaQueryList | null = null;
   private disposed = false;
+  private lightOn = true;
+  private starCount = 0;
   private readonly onPixelRatioChange = (): void => {
     this.resize();
   };
@@ -101,9 +106,9 @@ export class Engine {
     renderer.toneMappingExposure = EXPOSURE;
     this.scene.background = new Color(SPACE_COLOUR);
     this.backdrop = new Backdrop(look.backdropStars);
-    this.stars = new KnowledgeStars(look.starSegments);
+    this.stars = new KnowledgeStars(look.starSegments, this.reveals);
     this.nebula = new Nebula(look);
-    this.hero = new HeroStar(look.starSegments);
+    this.hero = new HeroStar(look.starSegments, this.reveals);
     this.scene.add(
       this.hero.object,
       this.backdrop.object,
@@ -134,7 +139,12 @@ export class Engine {
     const { tier, timeGpu, device } = options;
     if (device !== null) {
       const renderer = await webGpuRenderer(canvas, device, timeGpu);
-      return new Engine(canvas, renderer, hooks, 'full', timeGpu && canTimeGpu(device), device);
+      try {
+        return new Engine(canvas, renderer, hooks, 'full', timeGpu && canTimeGpu(device), device);
+      } catch (error: unknown) {
+        releaseGpu(renderer, device);
+        throw error;
+      }
     }
     if (tier !== 'simple') throw new Error('The full tier needs a WebGPU device');
     const renderer = new WebGPURenderer({ canvas, antialias: false, forceWebGL: true });
@@ -196,29 +206,43 @@ export class Engine {
   }
 
   /**
-   * Draw `frames` frames back to back with the animation loop paused, each until its results are back
-   * from the video card, and return the median, ms. It holds the frame's work on the video card plus
-   * reading the results back, so it is a little above the true cost; it stays true in a hidden tab, where
-   * the loop barely runs. Reading back the frame's timestamp queries is the wait; `null` where the
-   * browser has none.
+   * Draw `frames` frames back to back with the animation loop paused, each through the same step as the
+   * game loop (the game's update and the draw), until the video card has finished it; return the median,
+   * ms. It stays true in a hidden tab, where the loop barely runs. The wait is reading back the frame's
+   * timestamp queries, or, where the device has none (an iPhone), the queue's own «work done»; `null` on
+   * the dev-only simple tier, which has no device.
    */
   async measureFrame(frames: number): Promise<number | null> {
-    if (!this.timeGpu) return null;
+    const wait = gpuWaiter(this.renderer, this.timeGpu, this.device);
+    if (wait === null) return null;
     void this.renderer.setAnimationLoop(null);
     try {
-      const times: number[] = [];
-      for (let i = 0; i < frames; i++) {
-        const startedAt = performance.now();
-        this.chain.render();
-        const waited = await this.renderer.resolveTimestampsAsync(TimestampQuery.RENDER);
-        if (waited === undefined) return null;
-        times.push(performance.now() - startedAt);
-      }
-      times.sort((a, b) => a - b);
-      return times[Math.floor(times.length / 2)] ?? null;
+      return await medianFrameMs(
+        frames,
+        () => {
+          this.step(performance.now());
+        },
+        wait,
+      );
     } finally {
       if (!this.disposed) this.start();
     }
+  }
+
+  /** What is drawn now, in numbers, for the meter. */
+  get drawn(): Drawn {
+    const look = TIER_LOOK[this.tier];
+    return {
+      stars: this.starCount,
+      rayMarchSteps: look.nebulaSteps,
+      nebulaVoxels: look.nebulaVoxels,
+      lightVoxels: this.nebula.lightVoxels,
+    };
+  }
+
+  /** Switch the light of the star the author stands at, for comparing pictures (the meter's switch). */
+  setLight(on: boolean): void {
+    this.lightOn = on;
   }
 
   start(): void {
@@ -239,11 +263,16 @@ export class Engine {
     this.threads.dispose();
     this.traveller.dispose();
     this.chain.dispose();
-    void this.renderer.dispose();
-    this.device?.destroy();
+    releaseGpu(this.renderer, this.device);
   }
 
   private frame(startedAt: number): void {
+    this.hooks.frameStarted(startedAt);
+    this.step(startedAt);
+  }
+
+  /** One step of the game loop: advance the game, follow it, draw. */
+  private step(startedAt: number): void {
     const seconds = this.clock.tick(startedAt);
     this.hooks.update(seconds);
     this.follow(seconds);
@@ -261,8 +290,16 @@ export class Engine {
     return this.camera.aspect;
   }
 
+  /** The star the author stands at lights the gas (its light volume recomputed when due) and the stars near it. */
+  private shine(strength: number): void {
+    this.nebula.light(this.hero.lightPosition, this.hero.lightColour, strength);
+    this.nebula.frame(this.renderer);
+    this.stars.light(this.hero.lightPosition, this.hero.lightColour, strength);
+  }
+
   /** Take the camera, the traveller and — when the sky changed — the stars and threads from the world. */
   private follow(seconds: number): void {
+    this.reveals.now += seconds;
     const world = this.world;
     if (world === null) return;
     this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
@@ -276,7 +313,7 @@ export class Engine {
       world.target,
       this.camera.aspect,
     );
-    this.nebula.light(this.hero.lightPosition, this.hero.lightColour, this.hero.lightStrength);
+    this.shine(this.lightOn ? this.hero.lightStrength : 0);
     this.traveller.update(
       seconds,
       world.traveller,
@@ -289,6 +326,7 @@ export class Engine {
     this.drawnRevision = revision;
     const stars = world.stars.all();
     this.stars.show(stars);
+    this.starCount = stars.length;
     this.targets = stars.map((star) => ({ star, radius: starRadius(star.generality) }));
     const lines: ThreadLine[] = [];
     for (const thread of world.stars.threads()) {

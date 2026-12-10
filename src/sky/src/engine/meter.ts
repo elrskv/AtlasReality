@@ -2,6 +2,7 @@
 // The cost is the CPU time of building and submitting a frame: WebGPU runs the GPU part asynchronously, so
 // GPU time is not in it. It is not comparable with the GPU timings of probes 021 and 022.
 
+import { TimestampQuery, type Renderer } from 'three/webgpu';
 import type { FrameStats } from '../game/frameStats';
 import { MAX_FRAME_SECONDS, METER_REPORT_MS, METER_SMOOTHING } from './look';
 
@@ -43,4 +44,43 @@ export class FrameClock {
   private average(current: number, sample: number): number {
     return current === 0 ? sample : current + (sample - current) * METER_SMOOTHING;
   }
+}
+
+/**
+ * Draw `frames` frames back to back with `draw`, each until `wait` says the video card is done with it
+ * (`false`: the browser cannot say), and return the median time of one, ms; `null` when it cannot say.
+ */
+export async function medianFrameMs(
+  frames: number,
+  draw: () => void,
+  wait: () => Promise<boolean>,
+): Promise<number | null> {
+  const times = new Float64Array(frames);
+  for (let i = 0; i < frames; i++) {
+    const startedAt = performance.now();
+    draw();
+    if (!(await wait())) return null;
+    times[i] = performance.now() - startedAt;
+  }
+  times.sort();
+  return times[Math.floor(frames / 2)] ?? null;
+}
+
+/**
+ * How to wait until the video card has finished the frame just drawn: by reading back the frame's timestamp
+ * queries (`timed`), else by the queue's own «work done» (an iPhone has no timestamp queries); `null` without
+ * a device (the dev-only simple tier).
+ */
+export function gpuWaiter(
+  renderer: Renderer,
+  timed: boolean,
+  device: GPUDevice | null,
+): (() => Promise<boolean>) | null {
+  if (timed) return async () => (await renderer.resolveTimestampsAsync(TimestampQuery.RENDER)) !== undefined;
+  const queue = device?.queue;
+  if (queue === undefined) return null;
+  return async () => {
+    await queue.onSubmittedWorkDone();
+    return true;
+  };
 }

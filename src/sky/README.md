@@ -14,7 +14,7 @@ Node.js 26 is needed (`C:\Program Files\nodejs`). Install once: `npm install` in
 
 - The working service (5090) is reached only by naming it in `ATLAS_API`. Checks never use it (constitution, article 25).
 - `?dry` on the page asks every writing call with `dry=true`: the service rolls it back.
-- `?meter` shows the frame time; `?tier=full|simple` picks the quality instead of detecting it.
+- `?meter` (or `?debug`) shows the meter panel. The sky draws on WebGPU only (ADR 0006, addendum 1); `?tier=simple` (WebGL 2) works on the dev server only, until WebGPU is checked on the author's phone.
 - The stub keeps the trail until the dev server restarts. The dev server (both modes, never a build) collects three.js renderers and scenes in `window.__observed`, so a browser check can read `renderer.info`; with `?pump` frames come from a timer, for the hidden browser pane of the Claude app, which gives no animation frames.
 
 ## Check

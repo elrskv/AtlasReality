@@ -7,7 +7,7 @@ import { Asking } from './game/asking';
 import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserHaptics } from './engine/device';
 import { Engine } from './engine/engine';
-import { requestGpu } from './engine/gpu';
+import { requestGpu, WebGpuStartError } from './engine/gpu';
 import { Boot } from './game/boot';
 import { CameraRig } from './game/camera';
 import { CardViews } from './game/cardViews';
@@ -23,6 +23,8 @@ import { skyOrbit } from './game/views';
 import { tierFor, type QualityTier } from './game/quality';
 import { LabelPlacer } from './ui/labelPlacer';
 import { errorText, locale } from './ui/locale';
+import { watchPageInput } from './engine/pageInput';
+import type { MeterModel } from './ui/Meter';
 import { mountUi, type UiModel } from './ui/mount';
 import type { SkyWindowsModel } from './ui/SkyWindows';
 
@@ -42,7 +44,7 @@ async function startEngine(
   meter: FrameMeter,
   timeGpu: boolean,
   update: (seconds: number) => void,
-): Promise<Engine | null> {
+): Promise<Engine | 'unsupported' | 'failed'> {
   let engine: Engine | null = null;
   try {
     engine = await Engine.create(
@@ -50,6 +52,9 @@ async function startEngine(
       { tier, device, timeGpu },
       {
         update,
+        frameStarted: (at) => {
+          meter.frame(at);
+        },
         reportFrame: (stats) => {
           meter.report(stats);
         },
@@ -60,7 +65,8 @@ async function startEngine(
   } catch (error: unknown) {
     console.error('The renderer failed to start:', error);
     engine?.dispose();
-    return null;
+    // WebGPU gave a device but would not draw on it: the same message as without WebGPU (ADR 0006, addendum 1).
+    return error instanceof WebGpuStartError ? 'unsupported' : 'failed';
   }
 }
 
@@ -86,6 +92,27 @@ function measureNow(meter: FrameMeter): void {
   meter.measure().catch((error: unknown) => {
     console.warn('The frame could not be measured:', error);
   });
+}
+
+/** What the meter panel reads and calls. */
+function meterModel(meter: FrameMeter): MeterModel {
+  return {
+    stats: meter.stats,
+    measurement: meter.measurement,
+    steady: meter.steady,
+    drawn: meter.drawn,
+    firstFrame: meter.firstFrame,
+    light: meter.light,
+    measure: () => {
+      measureNow(meter);
+    },
+    startSteady: () => {
+      meter.startSteady();
+    },
+    toggleLight: () => {
+      meter.toggleLight();
+    },
+  };
 }
 
 /** What the top line, the buttons at the star and the card window read and call. */
@@ -138,7 +165,12 @@ function begin(
   engine: Engine,
   parts: { boot: Boot; meter: FrameMeter; game: ReturnType<typeof makeGame>; gestures: Gestures },
 ): void {
-  parts.meter.attach(() => engine.measureFrame(MEASURED_FRAMES));
+  parts.meter.attach(() => engine.measureFrame(MEASURED_FRAMES), {
+    drawn: () => engine.drawn,
+    setLight: (on) => {
+      engine.setLight(on);
+    },
+  });
   parts.boot.graphicsReady(engine.tier);
   play(engine, parts.game, parts.gestures);
   engine.start();
@@ -161,19 +193,35 @@ function mountWindows(
   mountUi(element('overlay', HTMLDivElement), {
     phase: boot.phase,
     tier: boot.tier,
-    frameStats: meter.stats,
-    measurement: meter.measurement,
-    measure: () => {
-      measureNow(meter);
-    },
     problem: boot.problem,
     notice: game.journey.notice,
     dismissNotice: game.journey.dismissNotice.bind(game.journey),
     question: game.asking,
-    showMeter: query.has('meter'),
+    meter: query.has('meter') || query.has('debug') ? meterModel(meter) : null,
     sky: skyWindows(api, game),
     ...labelModel(game),
   });
+}
+
+/**
+ * The WebGPU device for `tier` (ADR 0006, addendum 1): `refused` without an adapter or a device — the sky
+ * shows its message; `null` for the simple tier, kept for the dev server only.
+ */
+async function openGpu(tier: QualityTier): Promise<GPUDevice | null | 'refused'> {
+  if (tier !== 'full') return null;
+  const gpu = await requestGpu('gpu' in navigator ? navigator.gpu : undefined);
+  if (gpu.ok) return gpu.device;
+  console.warn('WebGPU did not start:', gpu.reason);
+  return 'refused';
+}
+
+/** The frame meter; its quiet run starts over on any touch of the page. */
+function watchedMeter(): FrameMeter {
+  const meter = new FrameMeter();
+  watchPageInput(window, () => {
+    meter.interrupt();
+  });
+  return meter;
 }
 
 async function main(): Promise<void> {
@@ -184,7 +232,7 @@ async function main(): Promise<void> {
     texts: { ...locale.api, forCode: errorText },
   });
   const boot = new Boot(api, browserClock);
-  const meter = new FrameMeter();
+  const meter = watchedMeter();
   const game = makeGame(api);
   const gestures = new Gestures(
     gameControls(game.journey, game.camera, { pick: (x, y) => engine?.pick(x, y) ?? null }),
@@ -193,23 +241,31 @@ async function main(): Promise<void> {
   mountWindows(api, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
   const tier = tierFor(query.get('tier'), import.meta.env.PROD);
-  // WebGPU only (ADR 0006, addendum 1): without an adapter and a device the sky shows its message.
-  const gpu = tier === 'full' ? await requestGpu('gpu' in navigator ? navigator.gpu : undefined) : null;
-  if (gpu?.ok === false) {
-    console.warn('WebGPU did not start:', gpu.reason);
+  const device = await openGpu(tier);
+  if (device === 'refused') {
     boot.graphicsUnsupported();
     return;
   }
-  const device = gpu?.ok === true ? gpu.device : null;
-  engine = await startEngine(tier, device, meter, query.has('meter'), (seconds) => {
-    if (engine !== null) game.journey.fit(engine.aspect);
-    game.journey.update(seconds);
-    gestures.tick(performance.now());
-  });
-  if (engine === null) {
+  const started = await startEngine(
+    tier,
+    device,
+    meter,
+    query.has('meter') || query.has('debug'),
+    (seconds) => {
+      if (engine !== null) game.journey.fit(engine.aspect);
+      game.journey.update(seconds);
+      gestures.tick(performance.now());
+    },
+  );
+  if (started === 'unsupported') {
+    boot.graphicsUnsupported();
+    return;
+  }
+  if (started === 'failed') {
     boot.graphicsFailed();
     return;
   }
+  engine = started;
   begin(engine, { boot, meter, game, gestures });
   await skyLoaded;
   const sky = boot.sky.value;

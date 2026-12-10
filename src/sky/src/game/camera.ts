@@ -5,6 +5,7 @@
 // Every frame `update` writes into `eye` and `target` in place: nothing is created per frame.
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
+import { SelfTurn } from './selfTurn';
 import type { Vec3 } from './vec';
 
 /** A pose of the rig: the point looked at, how far the eye stands, from which side (radians). */
@@ -63,6 +64,7 @@ export class CameraRig {
   private held = false;
   private anchor: Orbit | null = null;
   private readonly shifted = signal(false);
+  private readonly selfTurn = new SelfTurn();
 
   /** Where the eye stands and the point it looks at; rewritten by every `update`. */
   readonly eye: MutableVec = { x: 0, y: 0, z: 0 };
@@ -117,11 +119,13 @@ export class CameraRig {
    */
   hold(held: boolean): void {
     this.held = held;
+    this.selfTurn.disturb();
     if (held && !this.flying) this.velocity.fill(0);
   }
 
   /** Turn around the point by a drag of `dx`, `dy` pixels. */
   rotate(dx: number, dy: number): void {
+    this.selfTurn.disturb();
     this.takeOver();
     this.nudge(YAW, -dx * TURN_PER_PIXEL);
     this.nudge(PITCH, dy * TURN_PER_PIXEL);
@@ -130,6 +134,7 @@ export class CameraRig {
 
   /** Move the point by a drag of `dx`, `dy` pixels: the sky follows the hand. */
   pan(dx: number, dy: number): void {
+    this.selfTurn.disturb();
     this.takeOver();
     this.shifted.value = true;
     const k = SHIFT_PER_PIXEL * this.distance;
@@ -142,6 +147,7 @@ export class CameraRig {
 
   /** Go nearer (`amount` > 0) or farther; at the near limit the point itself goes forward. */
   dolly(amount: number): void {
+    this.selfTurn.disturb();
     this.takeOver();
     this.shifted.value = true;
     const wanted = this.distance * Math.exp(-amount * DOLLY_RATE);
@@ -177,6 +183,9 @@ export class CameraRig {
       if (this.flying) this.followSpring(seconds);
       else if (this.held) this.learnSpeed(seconds);
       else this.coast(seconds);
+      // Turning around the point looked at is a change of the yaw alone: the distance holds, and nothing
+      // is eased toward (no flight is on while it turns).
+      this.pose[YAW] = (this.pose[YAW] ?? 0) + this.selfTurn.advance(seconds, this.flying || this.held);
     }
     this.handMoved.fill(0);
     this.writeOut();
@@ -190,6 +199,7 @@ export class CameraRig {
   }
 
   private glide(orbit: Orbit): void {
+    this.selfTurn.disturb();
     this.setPose(this.goal, orbit);
     // The shorter way round.
     const yaw = this.pose[YAW] ?? 0;

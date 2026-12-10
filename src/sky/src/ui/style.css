@@ -90,14 +90,16 @@ body {
   right: 0.75rem;
   bottom: 0.75rem;
   display: flex;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-width: min(32rem, calc(100vw - 1.5rem));
   padding: 0.35rem 0.6rem;
   border-radius: 0.4rem;
   background: rgb(2 3 10 / 70%);
   color: var(--ink-dim);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
-  align-items: center;
+  align-items: flex-start;
   pointer-events: auto;
 }
 
@@ -178,4 +180,15 @@ body {
   font-size: 0.9rem;
   pointer-events: auto;
   cursor: pointer;
+}
+.meter__buttons {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.meter__switch {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
 }

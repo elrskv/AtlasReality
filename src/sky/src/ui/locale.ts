@@ -11,5 +11,6 @@ export const locale: Locale = ru;
 /** Text for a service error code (ProblemDetails `type`); `null` when the locale does not know the code. */
 export function errorText(code: string): string | null {
   const texts: Readonly<Record<string, string>> = locale.errors;
-  return texts[code] ?? null;
+  // Own keys only: a code like `constructor` must not find a member of Object's prototype.
+  return Object.hasOwn(texts, code) ? (texts[code] ?? null) : null;
 }

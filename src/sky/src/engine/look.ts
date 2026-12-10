@@ -37,6 +37,8 @@ export interface TierLook {
   readonly backdropStars: number;
   /** Voxels along each side of the nebula volume. */
   readonly nebulaVoxels: number;
+  /** Voxels along each side of the light volume (the star's light through the gas); 0 draws none. */
+  readonly lightVoxels: number;
   /** Ray-marching steps through the nebula. */
   readonly nebulaSteps: number;
   /** Fine noise at the edges of the gas, where it curls. */
@@ -56,6 +58,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
   full: {
     backdropStars: 400_000,
     nebulaVoxels: 192,
+    lightVoxels: 128,
     nebulaSteps: 72,
     nebulaCurl: true,
     nebulaGain: 1,
@@ -66,6 +69,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
   simple: {
     backdropStars: 80_000,
     nebulaVoxels: 64,
+    lightVoxels: 0,
     nebulaSteps: 26,
     nebulaCurl: false,
     nebulaGain: 0.4,
@@ -113,6 +117,24 @@ export const NEBULA = {
    * which its light has halved. */
   starlight: 0.6,
   starlightReach: 0.025,
+  /** Light volume (probe 022): steps from a voxel to the star; the optical depth is multiplied by
+   * `shadowGain`; how much the gas's own glow depends on being lit (0–1); the share of the star's light
+   * the dust scatters next to the gas, and its bluish tint; the forward lobe of the scattering
+   * (Henyey-Greenstein g); the distance from the star (box units) between which the gas does not shade it;
+   * after how many frames the volume is refreshed while the star stays put. */
+  lightSteps: 56,
+  /** With the light volume: the distance (box units) at which the star's light on the gas has halved, and
+   * how bright it is next to the star. Gas farther out glows as without the light. */
+  lightReach: 0.1,
+  litStarlight: 1.6,
+  shadowGain: 2,
+  emitShadow: 0.55,
+  dustScatter: 0.01,
+  dustTint: [0.45, 0.6, 1.0] satisfies Rgb,
+  forward: 0.35,
+  lightBubbleNear: 0.009,
+  lightBubbleFar: 0.04,
+  relightFrames: 12,
   /** Base noise frequency, cycles per box. */
   frequency: 3.4,
   /** Noise below this is empty space; above it, gas. */

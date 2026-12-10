@@ -19,6 +19,7 @@ import {
   mx_noise_float,
   normalize,
   positionWorld,
+  pow,
   screenCoordinate,
   sin,
   smoothstep,
@@ -44,6 +45,7 @@ import {
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import { NEBULA, type Rgb, type TierLook } from './look';
+import { NebulaLight } from './nebulaLight';
 import { volumeOnCpu, volumeOnGpu } from './nebulaVolume';
 
 /** The ray stops once this little of what lies behind the gas still shows through. */
@@ -70,6 +72,8 @@ const CURL_BELOW = 0.6;
  */
 const IGN_WEIGHTS = [0.06711056, 0.00583715] as const;
 const IGN_SCALE = 52.9829189;
+/** The star counts as moved when it is this far (box units, squared) from where the light was computed. */
+const MOVED_SQUARED = 1e-10;
 
 export class Nebula {
   private readonly elapsed = uniform(0);
@@ -80,6 +84,11 @@ export class Nebula {
   private readonly material = new MeshBasicNodeMaterial();
   private readonly mesh = new Mesh(new BoxGeometry(NEBULA.size, NEBULA.size, NEBULA.size), this.material);
   private volume: Texture | null = null;
+  /** The star's light through the gas (full tier only); null leaves the march as it was without it. */
+  private lit: NebulaLight | null = null;
+  /** Where (box units) the light volume was last computed, and the frames since. */
+  private readonly litAt = new Vector3(Number.NaN, 0, 0);
+  private framesSinceRelight = 0;
 
   constructor(private readonly look: TierLook) {
     this.material.side = BackSide;
@@ -103,7 +112,12 @@ export class Nebula {
   async prepare(renderer: Renderer, gpu: boolean): Promise<void> {
     const size = this.look.nebulaVoxels;
     this.volume = gpu ? await volumeOnGpu(renderer, size) : volumeOnCpu(size);
-    this.material.colorNode = this.march(this.volume);
+    if (this.look.lightVoxels > 0 && gpu) {
+      this.lit = new NebulaLight(this.look.lightVoxels, this.lightAt, this.look.nebulaGain);
+      this.lit.prepare(renderer, this.volume);
+      this.litAt.copy(this.lightAt.value);
+    }
+    this.material.colorNode = this.march(this.volume, this.lit?.texture ?? null);
     this.material.needsUpdate = true;
     this.mesh.visible = true;
   }
@@ -119,14 +133,34 @@ export class Nebula {
     this.lightStrength.value = strength;
   }
 
+  /** Voxels along a side of the light volume; null when the tier draws none. */
+  get lightVoxels(): number | null {
+    return this.lit ? this.lit.voxels : null;
+  }
+
+  /**
+   * Refresh the light volume when the star has moved, and otherwise every `relightFrames` frames; not while
+   * the light is off. Call once a frame after `light`.
+   */
+  frame(renderer: Renderer): void {
+    if (!this.lit || this.lightStrength.value <= 0) return;
+    this.framesSinceRelight++;
+    const moved = this.litAt.distanceToSquared(this.lightAt.value) > MOVED_SQUARED;
+    if (!moved && this.framesSinceRelight < NEBULA.relightFrames) return;
+    this.lit.relight(renderer);
+    this.litAt.copy(this.lightAt.value);
+    this.framesSinceRelight = 0;
+  }
+
   dispose(): void {
+    this.lit?.dispose();
     this.mesh.geometry.dispose();
     this.material.dispose();
     this.volume?.dispose();
   }
 
   /** The colour of one pixel: the light the gas along its ray sends to the camera, premultiplied. */
-  private march(volume: Texture): Node<'vec4'> {
+  private march(volume: Texture, lightVolume: Texture | null): Node<'vec4'> {
     const steps = this.look.nebulaSteps;
     return Fn(() => {
       const origin = cameraPosition.div(NEBULA.size).add(0.5);
@@ -146,10 +180,9 @@ export class Nebula {
       Loop(steps, ({ i }) => {
         const p = origin.add(ray.mul(start.add(step.mul(float(i).add(jitter)))));
         const gas = this.sample(volume, p);
-        const glow = this.colour(gas.x, gas.y)
-          .add(this.starlight(p))
-          .mul(gas.x)
-          .mul(NEBULA.glow * this.look.nebulaGain);
+        const glow = (lightVolume ? this.litGlow(p, gas, ray, lightVolume) : this.plainGlow(p, gas)).mul(
+          NEBULA.glow * this.look.nebulaGain,
+        );
         const absorb = gas.x.mul(NEBULA.absorb).add(gas.z.mul(NEBULA.dustAbsorb)).mul(this.look.nebulaGain);
         light.addAssign(glow.mul(clear).mul(step));
         clear.mulAssign(exp(absorb.mul(step).negate()));
@@ -161,12 +194,52 @@ export class Nebula {
     })();
   }
 
+  /** The glow without a light volume: the gas's colour and the star's falloff light, by density. */
+  private plainGlow(p: Node<'vec3'>, gas: Node<'vec3'>): Node<'vec3'> {
+    return this.colour(gas.x, gas.y).add(this.starlight(p)).mul(gas.x);
+  }
+
+  /**
+   * The glow with the star's light through the gas (probe 022): the gas's own glow depends on being lit
+   * (`emitShadow`, scaled by the light's strength, so at 0 it is the plain glow); the star's light scattered
+   * by gas and, a little, by dust is shaded by the light volume and shaped by the Henyey-Greenstein phase.
+   */
+  private litGlow(p: Node<'vec3'>, gas: Node<'vec3'>, ray: Node<'vec3'>, lightVolume: Texture): Node<'vec3'> {
+    const transmittance = texture3D(lightVolume, p.add(this.sway(p))).level(float(0)).x;
+    // The star lights the gas around it, as far as `lightReach`: gas farther out glows as it does without it.
+    const away = p.sub(this.lightAt);
+    const reach = NEBULA.lightReach * NEBULA.lightReach;
+    const near = float(reach).div(dot(away, away).add(reach)).mul(this.lightStrength);
+    const own = this.colour(gas.x, gas.y)
+      .mul(gas.x)
+      .mul(mix(float(1), transmittance, near.mul(NEBULA.emitShadow)));
+    const toLight = normalize(this.lightAt.sub(p));
+    // Light from the star that scatters along the ray has gone the way the ray looks from the star's side:
+    // looking towards the star through the gas is forward scatter.
+    const g = NEBULA.forward;
+    const cosine = dot(toLight, ray);
+    const phase = float(1 - g * g).div(pow(max(float(1 + g * g).sub(cosine.mul(2 * g)), 1e-4), 1.5));
+    const dust = vec3(...NEBULA.dustTint)
+      .mul(gas.z)
+      .mul(NEBULA.dustScatter);
+    const scattered = this.lightTint
+      .mul(near.mul(NEBULA.litStarlight))
+      .mul(gas.x.add(dust))
+      .mul(transmittance)
+      .mul(phase);
+    return own.add(scattered);
+  }
+
+  /** How far the gas has swayed at box point `p`. */
+  private sway(p: Node<'vec3'>): Node<'vec3'> {
+    const t = this.elapsed.mul(NEBULA.flow * SWAY_FREQUENCY * SWAY_SPEED);
+    return sin(p.yzx.mul(SWAY_FREQUENCY).add(t)).mul(SWAY_REACH);
+  }
+
   /** Density (x), hue (y) and dust (z) at box point `p`, swaying; curling at thin edges in full tier. */
   private sample(volume: Texture, p: Node<'vec3'>): Node<'vec3'> {
-    const t = this.elapsed.mul(NEBULA.flow * SWAY_FREQUENCY * SWAY_SPEED);
-    const sway = sin(p.yzx.mul(SWAY_FREQUENCY).add(t)).mul(SWAY_REACH);
     // An explicit level: implicit derivatives are undefined in the divergent loop and made black specks.
-    const texel = texture3D(volume, p.add(sway)).level(float(0));
+    const texel = texture3D(volume, p.add(this.sway(p))).level(float(0));
     if (!this.look.nebulaCurl) return texel.xyz;
     const thin = smoothstep(0, CURL_FROM, texel.x).mul(smoothstep(CURL_FROM, CURL_BELOW, texel.x).oneMinus());
     const curl = mx_noise_float(

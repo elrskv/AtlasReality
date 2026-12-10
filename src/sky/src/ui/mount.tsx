@@ -12,13 +12,12 @@ import '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { render, type JSX } from 'preact';
 import type { BootPhase } from '../game/boot';
-import type { FrameStats, Measurement } from '../game/frameStats';
 import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
 import type { AreaLabel, Plate } from '../game/labels';
 import { BootScreen } from './BootScreen';
 import { locale } from './locale';
-import { Meter } from './Meter';
+import { Meter, type MeterModel } from './Meter';
 import type { LabelPlacer } from './labelPlacer';
 import { NoticeLine } from './NoticeLine';
 import { SkyCard, type SkyWindowsModel } from './SkyWindows';
@@ -34,17 +33,13 @@ export interface UiModel {
   /** The service's text while the phase is `broken`. */
   readonly problem: ReadonlySignal<string | null>;
   readonly tier: ReadonlySignal<QualityTier | null>;
-  readonly frameStats: ReadonlySignal<FrameStats | null>;
-  readonly measurement: ReadonlySignal<Measurement>;
-  /** Measure the video card's time per frame now. */
-  readonly measure: () => void;
   /** What did not reach the atlas; touching the line hides it. */
   readonly notice: ReadonlySignal<Notice | null>;
   readonly dismissNotice: () => void;
   /** The question: field, waiting, answer. */
   readonly question: QuestionModel;
-  /** `?meter` in the address. */
-  readonly showMeter: boolean;
+  /** The meter panel: `?meter` or `?debug` in the address; `null` without them. */
+  readonly meter: MeterModel | null;
   /** The top line, the buttons at the star and the card. */
   readonly sky: SkyWindowsModel;
   /** The canvas the game's own cursor follows. */
@@ -94,14 +89,7 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
         </>
       )}
       <Reticle canvas={model.canvas} closed={model.onWay} />
-      {model.showMeter && (
-        <Meter
-          stats={model.frameStats}
-          tier={model.tier}
-          measurement={model.measurement}
-          measure={model.measure}
-        />
-      )}
+      {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
     </>
   );
 }

@@ -12,6 +12,11 @@ export interface Star extends KnowledgeBasics {
   readonly position: Vec3;
   /** The author has been here: the star burns. */
   readonly visited: boolean;
+  /**
+   * The star caught fire on the author's eyes — they arrived at it for the first time in this sky — so it is
+   * drawn catching fire (spec F001, clarification 22). A star that came burning from the service does not.
+   */
+  readonly kindled?: true;
 }
 
 /** A thread between two stars: a way in the colour of its family, or a route step when `family` is null. */
@@ -85,7 +90,7 @@ export class StarStore {
   kindle(id: KnowledgeId): void {
     const star = this.stars.get(id);
     if (star === undefined || star.visited) return;
-    this.stars.set(id, { ...star, visited: true });
+    this.stars.set(id, { ...star, visited: true, kindled: true });
     this.counter.value += 1;
   }
 
@@ -95,7 +100,12 @@ export class StarStore {
     const merged: Star =
       known === undefined
         ? star
-        : { ...star, position: known.position, visited: known.visited || star.visited };
+        : {
+            ...star,
+            position: known.position,
+            visited: known.visited || star.visited,
+            ...(known.kindled === true ? { kindled: true } : {}),
+          };
     this.stars.set(star.id, merged);
     return merged;
   }

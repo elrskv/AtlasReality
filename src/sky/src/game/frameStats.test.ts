@@ -48,3 +48,50 @@ describe('FrameMeter.measure', () => {
     expect(meter.measurement.value).toEqual({ state: 'done', frameMs: null });
   });
 });
+
+describe('FrameMeter quiet run', () => {
+  it('notes the first frame once', () => {
+    const meter = new FrameMeter();
+    meter.frame(812);
+    meter.frame(830);
+    expect(meter.firstFrame.value).toBe(812);
+  });
+
+  it('counts down, starts over on input and ends with the percentiles', () => {
+    const meter = new FrameMeter();
+    meter.startSteady();
+    meter.frame(0);
+    meter.frame(16);
+    expect(meter.steady.value).toEqual({ state: 'running', secondsLeft: 15 });
+    meter.frame(2_000);
+    expect(meter.steady.value).toEqual({ state: 'running', secondsLeft: 13 });
+    meter.interrupt();
+    expect(meter.steady.value).toEqual({ state: 'running', secondsLeft: 15 });
+    meter.frame(3_000);
+    meter.frame(3_016);
+    meter.frame(18_100);
+    expect(meter.steady.value).toEqual({
+      state: 'done',
+      result: { frames: 2, medianMs: 16, p90Ms: 15_084, p99Ms: 15_084 },
+    });
+    meter.interrupt();
+    expect(meter.steady.value.state).toBe('done');
+  });
+});
+
+describe('FrameMeter light and drawn', () => {
+  it('reads what is drawn and passes the light switch on', () => {
+    const meter = new FrameMeter();
+    const lights: boolean[] = [];
+    const drawn = { stars: 3, rayMarchSteps: 72, nebulaVoxels: 192, lightVoxels: null };
+    meter.attach(() => Promise.resolve(null), {
+      drawn: () => drawn,
+      setLight: (on) => lights.push(on),
+    });
+    expect(meter.drawn.value).toEqual(drawn);
+    meter.toggleLight();
+    meter.toggleLight();
+    expect(lights).toEqual([false, true]);
+    expect(meter.light.value).toBe(true);
+  });
+});

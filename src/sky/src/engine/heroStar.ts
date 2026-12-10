@@ -6,6 +6,7 @@
 
 import {
   atan,
+  exp,
   float,
   max,
   mix,
@@ -36,6 +37,18 @@ import { levelAt } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
 import { plasma } from './plasma';
+import {
+  catching,
+  FLASH_COLOUR,
+  FLASH_HALO,
+  FLASH_RAYS,
+  FLASH_SURFACE,
+  NO_REVEAL,
+  RING_GAIN,
+  RING_RUN,
+  RING_WIDTH,
+  type RevealBook,
+} from './reveal';
 
 /** How the close-up is framed and how it moves. */
 const HERO = {
@@ -77,6 +90,13 @@ const CORONA_COOLING = [1.0, 0.6, 0.45] as const;
 const MAX_SHARE_OF_DISTANCE = 0.5;
 /** Drawn after the knowledge stars and before the traveller's spark. */
 const CORONA_ORDER = 1;
+/**
+ * A star not yet visited is drawn in close-up banked low, as its instance is (knowledgeStars.ts): this share
+ * of the burning surface's brightness, this much of its pattern, this much of its corona.
+ */
+const DIM_SHARE = 0.32;
+const DIM_CONTRAST = 0.45;
+const DIM_CORONA = 0.35;
 /** The size below which the close-up is not drawn at all: the instance shows the star. */
 const SHOWN_FROM = 1.02;
 
@@ -85,6 +105,9 @@ export class HeroStar {
   private readonly elapsed = uniform(0);
   private readonly tint = uniform(new Vector3(1, 1, 1));
   private readonly seed = uniform(0);
+  /** 1 when the star is visited, 0 when not yet; the moment it began to catch fire (NO_REVEAL: it did not). */
+  private readonly burning = uniform(1);
+  private readonly revealAt = uniform(NO_REVEAL);
   private readonly sphereMaterial = new MeshBasicNodeMaterial();
   private readonly coronaMaterial = new SpriteNodeMaterial();
   private readonly geometry: SphereGeometry;
@@ -96,19 +119,24 @@ export class HeroStar {
   readonly lightPosition: MutableVec = { x: 0, y: 0, z: 0 };
   lightColour: Rgb = [1, 1, 1];
 
-  constructor(segments: number) {
+  constructor(
+    segments: number,
+    private readonly reveals: RevealBook,
+  ) {
     this.geometry = new SphereGeometry(1, segments, segments / 2);
-    this.sphereMaterial.colorNode = vec4(
-      plasma({
-        normal: normalLocal,
-        normalView,
-        toCamera: positionViewDirection,
-        flow: this.elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
-        seed: this.seed,
-        colour: this.tint,
-      }).mul(HERO.gain),
-      1,
-    );
+    const { burn, flash } = catching(this.elapsed, this.burning, this.revealAt);
+    const surface = plasma({
+      normal: normalLocal,
+      normalView,
+      toCamera: positionViewDirection,
+      flow: this.elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
+      seed: this.seed,
+      colour: this.tint,
+      contrast: mix(float(DIM_CONTRAST), float(1), burn),
+    });
+    const gain = mix(float(DIM_SHARE), float(1), burn).mul(HERO.gain);
+    const flashed = vec3(...FLASH_COLOUR).mul(flash.mul(FLASH_SURFACE));
+    this.sphereMaterial.colorNode = vec4(surface.mul(gain).add(flashed), 1);
     this.sphere = new Mesh(this.geometry, this.sphereMaterial);
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
     this.corona = new Sprite(this.makeCorona());
@@ -181,9 +209,11 @@ export class HeroStar {
     this.drawn = starRadius(star.generality);
   }
 
-  /** The same star, rewritten by the store (its generality arrived): new colour and seed, same size now. */
+  /** The same star, rewritten by the store (its generality arrived, it kindled): colour, seed, fire; same size now. */
   private refresh(star: Star): void {
     this.at = star;
+    this.burning.value = star.visited ? 1 : 0;
+    this.revealAt.value = this.reveals.startOf(star);
     const colour = starColour(star.generality);
     this.lightColour = colour;
     this.tint.value.set(...colour);
@@ -216,7 +246,19 @@ export class HeroStar {
     const m = this.coronaMaterial;
     // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.
     const breath = sin(this.elapsed.mul(CORONA_BREATH_SPEED)).mul(CORONA_BREATH).add(1);
-    m.colorNode = vec4(colour.mul(glow).mul(shown).mul(breath).mul(float(CORONA_GAIN)), 1);
+    const { burn, flash, ring } = catching(this.elapsed, this.burning, this.revealAt);
+    const fire = mix(float(DIM_CORONA), float(1), burn).add(flash.mul(FLASH_RAYS));
+    // The ring of catching fire runs from the rim to the corona's edge as it fades (q: 0 centre, 1 edge).
+    const rim = 1 / half;
+    const ringAt = float(rim).add(ring.oneMinus().mul(RING_RUN - rim + RING_WIDTH));
+    const wave = exp(q.length().sub(ringAt).div(RING_WIDTH).pow(2).negate()).mul(ring).mul(RING_GAIN);
+    // The flash brightens the corona as it falls off, so its glow stays round this star.
+    const lit = glow
+      .mul(shown)
+      .mul(breath)
+      .mul(fire.add(flash.mul(FLASH_HALO)))
+      .add(wave);
+    m.colorNode = vec4(colour.mul(lit).mul(float(CORONA_GAIN)), 1);
     m.transparent = true;
     m.depthWrite = false;
     m.blending = AdditiveBlending;

@@ -45,6 +45,14 @@ const ADAPTER_OPTIONS: GPURequestAdapterOptions & { readonly featureLevel: strin
   featureLevel: 'compatibility',
 };
 
+/** WebGPU gave a device, but three.js's WebGPU backend could not start on it: the sky cannot be drawn. */
+export class WebGpuStartError extends Error {
+  constructor(cause: unknown) {
+    super('The WebGPU backend did not start', { cause });
+    this.name = 'WebGpuStartError';
+  }
+}
+
 /** Why WebGPU did not start: no API in the browser, no adapter, or no device. */
 export type GpuRefusal = 'no-api' | 'no-adapter' | 'no-device';
 
@@ -64,8 +72,8 @@ export interface GpuSource<D> {
 
 /**
  * Ask `gpu` (the browser's `navigator.gpu`, or `undefined` where there is none) for an adapter and a device,
- * the way three.js would: a high-performance adapter at the compatibility level, every feature of
- * three's list the adapter has.
+ * as three.js would, at the compatibility level and with every feature of three's list the adapter has; the
+ * sky also asks for the high-performance adapter (a laptop's discrete card).
  */
 export async function requestGpu<D = GPUDevice>(gpu: GpuSource<D> | undefined): Promise<GpuDevice<D>> {
   if (gpu === undefined) return { ok: false, reason: 'no-api' };
@@ -108,10 +116,21 @@ export async function webGpuRenderer(
   try {
     await renderer.init();
   } catch (error: unknown) {
-    void renderer.dispose();
+    // dispose() awaits the failed init again: its rejection is the one being thrown here.
+    renderer.dispose().catch(() => undefined);
     // The device was handed in, so three.js leaves it alive: the renderer that failed to start was its owner.
     device.destroy();
-    throw error;
+    throw new WebGpuStartError(error);
   }
   return renderer;
+}
+
+/** Free `renderer`, then `device` (three.js does not destroy a device handed to it). */
+export function releaseGpu(renderer: Renderer, device: GPUDevice | null): void {
+  void renderer
+    .dispose()
+    .catch(() => undefined)
+    .finally(() => {
+      device?.destroy();
+    });
 }

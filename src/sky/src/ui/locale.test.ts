@@ -29,5 +29,6 @@ describe('locale', () => {
 
   it('knows nothing of an unknown code', () => {
     expect(errorText('something-new')).toBeNull();
+    expect(errorText('constructor')).toBeNull();
   });
 });
