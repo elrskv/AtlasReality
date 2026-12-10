@@ -87,6 +87,17 @@ describe('AtlasApi over the stand-in service', () => {
     expect(value(await apiOver(service).fly(29)).firstVisit).toBe(true);
   });
 
+  it('asks a next question of a trial answer as a trial question of its own (BUG-009)', async () => {
+    const service = new StubService();
+    const api = apiOver(service, true);
+    const answer = value(await api.ask('Пробный вопрос'));
+    const suggested = answer.next[0];
+    const next = value(await api.askNext(answer.id, 1));
+    expect(next.question).toBe(suggested);
+    const list = value(await apiOver(service).questions(1, 20));
+    expect(list.some((q) => q.question === suggested)).toBe(false);
+  });
+
   it('flies, writes the first visit once, and goes back', async () => {
     const api = apiOver();
     expect(value(await api.fly(29)).firstVisit).toBe(true);
