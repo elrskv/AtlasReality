@@ -199,12 +199,20 @@ export class StubService {
   private view(knowledge: StubKnowledge): unknown {
     const links = WORLD_LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
       const other = this.knowledgeOf(l.from === knowledge.id ? l.to : l.from);
-      return { to: other.id, name: other.name, kind: other.kind, family: l.family, label: l.label };
+      return {
+        to: other.id,
+        name: other.name,
+        kind: other.kind,
+        family: l.family,
+        label: l.label,
+        claim: null,
+        status: null,
+      };
     });
     const hasCard = WITH_CARD.has(knowledge.id);
     const ways = links
       .slice(0, FIRST_WAYS)
-      .map((way) => (hasCard ? way : { ...way, family: null, label: null }));
+      .map((way) => (hasCard ? way : { ...way, family: null, label: null, claim: null, status: null }));
     const areaNodes = KNOWLEDGE.filter(
       (e) => e.kind === 'concept' && e.largeAreas[0] === knowledge.largeAreas[0],
     )
@@ -226,9 +234,15 @@ export class StubService {
         ? {
             description: `${knowledge.name}: выдуманное описание для разработки неба.`,
             verification: 'ai_created',
+            check: 'none',
+            extended: false,
+            corrections: [],
+            mentions: [],
             links,
           }
         : null,
+      cardWriting: false,
+      cardWritingP50Seconds: 8,
     };
   }
 

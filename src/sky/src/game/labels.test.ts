@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { areaLabels, clampLabel, LABEL_MARGIN, LabelRoom, majorityArea, onScreen, plateFor } from './labels';
 import type { Card, LargeArea } from './model';
 import type { Star } from './stars';
-import { knowledgeView, way } from './testing';
+import { cardOf, knowledgeView, way } from './testing';
 
 const star = (id: number, largeArea: LargeArea | null, position: Star['position'] = [id, 0, 0]): Star => ({
   id,
@@ -155,7 +155,7 @@ describe('plateFor', () => {
   });
 
   it('names a link of the card the ways do not repeat (the «атлас» mode shows it)', () => {
-    const card: Card = { description: 'd', verification: 'ai_created', links: [way(12, 'structure')] };
+    const card: Card = cardOf([way(12, 'structure')], { description: 'd' });
     const withCard = knowledgeView(1, [way(10, 'cause')], card);
     expect(plateFor(12, withCard, { get }, null)).toMatchObject({ family: 'structure', isWay: true });
   });

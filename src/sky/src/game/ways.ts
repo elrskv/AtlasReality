@@ -3,7 +3,16 @@
 // once. One step of a route is always offered on its own: «дальше по маршруту». The area of a way from
 // the fog is asked once per knowledge and remembered until the page reloads (spec F001, clarification 4).
 
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea, LinkFamily, Way } from './model';
+import type {
+  Card,
+  CardLink,
+  ConstellationInfo,
+  KnowledgeId,
+  KnowledgeView,
+  LargeArea,
+  LinkFamily,
+  Way,
+} from './model';
 import type { AtlasApi } from './ports';
 
 /** How many ways the explorer sees at a time. */
@@ -20,14 +29,25 @@ export interface WaysShown {
   readonly canPage: boolean;
 }
 
+const hasTarget = (link: CardLink): link is Way => link.to !== null;
+
+/**
+ * The ways of a star with a card: its links that lead somewhere. A link without a target (a trial card's
+ * invented knowledge) is no way. A trial card with no link that has a target keeps the ways it had.
+ */
+function cardWays(view: KnowledgeView, card: Card): readonly Way[] {
+  const targeted = card.links.filter(hasTarget);
+  return targeted.length === 0 && view.trial !== null ? view.ways : targeted;
+}
+
 /** The ways of `view` in `mode`, page `page` (from 0; wraps around). */
 export function waysShown(view: KnowledgeView, mode: WaysMode, page: number): WaysShown {
   if (mode === 'atlas' && view.card !== null) {
-    return { ways: view.card.links, remaining: 0, canPage: false };
+    return { ways: cardWays(view, view.card), remaining: 0, canPage: false };
   }
   // With a card, the ways are the card's links; the rule by the article's links gives the first ways only
   // while there is no card (constitution, article 11). A card without links shows no ways: on purpose.
-  const all = view.card === null ? view.ways : view.card.links;
+  const all = view.card === null ? view.ways : cardWays(view, view.card);
   const pages = Math.max(Math.ceil(all.length / WAYS_PER_PAGE), 1);
   const at = ((page % pages) + pages) % pages;
   const start = at * WAYS_PER_PAGE;
@@ -56,9 +76,9 @@ export function nextOnRoute(
   return chosen === undefined ? null : (chosen.c.steps[chosen.i + 1] ?? null);
 }
 
-/** The family of the way from the star of `view` to `id`, among all its ways and links. */
+/** The family of the way from the star of `view` to `id`, among its links that have a target and its ways. */
 export function familyTo(view: KnowledgeView | null, id: KnowledgeId): LinkFamily | null {
-  const all = [...(view?.card?.links ?? []), ...(view?.ways ?? [])];
+  const all: readonly CardLink[] = [...(view?.card?.links ?? []), ...(view?.ways ?? [])];
   return all.find((way) => way.to === id)?.family ?? null;
 }
 

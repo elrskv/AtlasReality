@@ -152,23 +152,60 @@ export interface SkySnapshot {
   readonly standingAt: KnowledgeId | null;
 }
 
-/** A way out of a star: a link from a card or a candidate from the fog (glossary: «путь»). */
-export interface Way {
-  readonly to: KnowledgeId;
+/** The second pass over a card (spec F002, clarification 5): waiting, put off, done, failed, not assigned. */
+export type CardCheck = 'pending' | 'deferred' | 'done' | 'failed' | 'none';
+
+export const CARD_CHECKS: readonly CardCheck[] = ['pending', 'deferred', 'done', 'failed', 'none'];
+
+/** How sure a link's claim is (B003: `Way.status`). */
+export type LinkStatus = 'established' | 'theory' | 'hypothesis' | 'interpretation';
+
+export const LINK_STATUSES: readonly LinkStatus[] = ['established', 'theory', 'hypothesis', 'interpretation'];
+
+/**
+ * A link of a card. In an answer of a dry run (a trial card) the knowledge it leads to may not exist yet:
+ * `to` is then `null` and the link is only text.
+ */
+export interface CardLink {
+  readonly to: KnowledgeId | null;
   readonly name: string;
   readonly kind: KnowledgeKind | null;
   /** `null` for a way from the fog that has no family yet. */
   readonly family: LinkFamily | null;
   /** The caption of the link, e.g. «состоит из»; `null` for a way from the fog. */
   readonly label: string | null;
+  /** One sentence: what binds the two knowledge; `null` for a way made by the rule. */
+  readonly claim: string | null;
+  /** `null` for a way made by the rule. */
+  readonly status: LinkStatus | null;
+}
+
+/** A way out of a star: a link from a card or a candidate from the fog (glossary: «путь»). It always has a target. */
+export interface Way extends CardLink {
+  readonly to: KnowledgeId;
+}
+
+/** A word of a card's description that is a star itself; offsets are in UTF-16 units of the description. */
+export interface Mention {
+  readonly start: number;
+  readonly length: number;
+  /** `null` only in a trial answer: the knowledge is not created yet. */
+  readonly to: KnowledgeId | null;
 }
 
 /** A card the AI has written about a knowledge (glossary: «карточка»). */
 export interface Card {
   readonly description: string;
   readonly verification: Verification;
+  readonly check: CardCheck;
+  /** The card has been extended once with «ещё». */
+  readonly extended: boolean;
+  /** What the second pass corrected, as short Russian sentences; may be empty. */
+  readonly corrections: readonly string[];
+  /** Words of the description that are stars, in order, without overlaps. */
+  readonly mentions: readonly Mention[];
   /** All links of the card: the «atlas» mode shows them at once. */
-  readonly links: readonly Way[];
+  readonly links: readonly CardLink[];
 }
 
 /** A knowledge as the sky sees it on arrival (use cases 5 and 7). */
@@ -187,6 +224,22 @@ export interface KnowledgeView {
   /** How many more ways lie in the fog. */
   readonly fogCount: number;
   readonly card: Card | null;
+  /** A card is being written now (some device asked the service to write it). */
+  readonly cardWriting: boolean;
+  /** The median time of writing a card, seconds (the service's own figure, 8 until it has data). */
+  readonly cardWritingP50Seconds: number;
+  /**
+   * Set by the game, never by the decoder of a read: this knowledge came from a dry run, and the card or
+   * its extension in it is a trial one.
+   */
+  readonly trial: 'card' | 'more' | null;
+}
+
+/** The answer to writing a card or extending it. */
+export interface WrittenKnowledge {
+  readonly view: KnowledgeView;
+  /** The service did not save it: a trial run. */
+  readonly dry: boolean;
 }
 
 /** One step of a route: the knowledge and why it is here. */

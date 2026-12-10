@@ -5,7 +5,7 @@
 import type { JSX } from 'preact';
 import { useCallback, useRef } from 'preact/hooks';
 import type { CardState } from '../game/cardViews';
-import type { KnowledgeView, KnownStar, Way } from '../game/model';
+import type { CardLink, KnowledgeId, KnowledgeView, KnownStar } from '../game/model';
 import { cssColour, FAMILY_COLOURS } from '../game/palette';
 import type { SkyJourney } from './SkyWindows';
 import { locale } from './locale';
@@ -17,7 +17,27 @@ interface Fly {
   readonly fly: (to: KnownStar) => void;
 }
 
-function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.Element {
+function LinkButton({
+  link,
+  to,
+  fly,
+}: Fly & { readonly link: CardLink; readonly to: KnowledgeId }): JSX.Element {
+  return (
+    <button
+      type="button"
+      class="card__link"
+      style={`--family: ${link.family === null ? 'var(--ink-dim)' : cssColour(FAMILY_COLOURS[link.family])}`}
+      onClick={() => {
+        fly({ id: to, name: link.name, kind: link.kind });
+      }}
+    >
+      <span class="card__link-name">{link.name}</span>
+      {link.label !== null && <span class="card__link-label">{link.label}</span>}
+    </button>
+  );
+}
+
+function Links({ links, fly }: Fly & { readonly links: readonly CardLink[] }): JSX.Element {
   return (
     <section class="card__section">
       <h3 class="card__heading">{locale.strings.cardLinks}</h3>
@@ -25,17 +45,14 @@ function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.El
         {links.map((link, i) => (
           // Two links may lead to the same knowledge under different captions.
           <li key={`${String(link.to)}:${String(i)}`}>
-            <button
-              type="button"
-              class="card__link"
-              style={`--family: ${link.family === null ? 'var(--ink-dim)' : cssColour(FAMILY_COLOURS[link.family])}`}
-              onClick={() => {
-                fly({ id: link.to, name: link.name, kind: link.kind });
-              }}
-            >
-              <span class="card__link-name">{link.name}</span>
-              {link.label !== null && <span class="card__link-label">{link.label}</span>}
-            </button>
+            {link.to === null ? (
+              // A trial card's invented knowledge has no star yet: plain dim text, not a button.
+              <span class="card__link-name" style="color: var(--ink-dim)">
+                {link.name}
+              </span>
+            ) : (
+              <LinkButton link={link} to={link.to} fly={fly} />
+            )}
           </li>
         ))}
       </ul>

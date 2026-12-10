@@ -6,7 +6,7 @@ import type { Arrival } from './model';
 import type { AtlasApi } from './ports';
 import { fail, ok } from './result';
 import type { StarStore } from './stars';
-import { knowledgeView, stubApi, way } from './testing';
+import { cardOf, knowledgeView, stubApi, way } from './testing';
 import { levelAt, STAR_DISTANCE } from './views';
 
 let bench: Bench;
@@ -90,7 +90,7 @@ describe('ways', () => {
           Promise.resolve(
             ok({
               ...arrival(to, null),
-              knowledge: knowledgeView(to, many, { description: 'd', verification: 'ai_created', links }),
+              knowledge: knowledgeView(to, many, cardOf(links, { description: 'd' })),
             }),
           ),
       }),

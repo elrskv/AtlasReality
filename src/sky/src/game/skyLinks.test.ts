@@ -20,6 +20,8 @@ const way = (to: number): Way => ({
   kind: null,
   family: 'structure',
   label: null,
+  claim: null,
+  status: null,
 });
 const shown = (...to: number[]): WaysShown => ({ ways: to.map(way), remaining: 0, canPage: false });
 

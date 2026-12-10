@@ -1,6 +1,6 @@
 // Test doubles for the game's ports. Only tests import this module.
 
-import type { Card, KnowledgeView, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
+import type { Card, CardLink, KnowledgeView, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
 import type { AtlasApi, Clock } from './ports';
 import { fail, type Result } from './result';
 
@@ -35,6 +35,8 @@ export function stubApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
     trail: notStubbed,
     fly: notStubbed,
     back: notStubbed,
+    writeCard: notStubbed,
+    writeMore: notStubbed,
     ...overrides,
   };
 }
@@ -58,6 +60,20 @@ export const way = (to: number, family: LinkFamily | null = null): Way => ({
   kind: null,
   family,
   label: family === null ? null : 'связано',
+  claim: null,
+  status: null,
+});
+
+/** A card with the fields a test does not care about filled in. */
+export const cardOf = (links: readonly CardLink[] = [], overrides: Partial<Card> = {}): Card => ({
+  description: 'text',
+  verification: 'ai_created',
+  check: 'none',
+  extended: false,
+  corrections: [],
+  mentions: [],
+  links,
+  ...overrides,
 });
 
 /** Knowledge `id` as the service shows it on arrival. */
@@ -74,4 +90,7 @@ export const knowledgeView = (
   ways,
   fogCount: 0,
   card,
+  cardWriting: false,
+  cardWritingP50Seconds: 8,
+  trial: null,
 });

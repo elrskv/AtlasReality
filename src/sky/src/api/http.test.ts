@@ -36,6 +36,8 @@ const knowledge = {
   ways: [],
   fogCount: 0,
   card: null,
+  cardWriting: false,
+  cardWritingP50Seconds: 8,
 };
 
 describe('call', () => {

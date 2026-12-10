@@ -10,6 +10,7 @@ import {
   decodeQuestions,
   decodeSky,
   decodeTrail,
+  decodeWritten,
 } from './contract';
 import type { Result } from '../game/result';
 import type { Decoder } from './decode';
@@ -52,5 +53,9 @@ export function createAtlasApi(options: HttpOptions): AtlasApi {
     trail: () => get('/api/trail', decodeTrail),
     fly: (to: KnowledgeId) => post('/api/trail/flights', decodeArrival, { to }),
     back: () => post('/api/trail/back', decodeArrival),
+    writeCard: (knowledge: KnowledgeId) =>
+      post(`/api/knowledge/${at(knowledge)}/card`, decodeWritten, undefined, AI_CALL_TIMEOUT_MS),
+    writeMore: (knowledge: KnowledgeId) =>
+      post(`/api/knowledge/${at(knowledge)}/card/more`, decodeWritten, undefined, AI_CALL_TIMEOUT_MS),
   };
 }
