@@ -25,7 +25,7 @@ The spec relies on them and does not retell them.
 | 3. The next interesting thing is ready in advance | Three next questions come with the answer |
 | 6. The whole graph is not shown at once | The API returns the author's sky — their questions and visited stars — and the neighbours of one star, not the whole graph |
 | 8. Local application, phone over the home network | In this spec the product listens only on this PC: the firewall is not changed. The probe on its own copy of the database is what opens from the phone (§74). The product goes onto the network together with the new sky |
-| 10. Content is created by AI, and this is visible | Every AI answer is recorded in `atlas.generation`; the verification step is "created by AI"; the API returns it with the answer |
+| 10. Content is created by AI, and this is visible | Every AI answer is recorded in `atlas.generation`; its verification level is "created by AI", and the API returns this level with the answer |
 | 11. Wikidata is the passport, the AI builds the graph | The AI writes the route itself, then the named knowledge items are reconciled with the database (§37) |
 | 12. The author is not asked constantly | Reconciliation runs without the author; there are no "awaiting review" queues |
 | 13. Data must not be lost | A copy of the author's layer before the probe moves and before every migration; a migration is first run on the restored copy; row counts are compared before and after |
