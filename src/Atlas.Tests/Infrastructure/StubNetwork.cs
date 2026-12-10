@@ -68,7 +68,13 @@ internal sealed class StubHomeRouterFile(PhysicalAddress? remembered = null) : I
 
     public int Writes { get; private set; }
 
-    public PhysicalAddress? Read() => Remembered;
+    public int Reads { get; private set; }
+
+    public PhysicalAddress? Read()
+    {
+        Reads++;
+        return Remembered;
+    }
 
     public void Write(PhysicalAddress mac)
     {

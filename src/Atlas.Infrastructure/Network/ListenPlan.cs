@@ -14,9 +14,11 @@ namespace Atlas.Infrastructure.Network;
 /// origin is refused.
 /// </param>
 /// <param name="Warnings">What the planner found and did not use; goes to the startup report.</param>
+/// <param name="Home">The home network, when the service listens in it; null when it listens on <c>127.0.0.1</c> only.</param>
 public sealed record ListenPlan(
     int Port,
     IReadOnlyList<IPAddress> Addresses,
     IReadOnlyList<string> Hosts,
     IReadOnlyList<string> Origins,
-    IReadOnlyList<string> Warnings);
+    IReadOnlyList<string> Warnings,
+    HomeNetwork? Home = null);
