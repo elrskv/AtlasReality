@@ -1,6 +1,6 @@
 # Code design of the sky
 
-- **Version:** 0.2.1 (10 December: the build goes to `dist/`, the service serves it per B002)
+- **Version:** 0.3 (10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
 - **Status:** the assistant's proposal, awaiting the author's review. The author's decisions are marked **[D]**; the rest are hypotheses
 - **Date:** 9 December 2026
 - **Russian version:** [`frontend.ru.md`](frontend.ru.md)
@@ -12,7 +12,7 @@ How the client is written. The stack and the reasons are in [ADR 0006](../adr/00
 - **The atlas is a three-dimensional game, not a web page [D, §44].** The code is built like a game: a frame loop, a camera, input, state. Page-design skills and techniques are not applied to the sky.
 - **The design of version 1 is accepted by the author [D, §47]:** the "Cosmos" style, the card as a modal window, going back, links are shown gradually, link names on hover, a cursor of its own. The graphics "definitely have room to grow"; their quality is not enough for the product **[D, §64]**.
 - **The phone is a full-fledged platform [D]:** the application is opened from a phone over the home network.
-- The stack: TypeScript, three.js (WebGPU with a fallback to WebGL 2), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
+- The stack: TypeScript, three.js (WebGPU only, no fallback to WebGL 2 — article 26, §111; ADR 0006, addendum 1), Vite, Preact with signals — the assistant's choice on the author's instruction (§64).
 
 ## 2. Layout
 
@@ -40,7 +40,7 @@ src/sky/
 - Nothing is created in the frame loop: objects, vectors and arrays are allocated in advance and reused.
 - Many identical objects are drawn with one call (instancing), background stars — as particles.
 - Shaders are compiled in advance, on the loading screen, so that the first showing of an effect causes no pause.
-- Two quality tiers: full (WebGPU) and simple (WebGL 2). The tier is chosen automatically; the game works on both.
+- One tier, WebGPU only **[D, §111]**. The client itself gets the WebGPU adapter and device and creates the renderer with no fallback path to WebGL; if that fails — a message instead of the sky, no `webgl2` context is requested (ADR 0006, addendum 1). The simple tier on WebGL 2 is cancelled; its code is removed after WebGPU is checked on the author's phone.
 
 **Data**
 
@@ -51,7 +51,7 @@ src/sky/
 
 **Text and windows**
 
-- Text is drawn by the browser, on top of the canvas. The content of the atlas is Russian **[D, §32]**; interface labels are in one file.
+- Text is drawn by the browser, on top of the canvas. The content of the atlas is Russian **[D, §32]**. The interface supports localisation from the start **[D, §114]**: labels, hints and error messages live in locale files (`ui/locales/<language>.ts`, the same keys), the code holds only keys; the first language is Russian. Cyrillic in code outside the locale files is a lint error. The sky takes the service's messages by error code from its own locale; the service's text only when the code is not in the locale.
 - A window does not stop the frame loop and does not block the sky longer than it is open.
 
 **Input**
@@ -98,8 +98,8 @@ src/sky/
 
 ## 5. Checking
 
-- The assistant checks the sky itself, in the built-in browser, and only on an instance that cannot write (the product instances on ports 5091 and 5092, the page with `?dry`). **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
-- What is checked: errors in the console, frames per second, both quality tiers, phone width.
+- The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092, the page with `?dry`); writing ones (a question, a flight, «Назад») — on an instance that writes to the database copy `atlas_test` (article 25). **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
+- What is checked: errors in the console, frame time (the `?meter` panel), the start on WebGPU and the message where there is none, phone width.
 - Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
 - Unit tests are for the pure logic of `game`: camera, placement, trail.
 
