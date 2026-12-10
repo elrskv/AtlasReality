@@ -134,6 +134,8 @@ export class LabelLayout {
       height: this.height.slice(),
       left: this.left.slice(),
       top: this.top.slice(),
+      x: this.x.slice(),
+      y: this.y.slice(),
     };
     this.candidates = next.slice(0, LABEL_CAPACITY);
     this.count_ = this.candidates.length;
@@ -151,6 +153,9 @@ export class LabelLayout {
       this.height[i] = kept.height[was] ?? 0;
       this.left[i] = kept.left[was] ?? 0;
       this.top[i] = kept.top[was] ?? 0;
+      // Where its star stood: a name hit before the next frame measures from it (BUG-016).
+      this.x[i] = kept.x[was] ?? 0;
+      this.y[i] = kept.y[was] ?? 0;
     });
   }
 

@@ -19,6 +19,8 @@ import { LABEL_RULES, LabelKind } from './starLabels';
 
 const STEPS = 720;
 const TURN = (Math.PI * 2) / STEPS;
+/** 720 frames with hundreds of checks each: far over vitest's 5 s when the suite runs in parallel. */
+const TURN_TIMEOUT_MS = 30_000;
 /** The top bar and the row of the area, as the windows reserve them. */
 const ROOMS: readonly Room[] = [
   { left: 0, top: 0, width: WIDTH, height: 48 },
@@ -74,6 +76,8 @@ describe('LabelLayout, a full turn of the camera over 40 ways', () => {
       // The sky is crowded: the test does not pass on an empty one.
       expect(shownWays).toBeGreaterThan(2);
     },
+    // About a second alone; several times that when the whole suite shares the processor.
+    TURN_TIMEOUT_MS,
   );
 
   it.each(modes)('in %s mode: a label leaves within 0.5 s of coming only when pushed out', (_name, rules) => {

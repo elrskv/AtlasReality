@@ -222,4 +222,15 @@ describe('LabelLayout', () => {
     expect(layout.stateOf(0)).toBe(LabelState.Hidden);
     expect(layout.stateOf(1)).toBe(LabelState.Shown);
   });
+
+  it('carries a kept star point to its new place in the set, so a tap before the next frame reads it (BUG-016)', () => {
+    const set = [candidate(1, LabelKind.Current, [0, 0, 0]), candidate(2, LabelKind.Way, [60, 0, 0])];
+    const layout = layoutOf(set);
+    layout.layout(0, orbit(0));
+    const x = layout.starXOf(1);
+    const y = layout.starYOf(1);
+    layout.setCandidates(set.slice().reverse());
+    expect(layout.starXOf(0)).toBe(x);
+    expect(layout.starYOf(0)).toBe(y);
+  });
 });
