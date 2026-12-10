@@ -140,3 +140,162 @@
 - **Тексты документации Swagger (версия 1.1, уточнение 1; TD-06).** Спека называет запасной путь: если генератор OpenAPI не берёт XML-комментарии с методов адресов в `Atlas.Application`, описания задаются `.WithSummary` и `.WithDescription` в `Endpoint.cs`. Генератор их действительно не берёт (методы адресов — `internal` в другой сборке), но выбран третий путь: преобразователь операций `XmlDocsOperationTransformer` в `Atlas.Api/Platform` читает те же XML-комментарии из файлов `.xml` рядом со сборками. Основание: §11а стандарта уже требует `<summary>`, `<param>`, `<response>` у адреса — с `.WithSummary` текст жил бы в двух местах; примеры у тела и у ответа 200 встроенные средства не задают вовсе, преобразователь нужен всё равно. Выбор технический (делегирование, §88), записан в стандарт кода, §5 и §11а; результат тот же — описания, параметры, коды и примеры из XML-комментариев, контракт не меняется. Ревью Opus; GPT не проверял.
 - **Описания схем тел запросов (уточнение 1).** Спека говорит, что описания и примеры добавляются в `v1.json` коммитом TD-06. После переноса адресов в `Atlas.Api` (§104, коммит 130f078) генератор XML-комментариев Microsoft увидел `Request` и добавил описания схемам `AskQuestionRequest` и `FlyToRequest` и их свойствам. Это тоже только `description` — пути, `operationId`, коды и имена схем те же.
 - **Тело ошибки (уточнение 4).** До шага 7 дополнения 2 к ADR 0008 тело ошибки несло лишние `traceId` и `errors`; с коммита f1e23ca — ровно `type`, `title`, `status`, `detail`, как в спеке. Это исправление расхождения, а не отступление.
+
+## Версия 1.3 — как строим
+
+- **Спека:** версия 1.3, утверждена 11 декабря 2026 (§126, коммит 9b57c4b). **Написал:** архитектор (Fable), 11 декабря. GPT не проверял.
+- **Опора:** ADR 0010 с дополнениями 1–3 (дополнения сильнее текста), ADR 0009 с дополнениями 1–4, ADR 0002, 0003, 0004, 0008; стандарт сервиса §4, §6–9, §12; стандарт базы §2, §8; TD-15, TD-17–TD-21. Поведение здесь не пересказывается — уточнения 17–26 спеки.
+- Решений автора в разделе нет, кроме названных спекой; всё ниже — выбор архитектора по §88, автор может отменить. Новых пакетов нет.
+- **Сверка с конституцией:** статьи 13 (копия, репетиция на восстановленной копии, сверка содержимого), 14 (миграции — только `atlas`), 15 (тексты из ресурсов), 22 (стек прежний), 24 (один вызов ИИ на отправку), 25 (тесты — `atlas_test`, пишущие критерии руками — `atlas_try`), 27 — расхождений нет.
+
+### 1. Шаги
+
+Волны идут по порядку; **внутри волны шаги раздаются разным исполнителям — их файлы не пересекаются**. Шаг следующей волны может править файл предыдущей. Новые тесты поздних шагов — в новых файлах.
+
+| Шаг | Волна | Что | Файлы | Критерии |
+|---|---|---|---|---|
+| Ш1 | 1 | Сообщения и коды ошибок (раздел 5) | `Atlas.Application/Common/Errors/*` (новые `MessageKey.cs`, `MessageKey0.cs`, `MessageKey1.cs`, `MessageKey2.cs`, `Message.cs`, `QuestionInProgressException.cs`, `SubmissionMismatchException.cs`; правка `AtlasException`, `ProblemCode` и всех исключений), `Common/Pipeline/ValidationBehavior.cs`, новый `Common/Pipeline/MessageRules.cs`, `Common/Ai/RouteAnswerParser.cs`, все `Validator.cs` и строки `throw` в обработчиках `Features/**`; `Atlas.Infrastructure/Ai/ClaudeCliGateway.cs`, `ReplayGateway.cs`; `Atlas.Api/Platform/Errors/*`, `Platform/Localization/MessageKeys.cs`, `Messages.resx`, `Platform/Network/OriginGuard.cs`, `Platform/Sky/SkyMissingStep.cs`; тесты: `Platform/MessageResourcesTests.cs`, `ValidationBehaviorTests.cs`, `Features/ProblemBodyTests.cs`, `UnexpectedErrorTests.cs` и прочие, где сверяются `title` и `detail` | 15в, 15г |
+| Ш2 | 1 | Модель и миграции 3 и 4 (раздел 3) | `Atlas.Domain/Question.cs`; `Persistence/Configurations/Atlas/VisitConfiguration.cs`, `QuestionConfiguration.cs`; `Persistence/Migrations/*` (два новых файла с `Designer`, снимок); `Atlas.Tests/Data/ModelTests.cs`, `Data/Migrating/MigrationsTests.cs` | 6, 7 |
+| Ш3 | 1 | Сценарии сверки содержимого и репетиции (раздел 8) | новые `src/tools/Compare-Content.ps1`, `src/tools/New-Rehearsal.ps1` | 5 |
+| Ш4 | 1 | Фильтр хостов без тела | `Atlas.Api/Platform/Network/HostFilterSetup.cs`, `Atlas.Tests/Features/HostTests.cs` | 15ж |
+| Ш5 | 1 | Пути звезды с карточкой (раздел 6) | `Atlas.Infrastructure/Readers/KnowledgeReader.cs`, `Atlas.Tests/Features/KnowledgeTests.cs` | 10 |
+| Ш6 | 1 | Охрана тестовой базы (раздел 7) | `Atlas.Tests/Infrastructure/WorkingDatabaseGuard.cs`, `TestDatabase.cs`, `DatabaseTests.cs` | 3 |
+| Ш7 | 2 (после Ш1, Ш2) | Номер отправки, срок, десятый адрес (раздел 2); затем тем же исполнителем — новые имена под замками (раздел 4) | `Atlas.Application/Features/Questions/**` (новая папка `Submissions/`, новый сценарий `GetQuestionBySubmission/`, оба обработчика и команды, `QuestionAnswering.cs`, `IQuestionAnswering.cs`, новый `QuestionProjection.cs`, `GetQuestion/Handler.cs`), `ApplicationSetup.cs`, `Common/Persistence/IWriteTransaction.cs`, новые `Common/Persistence/CommitOutcomeUnknownException.cs`, `UniqueConflictException.cs`; `Atlas.Infrastructure/Persistence/WriteTransaction.cs`, `AtlasDbContext.cs`; `Atlas.Api/Features/Questions/**` (новый `GetQuestionBySubmission/Endpoint.cs`, новый `SubmissionHeader.cs`), `Atlas.Api.http`, `openapi/v1.json`; тесты: новые `Features/SubmissionTests.cs`, `SubmissionRaceTests.cs`, `NewNameRaceTests.cs`, `Platform/SubmissionLockTests.cs`, `SubmissionFingerprintTests.cs`, заслонки в `Infrastructure/Gates/`; правка `ContractTests.cs`, `DocumentationTests.cs`, `PipelineTests.cs` | 8, 8а, 9, 15а, 15д |
+| Ш8 | 2 (после Ш1, Ш2) | Посещение вставкой и очередь сессии (раздел 4) | `Atlas.Application/Features/Travel/**` (обработчики `FlyTo`, `GoBack`, новые `IVisitWriter.cs`, `ITrailLock.cs`); новый `Atlas.Infrastructure/Persistence/VisitWriter.cs`, `DataSetup.cs`; новые `Atlas.Api/Features/Travel/SessionTrailLock.cs`, `KeyedLocks.cs`, `Platform/Setup.cs`; новые тесты `Features/VisitRaceTests.cs`, `TrailRaceTests.cs` | 11, 15б, 15е |
+| Ш9 | 3 | Документы: стандарт сервиса §4 (шаг конвейера отправки), §6 (ключи с типами), §9 (замок — не кеш, ADR 0010 п. 5), §12; словарь («номер отправки», «отпечаток отправки»); строка таблицы спеки про `bytea` (см. раздел 9); реестр долга; английские версии | `docs/**` — сессия бэкенда | 16 |
+| Ш10 | 3 | Миграции на рабочей базе (раздел 3) — до запуска новой сборки на 5090 | кода нет; вывод сценариев — в `data\backup\` | 5, 6, 7 |
+| Ш11 | 4 | `atlas_try` заново и `migrate` на ней; прогон `.http` на 5093; `spec-reviewer`; тестировщик | кода нет | 9–11, 15а–15ж, 16 |
+
+Ш7 и Ш8 делят только чтение: Ш8 не меняет `IWriteTransaction`, Ш7 не трогает `DataSetup.cs` и `Setup.cs`.
+
+### 2. Отправка вопроса
+
+**Команды.** `AskQuestion.Command(string Question, Guid? SubmissionId)` и `AskNextQuestion.Command(int QuestionId, int N, Guid? SubmissionId)` реализуют `ISubmittedCommand` (`Features/Questions/Submissions/`): `Guid? SubmissionId` и `SubmissionForm Form` — `own:<текст>` или `next:<id>:<n>`. Заголовок разбирает адрес (`SubmissionHeader.Parse`: `Guid.TryParseExact(…, "D")`, иначе `InvalidInputException` с ключом `invalid-input.detail.submission-id`) — это «разбор формы», он до посредника.
+
+**Место в конвейере.** Один открытый шаг `SubmissionBehavior<TRequest, TResponse>` в `Features/Questions/Submissions/`, регистрируется в `ApplicationSetup` **между `LoggingBehavior` и `ValidationBehavior`**; для запроса не `ISubmittedCommand` — сразу `next`. Открытый шаг с проверкой типа, а не два закрытых: порядок закрытых и открытых регистраций в контейнере не гарантирован. Порядок «журнал → отправка → проверка → пробный прогон → обработчик» держит `PipelineTests`. Шаг:
+
+1. Заводит срок: `CancellationTokenSource` на 190 с через `TimeProvider` (`new CancellationTokenSource(TimeSpan, TimeProvider)`), связанный с маркером остановки приложения; постоянная `QuestionDeadline.Total` рядом. Дальше по конвейеру идёт маркер срока. Срок — у любого вопроса, с номером и без.
+2. Без номера — `next`. С номером: `ISubmissionReader.FindAsync(id)` → найден: отпечаток совпал — записанный `QuestionView` (200), нет — `SubmissionMismatchException`.
+3. `ISubmissionLock.TryEnter(id)`. Занят записью «выполняю»: тот же отпечаток — `QuestionInProgressException`, другой — `SubmissionMismatchException`. Занят «проверяю»: ждать `Settled` до 5 с (всего на запрос, через `TimeProvider`), затем с пункта 2; не дождался — 409.
+4. Взял (состояние «проверяю») — повторный `FindAsync`; найден — как в пункте 2. Нет — `lease.Execute(fingerprint)` («выполняю») и `next`.
+5. `finally` — `lease.Dispose()`: обработчик к этому мигу уже зафиксировал или откатил.
+
+**Замок.** `ISubmissionLock` и `SubmissionLock` — оба в `Atlas.Application` (зависимостей нет), **одиночка** (`AddSingleton` в `ApplicationSetup`); `ConcurrentDictionary<Guid, Entry>`, снятие — `TryRemove` парой ключ–значение. Ничего не ждёт сам.
+
+```csharp
+internal interface ISubmissionLock
+{
+    SubmissionAttempt TryEnter(Guid id);   // Lease (taken, phase Checking) or Hold (busy)
+    SubmissionHold? Peek(Guid id);         // for GET by submission
+}
+internal interface ISubmissionLease : IDisposable { void Execute(string fingerprint); }
+internal sealed record SubmissionHold(SubmissionPhase Phase, string? Fingerprint, Task Settled);
+```
+
+`Settled` завершается, когда запись покидает «проверяю» (стала «выполняю» или снята).
+
+**Отпечаток.** Чистый `SubmissionFingerprint` (`Submissions/`): текст → одиночные суррогаты в U+FFFD → `Normalize(FormC)` → пробельные, `Control` и `Format` — пробел → схлопнуть → обрезать края; длина не режется, `HumanText.Clean` не вызывается. Хеш — SHA-256 от UTF-8 строки `own:<текст>` или `next:<id>:<n>` (числа — инвариантная культура); хранится `v1:` + 64 строчных шестнадцатеричных знака. `Matches(stored, form)` считает по версии из `stored`; неизвестная версия — «не совпал».
+
+**Чтение с основной базы.** `SubmissionReader` (Application, scoped) читает через `IAtlasDb` с `AsNoTracking()`, не через `IAtlasReadDb`. Проекция вопроса выносится в `QuestionProjection` (статические методы над `IQueryable<Question>` и `IQueryable<RouteStep>`): ею пользуются `GetQuestion` (читающий вход) и `SubmissionReader` (основной). Для этого `IAtlasDb` ничего нового не нужно.
+
+**Срок и фиксация.** Оба обработчика пишут через `IWriteTransactions.BeginAsync(ct)` (у `AskQuestion` сейчас один `SaveChangesAsync` — меняется): замки имён (раздел 4) → `SaveChangesAsync(ct)` → `ct.ThrowIfCancellationRequested()` → `CommitAsync(CancellationToken.None)`. Отмена по сроку до фиксации: шаг ловит `OperationCanceledException` при сработавшем сроке и бросает `AiTimeoutException` (ключ `ai-timeout.detail`); при остановке приложения — отмена идёт дальше как есть. `WriteTransaction.CommitAsync` любое исключение фиксации оборачивает в `CommitOutcomeUnknownException`. Шаг на него: запись остаётся «выполняю»; `FindAsync` **в новой области DI** (соединение запроса под подозрением), повтор раз в секунду, пока база не ответит или приложение не остановится; найден — 200 этому же запросу; нет — исходное исключение (500 `unexpected`), номер свободен. Без номера — сразу 500.
+
+**Столкновение индекса.** `AtlasDbContext.SaveChangesAsync` переводит `DbUpdateException` с кодом 23505 в `UniqueConflictException(constraintName)`; шаг на `ix_question_submission_id` перечитывает и решает как в пункте 2.
+
+**Запись номера.** Обработчик ставит `SubmissionId` и `SubmissionFingerprint` строке, которая становится заданным вопросом. Пробный прогон отдельной ветки не имеет: откат стирает номер, записанный раньше номер находит пункт 2.
+
+**`GET /api/questions/by-submission/{submissionId:guid}`.** Сценарий `GetQuestionBySubmission` (`Query`, обработчик берёт `ISubmissionLock` и `ISubmissionReader`, не `IAtlasDb` — тест архитектуры не меняется): `Peek` — «выполняю» → 409; «проверяю» → ждать `Settled` до 5 с и снова `Peek`; свободно → `FindAsync` → 200 или `NotFoundException` (`not-found.detail.submission`). `Cache-Control: no-store` ставит адрес через `Response.OnStarting` — так он переживает очистку ответа обработчиком исключений; значение сверяет тест у 200, 404 и 409.
+
+**Контракт.** У обоих `POST` — параметр заголовка `Idempotency-Key` с описанием и ответы 409, 422; `v1.json` пересобирается сборкой; небо пересобирает типы (план F001; TD-26). В `.http` — `@host` по умолчанию 5093 и запросы: повтор, другой текст, поиск по номеру.
+
+### 3. Миграции 3 и 4
+
+Создаются после правки настроек сущностей, из корня: `dotnet run src/tools/add-migration.cs -- UniqueVisit`, затем `-- QuestionSubmission`; по одной правке на миграцию (стандарт базы, §8.1).
+
+- **`UniqueVisit`.** `VisitConfiguration`: `HasIndex(x => x.KnowledgeId).IsUnique()` — имя остаётся `ix_visit_knowledge_id`. Созданный `Up` дополняется руками первым оператором: блок `DO`, который при повторах `knowledge_id` в `atlas.visit` делает `RAISE EXCEPTION` со списком знаний и чисел строк. Затем то, что создал EF Core: удалить индекс и создать уникальный с тем же именем — одной транзакцией миграции. Удаляется только индекс, строки не трогаются; согласие автора — строка «миграция 3» спеки.
+- **`QuestionSubmission`.** `Question.SubmissionId` (`Guid?`) и `SubmissionFingerprint` (`string?`); столбцы `submission_id uuid null`, `submission_fingerprint text null` с комментариями (`HasComment`, по-английски); уникальный индекс `ix_question_submission_id` без фильтра (пустые не сталкиваются); ограничение `ck_question_submission_pair`: `(submission_id IS NULL) = (submission_fingerprint IS NULL)`. Проверки формата отпечатка в схеме нет — на неё согласия нет. Столбцы без значения по умолчанию: таблица не переписывается.
+- **Повторы в рабочей базе — отказ.** Миграция падает на блоке `DO`, транзакция откатывается, ничего не удаляется. Исполнитель строки не трогает: список повторов — автору через «Управление разработкой», какую строку оставить — решение автора.
+- **Тесты (Ш2):** на временной базе с повтором посещения `UniqueVisit` отказывает и называет знание; вставка вопроса с номером без отпечатка нарушает ограничение; два вопроса с одним номером — нарушение индекса; `ModelTests` — модель равна снимку.
+
+**Порядок на рабочей базе (Ш10; ведёт сессия бэкенда, шаг не пропускается):**
+
+1. Остановить сервис продукта (5090) и пробу (5080). Старый код с новой схемой совместим, новый со старой — нет: **новая сборка на 5090 запускается только после шага 8.**
+2. `backup.ps1 -Scope author`, затем `verify.ps1 -Name <файл>`.
+3. `New-Rehearsal.ps1 -Dump <файл>` — база `atlas_rehearsal` из этой копии.
+4. `Compare-Content.ps1 -Database atlas_rehearsal -Phase before`; из `src/Atlas.Api`: `dotnet run --no-launch-profile -- migrate --database atlas_rehearsal` (вывод с SQL — в файл рядом с копией); `-Phase after` — расхождений нет.
+5. SQL из вывода шага 4 читает GPT (`cross-check`), при исчерпанном пределе — Fable (статья 18). Находка — назад в Ш2.
+6. Запись не возобновлялась — копия шага 2 годится; иначе шаг 2 заново.
+7. `Compare-Content.ps1 -Database atlas_probe -Phase before`; `migrate --database atlas_probe`; `-Phase after`.
+8. `migrate --compare --database atlas_probe` — «No differences.», в истории четыре строки; новая копия слоя автора и `verify.ps1`.
+9. `atlas_rehearsal` удаляется. `atlas_proto` не мигрируется. `atlas_try` и `atlas_test` — `New-Copy.ps1 -Force` и `migrate` на них.
+
+### 4. Посещение, новые имена, очередь сессии
+
+**Посещение.** `IVisitWriter.AddFirstAsync(knowledgeId, fromId, ct)` (`Features/Travel`, реализация `VisitWriter` в Infrastructure над `AtlasDbContext`): один оператор `INSERT INTO atlas.visit (knowledge_id, from_knowledge_id, via_link_id) VALUES (…, (SELECT id FROM atlas.link WHERE from_id = … AND to_id = … AND retired_at IS NULL ORDER BY id LIMIT 1)) ON CONFLICT (knowledge_id) DO NOTHING` через `ExecuteSqlAsync`; «первый вход» — число строк равно 1. `FlyTo` по-прежнему берёт `IWriteTransactions.BeginAsync` и `CommitAsync` — только ради пробного прогона (сырой SQL перехватчик не видит); замок вида 1 и чтение «строки ещё нет» уходят.
+
+**Новые имена (уточнение 24).** В записи вопроса, сразу после `BeginAsync`:
+
+1. Нормальные формы исходов `created` — без повторов. Ключ замка — первые четыре байта SHA-256 от UTF-8 нормальной формы как `int` (чистая функция `NameLockKeys.Of`, возвращает ключи по возрастанию без повторов; хеш свой, а не `hashtext`: порядок считается в коде и проверяется тестом без базы).
+2. `IWriteTransaction.LockAllAsync(kind: 4, keys, ct)` — одна команда из операторов `SELECT pg_advisory_xact_lock(4, $k)` по возрастанию. Не один `SELECT … ORDER BY`: порядок вычисления функции в нём не обещан. Виды замков: 1 свободен, 2 — тесты, 3 — предложенный вопрос, 4 — новое имя.
+3. Под замками — `IAtlasDb.Names` по этим нормальным формам (основная база, та же транзакция): найдено — исход становится `found` с этим знанием (при нескольких — меньший номер, как в уточнении 22), название для ответа читается тут же.
+4. `Attach` группирует оставшиеся `created` по нормальной форме, а не по написанию: одно знание на форму.
+
+Замок предложенного вопроса (вид 3) в `AskNextQuestion` берётся после замков имён — порядок един для всех записей вопроса.
+
+**Очередь сессии (уточнение 25).** `ITrailLock.EnterAsync(ct)` (`Features/Travel`) → `IDisposable`; `FlyTo` и `GoBack` держат его от чтения следа до записи. Реализация `SessionTrailLock` (Api, scoped) над одиночкой `KeyedLocks` (`SemaphoreSlim` на ключ со счётчиком ссылок, запись удаляется с последним держателем). **Ключ — значение cookie `.atlas.session` из запроса, не `Session.Id`:** обращение к `Session.Id` загружает сессию до замка, и второй запрос прочёл бы старый след. Нет cookie — замка нет: у новой сессии нет соперника. `SessionTrailStore.LoadAsync` остаётся первым чтением сессии в запросе.
+
+### 5. Коды и тексты ошибок
+
+- **Ключи с типами** (`Application/Common/Errors`): `MessageKey0`, `MessageKey1<T0>`, `MessageKey2<T0, T1>` — имя ключа и метод `With(…)` по числу аргументов; `Message` — ключ и аргументы. Реестр — статические поля `MessageKey` (Application) и `MessageKeys` (Api, те же типы). `AtlasException(ProblemCode, Message)`; `Exception.Message` — ключ и аргументы по-английски. Валидаторы: `.WithMessageKey(MessageKey.QuestionTooLong.With(max))` (`MessageRules`, кладёт `Message` в `CustomState`); `ValidationBehavior` переносит его в `InvalidInputException`.
+- **`ProblemCode`** — ещё `QuestionInProgress` (409), `SubmissionMismatch` (422). **`ProblemInfo(int Status, string Type, string TitleKey)`** — без текста. **`ProblemTable`:** `Of(ProblemCode)`; постоянные `ForbiddenOrigin`, `MethodNotAllowed`, `UnsupportedMediaType`, `Unexpected`; `OfFrameworkStatus(status)` по уточнению 18: 400 — `invalid-input`, 404 — `not-found`, 405, 415, иначе `http-<код>` с `http-error.title` и `http-error.detail` (статус — аргумент); 409 и 422 по статусу — тоже `http-<код>`; `All` — все коды таблицы для теста.
+- **Писатель:** `IProblemWriter.WriteAsync(HttpContext, ProblemInfo, Message detail, Exception?, CancellationToken)` — строк не принимает, тексты берёт у `IStringLocalizer<Messages>`. Три пути сходятся в него: `AtlasExceptionHandler`, страницы кодов состояния, `CustomizeProblemDetails` (ответы проверки атрибутов) — последний затирает `title` и `detail` фреймворка всегда. Литералов `title` и `detail` в `Platform/Errors` не остаётся.
+- **`title`:** `invalid-input` «Неверный запрос», `not-found` «Не найдено», `ai-timeout` «ИИ не ответил вовремя», `ai-bad-answer` «ИИ ответил не по форме», `ai-unavailable` «ИИ недоступен», `nothing-behind` «Позади ничего нет», `question-in-progress` «Ответ ещё пишется», `submission-mismatch` «Номер отправки занят», `forbidden-origin` «Запрос с чужого сайта», `method-not-allowed` «Метод не разрешён», `unsupported-media-type` «Неподдерживаемый тип тела», `unexpected` «Неожиданная ошибка», `http-error.title` «Ошибка запроса».
+- **`detail`:** прежние тексты переезжают как есть, по ключу на случай (`<type>.detail.<случай>`); новые — по уточнениям 17 и 19. Два изменения: `ai-timeout.detail` один и без аргументов — «Ответ не успел прийти вовремя.» (уточнение 26); причина «не JSON» у `ai-bad-answer` больше не несёт английский текст исключения — он идёт в журнал.
+- **Фильтр хостов (Ш4):** `options.IncludeFailureMessage = false`.
+- **`MessageResourcesTests`:** (а) `<type>.title` у каждого кода из `ProblemTable.All` и пара `http-error`; (б) в ресурсах нет записей без ключа; (в) каждый шаблон разбирается `CompositeFormat.Parse`, набор подстановок равен `{0}…{n-1}` по числу аргументов типа ключа; (г) список файлов-исключений с текстами B001 пуст. Справочные данные (`LinkFamilyConfiguration`, миграции) и `RoutePrompt` — отдельный список «не сообщения», как в ADR 0009.
+- **Тесты контракта:** `title` — русские; у 403 — все четыре поля; 405 с `Allow`, 415, неизвестный адрес; `http-<код>` — проверочная прослойка из `ConfigureTestServices`, которая отвечает 413 без тела и бросает `BadHttpRequestException(413)`; каждое тело — при `Accept` без JSON тоже.
+
+### 6. Пути звезды с карточкой
+
+`KnowledgeReader.ReadAsync`: карточка есть — `ways` равны связям карточки в их порядке, `draft.first_ways` не вызывается; туман считается тем же запросом с исключением связей карточки. Карточки нет — как сейчас. Тесты: звезда с карточкой, у которой связей меньше двенадцати, отдаёт ровно их; звезда без карточки — двенадцать по правилу.
+
+### 7. Охрана тестовой базы
+
+Обе проверки уже есть (`WorkingDatabaseGuard.Check` в конструкторе до подключения; метка — в `TestDatabase.InitializeAsync` на первом соединении, до любой записи). Ш6: проверка метки переезжает в `WorkingDatabaseGuard.CheckMark(string? comment)` — чистая, без базы; имя сравнивается строго — ровно `atlas_test`, без `Trim` и без снятия регистра (сейчас оба допускаются); тесты-теории: `atlas_probe`, `atlas_try`, `atlas_proto` (и с меткой копии), `ATLAS_TEST`, `atlas_test` с пробелом, `atlas_test` без метки — отказ; `atlas_test` с меткой — проходит. Проверка имени сравнивает и строку, которую соберёт сервис в `AtlasFactory` (`Atlas:Db:Database` после всех источников настроек), а не только `TestSettings`.
+
+### 8. Сверка содержимого и экземпляр для записи
+
+**`src/tools/Compare-Content.ps1 -Database <имя> -Phase before|after`** (через `Pg.ps1`, только читает: `default_transaction_read_only = on`, `timezone = UTC`, `datestyle = ISO`).
+
+- `before`: отказывается, если в `pg_stat_activity` есть другие соединения с этой базой (печатает их) — это и есть «запись остановлена»; по каждой таблице `atlas`, кроме `ef_migrations_history`, пишет в `data\backup\content-<база>-<время>.json` список столбцов, число строк, наибольший ключ и отпечаток `md5(string_agg(md5(row(<столбцы>)::text), '' order by <ключ>))`.
+- `after`: считает то же **по списку столбцов из файла** и печатает «было — стало»; отдельно — новые строки истории миграций и число непустых значений новых столбцов у строк с ключом не больше прежнего наибольшего (должно быть 0). Расхождение — код выхода 1.
+
+**`src/tools/New-Rehearsal.ps1 -Dump <файл>`:** `atlas_rehearsal` с пустой `draft.name` (как в `verify.ps1`) и `pg_restore -n atlas`; своя метка в комментарии базы; существующую базу удаляет только со своей меткой.
+
+**`product-test-write`** (5093, `atlas_try`, ИИ из `replay`) уже есть в `.claude/launch.json`. Перед прогоном критериев: `New-Copy.ps1 -Name atlas_try -Force`, `migrate --database atlas_try`, `dotnet build`, запуск; журнал запуска называет `atlas_try` — без этой строки пишущие запросы не шлются. Гонки (15а, 15б, 15д, 15е) руками не воспроизводятся — их закрывают тесты; в `.http` — последовательные случаи.
+
+### 9. Риски, непроверенное, тесты вперёд
+
+**Тест пишется первым и сначала падает:** оба `POST` с одним номером и медленным ИИ (один вызов, 200 и 409); три запроса с заслонкой (A записал, B взял замок, повтор A — 200); потерянное подтверждение фиксации в обе стороны; срок 190 с на ручном `TimeProvider`; столкновение индекса — 200 и 422; `no-store` у трёх статусов; 15б; 15д с проверкой порядка ключей; 15е; тела 405, 415, `http-<код>`; наборы подстановок в ресурсах; отказ `UniqueVisit` на повторах; `atlas_try` с меткой — отказ; звезда с карточкой. Заслонки — обёртки из `ConfigureTestServices` над `IAiGateway`, `IWriteTransactions`, `ISubmissionLock`, `ITrailStore`; в коде продукта мест «для теста» нет.
+
+**Не проверено — проверить в начале шага:**
+
+- Порядок шагов MediatR 12.5.0 при трёх открытых шагах и новом между ними — `PipelineTests` (Ш7).
+- `Response.OnStarting` против заголовков, которые ставит обработчик исключений (`no-cache,no-store`): если точное `no-store` не выходит — технический вопрос архитектору, не правка критерия.
+- `Session.Id` действительно загружает сессию, а значение cookie доступно до неё — тест 15е с заслонкой это покажет (Ш8).
+- Одиночный суррогат в JSON: дойдёт ли до отпечатка или отпадёт на разборе тела — тест; в обоих случаях не 500.
+- Что EF Core 11 создаёт для смены индекса на уникальный (удалить и создать или иное) — прочесть SQL на шаге 4 порядка.
+- `migrate --compare` на `atlas_rehearsal` с пустой `draft.name` не проверялся — обязателен только на рабочей базе.
+- Ручной `TimeProvider` для срока пишется в тестах (пакета `Microsoft.Extensions.TimeProvider.Testing` нет и не добавляется).
+
+**Риски:**
+
+- **Тип отпечатка** — текст `v1:<hex>`; таблица спеки поправлена редакционно (B001 1.3.1).
+- **Прообраз хеша** — форма без `v1:` (B001 1.3.1, уточнение 17); версия — только в сохранённом тексте. ADR 0010, дополнение 2, в этой части заменён спекой.
+- **Невидимый знак внутри слова** — решено в B001 1.3.1: форматирующие знаки (Cf) удаляются, управляющие (Cc) — пробел; критерий 15а проверяется и на знаке внутри слова.
+- **Потерянная фиксация:** перечитывание может не найти строку, пока сервер ещё дописывает фиксацию; повтор с тем же номером тогда упрётся в индекс и получит 200 — лишний вызов ИИ возможен, второй вопрос — нет.
+- **Гарантии замка номера и очереди сессии — один экземпляр** (ADR 0010, дополнение 1, п. 6). `product` и `product-test-write` смотрят в разные базы и друг другу не мешают.
+- **Срок не обрывает сверку мгновенно:** отмена доходит до базы запросом отмены; ответ 504 может прийти на секунды позже 190 с — срок неба (200 с) это покрывает.
+- **Ш1 большой** (все места `throw`, три сборки): идёт первым и один; Ш7 и Ш8 начинаются с его коммита.
+
+**Долг после версии:** TD-11 растёт (`SubmissionBehavior` — следить за длиной метода, разбить на шаги сразу); TD-13, TD-14 не трогаются; новый пункт — общий замок номера и сессии до второго экземпляра (условие запуска из ADR 0010); TD-22 — GPT не проверял этот раздел.
