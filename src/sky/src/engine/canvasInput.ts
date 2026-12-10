@@ -30,6 +30,10 @@ export class CanvasInput {
     this.on('pointerup', (e) => {
       gestures.up(this.sample(e));
     });
+    // Onto a panel above the sky or out of the page: the canvas hears no more moves (BUG-015).
+    this.on('pointerleave', (e) => {
+      gestures.leave(this.sample(e));
+    });
     this.on('pointercancel', (e) => {
       gestures.cancel(e.pointerId);
     });

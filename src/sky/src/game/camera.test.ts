@@ -226,6 +226,7 @@ describe('CameraRig near the star in close-up', () => {
       },
       tap: ignore,
       hover: ignore,
+      unhover: ignore,
       openCard: ignore,
       mark: ignore,
       doubleTap: ignore,

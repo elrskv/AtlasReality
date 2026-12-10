@@ -14,6 +14,7 @@ function recorder(): { controls: Controls; actions: string[] } {
     dolly: (amount) => actions.push(`dolly ${amount.toFixed(2)}`),
     tap: ignore,
     hover: ignore,
+    unhover: ignore,
     openCard: ignore,
     mark: ignore,
     doubleTap: ignore,

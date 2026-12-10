@@ -46,6 +46,9 @@ export function gameControls(journey: Journey, camera: CameraRig, picker: Picker
     hover: (x, y) => {
       journey.hover(picker.pick(x, y));
     },
+    unhover: () => {
+      journey.hover(null);
+    },
     openCard: (at) => {
       if (at === null) {
         journey.openCard(null);

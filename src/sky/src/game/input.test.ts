@@ -28,6 +28,9 @@ class Recorder implements Controls {
   hover(x: number, y: number): void {
     this.calls.push(`hover ${String(x)} ${String(y)}`);
   }
+  unhover(): void {
+    this.calls.push('unhover');
+  }
   openCard(at: { x: number; y: number } | null): void {
     this.calls.push(at === null ? 'card here' : `card ${String(at.x)} ${String(at.y)}`);
   }
@@ -206,6 +209,13 @@ describe('mouse', () => {
     gestures.move(mouse(40, 10, 10));
     gestures.tick(LONG_PRESS_MS * 2);
     expect(controls.actions).toEqual(['rotate 30 0']);
+  });
+
+  it('a mouse leaving the sky (onto a panel) hovers nothing; a finger leaving keeps the named way (BUG-015)', () => {
+    gestures.move(mouse(5, 6, 0, 0));
+    gestures.leave(mouse(5, 6, 10, 0));
+    gestures.leave({ ...finger(9, 1, 20), buttons: 0 });
+    expect(controls.actions).toEqual(['hover 5 6', 'unhover']);
   });
 
   it('moving with no button held hovers', () => {

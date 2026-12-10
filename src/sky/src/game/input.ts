@@ -33,6 +33,8 @@ export interface Controls {
   tap(x: number, y: number, kind: PointerKind): void;
   /** The mouse is over a point with no button held. */
   hover(x: number, y: number): void;
+  /** The mouse left the sky (onto a panel or out of the page): it is over nothing. */
+  unhover(): void;
   /** Open the card of what is at the point; `null` — of the current star. */
   openCard(at: { readonly x: number; readonly y: number } | null): void;
   /** A mouse click was let go here: take what is under it now, for the tap or double tap that follows. */
@@ -172,6 +174,14 @@ export class Gestures {
   }
 
   /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
+  /**
+   * The pointer left the sky. A mouse with no button held is then over nothing, so the way it lit goes out
+   * (BUG-015); a finger's way, named by its first tap, stays named.
+   */
+  leave(e: PointerSample): void {
+    if (e.kind === 'mouse' && e.buttons === 0) this.controls.unhover();
+  }
+
   cancelAll(): void {
     this.pendingClick = null;
     for (const id of [...this.contacts.keys()]) this.cancel(id);
