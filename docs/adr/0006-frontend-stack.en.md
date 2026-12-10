@@ -1,8 +1,8 @@
 # ADR 0006 — The client stays on the web; the stack of the sky
 
-- **Status:** accepted. The grounds differ by part *(refined on 10 December after the blind GPT check)*: (1) the client stays on the web — the assistant's reading of the author's assessment of probe 021 (§69: "the quality itself is up to it"), the author may cancel it; (2) the technical stack (TypeScript, three.js, TSL, Vite, Preact) — the assistant's decision under article 18 of the constitution (§88): technical ADRs are accepted by the assistant after a blind check; the requirement of §67 "the author approves" applied before §88; (3) **addendum 1 — the author's decision (§111, 10 December 2026): WebGPU only, no fallback to WebGL 2 and no simple tier**, the phone over https. See the end of the document
+- **Status:** accepted. The grounds differ by part *(refined on 10 December after the blind GPT check)*: (1) the client stays on the web — the assistant's reading of the author's assessment of probe 021 (§69: "the quality itself is up to it"), the author may cancel it; (2) the technical stack (TypeScript, three.js, TSL, Vite, Preact) — the assistant's decision under article 18 of the constitution (§88): technical ADRs are accepted by the assistant after a blind check; the requirement of §67 "the author approves" applied before §88; (3) **addendum 1 — the author's decision (§111, 10 December 2026): WebGPU only, no fallback to WebGL 2 and no simple tier**, the phone over https; (4) **addendum 2 — the author's decision (§124, 11 December 2026): §111 is reversed for the phone — a simple tier on WebGL 2 over http stays for the phone, WebGPU on the PC**. See the end of the document
 - **Date:** 8 December 2026
-- **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision); "the stack has to be approved for high quality of 3D graphics on the front end (both the models themselves and overall)" (§67); for addendum 1 — §111 and article 26 of the constitution
+- **Basis:** the author's words (discussion 2, §64): "choose the stack for the front end yourself"; the atlas is a three-dimensional game (§44); the application is opened from a phone over the home network (the author's decision); "the stack has to be approved for high quality of 3D graphics on the front end (both the models themselves and overall)" (§67); for addendum 1 — §111 and article 26 of the constitution; for addendum 2 — §124 and article 26 (version 0.11)
 - **Russian version:** [`0006-frontend-stack.ru.md`](0006-frontend-stack.ru.md)
 
 ## Context
@@ -58,7 +58,7 @@ The platform — by the author's assessment (§69), the stack — by the assista
 
 ## Addendum 1 — WebGPU only, no fallback to WebGL 2 (§111, 10 December 2026)
 
-The main text above is not rewritten. Where it speaks of a fallback to WebGL 2 and of two quality tiers, this addendum applies. Written by Fable; GPT has not checked it.
+The main text above is not rewritten. Where it speaks of a fallback to WebGL 2 and of two quality tiers, this addendum applies. Written by Fable; GPT has not checked it. *(11 December: for the phone and the simple tier it is cancelled by addendum 2, §124; what stands is in the table there.)*
 
 **[D, §111]** The game is meant for devices with a graphics card. The sky is drawn only on WebGPU; the simple tier on WebGL 2 is removed. The phone in the home network opens the sky over https. The principle is article 26 of the constitution (version 0.9).
 
@@ -89,4 +89,95 @@ How the client carries out the decision. Hypotheses; the author can cancel them.
 
 ### When to revisit
 
-- The author's phone gives no WebGPU, or the full tier is too slow on it — the author decides anew: a phone without the sky, or a lighter tier on the same WebGPU. WebGL 2 comes back only on the author's word: that is an amendment to article 26.
+- The author's phone gives no WebGPU, or the full tier is too slow on it — the author decides anew: a phone without the sky, or a lighter tier on the same WebGPU. WebGL 2 comes back only on the author's word: that is an amendment to article 26. *(The author has said that word: §124, addendum 2.)*
+
+## Addendum 2 — a simple tier on WebGL 2 for the phone; WebGPU on the PC (§124, 11 December 2026)
+
+The main text and addendum 1 are not rewritten. Where addendum 1 says there is no WebGL 2 and no simple tier, this addendum applies; what stands of addendum 1 is in the table below. Written by Fable; GPT has not checked it.
+
+**[D, §124]** "we wrap up everything there is for the phone's GPU. a simple mode has to stay for the phone on the web". No work goes into the phone's GPU; a simple tier stays for the phone on the web; on the PC the sky is drawn on WebGPU. Article 26 of the constitution, version 0.11. This reverses §111 for the phone.
+
+**The product-owner session's reading (the author can correct it):** the simple tier is the WebGL 2 rendering that F001 1.1 switched off (task T40) without deleting the code. It needs no secure context: the phone opens the sky over `http://` on the home network, with no certificates and no https.
+
+### The assistant's decisions
+
+How the client carries out the decision. The assistant's choice; the author can cancel it.
+
+**1. The client chooses the tier — once, before the renderer is created, by what the device can do.**
+
+- **`full`** — the browser gave a WebGPU adapter and device (the order of addendum 1, item 1).
+- **`simple`** — there is no WebGPU. "No" is any of: no `navigator.gpu` (so it is on any page over `http://` other than `localhost`, the phone on the home network included); `requestAdapter` returned `null`; the adapter is a software one (`isFallbackAdapter`); `requestDevice` was rejected. The cause goes to the console, the tier is shown on the `?meter` panel.
+- **By the device, not by the browser's name.** The client does not find out whether this is a phone. A PC without WebGPU gets the simple tier too — a sky is better than a message. Turned down: telling a phone by `User-Agent` or by touch — unreliable (an iPad calls itself a Mac), and article 26 speaks of a graphics card, not of a form factor. A phone the browser does give WebGPU to (a secure address) gets `full`; that case is neither checked nor supported — no work goes into it.
+- **`?tier=simple` works in the product build.** The parameter only lowers: with it the client does not ask for WebGPU at all. There is no parameter that raises the tier. It is needed to check the simple tier on the PC, where `localhost` is a secure address and the tier comes out `full` by itself.
+- **WebGPU gave a device but the renderer did not start on it — a message, not a silent fallback.** The message carries a link "open in the simple mode" (the same page with `?tier=simple`). The reasons: on the PC this is a fault, and quietly simplifying the picture would hide it; the canvas is already bound to a `webgpu` context and cannot give `webgl2` — a page reload is needed, and the link does it. The phone on the home network is not affected: over `http://` it is not offered WebGPU. Turned down: an automatic fallback that recreates the canvas.
+- **Neither WebGPU nor WebGL 2** — a message instead of the sky, as before. The wording of the messages belongs to spec F001 1.2; the advice about https leaves the text.
+
+**2. The simple tier is drawn by `WebGPURenderer({ forceWebGL: true })`, as now.** The materials and the frame chain are written in TSL and work only in three.js's common `Renderer`; `WebGLRenderer` would need a second set of shaders in GLSL and a second frame chain — two skies instead of one. The main text's argument "one shader works in both modes" applies again. `WebGPURenderer`'s fallback path takes no part here: the backend is WebGL from the start. The full tier is assembled as before — the base `Renderer` with a `WebGPUBackend` (addendum 1, item 1a). WebGL 2 has no compute shaders: whatever a compute shader does in `full` is, in `simple`, either computed on the processor (the nebula volume) or absent (the light volume) — this is recorded in `TIER_LOOK`.
+
+**3. What stands of addendum 1.**
+
+| Addendum 1 | Now |
+|---|---|
+| "No silent fallback" | **Stands** in a new form: the client chooses the tier, openly; three.js never changes the tier by itself |
+| Not a single request for a `webgl2` context | **Stands for `full`**: once `full` is chosen, `webgl2` is not requested, a failed start included. In `simple`, conversely, `webgpu` is not requested |
+| The `full` renderer has no fallback path (item 1a) | **Stands** |
+| The check after start (item 2) | **Stands and becomes two-sided**: `full` must run on `WebGPUBackend`, `simple` on `WebGLBackend`; anything else is a failed start |
+| `?tier=simple` only on the dev server; "a flag in the address bypasses nothing" | **Replaced**: item 1 |
+| "A message instead of the sky" where there is no WebGPU | **Replaced**: the simple tier; the message — only in the two cases of item 1 |
+| The simple tier goes entirely, its code is removed after the phone is checked | **Cancelled**: it is product code, under the standard of the sky and `npm run check` |
+| The phone needs https and a browser with WebGPU; the WebGPU check on the iPhone | **Cancelled** (§124) |
+| A WebGL-only machine gets the message | **Replaced**: the simple tier |
+
+**4. Secure context: the simple tier does not rely on it.**
+
+- Today the client takes from the browser: `navigator.gpu` (its absence is the choice of tier), `sessionStorage` and `navigator.vibrate` (both work over `http://`; an iPhone has no vibration, its presence is already checked).
+- **The submission id of a question (F001 1.2; B001 1.3, clarification 17)** — a version 4 UUID from 16 bytes of `crypto.getRandomValues`; `crypto.randomUUID` does not exist outside a secure context. The format for the service is the same.
+- **The rule:** the client's common code uses no browser feature that is available only in a secure context: `crypto.randomUUID`, `crypto.subtle`, `navigator.clipboard`, a service worker, `navigator.storage`, `navigator.locks`, `navigator.wakeLock`, `navigator.share`, motion sensors. `crypto.randomUUID` is forbidden by a linter rule. If something from the list is needed — only with a presence check and a working path without it.
+- **The simple tier has to be checked over `http://<home address>`, not only on `localhost`:** `localhost` is a secure address and would hide such a fault.
+
+**5. The meter panel in the simple tier.** The frame time and the 15-second measurement need no GPU device and work as they are; the 33 ms target is checked by them. The frame cost:
+
+- the extension `EXT_disjoint_timer_query_webgl2` is there (desktop Chrome) — the renderer is created with `trackTimestamp`, and the measurement is the same as in `full`;
+- it is not (Safari does not have it, by the assistant's memory) — the client waits for the GPU with a WebGL 2 sync object: `fenceSync` after the frame and polling `clientWaitSync` with a zero wait on a timer, not on the screen's frame; the number on the panel is marked as coarse. The context is taken by `canvas.getContext('webgl2')` — it returns the one already created, no three.js internals are needed;
+- the sync object failed or did not complete within a second — the panel says the frame cost is not measured here. The panel shows no guessed numbers.
+
+Turned down: `gl.finish()` and reading a pixel — they block the page's thread and measure something else; three.js's private `_clientWaitAsync` — it polls once per screen frame.
+
+### Consequences
+
+- **The other side.** The API contract does not change: the submission id is the same UUID. The service needs `http://` on the home address with no certificates, and that address among its own origins — spec B002 1.1. For the sky — spec F001 1.2: the item on tiers, clarifications 12 and 17, criteria 9 and 10, the simple tier's target (33 ms).
+- **The standard of the sky** (`../code-design/frontend.en.md`, section 1 and the "Frame" rule) is edited together with F001 1.2: two tiers, chosen by the device.
+- **The product build carries both three.js backends.** The build grows; on a home network that is no cost.
+- **Two tiers mean checking the picture twice.** Every new technique of the sky says what it does in `simple`: draws the same, draws simpler, or does not draw.
+
+### What to verify
+
+By tests (`getContext` and `navigator.gpu` are stubbed):
+
+1. no `navigator.gpu` → `simple`, a `webgpu` context is not requested;
+2. a `null` adapter, a software adapter, a rejected `requestDevice` → `simple`;
+3. a device but `WebGPUBackend.init` fails → the message with the link, not a single `webgl2` request;
+4. `?tier=simple` on a machine with WebGPU → `simple`, `requestAdapter` is not called;
+5. `webgl2` is not given → the message;
+6. the submission id is a version 4 UUID when `crypto.randomUUID` is absent.
+
+On the PC, by the tester: the sky over `http://<home address>` in desktop Chrome — the tier is `simple` by itself, the scenarios of F001 pass, the console has no errors; on `localhost` — `full`. In Chrome with `?tier=simple` the frame cost by the sync object is compared with the cost by the timer query: a difference of more than a quarter — the sync-object way is dropped and the panel says "not measured".
+
+On the author's iPhone, Safari, over `http://<home address>` — emulation on the PC (§123) does not show this:
+
+1. **The start:** the sky opened in `simple`. Separately — the frame chain: a half-float HDR target needs the extension `EXT_color_buffer_half_float` in WebGL 2; without it the chain gets a spare format for `simple`, which is work for F001 1.2.
+2. **A frame ≤ 33 ms** (F001, item 9) — the 15-second measurement at once and after 15 minutes in the sky (heat). 3.6–4.7 ms on the PC say nothing about the phone. If it does not fit — the levers in order: the nebula at half resolution, fewer ray steps, a pixel ratio limit of 1.0, fewer backdrop stars; all of them numbers of `TIER_LOOK`.
+3. **The nebula.** In the simple tier it is faint; the gain (`nebulaGain`) and the number of steps are tuned against the shot `docs/probes/img/021-simple-nebula.jpg`, then the author looks at it on the phone's screen. Beauty is judged by the author.
+4. **Context loss:** put Safari in the background, lock the phone, come back. Safari may take the WebGL context away; the sky must come back or offer a reload — the behaviour is set by F001 1.2.
+
+### Debt
+
+- The simple tier is tuned for the PC only so far: a faint nebula, the numbers of `TIER_LOOK.simple` from probe 021 — until the check on the iPhone.
+- The frame cost by a sync object is coarse; Safari has no exact way.
+- Android is not checked: there is no phone (F001, clarification 17).
+
+### When to revisit
+
+- The simple tier on the iPhone does not fit into 33 ms after all the levers, or the nebula cannot be made acceptable — the author decides: a simpler picture, or a phone without the nebula.
+- The author wants the full picture on the phone again — that is an amendment to article 26 and a return to https (addendum 1).
+- three.js removes the WebGL backend from the common `Renderer` — the simple tier loses its footing; then the three.js version is pinned and the decision is revisited.
