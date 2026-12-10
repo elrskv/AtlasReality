@@ -55,6 +55,11 @@ export interface RibbonEnv {
   readonly simple: boolean;
   /** Whether the route has running lights. */
   readonly lights: boolean;
+  /**
+   * The route's own line: `line` — a straight warm filament (§132); `filament` — the hover filament of
+   * variant 1, warm and brighter (§137).
+   */
+  readonly route: 'line' | 'filament';
 }
 
 const WAY_HALF_WIDTH = 1.3;
@@ -152,15 +157,7 @@ function wayColour(env: RibbonEnv): Vec4Node {
   const u2 = shape.y.mul(shape.y);
   const core = exp(u2.mul(-50));
   const h = hoverAmount(shape.z, env.hover);
-  const shimmer = sin(env.time.mul(1.3).add(info.y.mul(0.07)).add(info.z.mul(6.28)))
-    .mul(0.12)
-    .add(1);
-  const along = mix(float(1), float(FAR_SHARE), info.x);
-  const lit = h
-    .mul(exp(u2.mul(-6)).mul(0.55).add(core.mul(0.7)))
-    .mul(along)
-    .mul(shimmer)
-    .mul(LIT_GAIN);
+  const lit = h.mul(hoverFilament(u2, core, info, env.time));
   const lit3 = mix(hue, WHITE, core.mul(0.45)).mul(lit);
   const profile = exp(u2.mul(env.simple ? -10 : -14));
   const quiet = float(1)
@@ -176,14 +173,36 @@ function wayColour(env: RibbonEnv): Vec4Node {
   return vec4(lit3.add(mix(hue, WHITE, 0.2).mul(dashed)), 1);
 }
 
+/** The route drawn as the hover filament is this much brighter than a way under the cursor. */
+const ROUTE_FILAMENT_GAIN = 1.25;
+
+/**
+ * The hover filament of variant 1 at full light: a soft glow with a core, shimmering, fading to a quarter
+ * at the far end. The way under the cursor and the route (§137) share it.
+ */
+function hoverFilament(
+  u2: Node<'float'>,
+  core: Node<'float'>,
+  info: Node<'vec4'>,
+  time: UniformNode<'float'>,
+): Node<'float'> {
+  const shimmer = sin(time.mul(1.3).add(info.y.mul(0.07)).add(info.z.mul(6.28)))
+    .mul(0.12)
+    .add(1);
+  const along = mix(float(1), float(FAR_SHARE), info.x);
+  return exp(u2.mul(-6)).mul(0.55).add(core.mul(0.7)).mul(along).mul(shimmer).mul(LIT_GAIN);
+}
+
 function routeColour(env: RibbonEnv): Vec4Node {
   const shape = attribute<'vec4'>('aShape', 'vec4');
   const info = attribute<'vec4'>('aInfo', 'vec4');
   const u2 = shape.y.mul(shape.y);
   const core = exp(u2.mul(-50));
   const along = mix(float(1), float(ROUTE.farShare), info.x);
-  const filament = exp(u2.mul(-6)).mul(0.45).add(core.mul(0.85)).mul(along).mul(ROUTE.gain);
-  let light: Node<'float'> = filament;
+  let light: Node<'float'> =
+    env.route === 'filament'
+      ? hoverFilament(u2, core, info, env.time).mul(ROUTE_FILAMENT_GAIN)
+      : exp(u2.mul(-6)).mul(0.45).add(core.mul(0.85)).mul(along).mul(ROUTE.gain);
   if (env.lights) {
     const p = fract(info.y.div(ROUTE.spacing).sub(env.time.mul(ROUTE.speed)));
     const d = p.sub(0.5).mul(ROUTE.spacing).div(ROUTE.beadLength);

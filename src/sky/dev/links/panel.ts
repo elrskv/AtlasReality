@@ -23,6 +23,8 @@ export interface Shared {
   readonly time: UniformNode<'float'>;
   readonly simple: boolean;
   readonly lights: boolean;
+  /** `?route=filament`: the route drawn as the hover filament (§137). */
+  readonly route: 'line' | 'filament';
   readonly links: boolean;
   readonly box: HTMLElement;
 }
@@ -89,6 +91,7 @@ export class Panel {
       dashGain: many(this.config) ? 0.5 : 0.75,
       simple: this.shared.simple,
       lights: this.shared.lights,
+      route: this.shared.route,
     };
     this.group.add(
       waysRibbon(

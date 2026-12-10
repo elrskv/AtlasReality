@@ -4,7 +4,8 @@
 // on the GPU (`flow`) or pale dashes scrolling along a faint ribbon (`dash`).
 //
 // `?scene=10|50|grid` (default 10), `?mode=flow|dash` (key M switches), `?simple` (WebGL 2, the phone's simple
-// mode), `?links=none` (no links: the baseline of the cost), `?lights=off` (no running lights).
+// mode), `?links=none` (no links: the baseline of the cost), `?lights=off` (no running lights),
+// `?route=filament` (the route drawn as the hover filament, §137).
 // `window.__cost()` draws 300 frames back to back and returns the median cost of a frame.
 
 import { uniform } from 'three/tsl';
@@ -96,6 +97,18 @@ function frame(camera: PerspectiveCamera, canvas: HTMLCanvasElement, panels: num
   camera.updateMatrixWorld();
 }
 
+/** What the panels share, from the page's parameters. */
+function sharedOf(params: URLSearchParams, simple: boolean, box: HTMLElement): Shared {
+  return {
+    time: uniform(0),
+    simple,
+    lights: params.get('lights') !== 'off',
+    route: params.get('route') === 'filament' ? 'filament' : 'line',
+    links: params.get('links') !== 'none',
+    box,
+  };
+}
+
 async function main(): Promise<void> {
   const params = new URLSearchParams(location.search);
   const simple = params.has('simple');
@@ -110,13 +123,7 @@ async function main(): Promise<void> {
   scene.add(backdrop.object);
   const list = configs(params);
   captions(box, list);
-  const shared: Shared = {
-    time: uniform(0),
-    simple,
-    lights: params.get('lights') !== 'off',
-    links: params.get('links') !== 'none',
-    box,
-  };
+  const shared = sharedOf(params, simple, box);
   const panels = list.map(
     (item, i) => new Panel(scene, item.config, (i - (list.length - 1) / 2) * PANEL_WIDTH, shared),
   );
