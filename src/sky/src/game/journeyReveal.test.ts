@@ -80,17 +80,34 @@ describe("a star caught on the author's eyes", () => {
     const answers: ((value: Result<Arrival>) => void)[] = [];
     const journey = make(stubApi({ fly: () => new Promise((resolve) => answers.push(resolve)) }));
     journey.enter(sky);
-    const flights = [journey.flyTo(2), journey.flyTo(2)];
+    const flights = [journey.flyTo(2), journey.flyTo(3), journey.flyTo(2)];
     await flush();
     answers[0]?.(ok(arrival(70, null)));
     await flush();
-    answers[1]?.(fail('offline', 'нет связи'));
+    // The second flight to 2 still waits at 2.
+    expect(stars.get(2)?.awaiting).toBe(1);
+    answers[1]?.(ok(arrival(3, 70)));
+    await flush();
+    expect(answers).toHaveLength(3);
+    answers[2]?.(fail('offline', 'нет связи'));
     await Promise.all(flights);
     land(journey);
     const landed = stars.get(70);
     expect(landed !== undefined && burns(landed)).toBe(true);
     expect(landed?.kindled).toBe(true);
     expect(stars.get(2)?.awaiting).toBeUndefined();
+  });
+
+  it('keeps a new star landed on dim until the spark arrives, however soon the answer comes', async () => {
+    const journey = make(stubApi({ fly: () => Promise.resolve(ok(arrival(70, null))) }));
+    journey.enter(sky);
+    await journey.flyTo(2);
+    const flying = stars.get(70);
+    expect(flying !== undefined && burns(flying)).toBe(false);
+    expect(flying?.kindled).toBe(true);
+    land(journey);
+    const arrived = stars.get(70);
+    expect(arrived !== undefined && burns(arrived)).toBe(true);
   });
 
   it('lets a star burn without catching fire when the flight was not written', async () => {

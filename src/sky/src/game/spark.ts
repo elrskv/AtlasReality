@@ -55,6 +55,16 @@ export class Spark {
     return cut;
   }
 
+  /**
+   * The run under way to `asked` arrives at `landed` instead (the knowledge was merged into it); whether
+   * one was under way.
+   */
+  arriveAt(asked: KnowledgeId, landed: KnowledgeId): boolean {
+    if (this.run?.star !== asked) return false;
+    this.run = { ...this.run, star: landed };
+    return true;
+  }
+
   /** Advance by `seconds`; returns the star arrived at in this step, if any. Allocates nothing. */
   update(seconds: number): KnowledgeId | null {
     const run = this.run;

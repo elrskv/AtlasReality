@@ -87,7 +87,7 @@ export class Journey {
     private readonly camera: CameraRig,
     private readonly haptics: Haptics,
   ) {
-    this.marks = new TrailMarks(store);
+    this.marks = new TrailMarks(store, this.spark);
     this.waysView = new WaysView(this.view, store);
     this.mode = this.waysView.mode;
     this.ways = this.waysView.shown;

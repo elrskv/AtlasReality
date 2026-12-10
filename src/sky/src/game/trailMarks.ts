@@ -3,6 +3,7 @@
 // keeps what the service told about it last (its generality, its area), not what it was on leaving.
 
 import type { KnowledgeId, KnowledgeView, LinkFamily } from './model';
+import type { Spark } from './spark';
 import type { Star, StarStore, StarThread } from './stars';
 
 const TRAIL_BATCH = 'trail';
@@ -11,7 +12,10 @@ export class TrailMarks {
   private readonly ids = new Set<KnowledgeId>();
   private readonly threads: StarThread[] = [];
 
-  constructor(private readonly store: StarStore) {}
+  constructor(
+    private readonly store: StarStore,
+    private readonly spark: Spark,
+  ) {}
 
   /**
    * The author went from `from` to `to` by a way of `family`; `to` is placed if the sky lacks it. Whether a
@@ -55,11 +59,12 @@ export class TrailMarks {
    */
   renameTo(asked: Star, view: KnowledgeView, firstVisit: boolean): Star {
     // A new star takes only the place of the asked one: flights still waiting wait at the asked star.
-    const made: Star = { ...view.star, position: asked.position, visited: true };
+    const made: Star = { ...view.star, position: asked.position, visited: false };
     const landed = this.store.get(view.star.id) ?? (firstVisit ? { ...made, kindled: true } : made);
     this.rename(asked.id, landed);
-    // The author was there, whichever flight is the latest now.
-    this.store.kindle(landed.id);
+    // A spark still flying to the asked star lands on this one, which burns on arrival (and catches fire
+    // then); otherwise the author was there, whichever flight is the latest now.
+    if (!this.spark.arriveAt(asked.id, landed.id)) this.store.kindle(landed.id);
     return this.store.get(landed.id) ?? landed;
   }
 
