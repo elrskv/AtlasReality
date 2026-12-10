@@ -56,6 +56,7 @@ src/
         SessionTrailStore.cs    the session trail — shared within the feature, which needs HTTP
     Platform/
       Setup.cs                  service wiring
+      Commands/                 reading the command line: the service, migrate, home-network remember (B002)
       Endpoints/                IEndpoint, endpoint registration
       Errors/                   exception handler, error table, ProblemDetails, the shared body writer
       Localization/             response texts per language, Messages.resx (ADR 0009)

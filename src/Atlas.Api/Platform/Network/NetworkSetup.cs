@@ -35,6 +35,8 @@ internal static class NetworkSetup
         services.AddSingleton<INetworkAdapters, WindowsNetworkAdapters>();
         services.AddSingleton<IHomeRouterFile, HomeRouterFile>();
         services.AddSingleton<HomeCandidateFinder>();
+        // A service from DI, not a static class like migrate: it can be given other adapters in a test (TD-13 does not grow).
+        services.AddSingleton<IHomeNetworkCommand, HomeNetworkCommand>();
         services.AddSingleton<IListenPlanner, ListenPlanner>();
         // Lazily, at the first use: the build of the OpenAPI description and the migrate mode never ask for it, so they never read the
         // network. A wrong Urls stops the service at launch, when the server asks for its endpoints.

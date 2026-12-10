@@ -1,41 +1,51 @@
 using Atlas.Api.Platform;
+using Atlas.Api.Platform.Commands;
 using Atlas.Api.Platform.Endpoints;
 using Atlas.Api.Platform.Errors;
 using Atlas.Api.Platform.Localization;
 using Atlas.Api.Platform.Network;
 using Atlas.Api.Platform.Sky;
+using Atlas.Infrastructure.Network;
 using Atlas.Infrastructure.Persistence.Migrating;
 
-// Two modes of one program (plan B001): "migrate --database <name>" runs the migration command and exits; anything else is the service.
-// The mode is read first, before the host is built, so a migration never starts the web server.
-MigrateArguments? migrate;
+// Three modes of one program (plan B001, plan B002 1.1): "migrate --database <name>" and "home-network remember" run a command and
+// exit; anything else is the service. The mode is read first, before the host is built, so a command never starts the web server.
+LaunchMode mode;
 try
 {
-    migrate = MigrateArguments.Parse(args);
+    mode = CommandLine.Parse(args);
 }
 catch (ArgumentException e)
 {
-    // Exit code 2: a mistake in the arguments, as opposed to 1, which the command returns when the schema differs.
+    // Exit code 2: a mistake in the arguments, as opposed to 1, which a command returns when it refuses.
     await Console.Error.WriteLineAsync(e.Message);
     return 2;
 }
 
-// In migrate mode the command line is not given to the host: the host would read "migrate" and "--database" as its own settings.
-WebApplicationBuilder builder = WebApplication.CreateBuilder(migrate is null ? args : []);
-if (migrate is not null)
+bool serves = mode is LaunchMode.Serve;
+// In a command mode the command line is not given to the host: the host would read "migrate" and "--database" as its own settings.
+WebApplicationBuilder builder = WebApplication.CreateBuilder(serves ? args : []);
+if (mode is LaunchMode.Migrate migrate)
 {
     // The database named on the command line replaces the setting; MigrateCommand then checks the two agree before it touches anything.
-    builder.Configuration["Atlas:Db:Database"] = migrate.Database;
+    builder.Configuration["Atlas:Db:Database"] = migrate.Arguments.Database;
+}
+
+if (!serves)
+{
     builder.Logging.SetMinimumLevel(LogLevel.Warning);
 }
-// A migration never serves: the network is not configured for it, a wrong address cannot stop it (spec B002, task T12).
-builder.AddAtlasPlatform(serves: migrate is null);
+// A command never serves: the network is not configured for it, a wrong address cannot stop it (spec B002, task T12).
+builder.AddAtlasPlatform(serves: serves);
 
 WebApplication app = builder.Build();
-// The report of the command goes to the console; the application log would drown it, hence the Warning level above.
-if (migrate is not null)
+// The report of a command goes to the console; the application log would drown it, hence the Warning level above.
+switch (mode)
 {
-    return await MigrateCommand.RunAsync(app.Services, migrate, Console.Out, CancellationToken.None);
+    case LaunchMode.Migrate command:
+        return await MigrateCommand.RunAsync(app.Services, command.Arguments, Console.Out, CancellationToken.None);
+    case LaunchMode.RememberHomeNetwork:
+        return app.Services.GetRequiredService<IHomeNetworkCommand>().Run(Console.Out);
 }
 
 // The language of the request first: every text that goes out of the service is read after this step (ADR 0009).

@@ -56,6 +56,7 @@ src/
         SessionTrailStore.cs    след в сессии — общее фичи, которому нужен HTTP
     Platform/
       Setup.cs                  сборка служб
+      Commands/                 разбор командной строки: сервис, migrate, home-network remember (B002)
       Endpoints/                IEndpoint, регистрация адресов
       Errors/                   обработчик исключений, таблица ошибок, ProblemDetails, общий писатель тела
       Localization/             тексты ответов по языкам, Messages.resx (ADR 0009)
