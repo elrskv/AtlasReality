@@ -6,13 +6,14 @@ create database ... template atlas_seed copies the files, no dump and no restore
   atlas_test       the tests' database, made anew before a test run
   atlas_rehearsal  a rehearsal of a migration, dropped afterwards
   atlas_try        hand checks that write (configuration product-test-write); never the tests' database
+  atlas_qa         the tester's own copy (Deploy-Qa.ps1, configurations qa-*); changed only with a warning to the tester
 
 Prints the row counts of schema atlas in the copy next to the working database.
 
 Usage: powershell -File src\tools\New-Copy.ps1 -Name atlas_test [-Force]   (-Force replaces an existing copy)
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('atlas_proto', 'atlas_test', 'atlas_rehearsal', 'atlas_try')][string]$Name,
+    [Parameter(Mandatory)][ValidateSet('atlas_proto', 'atlas_test', 'atlas_rehearsal', 'atlas_try', 'atlas_qa')][string]$Name,
     [switch]$Force)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Pg.ps1')

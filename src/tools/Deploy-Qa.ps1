@@ -1,0 +1,121 @@
+<#
+Deploys a pushed commit to the tester's own environment (journal §134): the tester tests exactly a named commit, on ports and
+a database of its own, apart from the developers' instances.
+
+  data\qa\checkout   a git worktree of the commit, detached; nobody edits it
+  data\qa\service    the service built from it (Debug, like the configuration product)
+  checkout\src\sky\dist  the sky built from it; the service hands it out (its default Atlas:Sky:Path)
+  atlas_qa           the tester's copy of the working database (New-Copy.ps1), migrated to the commit's migrations
+  data\qa\deployed.json  what is deployed: commit, time, migrations applied
+
+Run it in the configurations qa-write (5190, writes to atlas_qa, AI from replay files), qa-replay (5191, cannot write,
+AI from replay files) and qa-ai (5192, cannot write, real AI). All listen on 127.0.0.1 only.
+
+Refuses: a commit that is not on origin/main (unpushed), edits in the checkout, a qa-* instance still running (its files
+would be locked). Never touches the working database: the only database it names is atlas_qa.
+The tester is told before atlas_qa changes: whoever runs this with -ResetDatabase, or with a commit that brings new
+migrations, tells the QA session first (§134).
+
+Usage: powershell -ExecutionPolicy Bypass -File src\tools\Deploy-Qa.ps1 -Commit <hash> [-ResetDatabase]
+  -ResetDatabase  makes atlas_qa anew from atlas_seed (everything the tester wrote is lost), then migrates it
+#>
+param(
+    [Parameter(Mandatory)][string]$Commit,
+    [switch]$ResetDatabase)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'Pg.ps1')
+
+$QaDb = 'atlas_qa'
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+$qa = Join-Path $repo 'data\qa'
+$checkout = Join-Path $qa 'checkout'
+$service = Join-Path $qa 'service'
+$ports = 5190, 5191, 5192
+
+function Invoke-Git { & git -C $repo @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed" } }
+function Invoke-Step([string]$Name, [scriptblock]$Block) {
+    $started = Get-Date
+    & $Block
+    '{0}: {1:N0} s' -f $Name, ((Get-Date) - $started).TotalSeconds
+}
+
+# 1. Nothing of the QA environment may be running: its service holds the files this script replaces.
+$running = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ports -contains $_.LocalPort })
+if ($running.Count -gt 0) {
+    throw "a qa-* instance is running on port(s) $(($running.LocalPort | Sort-Object -Unique) -join ', '): stop it first"
+}
+
+# 2. Only a pushed commit: what the tester tests must be what everyone can see.
+Invoke-Git fetch -q origin
+$sha = (& git -C $repo rev-parse --verify --quiet "$Commit^{commit}")
+if ($LASTEXITCODE -ne 0 -or -not $sha) { throw "$Commit is not a commit of this repository" }
+& git -C $repo merge-base --is-ancestor $sha origin/main
+if ($LASTEXITCODE -ne 0) { throw "$Commit ($sha) is not on origin/main: push it first" }
+
+# 3. The checkout: a worktree of its own, detached at the commit; edits in it are refused, not overwritten.
+if (-not (Test-Path (Join-Path $checkout '.git'))) {
+    New-Item -ItemType Directory -Force -Path $qa | Out-Null
+    Invoke-Git worktree add -q --detach $checkout $sha
+} else {
+    $dirty = @(& git -C $checkout status --porcelain --untracked-files=no)
+    if ($dirty.Count -gt 0) { throw "the QA checkout has edits, nothing was deployed; look at them: git -C $checkout status" }
+    & git -C $checkout checkout -q --detach $sha
+    if ($LASTEXITCODE -ne 0) { throw "checkout of $sha in $checkout failed" }
+}
+"checkout: $checkout at $sha"
+
+# 4. The service. The build writes openapi/v1.json (the contract); a difference from the commit is reported and undone,
+#    so the checkout stays clean for the next deploy.
+Invoke-Step 'service built' {
+    if (Test-Path $service) { Remove-Item -Recurse -Force $service }
+    & dotnet build (Join-Path $checkout 'src\Atlas.Api\Atlas.Api.csproj') -c Debug -o $service -v q -nologo
+    if ($LASTEXITCODE -ne 0) { throw 'the service did not build' }
+}
+$contract = @(& git -C $checkout status --porcelain --untracked-files=no)
+if ($contract.Count -gt 0) {
+    "WARNING: the build changed tracked files (the contract at this commit is not what the build makes): $($contract -join '; ')"
+    & git -C $checkout checkout -q -- .
+}
+
+# 5. The sky, built where the service looks for it by default (src\sky\dist next to src\Atlas.Api).
+Invoke-Step 'sky built' {
+    Push-Location (Join-Path $checkout 'src\sky')
+    try {
+        & npm ci --prefer-offline --no-audit --no-fund --loglevel=error
+        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed in the sky' }
+        & npm run build --silent
+        if ($LASTEXITCODE -ne 0) { throw 'the sky did not build' }
+    } finally { Pop-Location }
+}
+
+# 6. The tester's database. Only atlas_qa is ever named here.
+if ($ResetDatabase -or -not (Test-Database $QaDb)) {
+    Invoke-Step "$QaDb made anew" { & (Join-Path $PSScriptRoot 'New-Copy.ps1') -Name $QaDb -Force:(Test-Database $QaDb) }
+}
+$before = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
+Invoke-Step "$QaDb migrated" {
+    # The migrate mode reads its settings from the content root and the environment, not from the command line.
+    $env:Atlas__Db__PasswordFile = Join-Path $repo 'data\pg\postgres-password.txt'
+    Push-Location (Join-Path $checkout 'src\Atlas.Api')
+    try {
+        & dotnet (Join-Path $service 'Atlas.Api.dll') migrate --database $QaDb
+        if ($LASTEXITCODE -ne 0) { throw "migrate of $QaDb failed" }
+    } finally { Pop-Location; Remove-Item Env:Atlas__Db__PasswordFile }
+}
+$after = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
+$applied = @($after | Where-Object { $before -notcontains $_ })
+
+$record = [ordered]@{
+    commit = $sha
+    subject = (& git -C $repo log -1 --format=%s $sha)
+    deployed = (Get-Date -Format 's')
+    database = $QaDb
+    databaseReset = [bool]$ResetDatabase
+    migrationsApplied = $applied
+    migrations = $after
+}
+[IO.File]::WriteAllText((Join-Path $qa 'deployed.json'), ($record | ConvertTo-Json -Depth 4), (New-Object Text.UTF8Encoding($false)))
+
+"deployed $sha to QA: $($record.subject)"
+"migrations applied to ${QaDb}: $(if ($applied.Count) { $applied -join ', ' } else { 'none' })"
+'start: qa-write (http://127.0.0.1:5190, writes), qa-replay (5191, cannot write), qa-ai (5192, cannot write, real AI)'

@@ -30,6 +30,13 @@ One developer, one Windows PC, a home network. Nothing here is a production clus
 - The working service (`service`, port 5080) writes to the author's layer: never use it for checks.
 - The AI is `claude -p` on the author's subscription, shared with the author's work: do not run generation in loops or in bulk without saying how many calls it will take.
 
+## The tester's environment (journal §134)
+
+- The tester tests exactly a named, pushed commit, on its own ports and its own database; developers keep `product-test*` (5091-5094, `atlas_test`, `atlas_try`).
+- Deploy: `powershell -ExecutionPolicy Bypass -File src\tools\Deploy-Qa.ps1 -Commit <hash>` - run by the tester or by the session that owns the commit. It refuses a commit not on `origin/main`, edits in the QA checkout and a running `qa-*` instance (stop them first). It builds the service into `data\qa\service` and the sky into `data\qa\checkout\src\sky\dist` from a detached worktree `data\qa\checkout`, migrates `atlas_qa` and writes `data\qa\deployed.json`.
+- Instances, all on 127.0.0.1 only: `qa-write` (5190, writes to `atlas_qa`, AI from replay files), `qa-replay` (5191, cannot write), `qa-ai` (5192, cannot write, real AI - mind the subscription).
+- `atlas_qa` is a marked copy (`New-Copy.ps1`). `-ResetDatabase` makes it anew from `atlas_seed` and loses what the tester wrote. Before a deploy that resets it or brings new migrations, the backend session tells the QA session what changes and when.
+
 ## Backups
 
 - `powershell -File prototype\tools\db_backup\backup.ps1 -Scope author` (seconds) or `-Scope full`; verify by restoring: `verify.ps1 -Name <file>`.
