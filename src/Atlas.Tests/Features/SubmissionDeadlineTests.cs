@@ -1,5 +1,6 @@
 using System.Net;
 using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
 
@@ -55,5 +56,107 @@ public sealed class SubmissionDeadlineTests(TestDatabase database, GatedClockFac
 
         await Expect.AssertAsync(
             await asking, HttpStatusCode.GatewayTimeout, "ai-timeout", "ИИ не ответил вовремя", "Ответ не успел прийти вовремя.");
+    }
+
+    [Fact]
+    public async Task The_deadline_never_cuts_a_commit_that_has_begun_and_the_number_stays_held_meanwhile()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        var committing = new Gate();
+        // The hook sees the token the service gives the commit: a commit given the token of the deadline is cancelled with it.
+        Hooks.BeforeCommit = ct => committing.PassAsync(ct);
+
+        Task<HttpResponseMessage> asking = AskAsync(text, key);
+        await committing.ReachedAsync();
+        _clock.Advance(TimeSpan.FromSeconds(200));
+        // The commit is in flight and the number is held: a retry is told so, and the AI is not asked again.
+        HttpResponseMessage meanwhile = await AskAsync(text, key);
+        committing.Open();
+        QuestionView written = await OkAsync(await asking);
+        QuestionView retry = await OkAsync(await AskAsync(text, key));
+
+        await Expect.AssertAsync(meanwhile, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
+        Assert.Equal(written.Id, retry.Id);
+        Assert.Equal(1, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
+    [Fact]
+    public async Task The_deadline_never_cuts_the_look_that_learns_the_outcome_of_a_lost_commit()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        var reading = new Gate();
+        Hooks.Commit = CommitMode.LoseConfirmation;
+        // The looks: two before the write, then the one that learns the outcome of the commit (the third): it is held.
+        Hooks.AfterFind = (_, look) => look == 3 ? reading.PassAsync() : Task.CompletedTask;
+
+        Task<HttpResponseMessage> asking = AskAsync(text, key);
+        await reading.ReachedAsync();
+        _clock.Advance(TimeSpan.FromSeconds(200));
+        Hooks.AfterFind = null;
+        Hooks.Commit = CommitMode.Real;
+        reading.Open();
+        QuestionView written = await OkAsync(await asking);
+        QuestionView retry = await OkAsync(await AskAsync(text, key));
+
+        Assert.Equal(written.Id, retry.Id);
+        Assert.Equal(1, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
+    [Fact]
+    public async Task A_deadline_that_runs_out_before_the_commit_begins_stops_the_write_and_frees_the_number()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+        // The rows are written, nothing is committed yet, and the 190 seconds run out.
+        Hooks.AfterSave = ExpireDeadline;
+
+        HttpResponseMessage response = await AskAsync(text, key);
+        Hooks.AfterSave = null;
+
+        await Expect.AssertAsync(
+            response, HttpStatusCode.GatewayTimeout, "ai-timeout", "ИИ не ответил вовремя", "Ответ не успел прийти вовремя.");
+        Assert.Equal(before, await AtlasRowsAsync());
+        Assert.Equal(HttpStatusCode.NotFound, (await FindAsync(key)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_lookup_by_number_waits_five_seconds_for_a_request_that_is_only_checking_and_then_is_in_progress()
+    {
+        var key = Guid.NewGuid();
+        var checking = new Gate();
+        // The holder has taken the number and is stopped in its look inside the lock: it is "checking", not "executing".
+        Hooks.AfterFind = (_, look) => look == 2 ? checking.PassAsync() : Task.CompletedTask;
+
+        Task<HttpResponseMessage> holder = AskAsync(Fresh(), key);
+        await checking.ReachedAsync();
+        Task<HttpResponseMessage> lookup = FindAsync(key);
+        // The deadline of the holder is one timer; the five seconds of the lookup is the second.
+        for (int i = 0; i < 1000 && _clock.PendingTimers < 2; i++)
+        {
+            await Task.Delay(5, Ct);
+        }
+
+        Assert.True(_clock.PendingTimers >= 2, "the lookup did not wait on the clock");
+        _clock.Advance(TimeSpan.FromMilliseconds(4999));
+        await Task.Delay(100, Ct);
+        Assert.False(lookup.IsCompleted);
+        _clock.Advance(TimeSpan.FromMilliseconds(1));
+        HttpResponseMessage answered = await lookup;
+
+        await Expect.AssertAsync(answered, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
+        AssertNoStore(answered);
+        checking.Open();
+        Assert.True((await OkAsync(await holder)).Id > 0);
+    }
+
+    private Task ExpireDeadline()
+    {
+        _clock.Advance(QuestionDeadline.Total);
+        return Task.CompletedTask;
     }
 }

@@ -35,6 +35,8 @@ internal sealed class ReaderSpy(ISubmissionReader inner, GateHooks hooks) : ISub
             await after(id, look);
         }
 
+        // A query that was cancelled while it ran would not have returned: the token is looked at once the hook has let it go.
+        ct.ThrowIfCancellationRequested();
         return found;
     }
 }
@@ -94,6 +96,11 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, GateHooks hooks)
 
         public async Task CommitAsync(CancellationToken ct)
         {
+            if (hooks.BeforeCommit is { } before)
+            {
+                await before(ct);
+            }
+
             switch (hooks.Commit)
             {
                 case CommitMode.LoseConfirmation:
@@ -108,5 +115,22 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, GateHooks hooks)
         }
 
         public ValueTask DisposeAsync() => inner.DisposeAsync();
+    }
+}
+
+/// <summary>Calls <see cref="GateHooks.AfterSave"/> once rows are written by <c>SaveChanges</c>, before anything is committed.</summary>
+internal sealed class SaveSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
+{
+    public override async ValueTask<int> SavedChangesAsync(
+        Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
+    {
+        if (hooks.AfterSave is { } after)
+        {
+            await after();
+        }
+
+        return result;
     }
 }

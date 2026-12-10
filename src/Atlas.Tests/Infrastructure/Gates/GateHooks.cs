@@ -44,6 +44,12 @@ public sealed class GateHooks
     /// <summary>Runs when a write transaction is about to be opened.</summary>
     public Func<Task>? BeforeBegin { get; set; }
 
+    /// <summary>Runs when a commit is asked for, with the token the service gave it, before the commit is made.</summary>
+    public Func<CancellationToken, Task>? BeforeCommit { get; set; }
+
+    /// <summary>Runs after rows were written in a transaction that is not yet committed (inside <c>SaveChanges</c>).</summary>
+    public Func<Task>? AfterSave { get; set; }
+
     /// <summary>What happens to the next commits.</summary>
     public CommitMode Commit { get; set; } = CommitMode.Real;
 
@@ -79,6 +85,8 @@ public sealed class GateHooks
         AiBefore = null;
         AfterFind = null;
         BeforeBegin = null;
+        BeforeCommit = null;
+        AfterSave = null;
         Commit = CommitMode.Real;
         BeforeRelease = null;
         LockAlls.Clear();
