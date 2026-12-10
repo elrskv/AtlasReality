@@ -1,9 +1,10 @@
 // Puts the labels over the sky every frame. The text of a label is drawn by a component when what is
 // labelled changes; where it stands follows the camera and is written straight into the element's style,
 // so a frame costs no re-render and no allocation (frontend standard, section 2: «кадр»). Only the plate
-// of a star is kept on the screen; an area whose constellation has left it is hidden.
+// of a star is kept on the screen; an area whose constellation has left it is hidden, and so is an area
+// that would run into the label of a larger constellation.
 
-import { clampLabel, onScreen, type Projector, type ScreenPoint } from '../game/labels';
+import { clampLabel, LabelRoom, onScreen, type Projector, type ScreenPoint } from '../game/labels';
 import type { Vec3 } from '../game/vec';
 
 /** How a label stands by its anchor: centred over it, or below and to the right (a plate by a star). */
@@ -28,6 +29,8 @@ export class LabelPlacer {
   private readonly entries = new Map<HTMLElement, Entry>();
   private readonly point: ScreenPoint = { x: 0, y: 0 };
   private projector: Projector | null = null;
+  /** Area labels give way to each other: the larger constellation's label is placed first. */
+  private readonly room = new LabelRoom();
 
   /** Where points of the sky land on the screen, once there is a renderer. */
   attach(projector: Projector): void {
@@ -51,6 +54,7 @@ export class LabelPlacer {
   /** Once a frame, after the camera has moved. Allocates nothing: no iterator, no pair per label. */
   place(): void {
     if (this.projector === null) return;
+    this.room.reset();
     this.entries.forEach(this.placeOne);
   }
 
@@ -82,6 +86,10 @@ export class LabelPlacer {
     const top = beside ? clampLabel(centreY, entry.height, screen.height) : centreY - entry.height / 2;
     const x = Math.round(left);
     const y = Math.round(top);
+    if (!beside && !this.room.take(x, y, entry.width, entry.height)) {
+      this.hide(element, entry);
+      return;
+    }
     if (x !== entry.x || y !== entry.y) {
       element.style.transform = `translate(${String(x)}px, ${String(y)}px)`;
       entry.x = x;

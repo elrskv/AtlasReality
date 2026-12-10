@@ -38,14 +38,14 @@ import { plasma } from './plasma';
 /** Room for this many stars before the buffers first grow. */
 const FIRST_CAPACITY = 256;
 /** HDR gain of a burning surface: what makes it bloom. */
-const BURN_GAIN = 1.2;
+const BURN_GAIN = 2;
 /** Halo: how fast the glow falls off; how thin and how long the rays are. */
 const GLOW_FALLOFF = 11;
 const RAY_THINNESS = 140;
 const RAY_LENGTH = 6.4;
 const HALO_GAIN = 2.6;
 /** The glow of a dim star, against 1 for a burning one. */
-const DIM_GLOW = 0.3;
+const DIM_GLOW = 0.6;
 /** How much of the plasma's pattern shows on a dim star: enough to read as a ball, not as a spotted one. */
 const DIM_CONTRAST = 0.45;
 /** Turns a star's position into the seed of its surface: neighbours look different. */

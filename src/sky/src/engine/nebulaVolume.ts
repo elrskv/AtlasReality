@@ -46,7 +46,7 @@ const HUE_SHIFT = 11;
 /** Hue noise is stretched this much around the middle, and leans this much from one side of the box to the
  * other, so one side is mostly teal and the other mostly rose (probe 021). */
 const HUE_STRETCH = 1.8;
-const HUE_LEAN = 0.8;
+const HUE_LEAN = 0.4;
 /** Dust (probe 021): finer than the gas, in its own noise, only where the gas envelope is. */
 const DUST_FREQUENCY = 1.4;
 const DUST_SHIFT = 12;

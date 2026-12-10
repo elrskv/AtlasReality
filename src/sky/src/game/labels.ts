@@ -44,6 +44,8 @@ export interface Plate {
 export interface AreaLabel {
   readonly questionId: QuestionId;
   readonly area: LargeArea;
+  /** How many of its stars the sky shows: the larger constellation keeps its label where they crowd. */
+  readonly size: number;
   /** Above the constellation, in the world. */
   readonly position: Vec3;
 }
@@ -98,9 +100,57 @@ export function areaLabels(
     const middle = scale(members.map((star) => star.position).reduce(add), 1 / members.length);
     const spread = members.reduce((top, star) => Math.max(top, distance(star.position, middle)), 0);
     const lift = Math.max(LIFT_MIN, spread * LIFT_SPREADS);
-    labels.push({ questionId, area, position: [middle[0], middle[1] + lift, middle[2]] });
+    labels.push({
+      questionId,
+      area,
+      size: members.length,
+      position: [middle[0], middle[1] + lift, middle[2]],
+    });
   }
-  return labels;
+  // The larger constellation takes its place first where labels would run into each other (`LabelRoom`).
+  return labels.sort((a, b) => b.size - a.size);
+}
+
+/** Gap kept between two area labels, CSS pixels. */
+const ROOM_GAP = 6;
+/** How many labels a frame keeps track of; past that they are shown without the check. */
+const ROOM_CAPACITY = 64;
+
+/**
+ * The room on the screen taken by the area labels of one frame: a label that would run into one already
+ * placed gives way (is hidden). Reset at the start of every frame; allocates nothing after construction.
+ */
+export class LabelRoom {
+  private readonly boxes = new Float64Array(ROOM_CAPACITY * 4);
+  private count = 0;
+
+  reset(): void {
+    this.count = 0;
+  }
+
+  /** Take the box at `left`, `top` of `width` × `height`; `false` when it runs into one already taken. */
+  take(left: number, top: number, width: number, height: number): boolean {
+    const right = left + width;
+    const bottom = top + height;
+    for (let i = 0; i < this.count; i++) {
+      const at = i * 4;
+      const clear =
+        right + ROOM_GAP <= (this.boxes[at] ?? 0) ||
+        left >= (this.boxes[at + 2] ?? 0) + ROOM_GAP ||
+        bottom + ROOM_GAP <= (this.boxes[at + 1] ?? 0) ||
+        top >= (this.boxes[at + 3] ?? 0) + ROOM_GAP;
+      if (!clear) return false;
+    }
+    if (this.count < ROOM_CAPACITY) {
+      const at = this.count * 4;
+      this.boxes[at] = left;
+      this.boxes[at + 1] = top;
+      this.boxes[at + 2] = right;
+      this.boxes[at + 3] = bottom;
+      this.count++;
+    }
+    return true;
+  }
 }
 
 /** The plate for knowledge `id` seen from the star `view`; `null` where the sky has no such star. */

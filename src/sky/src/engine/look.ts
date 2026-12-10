@@ -41,6 +41,8 @@ export interface TierLook {
   readonly nebulaSteps: number;
   /** Fine noise at the edges of the gas, where it curls. */
   readonly nebulaCurl: boolean;
+  /** The gas's glow and absorption are multiplied by this: the simple tier's coarse volume is denser. */
+  readonly nebulaGain: number;
   /** MSAA samples of the scene pass; 0 turns MSAA off and FXAA on. */
   readonly msaaSamples: number;
   /** Segments of a knowledge star's sphere, around. */
@@ -56,6 +58,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     nebulaVoxels: 192,
     nebulaSteps: 72,
     nebulaCurl: true,
+    nebulaGain: 1,
     msaaSamples: 4,
     starSegments: 64,
     maxPixelRatio: 2,
@@ -65,6 +68,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     nebulaVoxels: 64,
     nebulaSteps: 26,
     nebulaCurl: false,
+    nebulaGain: 0.4,
     msaaSamples: 0,
     starSegments: 32,
     maxPixelRatio: 1.25,
@@ -89,8 +93,9 @@ export const BACKDROP = {
   bandShare: 0.62,
   /** Half-height of the band over its circle, as the sine of the angle (probe 021). */
   bandWidth: 0.22,
-  /** Tilt of the band against the horizon, radians. */
-  bandTilt: 0.5,
+  /** Tilt of the band about x and its roll about z, radians: it crosses the first view slantwise. */
+  bandTilt: 0.12,
+  bandRoll: 0.6,
   /** How fast (radians per second) and how deep (0–1) the stars twinkle. */
   twinkleSpeed: 1.7,
   twinkleDepth: 0.35,
@@ -101,12 +106,12 @@ export const NEBULA = {
   /** Side of the box, world units. */
   size: 2_400,
   /** Per box side of full gas: how bright it glows; how much the gas and the dust absorb. */
-  glow: 3,
-  absorb: 1.5,
-  dustAbsorb: 6,
+  glow: 12,
+  absorb: 5,
+  dustAbsorb: 16,
   /** The star the author stands at lights the gas: how bright next to it, and the distance (box units) at
    * which its light has halved. */
-  starlight: 1.2,
+  starlight: 0.6,
   starlightReach: 0.025,
   /** Base noise frequency, cycles per box. */
   frequency: 3.4,
@@ -133,7 +138,7 @@ export const KNOWLEDGE_STAR = {
   /** Halo around the sphere, in sphere radii. */
   haloRadii: 7,
   /** A star the author has not visited is this bright, 0–1. */
-  dimBrightness: 0.5,
+  dimBrightness: 0.9,
   /** How fast the plasma moves, noise units per second. */
   plasmaSpeed: 0.12,
 } as const;

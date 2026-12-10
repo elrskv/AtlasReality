@@ -57,7 +57,7 @@ const CURL_SPEED = 4;
 /** Transparent objects draw by `renderOrder`: the backdrop (−2) first, then the gas, then the stars. */
 const NEBULA_ORDER = -1;
 /** Density where the pale core colour takes over. */
-const CORE_FROM = 0.75;
+const CORE_FROM = 0.6;
 /** Hue between these blends cold into warm (probe 021: a smooth mix, no hard regions). */
 const HUE_LOW = 0.2;
 const HUE_HIGH = 0.8;
@@ -146,8 +146,11 @@ export class Nebula {
       Loop(steps, ({ i }) => {
         const p = origin.add(ray.mul(start.add(step.mul(float(i).add(jitter)))));
         const gas = this.sample(volume, p);
-        const glow = this.colour(gas.x, gas.y).add(this.starlight(p)).mul(gas.x).mul(NEBULA.glow);
-        const absorb = gas.x.mul(NEBULA.absorb).add(gas.z.mul(NEBULA.dustAbsorb));
+        const glow = this.colour(gas.x, gas.y)
+          .add(this.starlight(p))
+          .mul(gas.x)
+          .mul(NEBULA.glow * this.look.nebulaGain);
+        const absorb = gas.x.mul(NEBULA.absorb).add(gas.z.mul(NEBULA.dustAbsorb)).mul(this.look.nebulaGain);
         light.addAssign(glow.mul(clear).mul(step));
         clear.mulAssign(exp(absorb.mul(step).negate()));
         If(clear.lessThan(CLEAR), () => {

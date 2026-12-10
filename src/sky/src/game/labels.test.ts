@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { areaLabels, clampLabel, LABEL_MARGIN, majorityArea, onScreen, plateFor } from './labels';
+import { areaLabels, clampLabel, LABEL_MARGIN, LabelRoom, majorityArea, onScreen, plateFor } from './labels';
 import type { Card, LargeArea } from './model';
 import type { Star } from './stars';
 import { knowledgeView, way } from './testing';
@@ -72,10 +72,34 @@ describe('areaLabels', () => {
     expect(label?.position[1]).toBeGreaterThan(0);
   });
 
+  it('puts the larger constellation first', () => {
+    const stars = [star(1, 'space'), star(2, 'space'), star(4, 'life')];
+    const reversed = [constellations[1], constellations[0]].flatMap((c) => (c === undefined ? [] : [c]));
+    expect(areaLabels(reversed, stars).map((l) => l.questionId)).toEqual([1, 2]);
+  });
+
   it('leaves out a constellation with no area and ids the sky does not show', () => {
     const labels = areaLabels(constellations, [star(4, null), star(1, 'math')]);
     expect(labels.map((l) => l.questionId)).toEqual([1]);
     expect(areaLabels(constellations, [])).toEqual([]);
+  });
+});
+
+describe('LabelRoom', () => {
+  it('lets a label in that runs into none, and keeps out one that runs into a placed label', () => {
+    const room = new LabelRoom();
+    expect(room.take(0, 0, 100, 20)).toBe(true);
+    expect(room.take(50, 10, 100, 20)).toBe(false);
+    expect(room.take(0, 40, 100, 20)).toBe(true);
+    expect(room.take(200, 0, 100, 20)).toBe(true);
+  });
+
+  it('keeps a small gap between labels and starts empty every frame', () => {
+    const room = new LabelRoom();
+    room.take(0, 0, 100, 20);
+    expect(room.take(103, 0, 50, 20)).toBe(false);
+    room.reset();
+    expect(room.take(103, 0, 50, 20)).toBe(true);
   });
 });
 
