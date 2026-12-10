@@ -308,12 +308,8 @@ export class Engine {
     this.camera.lookAt(world.target.x, world.target.y, world.target.z);
     this.camera.updateMatrixWorld();
     const standing = world.standing();
-    this.hero.update(
-      seconds,
-      standing === null ? null : (world.stars.get(standing) ?? null),
-      world.eye,
-      this.camera.aspect,
-    );
+    const star = standing === null ? null : (world.stars.get(standing) ?? null);
+    this.hero.update(seconds, star, world.eye, this.camera.aspect, this.targets);
     this.shine(this.lightOn ? this.hero.lightStrength : 0);
     this.traveller.update(
       seconds,

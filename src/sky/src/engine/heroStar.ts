@@ -33,7 +33,7 @@ import {
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import { burns, type Star } from '../game/stars';
-import { CLOSE_UP_MAX, closeUpSize } from '../game/views';
+import { CLOSE_UP_MAX, closeUpLight, closeUpSize, roomAround } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { starColour, starRadius, surfaceSeed } from './knowledgeStars';
 import { plasma } from './plasma';
@@ -112,6 +112,13 @@ export class HeroStar {
   /** The star's own size; how much of its close-up it has while the close-up passes between stars, 0–1. */
   private base = 0;
   private presence = 0;
+  private room: { star: Star | null; others: readonly unknown[]; size: number } = {
+    star: null,
+    others: [],
+    size: Infinity,
+  };
+  /** How much of its light reaches the gas from where the eye is (views.ts, `closeUpLight`), 0–1. */
+  private light = 0;
   /** Where the star is and the colour of its light, for the gas around it. */
   readonly lightPosition: MutableVec = { x: 0, y: 0, z: 0 };
   lightColour: Rgb = [1, 1, 1];
@@ -154,7 +161,7 @@ export class HeroStar {
   /** How strongly it lights the gas around it, 0–1: as much as it has grown towards the close-up. */
   get lightStrength(): number {
     if (this.at === null) return 0;
-    return Math.min(Math.max((this.drawn - this.base) / (CLOSE_UP_MAX - this.base), 0), 1);
+    return Math.min(Math.max((this.drawn - this.base) / (CLOSE_UP_MAX - this.base), 0), 1) * this.light;
   }
 
   /**
@@ -163,7 +170,13 @@ export class HeroStar {
    * (BUG-003). Only when the star stood at changes does time count: the close-up passes over in
    * `HANDOVER_SECONDS` each way instead of jumping. Runs every frame: nothing is created.
    */
-  update(seconds: number, standing: Star | null, eye: MutableVec, aspect: number): void {
+  update(
+    seconds: number,
+    standing: Star | null,
+    eye: MutableVec,
+    aspect: number,
+    others: readonly { readonly star: Star; readonly radius: number }[],
+  ): void {
     this.elapsed.value += seconds;
     const step = seconds / HANDOVER_SECONDS;
     if (standing?.id !== this.at?.id) {
@@ -183,9 +196,11 @@ export class HeroStar {
     const base = starRadius(star.generality);
     this.base = base;
     const away = Math.hypot(eye.x - x, eye.y - y, eye.z - z);
+    const room = this.roomFor(star, others);
     const eased = this.presence * this.presence * (3 - 2 * this.presence);
-    this.drawn = base + (closeUpSize(away, base, aspect) - base) * eased;
-    const full = closeUpSize(0, base, aspect);
+    this.drawn = base + (closeUpSize(away, base, aspect, room) - base) * eased;
+    const full = closeUpSize(0, base, aspect, room);
+    this.light = closeUpLight(away, aspect);
     this.coronaShare.value = full > base ? (this.drawn - base) / (full - base) : 0;
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
@@ -201,6 +216,15 @@ export class HeroStar {
     this.sphereMaterial.dispose();
     this.coronaMaterial.dispose();
     this.group.clear();
+  }
+
+  /** How large `star` may grow before it covers a neighbour; worked out again when the star or the sky changes. */
+  private roomFor(star: Star, others: readonly { readonly star: Star; readonly radius: number }[]): number {
+    if (this.room.star !== star || this.room.others !== others) {
+      const around = others.map((o) => ({ position: o.star.position, radius: o.radius }));
+      this.room = { star, others, size: roomAround(star.position, around) };
+    }
+    return this.room.size;
   }
 
   /** A new star to stand at: it starts at its own size and grows from there. */

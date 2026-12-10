@@ -57,6 +57,7 @@ const CLOSE_UP_SHARE = 0.12;
 export const CLOSE_UP_MAX = 30;
 const CLOSE_UP_NEAREST = 3;
 const CLOSE_UP_GROWTH_PER_STEP = 1.1;
+const CLOSE_UP_ROOM_SHARE = 0.8;
 /** The radius goes as distance to the power −`CLOSE_UP_SLOPE`: one wheel step changes the distance e^DOLLY_RATE times. */
 const CLOSE_UP_SLOPE = Math.log(CLOSE_UP_GROWTH_PER_STEP) / DOLLY_RATE;
 
@@ -70,12 +71,44 @@ export function closeUpNearest(aspect = 1): number {
   return closeUpRadius(aspect) * CLOSE_UP_NEAREST;
 }
 
-/** The radius the star of own radius `base` is drawn with when the eye is `eyeDistance` from it. */
-export function closeUpSize(eyeDistance: number, base: number, aspect = 1): number {
+/**
+ * The radius the star of own radius `base` is drawn with when the eye is `eyeDistance` from it. `room` —
+ * how large it may grow before it would cover its nearest neighbour (`roomAround`): never larger.
+ */
+export function closeUpSize(eyeDistance: number, base: number, aspect = 1, room = Infinity): number {
   const d = eyeDistance / narrowness(aspect);
-  const grown = Math.max(closeUpRadius(aspect), base);
+  const grown = Math.max(Math.min(closeUpRadius(aspect), room), base);
   const shrunk = d <= STAR_DISTANCE ? grown : grown * (STAR_DISTANCE / d) ** CLOSE_UP_SLOPE;
   return Math.max(shrunk, base);
+}
+
+/**
+ * How much the star stood at lights the gas, 0–1, by how far the eye is: all of it from a star's or a
+ * constellation's distance, none from the whole sky's (its close-up is still a little grown there).
+ */
+export function closeUpLight(eyeDistance: number, aspect = 1): number {
+  const d = eyeDistance / narrowness(aspect);
+  const t = Math.min(
+    Math.max((d - CONSTELLATION_MIN_DISTANCE) / (SKY_LEVEL_FROM - CONSTELLATION_MIN_DISTANCE), 0),
+    1,
+  );
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/**
+ * How large the star at `position` may grow in close-up, world units: a share of the clear space to the
+ * nearest other star's surface, so it never covers a neighbour or takes its clicks.
+ */
+export function roomAround(
+  position: Vec3,
+  others: readonly { readonly position: Vec3; readonly radius: number }[],
+): number {
+  let room = Infinity;
+  for (const other of others) {
+    const d = distance(position, other.position);
+    if (d > 0) room = Math.min(room, (d - other.radius) * CLOSE_UP_ROOM_SHARE);
+  }
+  return room;
 }
 
 /** Looking at the stars at `positions` as one constellation. */

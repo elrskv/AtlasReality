@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera';
+import { DOLLY_RATE } from './camera';
 import {
+  closeUpLight,
   closeUpNearest,
   closeUpRadius,
   closeUpSize,
   constellationOrbit,
+  roomAround,
   FIELD_OF_VIEW_DEG,
   levelAt,
   skyOrbit,
@@ -56,7 +59,7 @@ describe('views', () => {
   });
 
   it('grows the star in close-up by at most a tenth more than its neighbours per wheel tick, never shrinking (BUG-006)', () => {
-    const tick = Math.exp(-0.15);
+    const tick = Math.exp(-DOLLY_RATE);
     for (const base of [3, 8, 11]) {
       for (let d = 3_040; d * tick >= closeUpNearest(); d *= tick) {
         const ratio = closeUpSize(d * tick, base) / closeUpSize(d, base);
@@ -64,6 +67,26 @@ describe('views', () => {
         expect(ratio).toBeLessThanOrEqual(1.1 + 1e-9);
       }
     }
+  });
+
+  it('never grows the star in close-up over its nearest neighbour', () => {
+    const room = roomAround(
+      [0, 0, 0],
+      [
+        { position: [0, 0, 30], radius: 6 },
+        { position: [0, 0, 0], radius: 8 },
+        { position: [100, 0, 0], radius: 11 },
+      ],
+    );
+    expect(room).toBeCloseTo(24 * 0.8);
+    expect(closeUpSize(STAR_DISTANCE, 8, 1, room)).toBeCloseTo(room);
+    expect(closeUpSize(STAR_DISTANCE, 8, 1, 4)).toBe(8);
+  });
+
+  it('lights the gas from a star and a constellation, not from the whole sky', () => {
+    expect(closeUpLight(STAR_DISTANCE)).toBe(1);
+    expect(closeUpLight(304)).toBe(1);
+    expect(closeUpLight(820)).toBe(0);
   });
 
   it('draws a star at its own size when the eye is far, never smaller', () => {
