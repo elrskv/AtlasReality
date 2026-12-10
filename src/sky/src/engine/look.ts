@@ -63,6 +63,8 @@ export interface TierLook {
   readonly bloom: BloomLook;
   /** The highest device pixel ratio drawn: above it the cost grows and the eye gains little. */
   readonly maxPixelRatio: number;
+  /** Whether the ways of the current star carry running dashes; without them they are a still ribbon. */
+  readonly linkDashes: boolean;
 }
 
 export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
@@ -80,6 +82,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     heroSegments: 64,
     bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
     maxPixelRatio: 2,
+    linkDashes: true,
   },
   simple: {
     backdropStars: 80_000,
@@ -94,6 +97,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     heroSegments: 64,
     bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
     maxPixelRatio: 1.25,
+    linkDashes: false,
   },
 };
 
@@ -203,11 +207,82 @@ export const TRAVELLER = {
   pulseDepth: 0.25,
 } as const;
 
-/** The thread of a constellation (a question's route). */
-export const ROUTE_COLOUR: Rgb = [0.7, 0.78, 1.0];
+/** The colour of a constellation's route: a warm light (§132, probe 027). */
+export const ROUTE_COLOUR: Rgb = [1.0, 0.72, 0.36];
 
 /**
  * Threads are quiet, under the stars (§127: «нити графов слишком отчетливые»): their brightness, 0–1, near
  * the eye; from `fadeFrom` world units away they fade, down to `farShare` of it at `fadeTo` and beyond.
  */
 export const THREAD = { brightness: 0.2, fadeFrom: 250, fadeTo: 1_500, farShare: 0.35 } as const;
+
+/**
+ * The link ribbons (F001 1.3, clarification 26; numbers of probe 027). Widths are half-widths in world
+ * units; gains are light added to the frame; shares are 0–1 of full light; falloffs are the exponent of a
+ * Gaussian across the ribbon (the cross coordinate runs −1…1).
+ */
+export const LINK = {
+  /** The least half-width on the screen, pixels: a ribbon is never thinner than twice this. */
+  minHalfPixels: 1,
+  wayHalfWidth: 1.3,
+  routeHalfWidth: 1.2,
+  /** How near (in slot numbers) a ribbon's slot must be to the glowing one; slots count from 0. */
+  slotTolerance: 0.5,
+  /** A way lights up, and goes out, in this many seconds (the game's `LinkGlow` reads it). */
+  glowSeconds: 0.25,
+  /** Share of white in the colour of a way: the star's own colour, softened (§139). */
+  wayWhite: 0.3,
+  /** The filament of a way under the cursor. */
+  hover: {
+    gain: 1.8,
+    /** Share of light left at the far end. */
+    farShare: 0.25,
+    glow: 0.55,
+    glowFalloff: 6,
+    core: 0.7,
+    coreFalloff: 50,
+    coreWhite: 0.45,
+    shimmerSpeed: 1.3,
+    shimmerAlong: 0.07,
+    shimmerDepth: 0.12,
+    shimmerPhase: Math.PI * 2,
+  },
+  /** The running dashes of the other ways. */
+  dash: {
+    falloff: 14,
+    /** World units between dashes, and how fast they run (steps of the spacing per second). */
+    spacing: 7,
+    speed: 1.3,
+    farShare: 0.15,
+    gain: 0.75,
+    white: 0.2,
+    /** Share of light at the star, and the share of the way (0–1) where it is full. */
+    nearShare: 0.35,
+    nearReach: 0.2,
+    /** Where a dash rises, begins to fall and is out, as shares of one spacing step at the base spacing. */
+    rise: 0.15,
+    fallFrom: 0.32,
+    fallTo: 0.5,
+  },
+  /** With many ways at the star (§136): the numbers replace the dash's `nearShare`, `nearReach`, `spacing`, `gain`. */
+  crowd: { from: 20, nearShare: 0.08, nearReach: 0.45, spacing: 14, gain: 0.5 },
+  /** The still ribbon: the ways in the simple tier and the trail of the walked stars. */
+  still: { falloff: 10, gain: 0.045 },
+  /** The route of a question: a warm line with running lights. */
+  route: {
+    gain: 0.55,
+    /** Share of light left at the far end of a step. */
+    farShare: 0.6,
+    glow: 0.45,
+    glowFalloff: 6,
+    core: 0.85,
+    coreFalloff: 50,
+    coreWhite: 0.5,
+    /** Lights: world units between them, steps of the spacing per second, their length and brightness. */
+    spacing: 26,
+    speed: 0.55,
+    beadLength: 2.2,
+    beadGain: 1.7,
+    beadFalloff: 2.5,
+  },
+} as const;
