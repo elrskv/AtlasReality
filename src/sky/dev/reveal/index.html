@@ -23,34 +23,21 @@
         height: 100%;
         display: block;
       }
-      .rows {
+      #labels {
         position: fixed;
-        left: 12px;
-        top: 0;
-        bottom: 0;
-        display: grid;
+        inset: 0;
         pointer-events: none;
       }
-      .rows div {
-        align-self: center;
+      #labels div {
+        position: absolute;
+        transform: translateY(-50%);
         font-weight: 600;
-      }
-      .cols {
-        position: fixed;
-        left: 0;
-        right: 0;
-        top: 10px;
-        display: grid;
-        text-align: center;
-        pointer-events: none;
-        opacity: 0.8;
       }
     </style>
   </head>
   <body>
     <canvas id="sky"></canvas>
-    <div class="rows" id="rows"></div>
-    <div class="cols" id="cols"></div>
+    <div id="labels"></div>
     <script type="module" src="./reveal.ts"></script>
   </body>
 </html>

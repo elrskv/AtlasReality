@@ -30,6 +30,7 @@ import {
   Sprite,
   SpriteNodeMaterial,
   WebGPURenderer,
+  Vector3,
   type Node,
   type UniformNode,
 } from 'three/webgpu';
@@ -37,10 +38,11 @@ import { FrameChain } from '../../src/engine/frame';
 import { EXPOSURE, KNOWLEDGE_STAR, SPACE_COLOUR, STAR_TEMPERATURE } from '../../src/engine/look';
 import { plasma } from '../../src/engine/plasma';
 
-type Variant = 'ignite' | 'flash' | 'front';
+type Variant = 'ignite' | 'flash' | 'softFlash' | 'front';
 const VARIANTS: readonly { id: Variant; name: string }[] = [
   { id: 'ignite', name: 'А. Разгорание' },
   { id: 'flash', name: 'Б. Вспышка и волна' },
+  { id: 'softFlash', name: 'Б′. Вспышка мягче (§115)' },
   { id: 'front', name: 'В. Фронт горения' },
 ];
 /** Seconds since the entry for each column of the grid; before 0 the star is not yet visited. */
@@ -82,16 +84,18 @@ function look(variant: Variant, p: Node<'float'>, time: Node<'float'>, d: Node<'
       ring: float(0),
     };
   }
-  if (variant === 'flash') {
-    // A white flash and a wave running out through the halo; the star is burning almost at once.
+  if (variant === 'flash' || variant === 'softFlash') {
+    // A white flash and a wave running out through the halo; the star is burning almost at once. The soft
+    // flash (section 115) is shorter and dimmer, so its bloom stays within the star's own halo.
+    const soft = variant === 'softFlash';
     const k = smoothstep(0.05, 0.45, p);
-    const flash = exp(p.mul(-5)).mul(after);
+    const flash = exp(p.mul(soft ? -8 : -5)).mul(after);
     return {
       gain: mix(float(DIM), float(BURN), k),
       contrast: mix(float(DIM_CONTRAST), float(1), k),
-      flash: flash.mul(3.5),
-      glow: mix(float(0.6), float(1), k).add(flash.mul(2)),
-      rays: mix(float(0.35), float(1), k).add(flash.mul(1.5)),
+      flash: flash.mul(soft ? 1.1 : 3.5),
+      glow: mix(float(0.6), float(1), k).add(flash.mul(soft ? 0.5 : 2)),
+      rays: mix(float(0.35), float(1), k).add(flash.mul(soft ? 0.6 : 1.5)),
       ring: exp(p.mul(-1.6)).mul(after),
     };
   }
@@ -189,23 +193,44 @@ function build(scene: Scene, time: UniformNode<'float'>, live: boolean): Placed[
   return placed;
 }
 
-function labels(live: boolean): void {
-  const rows = document.getElementById('rows');
-  const cols = document.getElementById('cols');
-  if (rows === null || cols === null) return;
-  rows.style.gridTemplateRows = `repeat(${String(VARIANTS.length)}, 1fr)`;
-  rows.replaceChildren(
-    ...VARIANTS.map((v) => Object.assign(document.createElement('div'), { textContent: v.name })),
+/** A caption at the screen point of world `(x, y)`; `centred` centres it there horizontally. */
+function caption(
+  text: string,
+  camera: PerspectiveCamera,
+  x: number,
+  y: number,
+  centred: boolean,
+): HTMLElement {
+  const at = new Vector3(x, y, 0).project(camera);
+  const element = Object.assign(document.createElement('div'), { textContent: text });
+  element.style.left = centred ? `${String(((at.x + 1) / 2) * 100)}%` : '12px';
+  element.style.top = `${String(((1 - at.y) / 2) * 100)}%`;
+  if (centred) element.style.transform = 'translate(-50%, -50%)';
+  return element;
+}
+
+/** Variant names at the rows and moments above the columns, where the camera shows them. */
+function labels(live: boolean, camera: PerspectiveCamera): void {
+  const box = document.getElementById('labels');
+  if (box === null) return;
+  const columns = live ? 1 : MOMENTS.length;
+  const left = (-(columns - 1) / 2) * SPACING;
+  const rows = VARIANTS.map((v, row) =>
+    caption(v.name, camera, 0, ((VARIANTS.length - 1) / 2 - row) * SPACING, false),
   );
-  if (live) return;
-  cols.style.gridTemplateColumns = `repeat(${String(MOMENTS.length)}, 1fr)`;
-  cols.replaceChildren(
-    ...MOMENTS.map((m) =>
-      Object.assign(document.createElement('div'), {
-        textContent: m < 0 ? 'до входа' : m > 3 ? 'горит' : `${String(m)} с`,
-      }),
-    ),
-  );
+  const top = ((VARIANTS.length - 1) / 2) * SPACING + SPACING * 0.45;
+  const moments = live
+    ? []
+    : MOMENTS.map((m, column) =>
+        caption(
+          m < 0 ? 'до входа' : m > 3 ? 'горит' : `${String(m)} с`,
+          camera,
+          left + column * SPACING,
+          top,
+          true,
+        ),
+      );
+  box.replaceChildren(...rows, ...moments);
 }
 
 async function main(): Promise<void> {
@@ -225,14 +250,18 @@ async function main(): Promise<void> {
     const aspect = canvas.clientWidth / canvas.clientHeight;
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = aspect;
-    camera.position.set(0, 0, Math.max(wide / aspect, SPACING * 1.6) / Math.tan((4 * Math.PI) / 180) + 20);
+    camera.position.set(
+      0,
+      0,
+      Math.max(wide / aspect, SPACING * VARIANTS.length * 0.55) / Math.tan((4 * Math.PI) / 180) + 20,
+    );
     camera.updateProjectionMatrix();
+    labels(live, camera);
   };
   fit();
   new ResizeObserver(fit).observe(canvas);
   const time = uniform(0);
   const placed = build(scene, time, live);
-  labels(live);
   const chain = new FrameChain(renderer, scene, camera, 4);
   const start = performance.now();
   void renderer.setAnimationLoop(() => {
