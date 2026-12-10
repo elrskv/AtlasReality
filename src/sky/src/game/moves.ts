@@ -34,9 +34,6 @@ export class Moves {
   private emptyBefore = false;
   /** Refused flights that were flown on from: where each began, by its move number. */
   private readonly passedOver = new Map<number, Before>();
-  /** The trail had the author standing nowhere; `fromNowhere` — so did it when the last flight began. */
-  private nowhere = false;
-  private fromNowhere = false;
 
   /** Whether the author has moved at all since the sky was entered. */
   get made(): boolean {
@@ -67,8 +64,6 @@ export class Moves {
     this.standingBy = this.count;
     this.emptyBefore = this.empty;
     this.empty = false;
-    this.fromNowhere = this.nowhere;
-    this.nowhere = false;
     return this.count;
   }
 
@@ -127,15 +122,16 @@ export class Moves {
 
   /**
    * The service answered flight `move` (0: not told): written, refused (it stays where it was), or unknown.
-   * The latest flight from nowhere — the first of a session — written with nothing behind leaves nothing
-   * behind (BUG-007).
+   * Written with nothing behind (the first flight of a session): as the latest move, nothing is behind
+   * the author; as the move just before the latest flight, nothing was behind when it began (BUG-007).
    */
   flightAnswered(result: Result<Arrival>, move = 0): void {
     if (result.ok) {
       this.service = result.value.trail;
-      if (move === this.lastFlight && this.fromNowhere) this.empty = result.value.trail.cameFrom === null;
-      // Written: a later flight refused does not give back what was behind before this one.
-      this.emptyBefore = false;
+      const none = result.value.trail.cameFrom === null;
+      if (move !== 0 && move === this.count) this.empty = none;
+      // Written: a later flight refused gives back what this one left behind, if it was the move just before.
+      this.emptyBefore = move !== 0 && move === this.lastFlight - 1 && none;
     } else if (!isRefusal(result.error)) {
       this.service = null;
       // No word: the flight may have been written, so a later flight refused does not give back «nothing
@@ -162,6 +158,5 @@ export class Moves {
   learned(trail: ServiceTrail): void {
     this.service = trail;
     this.empty = trail.cameFrom === null;
-    this.nowhere = trail.standingAt === null;
   }
 }

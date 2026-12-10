@@ -113,7 +113,7 @@ describe('«Назад»', () => {
   it('returns to the previous star', async () => {
     const journey = make(
       stubApi({
-        fly: (to) => Promise.resolve(ok(arrival(to, null))),
+        fly: (to) => Promise.resolve(ok(arrival(to, to === 1 ? null : 1))),
         back: () => Promise.resolve(ok(arrival(1, null))),
       }),
     );

@@ -4,9 +4,10 @@ import type { ViewMemory } from './framing';
 import { arrival } from './journeyTesting';
 import { Moves } from './moves';
 import type { Arrival } from './model';
-import { fail, ok, type Result } from './result';
+import { fail, isRefusal, ok, type Result } from './result';
 
 const offline: Result<Arrival> = fail('offline', 'нет связи');
+const refusal: Result<Arrival> = fail('service', 'нет', 'not-found', 404);
 const nothing: Result<Arrival> = fail('service', 'Позади ничего нет', 'nothing-behind', 409);
 
 describe('Moves', () => {
@@ -39,6 +40,30 @@ describe('Moves', () => {
     const second = moves.flight();
     moves.flightAnswered(ok(arrival(2, 1)), second);
     expect(moves.nothingBehind).toBe(false);
+  });
+
+  it('knows nothing is behind when the first flight was refused or lost and the next was written from nowhere', () => {
+    for (const first of [refusal, offline]) {
+      const moves = new Moves();
+      moves.learned({ standingAt: null, cameFrom: null });
+      const a = moves.flight();
+      moves.flightAnswered(first, a);
+      if (!first.ok && isRefusal(first.error)) moves.refuse(a);
+      const b = moves.flight();
+      moves.flightAnswered(ok(arrival(2, null)), b);
+      expect(moves.nothingBehind).toBe(true);
+    }
+  });
+
+  it('gives back «nothing behind» when the first flight is answered late and the next one is refused', () => {
+    const moves = new Moves();
+    moves.learned({ standingAt: null, cameFrom: null });
+    const a = moves.flight();
+    const b = moves.flight();
+    moves.flightAnswered(ok(arrival(1, null)), a);
+    moves.flightAnswered(refusal, b);
+    moves.refuse(b);
+    expect(moves.nothingBehind).toBe(true);
   });
 
   it('after a flight with no word from the service no longer knows that nothing is behind', () => {

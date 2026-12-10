@@ -51,5 +51,10 @@ export const flush = async (): Promise<void> => {
   for (let i = 0; i < 20; i++) await Promise.resolve();
 };
 
-export const flyOk = (to: KnowledgeId): Promise<Result<Arrival>> => Promise.resolve(ok(arrival(to, null)));
+/**
+ * A flight the service wrote with a star behind (star 4, or 3 when flying to 4): a flight written with
+ * nothing behind leaves «Назад» nothing to ask (BUG-007), which tests of «Назад» would not expect.
+ */
+export const flyOk = (to: KnowledgeId): Promise<Result<Arrival>> =>
+  Promise.resolve(ok(arrival(to, to === 4 ? 3 : 4)));
 export const flyingApi = stubApi({ fly: flyOk });
