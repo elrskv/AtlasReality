@@ -232,6 +232,8 @@ export const LINK = {
   glowSeconds: 0.25,
   /** Share of white in the colour of a way: the star's own colour, softened (§139). */
   wayWhite: 0.3,
+  /** The colour of a way to a star the sky has not loaded yet (§143): pale, near white; T63 tunes it by the shots. */
+  neutral: [0.75, 0.78, 0.85] satisfies Rgb,
   /** The filament of a way under the cursor. */
   hover: {
     gain: 1.8,

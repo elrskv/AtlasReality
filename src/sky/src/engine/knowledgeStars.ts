@@ -40,8 +40,12 @@ import {
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import { burns, type Star } from '../game/stars';
-import { KNOWLEDGE_STAR, STAR_TEMPERATURE, type Rgb } from './look';
+import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { plasma } from './plasma';
+import { generalityShare, temperature } from './starColour';
+
+// `starColour` moved to `starColour.ts`; the old import path stays for `heroStar.ts` and `dev/links` (deleted in T64).
+export { starColour } from './starColour';
 import {
   catching,
   FLASH_COLOUR,
@@ -230,11 +234,6 @@ interface Lamp {
   readonly strength: UniformNode<'float'>;
 }
 
-/** Generality as a share of the most general, 0–1, on a log scale (more knowledge is particular). */
-function generalityShare(generality: number): number {
-  return Math.min(Math.log1p(Math.max(generality, 0)) / Math.log1p(KNOWLEDGE_STAR.generalityForMax), 1);
-}
-
 /** The radius a star of `generality` is drawn with, world units. */
 export function starRadius(generality: number): number {
   return (
@@ -246,18 +245,6 @@ export function starRadius(generality: number): number {
 /** The seed of the surface of a star at `position`: the same one its instance is drawn with. */
 export function surfaceSeed(position: readonly [number, number, number]): number {
   return position[0] * SEED_SCALE_X + position[2] * SEED_SCALE_Z;
-}
-
-/** The colour of a star of `generality`: orange → warm white → blue. */
-export function starColour(generality: number): Rgb {
-  return temperature(generalityShare(generality));
-}
-
-/** The colour of a star of `share` generality: orange → warm white → blue. */
-function temperature(share: number): Rgb {
-  const { particular, middle, general } = STAR_TEMPERATURE;
-  const [from, to, t] = share < 0.5 ? [particular, middle, share * 2] : [middle, general, share * 2 - 1];
-  return [from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t];
 }
 
 /**
