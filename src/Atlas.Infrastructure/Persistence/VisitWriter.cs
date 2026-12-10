@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Atlas.Infrastructure.Persistence;
 
 /// <summary>
-/// The visit row by one insert: the unique index on <c>knowledge_id</c> decides who is first (spec B001, clarification 22).
+/// The visit row by one insert: the unique index on <c>knowledge_id</c> decides who is first (spec B001, clarification 11).
 /// </summary>
 internal sealed class VisitWriter(AtlasDbContext db) : IVisitWriter
 {

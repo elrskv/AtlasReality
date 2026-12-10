@@ -15,7 +15,7 @@ namespace Atlas.Tests.Infrastructure;
 /// </summary>
 public sealed class TestDatabase : IAsyncLifetime
 {
-    /// <summary>First key of the advisory lock of a test run (the service uses 1 for visits).</summary>
+    /// <summary>First key of the advisory lock of a test run (the service uses 3 and 4; 1 is free since visits are one insert).</summary>
     private const int RunLock = 2;
 
     private NpgsqlConnection? _lock;

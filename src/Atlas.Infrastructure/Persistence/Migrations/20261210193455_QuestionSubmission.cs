@@ -8,7 +8,9 @@ namespace Atlas.Infrastructure.Persistence.Migrations;
 /// <inheritdoc />
 /// <summary>
 /// The submission id of a question (spec B001 1.3, clarification 17): <c>submission_id</c> with a unique index and its
-/// fingerprint <c>v1:&lt;hex&gt;</c>, both filled or both empty. New empty columns: no row is rewritten.
+/// fingerprint <c>v1:&lt;hex&gt;</c>, both filled or both empty. New empty columns: no row is rewritten. The unique index
+/// <c>ix_question_submission_id</c> serves the look by number before a question is answered and the lookup
+/// <c>GET /api/questions/by-submission/{id}</c>; it also stops a second question with the same number.
 /// </summary>
 public partial class QuestionSubmission : Migration
 {

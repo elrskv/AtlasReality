@@ -6,7 +6,7 @@ namespace Atlas.Infrastructure.Persistence.Migrations;
 
 /// <inheritdoc />
 /// <summary>
-/// A knowledge is visited once: <c>ix_visit_knowledge_id</c> becomes unique (spec B001 1.3, clarification 24). Refuses, and
+/// A knowledge is visited once: <c>ix_visit_knowledge_id</c> becomes unique (spec B001 1.3, clarification 11). Refuses, and
 /// changes nothing, if some knowledge already has two visits: which row stays is the author's decision.
 /// </summary>
 public partial class UniqueVisit : Migration
