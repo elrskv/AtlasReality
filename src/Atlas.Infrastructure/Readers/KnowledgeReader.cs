@@ -54,17 +54,22 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
         int generality = await db.Candidates.CountAsync(c => c.ToId == id, ct);
 
         CardView? card = await ReadCardAsync(id, ct);
-        HashSet<int> shown = card?.Links.Select(l => l.To).ToHashSet() ?? [];
-        // Raw SQL: draft.first_ways is a database function made by probe 018 (the first ways before a card exists); EF Core cannot call it.
-        // The "Value" alias is what SqlQuery<int> reads the column by.
-        List<int> first = await db.Database
-            .SqlQuery<int>($"SELECT w.to_id AS \"Value\" FROM draft.first_ways({id}, {FirstWays}) w ORDER BY w.score DESC, w.to_id")
-            .ToListAsync(ct);
-        // The card's links come first; the candidates fill the rest up to FirstWays, skipping stars the card already shows.
-        var candidates = first.Where(shown.Add).Take(Math.Max(0, FirstWays - (card?.Links.Count ?? 0))).ToList();
-        var ways = (card?.Links ?? []).Concat(await WaysToAsync(candidates, ct)).ToList();
+        // With a card the ways are exactly its links, in their order; the first-ways rule is for a star without one (criterion 10).
+        List<Way> ways;
+        if (card is not null)
+        {
+            ways = [.. card.Links];
+        }
+        else
+        {
+            // Raw SQL: draft.first_ways is a database function made by probe 018 (the first ways before a card exists); EF Core cannot
+            // call it. The "Value" alias is what SqlQuery<int> reads the column by.
+            List<int> first = await db.Database
+                .SqlQuery<int>($"SELECT w.to_id AS \"Value\" FROM draft.first_ways({id}, {FirstWays}) w ORDER BY w.score DESC, w.to_id")
+                .ToListAsync(ct);
+            ways = [.. await WaysToAsync(first.Distinct().Take(FirstWays).ToList(), ct)];
+        }
 
-        // The rest of the candidates first_ways chooses from: articles about a thing, not Wikimedia pages.
         // The fog is the number of candidates that are not among the ways. Raw SQL: it must count by the same rule first_ways uses
         // (articles about a thing, record_kind 0; not the Wikimedia service pages, kind 'service').
         int[] shownIds = ways.Select(w => w.To).ToArray();

@@ -4,6 +4,7 @@ using Atlas.Application.Features.Stars;
 using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Readers;
 using Atlas.Tests.Infrastructure;
+using Npgsql;
 
 namespace Atlas.Tests.Features;
 
@@ -43,6 +44,65 @@ public sealed class KnowledgeTests(
         Assert.Equal(entropy.Card.Links, entropy.Ways.Take(entropy.Card.Links.Count));
         Assert.DoesNotContain(entropy.Ways.Skip(entropy.Card.Links.Count), w => w.Family is not null);
         Assert.Equal(entropy.Ways.Count, entropy.Ways.Select(w => w.To).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task A_star_with_a_card_shows_exactly_the_links_of_the_card_even_when_there_are_few()
+    {
+        int light = await IdOfAsync("Свет");
+        int[] targets = await AddCardAsync(light, 3);
+
+        KnowledgeView view = await GetAsync(light);
+
+        Assert.NotNull(view.Card);
+        Assert.Equal(targets.Length, view.Card.Links.Count);
+        Assert.Equal(targets, view.Ways.Select(w => w.To));
+        Assert.Equal(view.Card.Links, view.Ways);
+        Assert.True(view.Ways.Count < KnowledgeReader.FirstWays);
+        // The fog holds the candidates that are not links of the card
+        Assert.Equal(
+            await ScalarAsync<int>($"""
+                SELECT count(*)::int FROM draft.candidate c
+                JOIN draft.article t ON t.knowledge_id = c.to_id AND t.record_kind = 0
+                LEFT JOIN draft.kind k ON k.knowledge_id = c.to_id
+                WHERE c.from_id = {light} AND k.kind IS DISTINCT FROM 'service' AND c.to_id <> ALL(ARRAY[{string.Join(",", targets)}])
+                """),
+            view.FogCount);
+    }
+
+    [Fact]
+    public async Task A_star_without_a_card_shows_twelve_ways_by_the_rule()
+    {
+        KnowledgeView light = await GetAsync(await IdOfAsync("Свет"));
+
+        Assert.Null(light.Card);
+        Assert.Equal(12, light.Ways.Count);
+    }
+
+    /// <summary>Gives the knowledge a current card with links to its first candidates; the clean-up removes the rows afterwards.</summary>
+    private async Task<int[]> AddCardAsync(int knowledgeId, int links)
+    {
+        await using NpgsqlConnection connection = await OpenAsync();
+        await using var command = new NpgsqlCommand($"""
+            WITH g AS (INSERT INTO atlas.generation (purpose, model) VALUES ('card', 'test') RETURNING id),
+            d AS (
+                INSERT INTO atlas.description (knowledge_id, generation_id, body)
+                SELECT {knowledgeId}, id, 'test card' FROM g RETURNING id),
+            t AS (
+                SELECT c.to_id FROM draft.candidate c JOIN atlas.knowledge k ON k.id = c.to_id
+                WHERE c.from_id = {knowledgeId} AND c.to_id <> {knowledgeId} ORDER BY c.to_id LIMIT {links}),
+            l AS (
+                INSERT INTO atlas.link (from_id, to_id, kind_id, origin, generation_id)
+                SELECT {knowledgeId}, t.to_id, (SELECT min(id) FROM atlas.link_kind), 'ai', g.id FROM t, g RETURNING to_id, id)
+            SELECT to_id FROM l ORDER BY id
+            """, connection);
+        var ids = new List<int>();
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(Ct);
+        while (await reader.ReadAsync(Ct))
+        {
+            ids.Add(reader.GetInt32(0));
+        }
+        return ids.Count == links ? [.. ids] : throw new InvalidOperationException("the test copy has too few candidates for Свет");
     }
 
     [Fact]
