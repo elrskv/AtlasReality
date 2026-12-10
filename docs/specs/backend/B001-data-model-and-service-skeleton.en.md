@@ -1,7 +1,7 @@
 # Spec B001 — data model and service skeleton
 
 - **Version:** 1.3.3
-- **Status:** implemented
+- **Status:** accepted
 - **Date:** 11 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
 
@@ -301,3 +301,4 @@ Version 1.3 changes two places of the approved B002 (the history line in B002 �
 | 1.3.1 | 11.12.2026 | Editorial, at the plan (architect): the fingerprint type in the table «Что меняется в рабочей базе» is `text` (`v1:<hex>`), as in clarification 17 and ADR 0010 addendum 3, not `bytea`; canonicalisation refined so that criterion 15а holds for a zero-width character inside a word too: format characters are removed, not replaced by a space; the hash is of the form without the version prefix. The assistant's choice before the first fingerprint is written, the author may cancel; nothing changes for the author | approved |
 | 1.3.2 | 11.12.2026 | Wording only (at the sky session's request): `GET /api/sky` on a layer without questions — 200 with empty lists and `standingAt: null`, never 404; the service already works this way, behaviour unchanged | approved |
 | 1.3.3 | 11.12.2026 | Editorial, after Fable's review of wave 2: format characters are removed before NFC (otherwise «е» + a zero-width character + U+0308 would not match «ё»); the id in `GET /api/questions/by-submission/{submissionId}` is parsed like the `Idempotency-Key` header: not a UUID in «D» form — 400 `invalid-input`. The assistant's choice before the first fingerprint is written in the working database, the author may cancel; nothing changes for the author | approved |
+| 1.3.3 | 11.12.2026 | Accepted by the author: «принмаю» (§144) — on the tester's pass (T29–T37 with no bugs), the `spec-reviewer` report and the migration of the working database between two verified backups. Code review by Fable and `spec-reviewer`; not checked by GPT (cap), re-check in TD-22 | accepted |
