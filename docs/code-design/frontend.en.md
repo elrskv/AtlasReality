@@ -98,7 +98,7 @@ src/sky/
 
 ## 5. Checking
 
-- The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092, the page with `?dry`); writing ones (a question, a flight, «Назад») — on an instance that writes to the database copy `atlas_test` (article 25). **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
+- The assistant checks the sky itself, in the built-in browser, and only on instances that do not write to the author's layer: reading scenarios — on an instance that cannot write (5091, 5092, the page with `?dry`); writing ones (a question, a flight, «Назад») — on an instance that writes to its own database copy `atlas_try` (`product-test-write`, 5093; article 25). Nothing but the tests writes to `atlas_test`. **Do not click in the working sky when checking** — that is how an opened star was written by mistake on 8 December.
 - What is checked: errors in the console, frame time (the `?meter` panel), the start on WebGPU and the message where there is none, phone width.
 - Beauty is judged by the author by eye. The assistant shows a screenshot and does not call the picture beautiful itself.
 - Unit tests are for the pure logic of `game`: camera, placement, trail.
