@@ -22,7 +22,10 @@ export interface LinkSources {
 
 const NOTHING: LinkSet = { links: [], crowded: false, places: new Map() };
 
-/** `?links=off` shows no ribbons, on the development server only (like `?chain=rgba8`). */
+/**
+ * `?links=off` shows no ribbons: on the development server, and on the build with `?debug`, so the tester can
+ * measure what the ribbons cost (criterion 9).
+ */
 export function linksOff(requested: string | null, development: boolean): boolean {
   return development && requested === 'off';
 }
