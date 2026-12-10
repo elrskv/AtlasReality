@@ -270,7 +270,7 @@ export const LINK = {
    */
   crowd: { nearShare: 0.08, nearReach: 0.45, spacing: 14, gain: 0.5 },
   /** The still ribbon: the ways in the simple tier and the trail of the walked stars. */
-  still: { falloff: 10, gain: 0.045 },
+  still: { falloff: 10, gain: 0.09 },
   /** The route of a question: a warm line with running lights. */
   route: {
     gain: 0.55,
@@ -282,12 +282,12 @@ export const LINK = {
     coreFalloff: 50,
     coreWhite: 0.5,
     /** Lights: world units between them, steps of the spacing per second, their length and brightness. */
-    spacing: 26,
-    speed: 0.55,
-    beadLength: 2.2,
+    spacing: 64,
+    speed: 0.25,
+    beadLength: 5,
     /** Where in its spacing step a light is brightest, as a share of the step. */
     beadAt: 0.5,
-    beadGain: 1.7,
+    beadGain: 1,
     beadFalloff: 2.5,
   },
 } as const;
