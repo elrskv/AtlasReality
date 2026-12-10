@@ -85,10 +85,11 @@ body {
   font-size: 0.85rem;
 }
 
+/* Under the top line on the right: the bottom corner belongs to the switch of modes. */
 .meter {
   position: absolute;
   right: 0.75rem;
-  bottom: 0.75rem;
+  top: calc(var(--topbar-height) + 0.5rem);
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
