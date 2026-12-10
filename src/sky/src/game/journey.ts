@@ -263,16 +263,13 @@ export class Journey {
       if (this.moves.takeRefused(on)) return;
       // Read before the answer: the trail showed nothing behind, and no flight was written since. Then the
       // service is not asked: it would only refuse (BUG-007).
-      const nothingBehind = this.moves.nothingBehind;
-      const result = nothingBehind ? NOTHING_BEHIND : await this.api.back();
+      const result = this.moves.nothingBehind ? NOTHING_BEHIND : await this.api.back();
       this.moves.backAnswered(result, move);
       // A flight made after this is the author's latest wish. A later «Назад» goes on from here: it waits
       // behind this one at the service too.
       if (this.moves.flownSince(move)) return;
       if (!result.ok) {
-        // The trail was read before and has nothing behind: with no word from the service, that stands.
-        const empty = result.error.kind === 'offline' && nothingBehind;
-        if (result.error.code === 'nothing-behind' || empty) {
+        if (result.error.code === 'nothing-behind') {
           this.came.value = null;
           this.drawBack('star');
         } else this.problem.value = 'back-failed';

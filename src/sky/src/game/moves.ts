@@ -126,7 +126,12 @@ export class Moves {
       this.service = result.value.trail;
       // Written: a later flight refused does not give back what was behind before this one.
       this.emptyBefore = false;
-    } else if (!isRefusal(result.error)) this.service = null;
+    } else if (!isRefusal(result.error)) {
+      this.service = null;
+      // No word: the flight may have been written, so a later flight refused does not give back «nothing
+      // behind» either — a «Назад» then asks the service (BUG-007).
+      this.emptyBefore = false;
+    }
   }
 
   /** The service answered «Назад» `move`; an answer the sky drops still says where the service is. */
