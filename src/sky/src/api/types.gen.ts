@@ -166,7 +166,7 @@ export interface components {
     };
     /** @description Body of `POST /api/questions`. */
     AskQuestionRequest: {
-      /** @description What the author asks; up to 1000 characters. */
+      /** @description What the author asks. */
       question: string;
     };
     /** @description The card the AI wrote: the current description and the links it chose. */
@@ -466,6 +466,15 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description There is no such asked question or no such suggestion. */
       404: {
         headers: {
@@ -607,6 +616,15 @@ export interface operations {
       };
       /** @description The question is empty or too long. */
       400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
         headers: {
           [name: string]: unknown;
         };
@@ -912,6 +930,15 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description There is no such knowledge. */
       404: {
         headers: {
@@ -1006,6 +1033,15 @@ export interface operations {
            *     }
            */
           'application/json': components['schemas']['Arrival'];
+        };
+      };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
       /** @description Nothing is behind: the trail has fewer than two steps. */
