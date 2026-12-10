@@ -8,7 +8,8 @@
 //   data\probe_cert\bin\AtlasNameProbe.exe init
 //     probe-ca.*  - the working form of the product's root: private IPv4 ranges and home.arpa only. It goes to the phone.
 //     test-ca.*   - the same plus 127.0.0.0/8, for the check on this PC with curl.exe (clarification 17).
-// One page per run (a new process: new TLS session keys, no resumption with an older certificate):
+// One page per run (TLS resumption is switched off explicitly: Schannel's session cache lives in lsass, so a new process
+// alone does not prevent a resumed session with an older certificate):
 //   data\probe_cert\bin\AtlasNameProbe.exe serve a --address <home address>          -> https://<home address>:5090/a
 //   pages: a = home address only (must open); b = plus DNS example.com (must fail); c = plus IP 8.8.8.8 (must fail);
 //          d = plus IPv6 2001:4860:4860::8888 (not in the spec: an IPv4-only constraint may leave IPv6 open).
@@ -19,7 +20,11 @@
 //   phone does not depend on the version.
 // Every run logs each attempt to data\probe_cert\log-<page>-<time>.txt: the start of a handshake with the fingerprint of
 // the chosen certificate, the handshake completed or failed (with the TLS error), and whether the page was served.
-// /probe-ca.crt serves the root (PEM, no-store) on every run, for the iPhone path with the fingerprint checked first.
+// /probe-ca.crt serves the probe root (PEM, no-store) only with --root probe (404 with --root test).
+// The root is carried to the phone by cable or messenger (main path). If the iPhone downloads it from the page instead,
+// any tap on "visit this website" during a run voids that run: restart the tool before opening the page, and repeat (a)
+// after (d).
+// cleanup: deletes probe-ca.pfx, probe-ca.crt and test-ca.* from data\probe_cert after the probe and prints what it deleted.
 #:sdk Microsoft.NET.Sdk.Web
 #:property AssemblyName=AtlasNameProbe
 #:property PublishAot=false
@@ -40,10 +45,12 @@ switch (args)
 {
     case ["init", .. var rest]:
         return Init(dir, rest.Contains("--new"));
+    case ["cleanup"]:
+        return Cleanup(dir);
     case ["serve", var page, .. var rest]:
         return await Serve(dir, page, rest);
     default:
-        Console.Error.WriteLine("usage: AtlasNameProbe init [--new] | serve <a|b|c|d> --address <ip> [--root probe|test] [--port 5090]");
+        Console.Error.WriteLine("usage: AtlasNameProbe init [--new] | cleanup | serve <a|b|c|d> --address <ip> [--root probe|test] [--port 5090]");
         return 2;
 }
 
@@ -56,6 +63,17 @@ static string FindProbeFolder()
     var path = Path.Combine(d.FullName, "data", "probe_cert");
     Directory.CreateDirectory(path);
     return path;
+}
+
+static int Cleanup(string dir)
+{
+    var files = new[] { "probe-ca.pfx", "probe-ca.crt" }
+        .Select(n => Path.Combine(dir, n))
+        .Concat(Directory.GetFiles(dir, "test-ca.*"))
+        .Where(File.Exists).ToList();
+    foreach (var f in files) { File.Delete(f); Console.WriteLine($"deleted {f}"); }
+    if (files.Count == 0) Console.WriteLine("nothing to delete");
+    return 0;
 }
 
 static int Init(string dir, bool replace)
@@ -90,8 +108,9 @@ static async Task<int> Serve(string dir, string page, string[] rest)
         Console.Error.WriteLine("--address: an IPv4 address of this PC");
         return 2;
     }
-    var allowed = Certs.IsPrivate(address) || (rootName == "test" && IPAddress.IsLoopback(address));
-    if (!allowed) { Console.Error.WriteLine($"{address}: not private (loopback only with --root test)"); return 2; }
+    // --root test is for the PC only: loopback and nothing else.
+    var allowed = rootName == "test" ? IPAddress.IsLoopback(address) : Certs.IsPrivate(address);
+    if (!allowed) { Console.Error.WriteLine($"{address}: --root test takes a loopback address only; --root probe a private one"); return 2; }
     var port = int.Parse(Opt("--port") ?? "5090");
     var tls = Opt("--tls") ?? "1.2";
     if (tls is not ("1.2" or "any")) { Console.Error.WriteLine("--tls: 1.2 or any"); return 2; }
@@ -126,6 +145,7 @@ static async Task<int> Serve(string dir, string page, string[] rest)
             listen.Protocols = HttpProtocols.Http1AndHttp2;
             listen.UseHttps(https =>
             {
+                https.OnAuthenticate = (ctx, ssl) => ssl.AllowTlsResume = false;
                 if (tls == "1.2") https.SslProtocols = System.Security.Authentication.SslProtocols.Tls12;
                 https.ServerCertificateSelector = (context, sni) =>
                 {
@@ -155,7 +175,7 @@ static async Task<int> Serve(string dir, string page, string[] rest)
         $"<body style='font:20px system-ui;text-align:center'><div style='font-size:40vw;line-height:1'>{letter}</div>" +
         $"<p>Страница {letter} открылась. Сертификат SHA-256:<br><code style='word-break:break-all'>{leafPrint}</code></p>",
         "text/html; charset=utf-8"));
-    app.MapGet("/probe-ca.crt", () => Results.Bytes(rootPem, "application/x-x509-ca-cert", "probe-ca.crt"));
+    if (rootName == "probe") app.MapGet("/probe-ca.crt", () => Results.Bytes(rootPem, "application/x-x509-ca-cert", "probe-ca.crt"));
 
     Console.WriteLine($"Open on the phone: https://{address}:{port}/{page}   (Ctrl+C stops; log: {log.Path})");
     await app.RunAsync();
