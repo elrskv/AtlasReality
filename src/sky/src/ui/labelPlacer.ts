@@ -11,10 +11,16 @@ import type { KnowledgeId } from '../game/model';
 import { LABEL_CAPACITY, LABEL_RULES, type LabelCandidate, type LabelRules } from '../game/starLabels';
 import type { Vec3 } from '../game/vec';
 
-/** What the names keep clear of: the top line, its buttons, and the buttons at the current star. */
-const RESERVED = '.topbar__place, .topbar__button, .ways__row';
-/** The rooms whose size or text moves with the page: observed, so that a change is measured at once. */
-const WATCHED = '.topbar__place, .ways__row';
+/**
+ * What the names keep clear of: the top line, its buttons, the buttons at the current star, the corner row
+ * («Спросить» and the switch of modes) and the notice (BUG-010).
+ */
+export const RESERVED = '.topbar__place, .topbar__button, .ways__row, .dock__corner > *, .notice';
+/**
+ * The rooms whose size or text moves with the page: observed, so that a change is measured at once. A notice
+ * comes and goes: its area, which is always there, is observed instead.
+ */
+const WATCHED = '.topbar__place, .ways__row, .dock__corner, .notice-area';
 /** The class of a label that is drawn; the stylesheet fades it in and out over `LABEL_FADE_SECONDS`. */
 const SHOWN_CLASS = 'star-label--shown';
 
