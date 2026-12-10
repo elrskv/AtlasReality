@@ -1,8 +1,8 @@
 # Задачи спеки B002 — сервис отдаёт небо и открывается в домашней сети
 
-- **Спека:** [`../B002-sky-files-and-home-network.ru.md`](../B002-sky-files-and-home-network.ru.md), версия 1.0
+- **Спека:** [`../B002-sky-files-and-home-network.ru.md`](../B002-sky-files-and-home-network.ru.md), версия 1.1.1 (ступень 1 — по 1.0)
 - **План:** [`plan.ru.md`](plan.ru.md)
-- **Дата:** 10 декабря 2026
+- **Дата:** 10 декабря 2026; ступень 2 переписана 11 декабря по версии 1.1 и ревью Opus
 
 Одна задача — один проверяемый шаг. Каждый шаг конвейера подключается в `Program.cs` той задачей, которая его вводит, и проверяется через фабрику тестов там же. Задача закрыта, когда прошла её проверка. Отметки ставятся по ходу работы, тем же коммитом, что и код. Схема базы не меняется — копии слоя автора перед миграциями не нужны; копия перед первым запуском с домашним адресом — отдельная задача ступени 2. Каждая ручная проверка на запущенном экземпляре начинается со строки журнала запуска: база `atlas_test`, `ForceDry` включён (после T10).
 
@@ -53,20 +53,20 @@
 
 Версия 1.0 этой части (T25–T37 с сертификатами) заменена: корня, сертификата и `cert init` нет (B002 1.1, §124). Номера T28–T37 сохранены за задачами 1.1, их прежний текст — в истории git (до этого коммита). T25–T27 сняты.
 
-- [ ] T38 — Уборка сертификатных следов ступени 1: `Atlas:Cert:Path` и `CertFolder` в `AtlasFactory`, `FactoryIsolationTests`, `SkyFilesTests` (изоляция фабрики — на `Atlas:Network:Path`); `EnableForHttps` в `CompressionSetup`; комментарии `StartupReport`, `BuildMode`, `SkyFiles`, `Setup`, `IListenPlanner`; подсказка `https` в `prototype/service/tools/open_for_phone.ps1` · проверка: сборка и все тесты; `grep -ri cert src/Atlas.Api src/Atlas.Infrastructure` — пусто; `home-router.txt` в папке неба — 404
-- [ ] T39 — Шаг 0 (план 1.1, 0.1–0.3): сколько блокирует `ResolveIpNetEntry2` на молчащем адресе (проба в `prototype/`); хост строится в режиме команды без базы; `v1.json` собирается при неверном `HomeAddress` в среде · проверка: результаты записаны в план
-- [ ] T28 — `NetworkOptions` и валидатор, `PrivateAddress`, `INetworkAdapters`/`WindowsNetworkAdapters` (MAC — всегда свежий `ResolveIpNetEntry2`), `HomeCandidateFinder`, `IHomeRouterFile`/`HomeRouterFile` с проверкой «внутри `data\`» · файлы: `src/Atlas.Infrastructure/Network/`, `Settings/` · проверка: модульные тесты отбора на подставных адаптерах
+- [x] T38 — Уборка сертификатных следов ступени 1: `Atlas:Cert:Path` и `CertFolder` в `AtlasFactory`, `FactoryIsolationTests`, `SkyFilesTests` (изоляция `Atlas:Network:Path` — в T28, опции ещё нет); `EnableForHttps` в `CompressionSetup`; комментарии `BuildMode`, `SkyFiles`, `SkyContentTypes`, `ModeBoundaryTests` (в `StartupReport`, `Setup`, `IListenPlanner` упоминаний не было); подсказка `https` в `prototype/service/tools/open_for_phone.ps1` · проверка: сборка без предупреждений, тесты 473 из 474 (1 пропущен, как прежде); `git grep -i cert -- '*.cs'` — без `Atlas:Cert` и `CertFolder`; `home-router.txt` в папке неба — 404 (`SkyFilesTests`) · **сделано 11.12.2026, 07107e4**
+- [ ] T39 — Шаг 0 (план 1.1, 0.1): проба `ResolveIpNetEntry2` в `prototype/` — сколько блокирует на молчащем адресе, сбрасывает ли запись соседа, не засчитывается ли запись в кэше замолчавшего узла (поправка 10) · проверка: итог и выбор периода опроса записаны в план
+- [ ] T28 — `NetworkOptions` и валидатор, `PrivateAddress`, `INetworkAdapters`/`WindowsNetworkAdapters` (MAC — всегда свежий `ResolveIpNetEntry2`), `HomeCandidateFinder`, `IHomeRouterFile`/`HomeRouterFile` с проверкой «внутри `data\`»; изоляция `Atlas:Network:Path` в `AtlasFactory`; стандарт §2 и ADR 0008 (дерево, сборки) и редакционная B002 1.1.2 (уточнения 6 и 21) — тем же коммитом · файлы: `src/Atlas.Infrastructure/Network/`, `Settings/` · проверка: модульные тесты отбора на подставных адаптерах
 - [ ] T29 — `ListenPlanner` целиком, `ListenPlan.Home` · проверка: `ListenPlannerTests` — все ветки критерия 9
-- [ ] T30 — `Platform/Commands/CommandLine`, команда `home-network remember` · проверка: `HomeNetworkCommandTests` — один, ноль, несколько кандидатов; база не нужна
-- [ ] T31 — `HomeFactory` с подставными адаптерами; `StartupReport` (адрес, адрес для телефона); тесты домашней ветки · проверка: `HomeAddressTests`, `KestrelTests` (`127.0.0.2` по `http`, `https` отвергнут, отсутствующий `10.255.255.254`); T12 повторяется
-- [ ] T31а — `HomeNetworkState`, `HomeNetworkWatch`, `HomeNetworkGuard` (доступ возвращается сам, когда записанный роутер снова ответил) · проверка: `HomeNetworkWatchTests` — событие, таймер без события, зависшая сверка, возврат доступа
+- [ ] T30 — `Platform/Commands/CommandLine`, команда `home-network remember`; `Platform/Commands` в стандарте и ADR 0008 — тем же коммитом · проверка: `HomeNetworkCommandTests` — один, ноль, несколько кандидатов (несколько — отказ и вопрос автору); хост команды собирается без базы и файла пароля (бывший шаг 0.2)
+- [ ] T31 — `HomeFactory` с подставными адаптерами; `StartupReport` (адрес, адрес для телефона); тесты домашней ветки · проверка: `HomeAddressTests`, `KestrelTests` (`127.0.0.2` по `http`, `https` отвергнут, отсутствующий `10.255.255.254`); тест запуска настоящего построителя хоста с неверным адресом — отказ (критерий 9); T12 повторяется, с ним сборка `v1.json` при `Atlas__Network__HomeAddress=nonsense` (бывший 0.3) и отсутствие `HomeNetworkWatch` при пустом адресе
+- [ ] T31а — `HomeNetworkState`, `HomeNetworkWatch`, `HomeNetworkGuard` — первый шаг приложения (доступ возвращается сам: адрес на адаптере, его шлюз ответил свежим запросом, MAC совпал) · проверка: `HomeNetworkWatchTests` — событие, таймер без события, зависшая сверка, возврат доступа; `HomeAddressTests` на `HomeFactory` — сеть не подтверждена → обрыв на домашнем адресе, `127.0.0.1` отвечает, подтверждена → 200, шаг раньше неба и API
 - [ ] T32 — `.claude/launch.json`: `product-test-phone` (только свои строки); раздел `.http` для домашних частей критериев 10–12 · проверка: аргументы профиля; `netstat` — 5091–5094 и `qa-*` с `Atlas__Network__HomeAddress=auto` в среде слушают только `127.0.0.1`
 - [ ] T33 — `home-network remember` на ПК · проверка: файл роутера в `data\`, `git ls-files data` пуст; MAC в документы не копируется
-- [ ] T35 — `product` остановлен; первый запуск `product-test-phone` (с T22); критерии 6, 8, 9–12 с ПК по домашнему адресу · проверка: `curl.exe` и `.http`; снимок `-Show` до и после
-- [ ] T36 — Телефон автора: критерии 7, 7а, 8 — **автор**; 7а — когда простой режим неба (F001 1.2) готов · проверка: критерии 7, 7а, 8
+- [ ] T35 — `product` остановлен тем, кто его запустил (просьба автору через «Управление разработкой»); сборка из T32; первый запуск `product-test-phone` (с T22); критерии 6, 8, 9–12 с ПК по домашнему адресу · проверка: `curl.exe` и `.http`; снимок `-Show` до и после
+- [ ] T36 — Телефон автора: критерии 7, 7а, 8 — **автор**; 7а — когда простой режим неба (F001 1.2) готов; Safari не открывает `http://<IP>:5090` — остановка и вопрос автору · проверка: критерии 7, 7а, 8
 - [ ] T34 — Копия слоя автора (`backup.ps1 -Scope author`, `verify.ps1`) перед `auto` у рабочего `product` · проверка: `verify.ps1` по только что снятому файлу
-- [ ] T35а — `auto` у рабочего `product` в `.claude/launch.json` — только после T34 и T36 · проверка: аргументы профиля
-- [ ] T37 — Документы: навык `devops`, `CLAUDE.md` (одна строка, не больше), стандарт §2, ADR 0008 — `Platform/Commands`, папка сети, команда `home-network remember` · проверка: слепая проверка (GPT или Fable при пределе)
+- [ ] T35а — `auto` у рабочего `product` в `.claude/launch.json` и его первый запуск сразу после T34 (и после T36; закрепление адреса в роутере — по ответу автора) · проверка: журнал первого запуска — `atlas_probe` и домашний адрес
+- [ ] T37 — Документы: навык `devops`, `CLAUDE.md` (одна строка, не больше) — команда `home-network remember`, адрес для телефона (стандарт и ADR 0008 — в T28 и T30) · проверка: слепая проверка (GPT или Fable при пределе)
 
 ## Завершение
 
