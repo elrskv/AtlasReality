@@ -128,6 +128,19 @@ public sealed class HomeNetworkCommandTests : IDisposable
         Assert.Contains("usage", error.Message, StringComparison.Ordinal);
     }
 
+    // A command word after other arguments is a mistake, not a start of the service: on 11 December
+    // "--contentRoot <path> home-network remember" started the service on the working database instead of the command.
+    [Theory]
+    [InlineData("--contentRoot", "../src/Atlas.Api", "home-network", "remember")]
+    [InlineData("--urls", "http://127.0.0.1:5091", "migrate", "--database", "atlas_test")]
+    [InlineData("--Atlas:ForceDry", "true", "home-network")]
+    public void A_command_word_that_is_not_first_is_an_argument_error_not_the_service(params string[] args)
+    {
+        ArgumentException error = Assert.Throws<ArgumentException>(() => CommandLine.Parse(args));
+
+        Assert.Contains("first", error.Message, StringComparison.Ordinal);
+    }
+
     // The host of the command is built as Program.cs builds it, with no database, no password file, no Urls and a wrong home address;
     // the command still runs on the adapters and the file the test puts in (the former step 0.2 of the plan).
     [Fact]

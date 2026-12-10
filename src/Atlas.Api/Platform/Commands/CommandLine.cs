@@ -10,9 +10,14 @@ namespace Atlas.Api.Platform.Commands;
 /// </summary>
 internal static class CommandLine
 {
+    private static readonly string[] CommandWords = ["migrate", "home-network"];
+
     /// <summary>Reads the arguments.</summary>
     /// <param name="args">The command line of the process.</param>
-    /// <exception cref="ArgumentException">A command is named with arguments it does not accept; the message gives its usage.</exception>
+    /// <exception cref="ArgumentException">
+    /// A command is named with arguments it does not accept, or a command word stands after other arguments; the message says how to
+    /// call it. A misplaced command word never becomes a start of the service, which would open the working database.
+    /// </exception>
     public static LaunchMode Parse(string[] args)
     {
         if (MigrateArguments.Parse(args) is { } migrate)
@@ -20,6 +25,18 @@ internal static class CommandLine
             return new LaunchMode.Migrate(migrate);
         }
 
-        return HomeNetworkArguments.Parse(args) is null ? new LaunchMode.Serve() : new LaunchMode.RememberHomeNetwork();
+        if (HomeNetworkArguments.Parse(args) is not null)
+        {
+            return new LaunchMode.RememberHomeNetwork();
+        }
+
+        if (args.Skip(1).FirstOrDefault(arg => CommandWords.Contains(arg, StringComparer.Ordinal)) is { } word)
+        {
+            throw new ArgumentException(
+                $"the command word \"{word}\" must come first, before any other argument; nothing was started. "
+                + $"{MigrateArguments.Usage} | {HomeNetworkArguments.Usage}");
+        }
+
+        return new LaunchMode.Serve();
     }
 }
