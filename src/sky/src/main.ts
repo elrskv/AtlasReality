@@ -60,15 +60,20 @@ async function startEngine(
   const canvas = element('sky', HTMLCanvasElement);
   // The full tier draws `hdr`; the simple tier's chain is chosen from the context it was given.
   let chain: FrameChainKind = 'hdr';
+  // The simple tier's context: the meter waits on a fence in it where it has no time queries (T51).
+  let gl: WebGL2RenderingContext | null = null;
+  let timed = timeGpu;
   const launched = await launchRenderer<GPUDevice, Renderer, WebGL2RenderingContext>(tier, {
     gpu: () => ('gpu' in navigator ? navigator.gpu : undefined),
     webGl: () => requestWebGl<WebGL2RenderingContext>(canvas),
     fullRenderer: (device) => webGpuRenderer(canvas, device, timeGpu),
-    // No time queries on WebGL 2 until the meter reads them (T51): unread, they would only fill the pool.
+    // Time queries only with the meter open: unread, they would only fill the pool.
     simpleRenderer: (grant) => {
       chain = chainFor(grant, { requested: requestedChain, development: !import.meta.env.PROD });
       console.info(`The simple tier draws the ${chain} frame chain`);
-      return webGlRenderer(canvas, grant, { chain, timeGpu: false });
+      gl = grant.context;
+      timed = timeGpu && grant.timer;
+      return webGlRenderer(canvas, grant, { chain, timeGpu });
     },
   });
   if (!launched.ok) return launched.phase;
@@ -76,7 +81,7 @@ async function startEngine(
   try {
     engine = Engine.create(
       canvas,
-      { tier, renderer: launched.renderer, device: launched.device, timeGpu, chain },
+      { tier, renderer: launched.renderer, device: launched.device, timeGpu: timed, chain, gl },
       {
         update,
         frameStarted: (at) => {

@@ -66,20 +66,31 @@ export class Boot {
     private readonly clock: Clock,
   ) {}
 
+  /**
+   * The video card was lost: final. The start may still finish after it (the shaders were being built), and
+   * its «ready» or «failed» must not hide «Перезагрузить» (clarification 12).
+   */
+  private isLost(): boolean {
+    return this.graphicsStatus.peek() === 'lost';
+  }
+
   /** The engine is running and draws with `tier`. */
   graphicsReady(tier: QualityTier): void {
+    if (this.isLost()) return;
     this.tierSignal.value = tier;
     this.graphicsStatus.value = 'ready';
   }
 
   /** WebGPU did not start on the PC. Stops asking for the sky. */
   graphicsRefused(): void {
+    if (this.isLost()) return;
     this.graphicsStatus.value = 'gpu-refused';
     this.stop();
   }
 
   /** The browser gave no WebGL 2 to the simple tier. Stops asking for the sky. */
   graphicsMissing(): void {
+    if (this.isLost()) return;
     this.graphicsStatus.value = 'no-3d';
     this.stop();
   }
@@ -92,6 +103,7 @@ export class Boot {
 
   /** The renderer failed to start. Stops asking for the sky. */
   graphicsFailed(): void {
+    if (this.isLost()) return;
     this.graphicsStatus.value = 'failed';
     this.stop();
   }

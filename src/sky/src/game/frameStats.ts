@@ -19,15 +19,32 @@ export type Measurement =
    * Median time of one frame from the start of drawing until the video card has finished it, ms;
    * `null` where the browser gives no way to wait for the video card.
    */
-  | { readonly state: 'done'; readonly frameMs: number | null; readonly relitMs: number | null };
+  | {
+      readonly state: 'done';
+      readonly frameMs: number | null;
+      readonly relitMs: number | null;
+      /** The wait was a fence asked by a timer: the panel writes «грубо». */
+      readonly rough: boolean;
+    };
 
 /**
- * The cost of a frame, ms: the median of ordinary frames, and of frames that recompute the light volume of
+ * The time of a frame, ms: the median of ordinary frames, and of frames that recompute the light volume of
  * the star the author stands at (`null` when none is drawn).
  */
-export interface FrameCost {
+export interface FrameTimes {
   readonly frameMs: number;
   readonly relitMs: number | null;
+}
+
+/**
+ * How close the wait came to the card's own finish: `exact` by its time queries or its queue, `rough` by a
+ * WebGL 2 fence asked by a timer, a few ms late (task T51; the panel writes «грубо»).
+ */
+export type CostPrecision = 'exact' | 'rough';
+
+/** The cost of a frame: its times, and how they were waited for. */
+export interface FrameCost extends FrameTimes {
+  readonly precision: CostPrecision;
 }
 
 /** «Замер 15 с»: the frames over a quiet stretch. */
@@ -149,7 +166,12 @@ export class FrameMeter {
       cost = await this.timer();
     } finally {
       // A failed measurement leaves no number, and the meter can measure again; the caller logs why.
-      this.measured.value = { state: 'done', frameMs: cost?.frameMs ?? null, relitMs: cost?.relitMs ?? null };
+      this.measured.value = {
+        state: 'done',
+        frameMs: cost?.frameMs ?? null,
+        relitMs: cost?.relitMs ?? null,
+        rough: cost?.precision === 'rough',
+      };
     }
   }
 

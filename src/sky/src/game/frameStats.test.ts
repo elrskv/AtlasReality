@@ -35,17 +35,29 @@ describe('FrameMeter.measure', () => {
     const first = meter.measure();
     expect(meter.measurement.value).toEqual({ state: 'running' });
     await meter.measure();
-    finish({ frameMs: 7.5, relitMs: 9.1 });
+    finish({ frameMs: 7.5, relitMs: 9.1, precision: 'exact' });
     await first;
     expect(calls).toBe(1);
-    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: 7.5, relitMs: 9.1 });
+    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: 7.5, relitMs: 9.1, rough: false });
+  });
+
+  it('marks a cost waited for by a WebGL fence as rough (T51)', async () => {
+    const meter = new FrameMeter();
+    meter.attach(() => Promise.resolve({ frameMs: 12, relitMs: null, precision: 'rough' }));
+    await meter.measure();
+    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: 12, relitMs: null, rough: true });
   });
 
   it('ends a failed measurement with no number, ready to measure again', async () => {
     const meter = new FrameMeter();
     meter.attach(() => Promise.reject(new Error('device lost')));
     await expect(meter.measure()).rejects.toThrow('device lost');
-    expect(meter.measurement.value).toEqual({ state: 'done', frameMs: null, relitMs: null });
+    expect(meter.measurement.value).toEqual({
+      state: 'done',
+      frameMs: null,
+      relitMs: null,
+      rough: false,
+    });
   });
 });
 

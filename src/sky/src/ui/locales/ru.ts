@@ -75,6 +75,8 @@ export const ru = {
     meterMeasured: 'кадр с видеокартой, медиана:',
     meterRelit: 'с пересчётом света:',
     meterNoWait: 'браузер не даёт дождаться видеокарты',
+    /** «Цена кадра» waited for by a fence asked by a timer: a few ms late (T51). */
+    meterRough: 'грубо',
     meterTier: { full: 'полный', simple: 'простой' },
     ms: 'мс',
   },

@@ -49,6 +49,17 @@ describe('Boot', () => {
     expect(missing.phase.value).toBe('no-3d');
   });
 
+  it('keeps the card lost when the start finishes after it: ready or failed does not hide «Перезагрузить»', () => {
+    const ready = new Boot(stubApi(), new InstantClock());
+    ready.graphicsLost();
+    ready.graphicsReady('simple');
+    expect(ready.phase.value).toBe('lost');
+    const failed = new Boot(stubApi(), new InstantClock());
+    failed.graphicsLost();
+    failed.graphicsFailed();
+    expect(failed.phase.value).toBe('lost');
+  });
+
   it('says the card was lost after the sky was shown, and stops asking', async () => {
     const boot = new Boot(stubApi({ sky: () => Promise.resolve(ok(emptySky)) }), new InstantClock());
     await boot.loadSky();

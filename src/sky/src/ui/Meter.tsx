@@ -37,6 +37,7 @@ function CostLine({ measurement }: { readonly measurement: Measurement }): JSX.E
         ? strings.meterNoWait
         : `${strings.meterMeasured} ${ms(measurement.frameMs)}`}
       {measurement.relitMs === null ? '' : ` · ${strings.meterRelit} ${ms(measurement.relitMs)}`}
+      {measurement.frameMs !== null && measurement.rough ? ` (${strings.meterRough})` : ''}
     </span>
   );
 }
