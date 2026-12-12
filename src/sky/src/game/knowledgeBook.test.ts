@@ -191,6 +191,19 @@ describe('KnowledgeBook trial answers', () => {
     expect(book.savedBaseOf(5)?.savedLength).toBe('saved text'.length);
   });
 
+  it('takes the marks of the answer when the check corrected the saved text since the last read', async () => {
+    const read = knowledgeView(5, [], cardOf([], { description: 'old text', check: 'pending' }));
+    const fixed = { description: 'new text\n\nmore', verification: 'ai_verified', check: 'done' } as const;
+    const book = new KnowledgeBook(trialApi(knowledgeView(5, [], cardOf([], fixed)), read));
+    await book.knowledge(5);
+    await book.writeMore(5);
+    expect(book.savedBaseOf(5)).toMatchObject({
+      verification: 'ai_verified',
+      check: 'done',
+      savedLength: 'new text'.length,
+    });
+  });
+
   it('has no saved base for a trial «more» without a saved card, or for a trial card', async () => {
     const book = new KnowledgeBook(trialApi(pending(5)));
     await book.writeMore(5);
@@ -237,6 +250,44 @@ describe('KnowledgeBook merged knowledge', () => {
     late.give(ok(pending(9)));
     await slow;
     expect(book.view(4)?.card?.check).toBe('done');
+  });
+
+  it('ties the original number to the canonical one even when its answer yields to a newer view', async () => {
+    const late = later<KnowledgeView>();
+    const book = new KnowledgeBook(
+      stubApi({ knowledge: (id) => (id === 4 ? late.promise : Promise.resolve(ok(done(9)))) }),
+    );
+    const slow = book.knowledge(4);
+    await book.knowledge(9);
+    late.give(ok(pending(9)));
+    await slow;
+    expect(book.view(4)?.card?.check).toBe('done');
+  });
+
+  it('ties the original number to a pinned trial of the canonical one', async () => {
+    const book = new KnowledgeBook(
+      stubApi({
+        knowledge: () => Promise.resolve(ok(done(9))),
+        writeCard: () => Promise.resolve(written(pending(9), true)),
+      }),
+    );
+    await book.writeCard(9);
+    await book.knowledge(4);
+    expect(book.view(4)?.trial).toBe('card');
+  });
+
+  it('resolves a late answer naming a number that has been merged since', async () => {
+    const late = later<KnowledgeView>();
+    const book = new KnowledgeBook(
+      stubApi({ knowledge: (id) => (id === 4 ? late.promise : Promise.resolve(ok(done(12)))) }),
+    );
+    const slow = book.knowledge(4);
+    await book.knowledge(9);
+    late.give(ok(pending(9)));
+    await slow;
+    expect(book.view(4)).toBe(book.view(12));
+    expect(book.view(9)).toBe(book.view(12));
+    expect([...book.views.value.keys()]).toEqual([12]);
   });
 
   it('moves a snapshot kept under the original number to the canonical one', async () => {

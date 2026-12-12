@@ -121,20 +121,23 @@ export class KnowledgeBook implements AtlasApi {
     kind: Kind,
     dry: boolean,
   ): KnowledgeView {
-    const canonical = answer.star.id;
-    const before = this.entries.get(canonical) ?? this.entries.get(this.canonicalId(requested));
+    // The answer's own number may itself have been merged since (a late answer): resolve it first, and tie the
+    // requested number to the result even when the answer then yields, so a window opened by it finds a view.
+    const canonical = this.canonicalId(answer.star.id);
+    if (requested !== canonical) this.merge(requested, canonical);
+    if (answer.star.id !== canonical) this.merge(answer.star.id, canonical);
+    const before = this.entries.get(canonical);
     // A write answer is the newest by construction; a read yields to a newer answer and to a trial pin.
     if (kind === 'read' && before !== undefined && (before.pinned || before.generation > generation)) {
       return before.view;
     }
-    if (requested !== canonical) this.merge(requested, canonical);
     const entry: Entry =
       dry && kind !== 'read'
         ? {
             view: this.trialView(answer, kind, before),
             generation,
             pinned: true,
-            base: this.baseOf(kind, before),
+            base: this.baseOf(kind, before, answer),
           }
         : { view: answer, generation, pinned: false, base: null };
     this.entries.set(canonical, entry);
@@ -142,14 +145,19 @@ export class KnowledgeBook implements AtlasApi {
     return entry.view;
   }
 
-  /** `from` is now kept under `to`: one snapshot, one generation. */
+  /** `from` is now kept under `to`: one snapshot, one generation (the entry of `from` moves if `to` has none). */
   private merge(from: KnowledgeId, to: KnowledgeId): void {
     this.merges.set(from, to);
     for (const [key, target] of this.merges) if (target === from) this.merges.set(key, to);
-    if (!this.entries.has(from)) return;
+    const moved = this.entries.get(from);
+    if (moved === undefined) return;
     this.entries.delete(from);
     const rest = new Map(this.snapshots.peek());
     rest.delete(from);
+    if (!this.entries.has(to)) {
+      this.entries.set(to, moved);
+      rest.set(to, moved.view);
+    }
     this.snapshots.value = rest;
   }
 
@@ -161,16 +169,25 @@ export class KnowledgeBook implements AtlasApi {
     return { ...answer, trial, ways };
   }
 
-  private baseOf(kind: Kind, before: Entry | undefined): SavedBase | null {
-    if (kind !== 'more' || before === undefined) return null;
-    if (before.base !== null) return before.base;
-    const card = before.view.card;
-    if (card === null || before.view.trial !== null) return null;
+  /**
+   * The saved part under a trial «more». A «more» adds one paragraph, so the saved text is the answer's text
+   * before its last blank line. The marks are those of the saved card the book holds only when its text is that
+   * very text (the check may have corrected it since the last read); otherwise the answer's own.
+   */
+  private baseOf(kind: Kind, before: Entry | undefined, answer: KnowledgeView): SavedBase | null {
+    if (kind !== 'more') return null;
+    if (before !== undefined && before.base !== null) return before.base;
+    const card = answer.card;
+    if (card === null) return null;
+    const cut = card.description.lastIndexOf('\n\n');
+    if (cut < 0) return null;
+    const saved = before?.view.trial === null ? before.view.card : null;
+    const marks = saved?.description === card.description.slice(0, cut) ? saved : card;
     return {
-      verification: card.verification,
-      check: card.check,
-      corrections: card.corrections,
-      savedLength: card.description.length,
+      verification: marks.verification,
+      check: marks.check,
+      corrections: marks.corrections,
+      savedLength: cut,
     };
   }
 }
