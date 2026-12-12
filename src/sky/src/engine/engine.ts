@@ -56,6 +56,8 @@ export interface EngineHooks {
   readonly frameStarted: (at: number) => void;
   /** Averaged frame times, a few times a second. */
   readonly reportFrame: (stats: FrameStats) => void;
+  /** The simple tier lost its WebGL context: the loop has stopped for good; called once (clarification 12). */
+  readonly lost: () => void;
 }
 
 export interface EngineOptions {
@@ -94,6 +96,8 @@ export class Engine {
   readonly viewport = { width: 1, height: 1 };
   private pixelRatioQuery: MediaQueryList | null = null;
   private disposed = false;
+  /** The simple tier's WebGL context was lost: nothing is drawn again on this page. */
+  private deviceLost = false;
   private lightOn = true;
   private starCount = 0;
   private readonly onPixelRatioChange = (): void => {
@@ -131,6 +135,13 @@ export class Engine {
     );
     this.chain = new FrameChain(renderer, this.scene, this.camera, look.msaaSamples, chain, look.bloom);
     this.clock = new FrameClock(hooks.reportFrame);
+    // On WebGL 2 a lost context does not come back as it was: the loop stops and the page offers a reload
+    // (plan F001 1.2, «Потеря видеокарты»). The full tier keeps three.js's own handler and freezes, as in 1.1.
+    if (tier === 'simple') {
+      renderer.onDeviceLost = () => {
+        this.loseDevice();
+      };
+    }
     this.resizeObserver = new ResizeObserver(() => {
       this.resize();
     });
@@ -231,7 +242,7 @@ export class Engine {
       };
       return await frameCost(frames, draw, wait, relight);
     } finally {
-      if (!this.disposed) this.start();
+      if (!this.disposed && !this.deviceLost) this.start();
     }
   }
 
@@ -252,9 +263,17 @@ export class Engine {
   }
 
   start(): void {
+    if (this.deviceLost) return;
     void this.renderer.setAnimationLoop((time) => {
       this.frame(time);
     });
+  }
+
+  private loseDevice(): void {
+    if (this.deviceLost) return;
+    this.deviceLost = true;
+    void this.renderer.setAnimationLoop(null);
+    this.hooks.lost();
   }
 
   dispose(): void {

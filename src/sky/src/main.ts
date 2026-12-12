@@ -54,6 +54,8 @@ async function startEngine(
   timeGpu: boolean,
   update: (seconds: number) => void,
   requestedChain: string | null,
+  /** The simple tier lost its video card after the start. */
+  lost: () => void,
 ): Promise<Engine | LaunchRefusal> {
   const canvas = element('sky', HTMLCanvasElement);
   // The full tier draws `hdr`; the simple tier's chain is chosen from the context it was given.
@@ -83,6 +85,7 @@ async function startEngine(
         reportFrame: (stats) => {
           meter.report(stats);
         },
+        lost,
       },
     );
     await engine.prepare();
@@ -297,6 +300,9 @@ async function main(): Promise<void> {
       gestures.tick(performance.now());
     },
     query.get('chain'),
+    () => {
+      boot.graphicsLost();
+    },
   );
   if (typeof started === 'string') {
     refuse(boot, started);
