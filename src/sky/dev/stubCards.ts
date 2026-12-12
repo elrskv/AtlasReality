@@ -17,7 +17,15 @@
 //   Радуга          «Ещё» is slow, 20 s                   (card-more-slow)
 //   Солнце          «Ещё» is malformed after 20 s: 502 ai-bad-answer, `extended` stays false   (card-more-broken)
 
-import { buildCard, moreParagraph, TAIL, type StubCardBody } from './stubCardBody.ts';
+import {
+  buildCard,
+  continuationLinks,
+  MAX_LINKS,
+  moreParagraph,
+  TAIL,
+  type StubCardBody,
+  type StubWay,
+} from './stubCardBody.ts';
 import type { StubReply } from './stubService.ts';
 import type { WireCardCheck } from '../src/api/cardWire.interim.ts';
 import { KNOWLEDGE, type StubKnowledge } from './universe.ts';
@@ -43,8 +51,10 @@ export const CHECK_AFTER_MS = 12_000;
 /** The median `cardWritingP50Seconds` shows until the stub has written this many cards itself. */
 export const MIN_WRITES_FOR_P50 = 5;
 const DEFAULT_P50_SECONDS = 8;
-/** How many links the card shows as ways of the star. */
-const MAX_WAYS = 6;
+/** How many links the card shows as ways of the star: all it can hold. */
+const MAX_WAYS = MAX_LINKS;
+/** How many of the stub's own writing times the median is taken over. */
+const KEPT_SECONDS = 50;
 
 type Outcome = 'done' | 'corrections' | 'failed' | 'drops-all' | 'deferred';
 
@@ -91,14 +101,18 @@ interface Stored {
   check: WireCardCheck;
   checkAt: number | null;
   corrections: readonly string[];
+  /** Names of the links the check removed: «Ещё» does not bring them back. */
+  removed: readonly string[];
+  /** What an earlier check already covered (a saved card, then «Ещё»): the next check takes only the rest. */
+  covered: { readonly description: number; readonly links: number } | null;
   readonly plan: Plan;
 }
 
 /** A request to write: `base` is the knowledge's read without what this stub wrote. */
 export interface WriteRequest {
   readonly star: StubKnowledge | undefined;
-  /** The universe itself gave the star a card. */
-  readonly hasBaseCard: boolean;
+  /** The card the universe itself gave the star, if it did. */
+  readonly baseCard: StubCardBody | null;
   readonly base: Readonly<Record<string, unknown>>;
   readonly more: boolean;
   readonly dry: boolean;
@@ -127,7 +141,7 @@ export class StubCards {
     const common = { cardWriting: this.shown.has(id), cardWritingP50Seconds: this.p50() };
     if (card === undefined) return { ...base, ...common };
     this.settle(card);
-    return { ...base, ...common, ways: card.body.links.slice(0, MAX_WAYS), card: cardOf(card) };
+    return { ...base, ...common, ways: waysOf(card), card: cardOf(card) };
   }
 
   async write(request: WriteRequest): Promise<StubReply> {
@@ -141,8 +155,9 @@ export class StubCards {
 
   private async writeCard(star: StubKnowledge, request: WriteRequest): Promise<StubReply> {
     const have = this.stored.get(star.id);
-    if (have !== undefined) return found(this.answer(request, have));
-    if (request.hasBaseCard) return found({ ...request.base, dry: request.dry });
+    // A card that is saved (here, or by the universe) is returned as it is: it is not a trial's.
+    if (have !== undefined) return found(this.answer(request, have, false));
+    if (request.baseCard !== null) return found({ ...request.base, dry: false });
     const plan = SCENARIOS.get(star.id) ?? NORMAL;
     const attempt = this.attempts.get(star.id) ?? 0;
     this.attempts.set(star.id, attempt + 1);
@@ -154,24 +169,44 @@ export class StubCards {
     const card = freshCard(star, plan, request.dry);
     if (!request.dry) {
       this.keep(star.id, card);
-      this.seconds.push((this.clock.now() - started) / 1000);
+      this.record(started);
     }
-    return found(this.answer(request, card));
+    return found(this.answer(request, card, request.dry));
   }
 
   private async writeMore(star: StubKnowledge, request: WriteRequest): Promise<StubReply> {
     const have = this.stored.get(star.id);
     const plan = SCENARIOS.get(star.id) ?? NORMAL;
-    const card = have ?? (request.hasBaseCard ? freshCard(star, plan, false, 'none') : undefined);
+    const card = have ?? (request.baseCard === null ? undefined : cardOfBase(request.baseCard, plan));
     if (card === undefined) return problem(404, 'card-missing', 'У этого знания ещё нет карточки.');
     this.settle(card);
-    if (card.extended) return found(this.answer(request, card));
+    if (card.extended) return found(this.answer(request, card, false));
+    const started = this.clock.now();
     await this.hold(star.id, plan.moreMs, request.dry);
     if (plan.moreBroken) return problem(502, 'ai-bad-answer', 'ИИ не написал продолжение.');
-    const body = { ...card.body, description: card.body.description + moreParagraph(star) };
-    const extended: Stored = { ...card, body, extended: true, corrections: [] };
-    if (!request.dry) this.keep(star.id, extended);
-    return found(this.answer(request, extended));
+    // The paragraph and one or two new links go after what the card has; its first text and links stay.
+    const body: StubCardBody = {
+      ...card.body,
+      description: card.body.description + moreParagraph(star),
+      links: [...card.body.links, ...continuationLinks(star, card.body.links, card.removed)],
+    };
+    // A card the check has passed is not checked again as a whole: only what «Ещё» added.
+    const covered =
+      card.check === 'done'
+        ? { description: card.body.description.length, links: card.body.links.length }
+        : null;
+    const extended: Stored = { ...card, body, extended: true, corrections: [], covered };
+    if (!request.dry) {
+      this.keep(star.id, extended);
+      this.record(started);
+    }
+    return found(this.answer(request, extended, request.dry));
+  }
+
+  /** The time of a saved writing, seconds: the last KEPT_SECONDS of the cards and of «Ещё» together. */
+  private record(started: number): void {
+    this.seconds.push((this.clock.now() - started) / 1000);
+    if (this.seconds.length > KEPT_SECONDS) this.seconds.shift();
   }
 
   /** The writing holds the star for `ms`: a second `POST` is 409, a non-trial `GET` says `cardWriting`. */
@@ -198,21 +233,34 @@ export class StubCards {
   private settle(card: Stored): void {
     if (card.check !== 'pending' || card.checkAt === null || this.clock.now() < card.checkAt) return;
     const { body } = card;
+    // The check covers the text and the links after `from`: the whole card, or only what «Ещё» added.
+    const from = card.covered ?? { description: 0, links: 0 };
+    const kept = body.links.slice(0, from.links);
+    const added = body.links.slice(from.links);
     switch (card.plan.outcome) {
       case 'failed':
         card.check = 'failed';
         return;
-      case 'corrections':
+      case 'corrections': {
+        const rest = body.description.slice(from.description);
+        const fixed = rest.replace(TAIL.raw, TAIL.fixed);
+        const dropped = added.slice(-1);
         card.body = {
           ...body,
-          description: body.description.replace(TAIL.raw, TAIL.fixed),
-          links: body.links.slice(0, -1),
+          description: body.description.slice(0, from.description) + fixed,
+          links: [...kept, ...added.slice(0, -1)],
         };
-        card.corrections = ['Неточная дата в конце текста уточнена.', 'Одна связь не подтвердилась и снята.'];
+        card.removed = [...card.removed, ...dropped.map((way) => way.name)];
+        card.corrections = [
+          ...(fixed === rest ? [] : ['Неточная дата в конце текста уточнена.']),
+          ...(dropped.length === 0 ? [] : ['Одна связь не подтвердилась и снята.']),
+        ];
         break;
+      }
       case 'drops-all':
-        card.body = { ...body, links: [] };
-        card.corrections = ['Ни одна связь не подтвердилась, все сняты.'];
+        card.body = { ...body, links: kept };
+        card.removed = [...card.removed, ...added.map((way) => way.name)];
+        card.corrections = added.length === 0 ? [] : ['Ни одна связь не подтвердилась, все сняты.'];
         break;
       case 'done':
       case 'deferred':
@@ -221,15 +269,16 @@ export class StubCards {
     card.check = 'done';
   }
 
-  private answer(request: WriteRequest, card: Stored): Record<string, unknown> {
+  /** `dry` is true only for content this call produced and did not save. */
+  private answer(request: WriteRequest, card: Stored, dry: boolean): Record<string, unknown> {
     this.settle(card);
     return {
       ...request.base,
-      ways: card.body.links.slice(0, MAX_WAYS),
+      ways: waysOf(card),
       card: cardOf(card),
       cardWriting: false,
       cardWritingP50Seconds: this.p50(),
-      dry: request.dry,
+      dry,
     };
   }
 
@@ -256,9 +305,29 @@ function freshCard(star: StubKnowledge, plan: Plan, dry: boolean, check: WireCar
     check,
     checkAt: null,
     corrections: [],
+    removed: [],
+    covered: null,
     plan,
   };
 }
+
+/** The card the universe gave a star, as a card «Ещё» can go on from; nothing checked it. */
+function cardOfBase(body: StubCardBody, plan: Plan): Stored {
+  return {
+    body,
+    extended: false,
+    check: 'none',
+    checkAt: null,
+    corrections: [],
+    removed: [],
+    covered: null,
+    plan,
+  };
+}
+
+/** The links of the card that lead somewhere: the ways of the star. */
+const waysOf = (card: Stored): StubWay[] =>
+  card.body.links.filter((way) => way.to !== null).slice(0, MAX_WAYS);
 
 function cardOf(card: Stored): Record<string, unknown> {
   return {

@@ -10,8 +10,9 @@ export interface StubWay {
   readonly kind: string | null;
   readonly family: Family;
   readonly label: string;
-  readonly claim: string;
-  readonly status: WireLinkStatus;
+  /** The links of the universe's own cards carry no claim and no status. */
+  readonly claim: string | null;
+  readonly status: WireLinkStatus | null;
 }
 
 export interface StubMention {
@@ -92,6 +93,27 @@ export function buildCard(star: StubKnowledge, invention: Invention, tail: strin
     description += way.name + (i === 0 ? ' и ' : '');
   }
   return { description: `${description}. ${tail}`, links, mentions };
+}
+
+/** How many links a card holds at most, and how many «Ещё» adds at most (B003 plan, «Ещё»). */
+export const MAX_LINKS = 8;
+const NEW_LINKS = 2;
+
+/**
+ * The links «Ещё» adds: new targets only, so not a star the card links to already and not one the check
+ * removed (`removed`, by name); at most two, and never beyond MAX_LINKS in all.
+ */
+export function continuationLinks(
+  star: StubKnowledge,
+  have: readonly StubWay[],
+  removed: readonly string[],
+): StubWay[] {
+  const taken = new Set([star.name, ...have.map((way) => way.name), ...removed]);
+  const pool = KNOWLEDGE.filter((entry) => entry.kind !== null && !taken.has(entry.name));
+  const count = Math.max(0, Math.min(NEW_LINKS, MAX_LINKS - have.length, pool.length));
+  return Array.from({ length: count }, (_, i) => pool[(star.id * 3 + i * STRIDE) % pool.length]).flatMap(
+    (entry, i) => (entry === undefined ? [] : [wayTo(have.length + i, entry.id, entry.name, entry.kind)]),
+  );
 }
 
 /** The paragraph «Ещё» adds. */

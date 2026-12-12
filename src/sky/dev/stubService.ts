@@ -8,6 +8,7 @@ import { DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.
 import { WORLD, WORLD_LINKS } from './linkStars.ts';
 import { KNOWLEDGE, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 import { REAL_CLOCK, StubCards, type Clock } from './stubCards.ts';
+import type { StubWay } from './stubCardBody.ts';
 
 export interface StubReply {
   readonly status: number;
@@ -18,6 +19,10 @@ export interface StubReply {
 const FIRST_WAYS = 3;
 /** Ways beyond the known links that the fog pretends to hold, so the counter has something to count. */
 const EXTRA_FOG = 7;
+
+/** The text of a card the universe itself gave a knowledge. */
+const baseDescription = (knowledge: StubKnowledge): string =>
+  `${knowledge.name}: выдуманное описание для разработки неба.`;
 
 /** ProblemDetails with the code in `type`, as B001 plan, «Ошибки». */
 const problem = (status: number, code: string, detail: string): StubReply => ({
@@ -70,7 +75,10 @@ export class StubService {
     const star = WORLD.find((entry) => entry.id === numberAt(url.pathname.split('/'), 3));
     return this.cards.write({
       star,
-      hasBaseCard: star !== undefined && WITH_CARD.has(star.id),
+      baseCard:
+        star !== undefined && WITH_CARD.has(star.id)
+          ? { description: baseDescription(star), links: this.baseLinks(star), mentions: [] }
+          : null,
       base: star === undefined ? {} : this.baseView(star),
       more,
       dry: url.searchParams.get('dry') === 'true',
@@ -220,8 +228,8 @@ export class StubService {
   }
 
   /** The knowledge as the universe has it, before any card was written. */
-  private baseView(knowledge: StubKnowledge): Record<string, unknown> {
-    const links = WORLD_LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
+  private baseLinks(knowledge: StubKnowledge): StubWay[] {
+    return WORLD_LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
       const other = this.knowledgeOf(l.from === knowledge.id ? l.to : l.from);
       return {
         to: other.id,
@@ -233,6 +241,10 @@ export class StubService {
         status: null,
       };
     });
+  }
+
+  private baseView(knowledge: StubKnowledge): Record<string, unknown> {
+    const links = this.baseLinks(knowledge);
     const hasCard = WITH_CARD.has(knowledge.id);
     const ways = links
       .slice(0, FIRST_WAYS)
@@ -256,7 +268,7 @@ export class StubService {
       fogCount: Math.max(0, links.length - ways.length) + (knowledge.kind === null ? 0 : EXTRA_FOG),
       card: hasCard
         ? {
-            description: `${knowledge.name}: выдуманное описание для разработки неба.`,
+            description: baseDescription(knowledge),
             verification: 'ai_created',
             check: 'none',
             extended: false,
