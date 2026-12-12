@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { fillPage } from './page';
+import { localePage, skyPlugins } from '../../../vite.config';
 import { ru as locale } from './ru';
 
 const source = readFileSync(new URL('../../../index.html', import.meta.url), 'utf8');
@@ -17,6 +18,15 @@ describe('the page title and the canvas label come from the locale at build time
     expect(built).toContain(`<title>${locale.page.title}</title>`);
     expect(built).toContain(`aria-label="${locale.page.canvasLabel}"`);
     expect(built).not.toContain('{{');
+  });
+
+  it('the project config fills the page in the build and in the dev server, its plugin in both lists', () => {
+    expect(skyPlugins(false)).toContain(localePage);
+    expect(skyPlugins(true)).toContain(localePage);
+    const built = localePage.transformIndexHtml(source);
+    expect(built).toContain(`<title>${locale.page.title}</title>`);
+    expect(built).toContain(`aria-label="${locale.page.canvasLabel}"`);
+    expect(built).not.toMatch(/\{\{page\./);
   });
 
   it('a key the locale does not have stops the build', () => {
