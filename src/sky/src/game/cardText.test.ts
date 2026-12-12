@@ -78,8 +78,15 @@ describe('paragraphs', () => {
     ]);
   });
 
-  it('treats a mention with no target as plain text', () => {
-    expect(paragraphs('some word', [mention(5, 4, null)])).toEqual([[{ kind: 'text', text: 'some word' }]]);
+  it('keeps a mention with no target as a dim word of its own, with nowhere to fly', () => {
+    const dead = mention(5, 4, null);
+    expect(paragraphs('some word here', [dead])).toEqual([
+      [
+        { kind: 'text', text: 'some ' },
+        { kind: 'dim', text: 'word', mention: dead },
+        { kind: 'text', text: ' here' },
+      ],
+    ]);
   });
 });
 
@@ -205,6 +212,14 @@ describe('cardOffer', () => {
       offer: 'failed',
       kind: 'more',
       error: null,
+    });
+  });
+
+  it('waits, without «Повторить», when another tab began writing after a local failure', () => {
+    const writing = { ...knowledgeView(1), cardWriting: true };
+    expect(cardOffer(writing, { phase: 'failed', kind: 'card', error: 'timeout' })).toEqual({
+      offer: 'waiting',
+      kind: 'card',
     });
   });
 

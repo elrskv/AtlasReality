@@ -3,10 +3,14 @@
 
 import type { Card, CardCheck, KnowledgeId, KnowledgeView, KnownStar, Mention, Verification } from './model';
 
-/** A piece of a paragraph: plain text, or a word that is a star itself (a button that flies there). */
+/**
+ * A piece of a paragraph: plain text; a word that is a star itself (a button that flies there); or a word of a
+ * star a trial invented, which has no number to fly to (dim, not a button — clarification 14).
+ */
 export type Segment =
   | { readonly kind: 'text'; readonly text: string }
-  | { readonly kind: 'star'; readonly text: string; readonly to: KnowledgeId; readonly mention: Mention };
+  | { readonly kind: 'star'; readonly text: string; readonly to: KnowledgeId; readonly mention: Mention }
+  | { readonly kind: 'dim'; readonly text: string; readonly mention: Mention };
 
 /** A paragraph is a list of segments; the paragraphs of a description are divided by a blank line, as in F001. */
 export type Paragraph = readonly Segment[];
@@ -27,15 +31,10 @@ function paragraphRanges(text: string): [number, number][] {
 
 /**
  * The paragraphs of a description with its star words. A mention outside the text, overlapping another one
- * or crossing a paragraph is skipped (the text stays plain); a mention with no target is plain text too.
+ * or crossing a paragraph is skipped (the text stays plain); a mention with no target is a dim word.
  */
 export function paragraphs(description: string, mentions: readonly Mention[]): readonly Paragraph[] {
-  const usable = mentions
-    .filter(
-      (mention): mention is Mention & { readonly to: KnowledgeId } =>
-        mention.to !== null && mention.length > 0,
-    )
-    .sort((a, b) => a.start - b.start);
+  const usable = mentions.filter((mention) => mention.length > 0).sort((a, b) => a.start - b.start);
   return paragraphRanges(description).map(([from, to]) => {
     const segments: Segment[] = [];
     let at = from;
@@ -43,7 +42,12 @@ export function paragraphs(description: string, mentions: readonly Mention[]): r
       const end = mention.start + mention.length;
       if (mention.start < at || end > to) continue; // before the cursor: overlap or an earlier paragraph; past the end: outside
       if (mention.start > at) segments.push({ kind: 'text', text: description.slice(at, mention.start) });
-      segments.push({ kind: 'star', text: description.slice(mention.start, end), to: mention.to, mention });
+      const text = description.slice(mention.start, end);
+      segments.push(
+        mention.to === null
+          ? { kind: 'dim', text, mention }
+          : { kind: 'star', text, to: mention.to, mention },
+      );
       at = end;
     }
     if (at < to) segments.push({ kind: 'text', text: description.slice(at, to) });
@@ -138,8 +142,9 @@ export type CardOffer =
  */
 export function cardOffer(view: KnowledgeView, writing: WritingInput): CardOffer {
   if (writing.phase === 'writing') return { offer: 'waiting', kind: writing.kind };
-  if (writing.phase === 'failed') return { offer: 'failed', kind: writing.kind, error: writing.error };
+  // A writing begun elsewhere after a local failure wins: wait, no «Повторить» (clarification 7).
   if (view.cardWriting) return { offer: 'waiting', kind: view.card === null ? 'card' : 'more' };
+  if (writing.phase === 'failed') return { offer: 'failed', kind: writing.kind, error: writing.error };
   if (view.card === null) return { offer: 'write' };
   if (view.trial !== null || view.card.extended) return { offer: 'nothing' };
   return { offer: 'more' };
