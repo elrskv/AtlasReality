@@ -30,7 +30,7 @@ export function stubApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
     knowledge: notStubbed,
     ask: notStubbed,
     askNext: notStubbed,
-    questions: notStubbed,
+    bySubmission: notStubbed,
     question: notStubbed,
     trail: notStubbed,
     fly: notStubbed,

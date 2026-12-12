@@ -1,28 +1,47 @@
-// The question awaiting its answer, kept in the session's storage so that a reload does not lose it
-// (spec F001, clarification 8). The rule of finding the answer lives in the game (`game/pending.ts`);
-// this module only keeps the note. Storage may be missing or full (a private tab): then nothing is kept.
+// The send awaiting its answer, kept in the session's storage so that a reload does not lose it (spec F001,
+// clarification 18): its number, what was sent and when. The rule of finding the answer lives in the game
+// (`game/pending.ts`); this module only keeps the note. Storage may be missing or full (a private tab): then
+// nothing is kept. A note of the old kind (the text and a time) is not read.
 
-import type { PendingQuestion, PendingStore } from '../game/pending';
+import type { PendingQuestion, PendingStore, Sent } from '../game/pending';
 
 const KEY = 'atlas.pending-question';
 
 /** The part of `Storage` that is used, so that tests need no browser. */
 export type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The note as read back: anything that is not exactly a pending question is ignored. */
+const record = (value: unknown): Record<string, unknown> | null =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+    ? Object.fromEntries(Object.entries(value))
+    : null;
+
+const choice = (value: unknown): 1 | 2 | 3 | null =>
+  value === 1 || value === 2 || value === 3 ? value : null;
+
+function parseSent(value: unknown): Sent | null {
+  const sent = record(value);
+  if (sent === null) return null;
+  const text = sent['text'];
+  if (sent['kind'] === 'own') return typeof text === 'string' ? { kind: 'own', text } : null;
+  const from = sent['from'];
+  const n = choice(sent['n']);
+  if (sent['kind'] !== 'next' || n === null) return null;
+  return typeof from === 'number' && Number.isSafeInteger(from) && from >= 1
+    ? { kind: 'next', from, n }
+    : null;
+}
+
+/** The note as read back: anything that is not exactly a pending send is ignored. */
 function parse(text: string | null): PendingQuestion | null {
   if (text === null) return null;
   try {
-    const value: unknown = JSON.parse(text);
-    if (typeof value !== 'object' || value === null) return null;
-    const fields: Record<string, unknown> = Object.fromEntries(Object.entries(value));
-    const kind = fields['kind'];
-    const question = fields['text'];
-    const since = fields['since'] ?? null;
-    const known = kind === 'own' || kind === 'next';
-    if (!known || typeof question !== 'string') return null;
-    if (since !== null && typeof since !== 'number') return null;
-    return { kind, text: question, since };
+    const note = record(JSON.parse(text));
+    if (note === null) return null;
+    const number = note['number'];
+    const sentAt = note['sentAt'];
+    const sent = parseSent(note['sent']);
+    if (typeof number !== 'string' || number === '' || sent === null) return null;
+    return typeof sentAt === 'number' && Number.isFinite(sentAt) ? { number, sent, sentAt } : null;
   } catch {
     return null;
   }

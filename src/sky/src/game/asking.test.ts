@@ -1,41 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Asking, type Constellations } from './asking';
-import { answered, apiOver, listOf, MemoryPending } from './askingTesting';
+import { answered, apiOver, numberOfSend, setup } from './askingTesting';
 import { Bench, land, sky as skyOfTests } from './journeyTesting';
-import type { AnsweredQuestion, SkySnapshot } from './model';
+import type { SkySnapshot } from './model';
 import { fail, ok } from './result';
-import { emptySky, InstantClock, starInfo } from './testing';
-
-interface Setup {
-  readonly asking: Asking;
-  readonly pending: MemoryPending;
-  readonly laid: { sky: SkySnapshot; id: number }[];
-  readonly rows: AnsweredQuestion[];
-  readonly clock: InstantClock;
-}
-
-/** An asking over a service whose list is `rows`; `ask` writes a row and answers. */
-function setup(overrides: Parameters<typeof apiOver>[0] = {}, rows: AnsweredQuestion[] = []): Setup {
-  const pending = new MemoryPending();
-  const laid: { sky: SkySnapshot; id: number }[] = [];
-  const clock = new InstantClock();
-  const sky: Constellations = {
-    layRoute: (snapshot, id) => {
-      laid.push({ sky: snapshot, id });
-    },
-  };
-  const api = apiOver({
-    ...listOf(() => rows),
-    sky: () => Promise.resolve(ok(skyOfTests)),
-    ask: (text) => {
-      const row = answered(rows.length + 1, text, 1_000 + rows.length);
-      rows.push(row);
-      return Promise.resolve(ok(row));
-    },
-    ...overrides,
-  });
-  return { asking: new Asking(api, clock, pending, sky), pending, laid, rows, clock };
-}
+import { emptySky, starInfo } from './testing';
 
 describe('Asking', () => {
   it('opens the field at once on an empty sky, not on a sky with questions', async () => {
@@ -62,26 +30,31 @@ describe('Asking', () => {
     expect(s.pending.held).toBeNull();
   });
 
-  it('notes the question before sending, with the newest time of the list', async () => {
-    const rows = [answered(1, 'old', 700)];
-    const s = setup({}, rows);
+  it('notes the send with its number before sending, and sends the text trimmed', async () => {
+    const s = setup();
     await s.asking.ask('  new  ');
-    expect(s.pending.saved).toEqual([{ kind: 'own', text: 'new', since: 700 }]);
-    const first = setup();
-    await first.asking.ask('first');
-    expect(first.pending.saved[0]?.since).toBeNull();
+    expect(s.pending.saved).toHaveLength(1);
+    expect(s.pending.saved[0]).toMatchObject({
+      number: numberOfSend(1),
+      sent: { kind: 'own', text: 'new' },
+      sentAt: 0,
+    });
+    expect(s.service.sent).toEqual([numberOfSend(1)]);
+  });
+
+  it('gives every send a number of its own, also to the same text asked twice', async () => {
+    const s = setup();
+    await s.asking.ask('same');
+    await s.asking.ask('same');
+    expect(s.service.sent).toEqual([numberOfSend(1), numberOfSend(2)]);
+    expect(s.service.aiCalls).toBe(2);
+    expect(s.laid.map((l) => l.id)).toEqual([1, 2]);
   });
 
   it('answers one question at a time', async () => {
-    let sent = 0;
-    const s = setup({
-      ask: (text) => {
-        sent += 1;
-        return Promise.resolve(ok(answered(1, text, 1)));
-      },
-    });
+    const s = setup();
     await Promise.all([s.asking.ask('one'), s.asking.ask('two')]);
-    expect(sent).toBe(1);
+    expect(s.service.sent).toHaveLength(1);
   });
 
   it('ignores an empty question', async () => {
@@ -91,107 +64,22 @@ describe('Asking', () => {
     expect(s.pending.saved).toEqual([]);
   });
 
-  it("tells the service's own text when the AI fails, and keeps the field and the draft", async () => {
+  it('asks a suggested question of the answer being read, with a number of its own', async () => {
+    const calls: [number, number, string][] = [];
     const s = setup({
-      ask: () => Promise.resolve(fail('service', 'ИИ ответил не по форме', 'ai-bad-answer')),
-    });
-    s.asking.setDraft('вопрос');
-    await s.asking.ask('вопрос');
-    expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'ИИ ответил не по форме' });
-    expect(s.asking.fieldOpen.value).toBe(true);
-    expect(s.asking.draft.value).toBe('вопрос');
-    expect(s.asking.busy.value).toBe(false);
-    expect(s.pending.held).toBeNull();
-    s.asking.dismissFailure();
-    expect(s.asking.failure.value).toBeNull();
-  });
-
-  it('does not send when the list of questions cannot be read', async () => {
-    let sent = false;
-    const s = setup({
-      questions: () => Promise.resolve(fail('offline', 'нет связи')),
-      ask: (text) => {
-        sent = true;
-        return Promise.resolve(ok(answered(1, text, 1)));
-      },
-    });
-    await s.asking.ask('вопрос');
-    expect(sent).toBe(false);
-    expect(s.asking.failure.value).toEqual({ reason: 'not-sent' });
-  });
-
-  it('finds the answer after the connection was lost while the AI worked', async () => {
-    const rows = [answered(1, 'old', 700)];
-    const s = setup(
-      {
-        ask: (text) => {
-          rows.push(answered(2, text, 900));
-          return Promise.resolve(fail('offline', 'нет связи'));
-        },
-      },
-      rows,
-    );
-    await s.asking.ask('вопрос');
-    expect(s.asking.answer.value?.id).toBe(2);
-    expect(s.laid.map((l) => l.id)).toEqual([2]);
-  });
-
-  it('says the answer was lost when none comes in four minutes', async () => {
-    const s = setup({ ask: () => Promise.resolve(fail('offline', 'нет связи')) });
-    await s.asking.ask('вопрос');
-    expect(s.asking.failure.value).toEqual({ reason: 'lost' });
-    expect(s.pending.held).toBeNull();
-    expect(s.asking.fieldOpen.value).toBe(true);
-  });
-
-  it('looks for the question a reload interrupted', async () => {
-    const rows = [answered(3, 'вопрос', 900)];
-    const s = setup({}, rows);
-    s.pending.held = { kind: 'own', text: 'вопрос', since: 700 };
-    await s.asking.start(skyOfTests);
-    expect(s.asking.answer.value?.id).toBe(3);
-    expect(s.pending.held).toBeNull();
-  });
-
-  it('asks a suggested question of the answer being read', async () => {
-    const calls: [number, number][] = [];
-    const s = setup({
-      askNext: (id, n) => {
-        calls.push([id, n]);
+      askNext: (id, n, number) => {
+        calls.push([id, n, number]);
         return Promise.resolve(ok(answered(id, 'two  spaced', 2_000)));
       },
     });
     await s.asking.ask('вопрос');
     await s.asking.askNext(2);
-    expect(calls).toEqual([[1, 2]]);
-    expect(s.pending.saved.at(-1)).toEqual({ kind: 'next', text: 'two  spaced', since: 1_000 });
+    expect(calls).toEqual([[1, 2, numberOfSend(2)]]);
+    expect(s.pending.saved.at(-1)).toMatchObject({
+      number: numberOfSend(2),
+      sent: { kind: 'next', from: 1, n: 2 },
+    });
     expect(s.asking.answer.value?.question).toBe('two  spaced');
-  });
-
-  it('brings back the answer being read when its suggested question fails, with the failure over it', async () => {
-    const s = setup({ askNext: () => Promise.resolve(fail('service', 'ИИ не успел', 'ai-timeout', 504)) });
-    await s.asking.ask('вопрос');
-    await s.asking.askNext(2);
-    expect(s.asking.answer.value?.id).toBe(1);
-    expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'ИИ не успел' });
-    expect(s.asking.fieldOpen.value).toBe(false);
-    s.asking.closeAnswer();
-    expect(s.asking.failure.value).toBeNull();
-  });
-
-  it('looks for the answer when the service answered but the answer could not be read', async () => {
-    const rows = [answered(1, 'old', 700)];
-    const s = setup(
-      {
-        ask: (text) => {
-          rows.push(answered(2, text, 900));
-          return Promise.resolve(fail('service', 'не по форме'));
-        },
-      },
-      rows,
-    );
-    await s.asking.ask('вопрос');
-    expect(s.asking.answer.value?.id).toBe(2);
   });
 
   it('has nothing to continue when no answer is open or the old question has no suggestions', async () => {
@@ -207,14 +95,14 @@ describe('Asking', () => {
 
   it('keeps the note of the question until the sky is read again after the answer', async () => {
     let heldWhileReading: unknown = 'not read';
-    const s: Setup = setup({
+    const s = setup({
       sky: () => {
         heldWhileReading = s.pending.held;
         return Promise.resolve(ok(skyOfTests));
       },
     });
     await s.asking.ask('вопрос');
-    expect(heldWhileReading).toEqual({ kind: 'own', text: 'вопрос', since: null });
+    expect(heldWhileReading).toMatchObject({ number: numberOfSend(1) });
     expect(s.pending.held).toBeNull();
   });
 
@@ -234,7 +122,9 @@ describe('Asking', () => {
   });
 
   it('forgets the failure when the field is closed, and keeps the draft', async () => {
-    const s = setup({ ask: () => Promise.resolve(fail('service', 'нет', 'ai-bad-answer')) });
+    const s = setup({
+      ask: () => Promise.resolve(fail('service', 'нет', 'ai-bad-answer', 502)),
+    });
     s.asking.setDraft('вопрос');
     await s.asking.ask('вопрос');
     expect(s.asking.failure.value).not.toBeNull();

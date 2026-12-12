@@ -6,7 +6,7 @@ import { createAtlasApi } from './api/client';
 import { sessionPending } from './api/pending';
 import { Asking } from './game/asking';
 import { CanvasInput } from './engine/canvasInput';
-import { browserClock, browserHaptics } from './engine/device';
+import { browserClock, browserEntropy, browserHaptics } from './engine/device';
 import { exposeLinks } from './engine/debugLinks';
 import { exposeMemory } from './engine/debugMemory';
 import { Engine } from './engine/engine';
@@ -125,7 +125,13 @@ function makeGame(api: AtlasApi): {
   );
   exposeLinks(links, window.location.search);
   const labels = new SkyLabels(journey, stars);
-  const asking = new Asking(api, browserClock, sessionPending(window.sessionStorage), journey);
+  const asking = new Asking(
+    api,
+    browserClock,
+    sessionPending(window.sessionStorage),
+    journey,
+    browserEntropy,
+  );
   return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links };
 }
 

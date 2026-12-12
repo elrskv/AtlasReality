@@ -4,26 +4,25 @@ import type { AtlasApi } from '../game/ports';
 import type { Result } from '../game/result';
 import { createAtlasApi } from './client';
 import { decodeAnswer } from './contract';
-import { TEST_TEXTS } from './testing';
-
-/** `fetch` served by the stand-in service in memory: the same code the dev server uses. */
-function stubFetch(service: StubService): typeof fetch {
-  return (input, init) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-      'http://sky',
-    );
-    const raw = typeof init?.body === 'string' ? init.body : '{}';
-    const parsed: unknown = JSON.parse(raw);
-    const body =
-      typeof parsed === 'object' && parsed !== null ? Object.fromEntries(Object.entries(parsed)) : {};
-    const reply = service.dispatch(init?.method ?? 'GET', url, body);
-    return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status }));
-  };
-}
+import { stubFetch, TEST_TEXTS } from './testing';
 
 const apiOver = (service = new StubService(), dryRun = false): AtlasApi =>
   createAtlasApi({ dryRun, fetch: stubFetch(service), texts: TEST_TEXTS });
+
+const SUBMISSION = '3f2c1a9e-5b7d-4c11-8a02-6d9e0b1c2d3e';
+const OTHER = '9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+
+/** The questions the stand-in has asked, newest first: the service's list, read behind the api's back. */
+const asked = (service: StubService): string[] => {
+  const reply = service.dispatch('GET', new URL('http://sky/api/questions?size=200'), {});
+  const rows: unknown = reply.body;
+  if (!Array.isArray(rows)) throw new Error('the list is not an array');
+  return rows.map((row: unknown) => {
+    const question =
+      typeof row === 'object' && row !== null ? Object.entries(row).find(([k]) => k === 'question') : null;
+    return String(question?.[1]);
+  });
+};
 
 function value<T>(result: Result<T>): T {
   if (!result.ok) throw new Error(`expected success, got ${result.error.kind}: ${result.error.message}`);
@@ -53,14 +52,69 @@ describe('AtlasApi over the stand-in service', () => {
     expect(view.fogCount).toBe(0);
   });
 
-  it('asks a question and finds it in the list afterwards', async () => {
+  it('asks a question and finds it by the number of the send afterwards', async () => {
     const api = apiOver();
-    const answer = value(await api.ask('Откуда берутся звёзды?'));
+    const answer = value(await api.ask('Откуда берутся звёзды?', SUBMISSION));
     expect(answer.route.length).toBeGreaterThan(0);
     expect(answer.next).toHaveLength(3);
-    const list = value(await api.questions(1, 20));
-    expect(list[0]?.question).toBe('Откуда берутся звёзды?');
+    expect(value(await api.bySubmission(SUBMISSION))).toEqual(answer);
     expect(answer.verification).toBe('ai_created');
+  });
+
+  it('sends the number of the send as Idempotency-Key, on both question calls and nowhere else', async () => {
+    const seen: [string, string | null][] = [];
+    const served = stubFetch(new StubService());
+    const api = createAtlasApi({
+      dryRun: false,
+      texts: TEST_TEXTS,
+      fetch: (input, init) => {
+        seen.push([String(init?.method), new Headers(init?.headers).get('Idempotency-Key')]);
+        return served(input, init);
+      },
+    });
+    const first = value(await api.ask('Вопрос', SUBMISSION));
+    value(await api.askNext(first.id, 1, OTHER));
+    await api.bySubmission(SUBMISSION);
+    await api.sky();
+    expect(seen).toEqual([
+      ['POST', SUBMISSION],
+      ['POST', OTHER],
+      ['GET', null],
+      ['GET', null],
+    ]);
+  });
+
+  it('gives the written question back for the same number, and the AI is asked once', async () => {
+    const service = new StubService();
+    const api = apiOver(service);
+    const first = value(await api.ask('Вопрос', SUBMISSION));
+    const again = value(await api.ask('Вопрос', SUBMISSION));
+    expect(again).toEqual(first);
+    expect(asked(service).filter((q) => q === 'Вопрос')).toHaveLength(1);
+    // Another send of the same text is another question.
+    expect(value(await api.ask('Вопрос', OTHER)).id).not.toBe(first.id);
+  });
+
+  it('answers 404 for a number with nothing written, 409 while it is written, 422 for another send', async () => {
+    const service = new StubService();
+    const api = apiOver(service);
+    expect(await api.bySubmission(SUBMISSION)).toMatchObject({ ok: false, error: { status: 404 } });
+    expect(service.startWriting(SUBMISSION)).toBeNull();
+    expect(await api.bySubmission(SUBMISSION)).toMatchObject({
+      ok: false,
+      error: { status: 409, code: 'question-in-progress' },
+    });
+    // A second send of the same number, while the first is being answered, is refused at once.
+    expect(service.startWriting(SUBMISSION)).toMatchObject({
+      status: 409,
+      body: { type: 'question-in-progress' },
+    });
+    service.stopWriting(SUBMISSION);
+    value(await api.ask('Вопрос', SUBMISSION));
+    expect(await api.ask('Другой вопрос', SUBMISSION)).toMatchObject({
+      ok: false,
+      error: { status: 422, code: 'submission-mismatch' },
+    });
   });
 
   it('reads a question asked before the product: no next questions', () => {
@@ -79,10 +133,9 @@ describe('AtlasApi over the stand-in service', () => {
 
   it('keeps no question and no visit in a dry run, but moves the trail as the session does', async () => {
     const service = new StubService();
-    value(await apiOver(service, true).ask('Пробный вопрос'));
+    value(await apiOver(service, true).ask('Пробный вопрос', SUBMISSION));
     expect(value(await apiOver(service, true).fly(29)).firstVisit).toBe(true);
-    const list = value(await apiOver(service).questions(1, 20));
-    expect(list.some((q) => q.question === 'Пробный вопрос')).toBe(false);
+    expect(asked(service)).not.toContain('Пробный вопрос');
     expect(value(await apiOver(service).trail()).standingAt).toBe(29);
     expect(value(await apiOver(service).fly(29)).firstVisit).toBe(true);
   });
@@ -90,12 +143,11 @@ describe('AtlasApi over the stand-in service', () => {
   it('asks a next question of a trial answer as a trial question of its own (BUG-009)', async () => {
     const service = new StubService();
     const api = apiOver(service, true);
-    const answer = value(await api.ask('Пробный вопрос'));
+    const answer = value(await api.ask('Пробный вопрос', SUBMISSION));
     const suggested = answer.next[0];
-    const next = value(await api.askNext(answer.id, 1));
+    const next = value(await api.askNext(answer.id, 1, OTHER));
     expect(next.question).toBe(suggested);
-    const list = value(await apiOver(service).questions(1, 20));
-    expect(list.some((q) => q.question === suggested)).toBe(false);
+    expect(asked(service)).not.toContain(suggested);
   });
 
   it('flies, writes the first visit once, and goes back', async () => {
@@ -106,14 +158,6 @@ describe('AtlasApi over the stand-in service', () => {
     const back = value(await api.back());
     expect(back.trail.standingAt).toBe(28);
     expect(back.knowledge.star.id).toBe(28);
-  });
-
-  it('reads the list of questions page by page, newest first', async () => {
-    const api = apiOver();
-    value(await api.ask('Первый'));
-    value(await api.ask('Второй'));
-    expect(value(await api.questions(1, 1)).map((q) => q.question)).toEqual(['Второй']);
-    expect(value(await api.questions(2, 1)).map((q) => q.question)).toEqual(['Первый']);
   });
 
   it('reads where a knowledge came from and how its card is checked', async () => {
@@ -137,7 +181,7 @@ describe('AtlasApi over the stand-in service', () => {
   });
 
   it("passes the service's own text when the AI fails", async () => {
-    const result = await apiOver().ask('здесь будет ошибка');
+    const result = await apiOver().ask('здесь будет ошибка', SUBMISSION);
     expect(result).toEqual({
       ok: false,
       error: {

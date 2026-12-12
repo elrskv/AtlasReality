@@ -3,8 +3,7 @@
 // прогон»): the database transaction is rolled back, so no visit and no question is kept, but the trail
 // lives in the session and moves.
 
-import { cleanQuestion } from '../src/game/pending.ts';
-import { DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
+import { cleanQuestion, DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
 import { WORLD, WORLD_LINKS } from './linkStars.ts';
 import { KNOWLEDGE, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 
@@ -46,9 +45,19 @@ interface StarBody {
   readonly visited: boolean;
 }
 
+/** A send of a question the service has written: the question and what was sent, to spot another send. */
+interface Written {
+  readonly id: number;
+  readonly signature: string;
+}
+
 export class StubService {
   private readonly visited = new Set<number>();
   private readonly book: QuestionBook;
+  /** Questions written, by the number of the send (the `Idempotency-Key`), as B001 1.3 keeps them. */
+  private readonly submissions = new Map<string, Written>();
+  /** Numbers of the sends being answered now: the AI is working on them. */
+  private readonly writing = new Set<string>();
   private standingAt: number | null = null;
   private readonly history: number[] = [];
 
@@ -59,11 +68,38 @@ export class StubService {
       for (const question of QUESTIONS) for (const id of question.route.slice(0, 2)) this.visited.add(id);
   }
 
-  /** Answer one request: `url` is the path with the query, `body` the parsed JSON body. */
-  dispatch(method: string, url: URL, body: Readonly<Record<string, unknown>>): StubReply {
+  /**
+   * The AI starts on the send `submission` (`null`: it has no number). Gives the 409 `question-in-progress`
+   * the service answers when the same send is being answered already, else `null` and the send is marked.
+   */
+  startWriting(submission: string | null): StubReply | null {
+    if (submission === null) return null;
+    if (this.writing.has(submission)) return this.inProgress();
+    this.writing.add(submission);
+    return null;
+  }
+
+  /** The AI is done with the send `submission`. */
+  stopWriting(submission: string | null): void {
+    if (submission !== null) this.writing.delete(submission);
+  }
+
+  /**
+   * Answer one request: `url` is the path with the query, `body` the parsed JSON body, `submission` the
+   * `Idempotency-Key` header of a question (`null` when it has none).
+   */
+  dispatch(
+    method: string,
+    url: URL,
+    body: Readonly<Record<string, unknown>>,
+    submission: string | null = null,
+  ): StubReply {
     const dry = url.searchParams.get('dry') === 'true';
     const parts = url.pathname.split('/').filter((part) => part !== '');
     const key = routeKey(method, url.pathname);
+    if (method === 'GET' && parts[1] === 'questions' && parts[2] === 'by-submission') {
+      return this.bySubmission(parts[3] ?? '');
+    }
     switch (key) {
       case 'GET /sky':
         return this.sky();
@@ -74,9 +110,9 @@ export class StubService {
       case 'GET /questions/#':
         return this.question(numberAt(parts, 2));
       case 'POST /questions':
-        return this.ask(typeof body['question'] === 'string' ? body['question'] : '', dry);
+        return this.ask(typeof body['question'] === 'string' ? body['question'] : '', dry, submission);
       case 'POST /questions/#/next/#':
-        return this.askNext(numberAt(parts, 2), numberAt(parts, 4), dry);
+        return this.askNext(numberAt(parts, 2), numberAt(parts, 4), dry, submission);
       case 'GET /trail':
         return this.trail();
       case 'POST /trail/flights':
@@ -130,24 +166,65 @@ export class StubService {
       : found(this.answer(question, this.book.suggestionsOf(id)));
   }
 
-  /** A new question. Its route is drawn from the universe; «ошибка» in the text makes the AI fail. */
-  ask(text: string, dry: boolean): StubReply {
+  /**
+   * A new question. Its route is drawn from the universe; «ошибка» in the text makes the AI fail. The same
+   * number of a send gives the written question back, without the AI (B001 1.3).
+   */
+  ask(text: string, dry: boolean, submission: string | null = null): StubReply {
     const body = cleanQuestion(text);
-    if (body.includes('ошибка')) return aiFailed();
-    return found(this.answer(...this.book.write(body, null, null, dry)));
+    return this.submitted(submission, `own:${body}`, dry, () => {
+      if (body.includes('ошибка')) return aiFailed();
+      return this.book.write(body, null, null, dry);
+    });
   }
 
   /**
    * Suggested question `n` of question `id`. Asked for the first time, the answer goes into the suggestion's
    * own row (its old number); asked again, into a new row (B001, clarification 6).
    */
-  askNext(id: number, n: number, dry: boolean): StubReply {
+  askNext(id: number, n: number, dry: boolean, submission: string | null = null): StubReply {
     if (n < 1 || n > 3) return problem(400, 'invalid-input', 'Следующих вопросов три: номер от 1 до 3.');
     const suggested = this.book.get(id) === undefined ? undefined : this.book.suggestion(id, n);
     if (suggested === undefined) return problem(404, 'not-found', 'такого вопроса нет');
-    if (suggested.question.includes('ошибка')) return aiFailed();
-    const into = suggested.askedAt === null ? suggested : null;
-    return found(this.answer(...this.book.write(suggested.question, id, into, dry)));
+    return this.submitted(submission, `next:${String(id)}:${String(n)}`, dry, () => {
+      if (suggested.question.includes('ошибка')) return aiFailed();
+      const into = suggested.askedAt === null ? suggested : null;
+      return this.book.write(suggested.question, id, into, dry);
+    });
+  }
+
+  /** The question written under a number of a send; 409 while it is being written, 404 when nothing is. */
+  bySubmission(submission: string): StubReply {
+    const written = this.submissions.get(submission);
+    if (written !== undefined) return this.question(written.id);
+    if (this.writing.has(submission)) return this.inProgress();
+    return problem(404, 'not-found', 'вопроса с таким номером отправки нет');
+  }
+
+  /**
+   * A send of a question: a number already written gives that question back (422 when the number is of
+   * another send); else `make` asks the AI, and a written question is kept under the number.
+   */
+  private submitted(
+    submission: string | null,
+    signature: string,
+    dry: boolean,
+    make: () => [Row, string[]] | StubReply,
+  ): StubReply {
+    const written = submission === null ? undefined : this.submissions.get(submission);
+    if (written !== undefined) {
+      return written.signature === signature
+        ? this.question(written.id)
+        : problem(422, 'submission-mismatch', 'Этот номер отправки уже занят другим вопросом.');
+    }
+    const made = make();
+    if ('status' in made) return made;
+    if (submission !== null && !dry) this.submissions.set(submission, { id: made[0].id, signature });
+    return found(this.answer(...made));
+  }
+
+  private inProgress(): StubReply {
+    return problem(409, 'question-in-progress', 'Этот вопрос уже отвечается; спросите чуть позже.');
   }
 
   trail(): StubReply {

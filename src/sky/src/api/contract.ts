@@ -16,7 +16,6 @@ import {
   type Card,
   type ConstellationInfo,
   type KnowledgeView,
-  type QuestionSummary,
   type RouteStep,
   type SkySnapshot,
   type StarInfo,
@@ -151,15 +150,6 @@ export const decodeAnswer: Decoder<AnsweredQuestion, Wire['QuestionView']> = (va
     askedAt: f.get('askedAt', instant),
   };
 };
-
-const questionSummary: Decoder<QuestionSummary, Wire['QuestionSummary']> = (value, path) => {
-  const f = fields<Wire['QuestionSummary']>(value, path);
-  return { id: f.get('id', id), question: f.get('question', str), askedAt: f.get('askedAt', instant) };
-};
-
-/** The list of asked questions: a bare array, newest first by the time asked (B001, `ListQuestions`). */
-export const decodeQuestions: Decoder<readonly QuestionSummary[], Wire['QuestionSummary'][]> =
-  array(questionSummary);
 
 export const decodeTrail: Decoder<Trail, Wire['TrailView']> = (value, path) => {
   const f = fields<Wire['TrailView']>(value, path);

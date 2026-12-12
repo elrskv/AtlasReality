@@ -22,6 +22,7 @@ export interface QuestionModel {
   readonly answer: ReadonlySignal<AnsweredQuestion | null>;
   readonly failure: ReadonlySignal<AskFailure | null>;
   readonly draft: ReadonlySignal<string>;
+  readonly canRepeat: ReadonlySignal<boolean>;
   openField(): void;
   closeField(): void;
   setDraft(text: string): void;
@@ -29,6 +30,7 @@ export interface QuestionModel {
   dismissFailure(): void;
   ask(text: string): Promise<void>;
   askNext(n: 1 | 2 | 3): Promise<void>;
+  repeat(): Promise<void>;
 }
 
 /** What is on the screen now: the waiting first, then the answer, the field, and at last the button. */
@@ -40,18 +42,30 @@ function showing(model: QuestionModel): Showing {
   return model.fieldOpen.value ? 'field' : 'button';
 }
 
-const failureText = (failure: AskFailure): string => {
-  if (failure.reason === 'service') return failure.message;
-  return failure.reason === 'lost' ? locale.strings.askLost : locale.strings.askNotSent;
-};
+const failureText = (failure: AskFailure): string =>
+  failure.reason === 'service' ? failure.message : locale.strings.askLost;
 
-/** Why the last question got no answer, when it did not. */
+/** Why the last question got no answer, when it did not; «Повторить» sends the same question again. */
 function FailureLine({ model }: { readonly model: QuestionModel }): JSX.Element | null {
   const failure = model.failure.value;
-  return failure === null ? null : (
-    <p class="question__failure" role="alert">
-      {failureText(failure)}
-    </p>
+  if (failure === null) return null;
+  return (
+    <>
+      <p class="question__failure" role="alert">
+        {failureText(failure)}
+      </p>
+      {model.canRepeat.value && (
+        <button
+          type="button"
+          class="question-button"
+          onClick={() => {
+            void model.repeat();
+          }}
+        >
+          {locale.strings.askRepeat}
+        </button>
+      )}
+    </>
   );
 }
 

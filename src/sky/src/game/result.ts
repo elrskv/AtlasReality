@@ -24,12 +24,6 @@ export interface Failure {
 export const isRefusal = (error: Failure): boolean =>
   error.kind === 'service' && error.status !== undefined && error.status >= 400 && error.status < 500;
 
-/** The codes of the AI's failures (B001 plan, «Ошибки»): the service wrote nothing. */
-const AI_FAILURES: ReadonlySet<string> = new Set(['ai-timeout', 'ai-bad-answer', 'ai-unavailable']);
-
-/** The AI failed: the question or the card was not written. */
-export const isAiFailure = (error: Failure): boolean => error.code !== null && AI_FAILURES.has(error.code);
-
 export type Result<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: Failure };
 

@@ -33,8 +33,17 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
   const method = request.method ?? 'GET';
   const body = method === 'POST' ? await readBody(request) : {};
   const asksTheAi = routeKey(method, url.pathname).startsWith('POST /questions');
-  await delay(asksTheAi ? AI_DELAY_MS : NETWORK_DELAY_MS);
-  return service.dispatch(method, url, body);
+  // The number of the send; a second send with the number being answered gets 409 at once, as the real one.
+  const header = request.headers['idempotency-key'];
+  const submission = asksTheAi && typeof header === 'string' ? header : null;
+  const busy = service.startWriting(submission);
+  if (busy !== null) return busy;
+  try {
+    await delay(asksTheAi ? AI_DELAY_MS : NETWORK_DELAY_MS);
+    return service.dispatch(method, url, body, submission);
+  } finally {
+    service.stopWriting(submission);
+  }
 }
 
 export function stubApiPlugin(): Plugin {
