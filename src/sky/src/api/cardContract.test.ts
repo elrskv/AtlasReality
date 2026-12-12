@@ -140,9 +140,30 @@ describe('decodeWritten', () => {
     expect(written.view.trial).toBeNull();
   });
 
-  it('reads a saved answer: dry false, no card is fine', () => {
-    const written = decodeWritten(writtenJson({ dry: false, ways: [], card: null }), 'written');
-    expect(written).toMatchObject({ dry: false, view: { card: null, ways: [] } });
+  it('reads a saved answer whose links all lead somewhere', () => {
+    const saved = cardJson({ links: [wayJson(7)], mentions: [{ start: 0, length: 5, to: 7 }] });
+    const written = decodeWritten(writtenJson({ dry: false, ways: [wayJson(7)], card: saved }), 'written');
+    expect(written).toMatchObject({ dry: false, view: { ways: [{ to: 7 }] } });
+    expect(written.view.card?.links.map((link) => link.to)).toEqual([7]);
+  });
+
+  it('rejects a written answer without a card', () => {
+    expect(() => decodeWritten(writtenJson({ card: null }), 'w')).toThrow(DecodeError);
+    expect(() => decodeWritten(writtenJson({ dry: false, ways: [], card: null }), 'w')).toThrow(DecodeError);
+  });
+
+  it('rejects an empty target in a saved answer: only a trial may have one', () => {
+    const fine = cardJson({ links: [wayJson(7)], mentions: [] });
+    const saved = (overrides: Record<string, unknown>): Record<string, unknown> =>
+      writtenJson({ dry: false, ways: [wayJson(7)], card: fine, ...overrides });
+    expect(() => decodeWritten(saved({ ways: [wayJson(null)] }), 'w')).toThrow(DecodeError);
+    expect(() =>
+      decodeWritten(saved({ card: cardJson({ links: [wayJson(null)], mentions: [] }) }), 'w'),
+    ).toThrow(DecodeError);
+    const mentions = [{ start: 0, length: 2, to: null }];
+    expect(() => decodeWritten(saved({ card: cardJson({ links: [wayJson(7)], mentions }) }), 'w')).toThrow(
+      DecodeError,
+    );
   });
 
   it('rejects an answer without dry, or without the knowledge fields', () => {
