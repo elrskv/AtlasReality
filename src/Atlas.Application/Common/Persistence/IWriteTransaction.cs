@@ -8,7 +8,7 @@ public interface IWriteTransaction : IAsyncDisposable
     /// </summary>
     /// <param name="kind">
     /// Lock family: 1 is free, 2 is used by test runs, 3 suggestions (one answer per suggested question), 4 new names (one new
-    /// knowledge per normal form of a name).
+    /// knowledge per normal form of a name), 5 link kinds (one kind per family and wording, case ignored).
     /// </param>
     /// <param name="key">What is locked within the family: the question id or the key of a name.</param>
     /// <param name="ct">Cancels the wait for the lock.</param>
