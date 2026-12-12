@@ -22,7 +22,7 @@
 ### Ф1. Чистый код
 
 - [x] T05 — `CardText.Read` (слова без скобок + отрезки упоминаний в UTF-16) и `IsBalanced`; `ForDisplay` через `Read` · файлы: `Atlas.Application/Features/Stars/CardText.cs` · проверка: `CardTextTests` — позиции, знак вне основной плоскости перед упоминанием, незакрытые и вложенные скобки (К 13)
-- [ ] T06 — `CardPrompt`, `CardAnswer`, `CardAnswerLink`, `CardAnswerParser` · файлы: `Atlas.Application/Features/Cards/Ai/` · проверка: `CardAnswerParserTests` — пустое описание, скобки, отбрасывание связей, `status` → `null`, `source` не `list` → `own`, пределы длины, `answer.Json` — объект от `{` до `}`
+- [x] T06 — `CardPrompt`, `CardAnswer`, `CardAnswerLink`, `CardAnswerParser` · файлы: `Atlas.Application/Features/Cards/Ai/` · проверка: `CardAnswerParserTests` — пустое описание, скобки, отбрасывание связей, `status` → `null`, `source` не `list` → `own`, пределы длины, `answer.Json` — объект от `{` до `}`
 - [ ] T07 — `MoreAnswerParser`, `MoreParagraph.Fit` · файлы: `Features/Cards/Ai/MoreAnswerParser.cs`, `Features/Cards/MoreParagraph.cs` · проверка: `MoreAnswerParserTests`, `MoreParagraphTests` — обрезка по предложению, `IsBalanced`, не поместилось первое
 - [ ] T08 — `VerifyAnswer`, `VerifyLinkChange`, `VerifyAnswerParser`, `VerifyFixes`, `BadVerifyAnswerException` · файлы: `Features/Cards/Ai/` · проверка: `VerifyAnswerParserTests` (находка 1: `{}`, без любого из трёх массивов, массив вместо объекта, чужой JSON; чужой и повторный номер связи), `VerifyFixesTests` (не найден, дважды, пересечение, пустой итог, скобки, охват «дописанное») (К 8)
 - [ ] T09 — `LinkKindLabel`, `LinkKindLockKeys` (вид 5), `VerifyScope` · файлы: `Features/Cards/` · проверка: `LinkKindLabelTests` (ключ не зависит от регистра), `VerifyScopeTests`

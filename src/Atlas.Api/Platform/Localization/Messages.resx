@@ -169,6 +169,21 @@
   <data name="ai-bad-answer.detail.next-count" xml:space="preserve">
     <value>ИИ ответил не по форме: следующих вопросов должно быть ровно три, непустых.</value>
   </data>
+  <data name="ai-bad-answer.detail.card-no-description" xml:space="preserve">
+    <value>ИИ не написал описание.</value>
+  </data>
+  <data name="ai-bad-answer.detail.card-brackets" xml:space="preserve">
+    <value>В описании не закрыты скобки упоминаний.</value>
+  </data>
+  <data name="ai-bad-answer.detail.card-no-links" xml:space="preserve">
+    <value>В ответе ИИ нет ни одной годной связи.</value>
+  </data>
+  <data name="ai-bad-answer.detail.more-no-paragraph" xml:space="preserve">
+    <value>ИИ не написал продолжение.</value>
+  </data>
+  <data name="ai-bad-answer.detail.more-too-long" xml:space="preserve">
+    <value>Продолжение длиннее самой карточки.</value>
+  </data>
   <data name="ai-unavailable.detail.command-missing" xml:space="preserve">
     <value>Команда claude не найдена: задайте путь в настройке Atlas:Ai:Command.</value>
   </data>
