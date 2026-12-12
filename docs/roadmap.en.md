@@ -14,7 +14,7 @@ The author, at home with his iPhone on the home Wi-Fi, asks a question, flies th
 |---|---|---|
 | The sky on the phone | F001 1.2, then a version from the iPhone notes (§153, §156) | 1.3 accepted; the 1.2 phone tasks open; a probe for phone ways and sharp stars ahead |
 | The phone over the home address | B002 1.1, stage 2 | code ready; the iPhone check on the test service; the working one after the decision on the PC's address (§157) |
-| The card with the AI's check | B003, F002 | specs approved, plans and tasks ready, no code yet |
+| The card with the AI's check | B003, F002 | specs approved, plans and tasks ready; F002 code started (card branch), B003 starting |
 
 Already behind: B001 accepted (v0.1.1), F001 1.1 and 1.3 accepted.
 
