@@ -46,8 +46,10 @@ export class CardViews {
   }
 
   private ask(id: KnowledgeId): void {
-    // `peekView` and `peek`: the book changing must not make the effect ask again.
-    if (this.book.peekView(id) !== undefined || this.asking.has(id)) return;
+    // Opening a window always asks afresh (another device may have extended the card or the check may have
+    // ended); the held view shows meanwhile. A pinned trial view is never read over. `peekView` and `peek`:
+    // the book changing must not make the effect ask again.
+    if ((this.book.peekView(id)?.trial ?? null) !== null || this.asking.has(id)) return;
     this.failed.value = new Set([...this.failed.peek()].filter((other) => other !== id));
     this.asking.add(id);
     const failed = (): void => {

@@ -35,16 +35,44 @@ describe('CardViews', () => {
     expect(setup().views.state.value).toEqual({ status: 'closed' });
   });
 
-  it('shows a star the book already holds without asking the service', async () => {
+  it('shows a star the book holds at once and still asks the service afresh', async () => {
     const { views, book, wanted, asked } = setup();
     await book.knowledge(1);
     asked.length = 0;
     wanted.value = 1;
     expect(views.state.value).toEqual({ status: 'shown', view: knowledgeView(1) });
-    expect(asked).toEqual([]);
+    expect(asked).toEqual([1]);
   });
 
-  it('asks for a star the book lacks once and remembers it', async () => {
+  it('keeps the held view when the fresh read fails', async () => {
+    let healthy = true;
+    const { views, book, wanted } = setup((id) => (healthy ? ok(knowledgeView(id)) : fail('offline', 'x')));
+    await book.knowledge(1);
+    healthy = false;
+    wanted.value = 1;
+    await settle();
+    expect(views.state.value).toEqual({ status: 'shown', view: knowledgeView(1) });
+  });
+
+  it('does not read over a trial view pinned in the book', async () => {
+    const asked: KnowledgeId[] = [];
+    const spy = new KnowledgeBook(
+      stubApi({
+        knowledge: (id) => {
+          asked.push(id);
+          return Promise.resolve(ok(knowledgeView(id)));
+        },
+        writeCard: (id) => Promise.resolve(ok({ view: knowledgeView(id, [], cardOf()), dry: true })),
+      }),
+    );
+    await spy.writeCard(4);
+    const views = new CardViews(spy, signal<KnowledgeId | null>(4));
+    await settle();
+    expect(asked).toEqual([]);
+    expect(views.state.value).toMatchObject({ status: 'shown', view: { trial: 'card' } });
+  });
+
+  it('asks for a star the book lacks once and remembers it for the moment', async () => {
     const { views, wanted, asked } = setup();
     wanted.value = 7;
     expect(views.state.value).toEqual({ status: 'loading' });
@@ -53,7 +81,7 @@ describe('CardViews', () => {
     wanted.value = null;
     wanted.value = 7;
     expect(views.state.value.status).toBe('shown');
-    expect(asked).toEqual([7]);
+    expect(asked).toEqual([7, 7]);
   });
 
   it('does not ask again while the answer is awaited', () => {
