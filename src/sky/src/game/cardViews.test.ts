@@ -1,31 +1,33 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { CardViews } from './cardViews';
+import { KnowledgeBook } from './knowledgeBook';
 import type { KnowledgeId, KnowledgeView } from './model';
 import { fail, ok, type Result } from './result';
-import { knowledgeView, stubApi } from './testing';
+import { cardOf, knowledgeView, stubApi } from './testing';
 
 /** Let the answers of the stub reach the game. */
 const settle = async (): Promise<void> => {
-  for (let i = 0; i < 6; i += 1) await Promise.resolve();
+  for (let i = 0; i < 8; i += 1) await Promise.resolve();
 };
 
 function setup(answer: (id: KnowledgeId) => Result<KnowledgeView> = (id) => ok(knowledgeView(id))): {
   views: CardViews;
+  book: KnowledgeBook;
   wanted: ReturnType<typeof signal<KnowledgeId | null>>;
-  current: ReturnType<typeof signal<KnowledgeView | null>>;
   asked: KnowledgeId[];
 } {
   const asked: KnowledgeId[] = [];
-  const api = stubApi({
-    knowledge: (id) => {
-      asked.push(id);
-      return Promise.resolve(answer(id));
-    },
-  });
+  const book = new KnowledgeBook(
+    stubApi({
+      knowledge: (id) => {
+        asked.push(id);
+        return Promise.resolve(answer(id));
+      },
+    }),
+  );
   const wanted = signal<KnowledgeId | null>(null);
-  const current = signal<KnowledgeView | null>(knowledgeView(1));
-  return { views: new CardViews(api, wanted, current), wanted, current, asked };
+  return { views: new CardViews(book, wanted), book, wanted, asked };
 }
 
 describe('CardViews', () => {
@@ -33,14 +35,16 @@ describe('CardViews', () => {
     expect(setup().views.state.value).toEqual({ status: 'closed' });
   });
 
-  it('shows the current star from the journey without asking the service', () => {
-    const { views, wanted, current, asked } = setup();
+  it('shows a star the book already holds without asking the service', async () => {
+    const { views, book, wanted, asked } = setup();
+    await book.knowledge(1);
+    asked.length = 0;
     wanted.value = 1;
-    expect(views.state.value).toEqual({ status: 'shown', view: current.value });
+    expect(views.state.value).toEqual({ status: 'shown', view: knowledgeView(1) });
     expect(asked).toEqual([]);
   });
 
-  it('asks for a foreign star once and remembers it', async () => {
+  it('asks for a star the book lacks once and remembers it', async () => {
     const { views, wanted, asked } = setup();
     wanted.value = 7;
     expect(views.state.value).toEqual({ status: 'loading' });
@@ -52,10 +56,9 @@ describe('CardViews', () => {
     expect(asked).toEqual([7]);
   });
 
-  it('does not ask again while the answer is awaited, even when the journey moves on', () => {
-    const { views, wanted, current, asked } = setup();
+  it('does not ask again while the answer is awaited', () => {
+    const { views, wanted, asked } = setup();
     wanted.value = 7;
-    current.value = knowledgeView(2);
     wanted.value = null;
     wanted.value = 7;
     expect(asked).toEqual([7]);
@@ -80,16 +83,18 @@ describe('CardViews', () => {
 
   it('keeps each failure with its own card, whichever answers last', async () => {
     const replies = new Map<KnowledgeId, () => void>();
-    const api = stubApi({
-      knowledge: (id) =>
-        new Promise((resolve) => {
-          replies.set(id, () => {
-            resolve(fail('offline', 'нет связи'));
-          });
-        }),
-    });
+    const book = new KnowledgeBook(
+      stubApi({
+        knowledge: (id) =>
+          new Promise((resolve) => {
+            replies.set(id, () => {
+              resolve(fail('offline', 'нет связи'));
+            });
+          }),
+      }),
+    );
     const wanted = signal<KnowledgeId | null>(7);
-    const views = new CardViews(api, wanted, signal(null));
+    const views = new CardViews(book, wanted);
     wanted.value = 8;
     // The card of 8 fails first and is wanted; the older call of 7 fails after it.
     replies.get(8)?.();
@@ -100,18 +105,31 @@ describe('CardViews', () => {
   });
 
   it('treats a thrown call as a failure', async () => {
-    const api = stubApi({ knowledge: () => Promise.reject(new Error('boom')) });
-    const wanted = signal<KnowledgeId | null>(9);
-    const views = new CardViews(api, wanted, signal(null));
+    const book = new KnowledgeBook(stubApi({ knowledge: () => Promise.reject(new Error('boom')) }));
+    const views = new CardViews(book, signal<KnowledgeId | null>(9));
     await settle();
     expect(views.state.value).toEqual({ status: 'failed' });
   });
 
-  it('shows the new current star when the card of the star flown to was wanted', () => {
-    const { views, wanted, current } = setup();
-    wanted.value = 2;
-    current.value = knowledgeView(2);
-    expect(views.state.value).toEqual({ status: 'shown', view: current.value });
+  it('follows the book: a card accepted later replaces what is shown', async () => {
+    const book = new KnowledgeBook(
+      stubApi({
+        knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
+        writeCard: (id) => Promise.resolve(ok({ view: knowledgeView(id, [], cardOf()), dry: false })),
+      }),
+    );
+    const views = new CardViews(book, signal<KnowledgeId | null>(2));
+    await settle();
+    expect(views.state.value).toEqual({ status: 'shown', view: knowledgeView(2) });
+    await book.writeCard(2);
+    expect(views.state.value).toMatchObject({ status: 'shown', view: { card: { description: 'text' } } });
+  });
+
+  it('shows a merged knowledge by the number the window was opened with', async () => {
+    const { views, wanted } = setup(() => ok(knowledgeView(9)));
+    wanted.value = 4;
+    await settle();
+    expect(views.state.value).toEqual({ status: 'shown', view: knowledgeView(9) });
   });
 
   it('stops reacting when disposed', () => {

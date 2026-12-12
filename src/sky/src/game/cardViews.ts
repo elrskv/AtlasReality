@@ -1,10 +1,10 @@
-// The knowledge behind the card window (task T24). The card of the current star is the knowledge the
-// journey already holds; the card of a foreign star is asked of the service once and remembered until the
-// page reloads — the author is not flown there (spec F001, section «Поведение»).
+// The knowledge behind the card window (task T24, rewritten in F002 T03). Every card, the current star's or
+// a foreign one's, is the knowledge the book holds; a card the book lacks is asked of the service once and
+// stays in the book until the page reloads — the author is not flown there (spec F001, section «Поведение»).
 
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { KnowledgeId, KnowledgeView } from './model';
-import type { AtlasApi } from './ports';
+import type { KnowledgeBook } from './knowledgeBook';
 
 /** What the card window shows now. */
 export type CardState =
@@ -14,7 +14,6 @@ export type CardState =
   | { readonly status: 'shown'; readonly view: KnowledgeView };
 
 export class CardViews {
-  private readonly known = signal<ReadonlyMap<KnowledgeId, KnowledgeView>>(new Map());
   private readonly asking = new Set<KnowledgeId>();
   /** The cards the service could not give; each fails on its own, whichever is wanted now. */
   private readonly failed = signal<ReadonlySet<KnowledgeId>>(new Set());
@@ -22,19 +21,15 @@ export class CardViews {
 
   readonly state: ReadonlySignal<CardState>;
 
-  /**
-   * @param wanted the star whose card the author asked to open, or `null`
-   * @param current the current star as the journey holds it
-   */
+  /** @param wanted the star whose card the author asked to open, or `null` */
   constructor(
-    private readonly api: AtlasApi,
+    private readonly book: KnowledgeBook,
     private readonly wanted: ReadonlySignal<KnowledgeId | null>,
-    private readonly current: ReadonlySignal<KnowledgeView | null>,
   ) {
     this.state = computed((): CardState => {
       const id = this.wanted.value;
       if (id === null) return { status: 'closed' };
-      const view = this.viewOf(id);
+      const view = this.book.view(id);
       if (view !== undefined) return { status: 'shown', view };
       return { status: this.failed.value.has(id) ? 'failed' : 'loading' };
     });
@@ -50,28 +45,18 @@ export class CardViews {
     this.stop();
   }
 
-  private viewOf(id: KnowledgeId): KnowledgeView | undefined {
-    const now = this.current.value;
-    return now?.star.id === id ? now : this.known.value.get(id);
-  }
-
   private ask(id: KnowledgeId): void {
-    // `peek`: the journey moving on must not make the effect ask again.
-    const now = this.current.peek();
-    if (now?.star.id === id || this.known.peek().has(id) || this.asking.has(id)) return;
+    // `peekView` and `peek`: the book changing must not make the effect ask again.
+    if (this.book.peekView(id) !== undefined || this.asking.has(id)) return;
     this.failed.value = new Set([...this.failed.peek()].filter((other) => other !== id));
     this.asking.add(id);
     const failed = (): void => {
       this.failed.value = new Set(this.failed.peek()).add(id);
     };
-    void this.api
+    void this.book
       .knowledge(id)
       .then((result) => {
-        if (!result.ok) {
-          failed();
-          return;
-        }
-        this.known.value = new Map(this.known.peek()).set(id, result.value);
+        if (!result.ok) failed();
       })
       .catch(failed)
       .finally(() => {

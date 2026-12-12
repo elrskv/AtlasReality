@@ -20,6 +20,7 @@ import { gameControls } from './game/controls';
 import { FrameMeter } from './game/frameStats';
 import { Gestures } from './game/input';
 import { Journey } from './game/journey';
+import { KnowledgeBook } from './game/knowledgeBook';
 import { SkyLabels } from './game/skyLabels';
 import { linksOff, SkyLinks } from './game/skyLinks';
 import type { AtlasApi } from './game/ports';
@@ -158,10 +159,10 @@ function meterModel(meter: FrameMeter): MeterModel {
 }
 
 /** What the top line, the buttons at the star and the card window read and call. */
-function skyWindows(api: AtlasApi, game: ReturnType<typeof makeGame>): SkyWindowsModel {
+function skyWindows(book: KnowledgeBook, game: ReturnType<typeof makeGame>): SkyWindowsModel {
   return {
     journey: game.journey,
-    card: new CardViews(api, game.journey.card, game.journey.knowledge).state,
+    card: new CardViews(book, game.journey.card).state,
     starName: (id) => game.stars.get(id)?.name,
     resetView: () => {
       game.camera.resetView();
@@ -229,7 +230,7 @@ async function enterSky(game: ReturnType<typeof makeGame>, sky: SkySnapshot): Pr
 
 /** Put the windows over the canvas: they read the game's signals and call its actions. */
 function mountWindows(
-  api: AtlasApi,
+  book: KnowledgeBook,
   boot: Boot,
   meter: FrameMeter,
   game: ReturnType<typeof makeGame>,
@@ -247,7 +248,7 @@ function mountWindows(
     dismissNotice: game.journey.dismissNotice.bind(game.journey),
     question: game.asking,
     meter: query.has('meter') || query.has('debug') ? meterModel(meter) : null,
-    sky: skyWindows(api, game),
+    sky: skyWindows(book, game),
     ...labelModel(game),
   });
 }
@@ -277,7 +278,8 @@ async function main(): Promise<void> {
   });
   const boot = new Boot(api, browserClock);
   const meter = watchedMeter();
-  const game = makeGame(api);
+  const book = new KnowledgeBook(api);
+  const game = makeGame(book);
   const gestures = new Gestures(
     // A name drawn over the sky is its star's (BUG-016): it is looked for first.
     gameControls(game.journey, game.camera, {
@@ -285,7 +287,7 @@ async function main(): Promise<void> {
     }),
   );
   let engine: Engine | null = null;
-  mountWindows(api, boot, meter, game, query);
+  mountWindows(book, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
   const choice = chooseTier({ secureContext: window.isSecureContext, requested: query.get('tier') });
   console.info(`The sky draws in the ${choice.tier} tier: ${choice.reason}`);
