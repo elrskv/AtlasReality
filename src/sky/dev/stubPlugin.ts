@@ -34,7 +34,7 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
   const body = method === 'POST' ? await readBody(request) : {};
   const asksTheAi = routeKey(method, url.pathname).startsWith('POST /questions');
   await delay(asksTheAi ? AI_DELAY_MS : NETWORK_DELAY_MS);
-  return service.dispatch(method, url, body);
+  return service.dispatchAsync(method, url, body);
 }
 
 export function stubApiPlugin(): Plugin {

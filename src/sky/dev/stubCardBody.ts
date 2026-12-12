@@ -1,0 +1,99 @@
+// The made-up card of the stand-in service (spec F002, task T09): a description with star words, and links to
+// stars of the made-up universe. Nothing here comes from the author's layer.
+
+import type { WireLinkStatus } from '../src/api/cardWire.interim.ts';
+import { KNOWLEDGE, type Family, type StubKnowledge } from './universe.ts';
+
+export interface StubWay {
+  readonly to: number | null;
+  readonly name: string;
+  readonly kind: string | null;
+  readonly family: Family;
+  readonly label: string;
+  readonly claim: string;
+  readonly status: WireLinkStatus;
+}
+
+export interface StubMention {
+  readonly start: number;
+  readonly length: number;
+  readonly to: number | null;
+}
+
+export interface StubCardBody {
+  readonly description: string;
+  readonly links: readonly StubWay[];
+  readonly mentions: readonly StubMention[];
+}
+
+/** How the made-up card ends: a sentence the check may correct, or a plain one. */
+export const TAIL = {
+  plain: 'На этом выдуманная карточка кончается.',
+  raw: 'Дата здесь указана неточно.',
+  fixed: 'Дата здесь уточнена.',
+} as const;
+
+/** What a card built for the trial looks like: its second link leads to a star that was made up. */
+export type Invention = 'none' | 'known' | 'trial';
+
+const FAMILY_ORDER: readonly Family[] = ['explanation', 'cause', 'structure', 'history'];
+const LABELS: Record<Family, string> = {
+  explanation: 'объясняется',
+  application: 'применяется',
+  kinship_dispute: 'родственно',
+  structure: 'состоит из',
+  history: 'история',
+  cause: 'зависит от',
+};
+const STATUSES: readonly WireLinkStatus[] = ['established', 'theory', 'hypothesis', 'interpretation'];
+const LINK_COUNT = 4;
+/** Step between the stars a card links to; 4 is not a divisor of the pool, so the links differ. */
+const STRIDE = 4;
+const TRIAL_NAME = 'Выдуманное знание пробы';
+
+/** The star without an article that the AI «made up»: a real one in the universe, no registry behind it. */
+const INVENTED = KNOWLEDGE.find((entry) => entry.kind === null);
+
+const wayTo = (index: number, to: number | null, name: string, kind: string | null): StubWay => {
+  const family = FAMILY_ORDER[index % FAMILY_ORDER.length] ?? 'cause';
+  return {
+    to,
+    name,
+    kind,
+    family,
+    label: LABELS[family],
+    claim: `${name} — выдуманное утверждение о связи.`,
+    status: STATUSES[index % STATUSES.length] ?? 'theory',
+  };
+};
+
+const neighbours = (star: StubKnowledge): StubKnowledge[] => {
+  const pool = KNOWLEDGE.filter((entry) => entry.id !== star.id && entry.kind !== null);
+  return Array.from({ length: LINK_COUNT }, (_, i) => pool[(star.id + i * STRIDE) % pool.length]).flatMap(
+    (entry) => (entry === undefined ? [] : [entry]),
+  );
+};
+
+/** The card of `star`: four links, the first two named in the text; `invention` swaps the second link. */
+export function buildCard(star: StubKnowledge, invention: Invention, tail: string): StubCardBody {
+  const links = neighbours(star).map((entry, i) => {
+    if (i === 1 && invention === 'trial') return wayTo(i, null, TRIAL_NAME, null);
+    if (i === 1 && invention === 'known' && INVENTED !== undefined) {
+      return wayTo(i, INVENTED.id, INVENTED.name, INVENTED.kind);
+    }
+    return wayTo(i, entry.id, entry.name, entry.kind);
+  });
+  const [first, second] = links;
+  let description = `${star.name} — выдуманная карточка. Она связана с `;
+  const mentions: StubMention[] = [];
+  for (const [i, way] of [first, second].entries()) {
+    if (way === undefined) continue;
+    mentions.push({ start: description.length, length: way.name.length, to: way.to });
+    description += way.name + (i === 0 ? ' и ' : '');
+  }
+  return { description: `${description}. ${tail}`, links, mentions };
+}
+
+/** The paragraph «Ещё» adds. */
+export const moreParagraph = (star: StubKnowledge): string =>
+  `\n\nПродолжение: ещё один выдуманный абзац про «${star.name}» — для проверки кнопки «Ещё».`;

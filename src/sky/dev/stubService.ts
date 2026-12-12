@@ -7,6 +7,7 @@ import { cleanQuestion } from '../src/game/pending.ts';
 import { DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
 import { WORLD, WORLD_LINKS } from './linkStars.ts';
 import { KNOWLEDGE, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
+import { REAL_CLOCK, StubCards, type Clock } from './stubCards.ts';
 
 export interface StubReply {
   readonly status: number;
@@ -51,12 +52,29 @@ export class StubService {
   private readonly book: QuestionBook;
   private standingAt: number | null = null;
   private readonly history: number[] = [];
+  private readonly cards: StubCards;
 
-  /** `empty`: the author's sky has no stars and no questions (the first entry). */
-  constructor(empty = false) {
+  /** `empty`: the author's sky has no stars and no questions (the first entry). `clock`: tests hand in theirs. */
+  constructor(empty = false, clock: Clock = REAL_CLOCK) {
     this.book = new QuestionBook(empty);
+    this.cards = new StubCards(clock);
     if (!empty)
       for (const question of QUESTIONS) for (const id of question.route.slice(0, 2)) this.visited.add(id);
+  }
+
+  /** As `dispatch`, but also the two writing addresses, which take time (the card is written with a delay). */
+  dispatchAsync(method: string, url: URL, body: Readonly<Record<string, unknown>>): Promise<StubReply> {
+    const key = routeKey(method, url.pathname);
+    const more = key === 'POST /knowledge/#/card/more';
+    if (!more && key !== 'POST /knowledge/#/card') return Promise.resolve(this.dispatch(method, url, body));
+    const star = WORLD.find((entry) => entry.id === numberAt(url.pathname.split('/'), 3));
+    return this.cards.write({
+      star,
+      hasBaseCard: star !== undefined && WITH_CARD.has(star.id),
+      base: star === undefined ? {} : this.baseView(star),
+      more,
+      dry: url.searchParams.get('dry') === 'true',
+    });
   }
 
   /** Answer one request: `url` is the path with the query, `body` the parsed JSON body. */
@@ -196,7 +214,13 @@ export class StubService {
     };
   }
 
+  /** The knowledge as a read gives it, with what the stub wrote into its card. */
   private view(knowledge: StubKnowledge): unknown {
+    return this.cards.read(this.baseView(knowledge), knowledge.id);
+  }
+
+  /** The knowledge as the universe has it, before any card was written. */
+  private baseView(knowledge: StubKnowledge): Record<string, unknown> {
     const links = WORLD_LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
       const other = this.knowledgeOf(l.from === knowledge.id ? l.to : l.from);
       return {
