@@ -1,10 +1,22 @@
 # Atlas of Knowledge — where we are and where we are going
 
-- **Updated:** 9 December 2026
+- **Updated:** 13 December 2026
 - **Status:** the order of stages is proposed by the assistant, awaiting the author's approval
 - **Russian:** [`roadmap.ru.md`](roadmap.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
 This document answers three questions: which stage we are at, what we are doing now, what comes next. The list of all features and ideas is in [`backlog.ru.md`](backlog.ru.md). What this product is: [`concept/concept-v0.4.ru.md`](concept/concept-v0.4.ru.md) (a draft in Russian, awaits the author's approval).
+
+## The next checkpoint — "The atlas in hand" (the author's decision, §157)
+
+The author, at home with his iPhone on the home Wi-Fi, asks a question, flies the route and opens a card the AI wrote and checked itself. Then the author's daily trial decides what version 1 still needs.
+
+| Piece | Specs | State on 13 December |
+|---|---|---|
+| The sky on the phone | F001 1.2, then a version from the iPhone notes (§153, §156) | 1.3 accepted; the 1.2 phone tasks open; a probe for phone ways and sharp stars ahead |
+| The phone over the home address | B002 1.1, stage 2 | code ready; the iPhone check on the test service; the working one after the decision on the PC's address (§157) |
+| The card with the AI's check | B003, F002 | specs approved, plans and tasks ready, no code yet |
+
+Already behind: B001 accepted (v0.1.1), F001 1.1 and 1.3 accepted.
 
 ## Where we are now
 
