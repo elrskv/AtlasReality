@@ -74,9 +74,11 @@ describe('around the page’s stars, when something goes wrong', () => {
   });
 
   it('a star lit by a flight whose answer was lost is no first visit when flown to past the page’s star', async () => {
-    const { service, stars, fly } = await pageTrail();
+    const { service, journey, stars, fly } = await pageTrail();
+    await fly(X);
     service.next = 'lose';
-    await fly(X, B);
+    await fly(B);
+    expect(journey.notice.value).toBe('flight-not-written');
     const before = stars.get(B)?.kindled;
     await fly(P, B);
     expect(stars.get(B)?.kindled).toBe(before);

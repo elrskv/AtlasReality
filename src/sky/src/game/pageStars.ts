@@ -132,8 +132,12 @@ class PageStars {
     // The author stays until the star behind can be shown, and the next «Назад» tries again.
     if (!view.ok) return view;
     this.steps.pop();
+    const arrival = this.shown(view.value);
+    // Back at the first step with nothing behind it: the game asks no further «Назад» there (nothing is
+    // behind), so the steps end here and the next flight goes to the service.
+    if (this.steps.length === 1 && this.base.standingAt === null) this.steps.length = 0;
     if (this.steps.length === 0) this.here = this.base;
-    return this.shown(view.value);
+    return arrival;
   };
 
   /** A flight in the stretch: the knowledge is read, and the step is the author's only. */

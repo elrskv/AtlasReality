@@ -63,5 +63,19 @@ describe('«Назад» over stars the service does not know (BUG-017)', () => 
     expect(await back()).toBe(P);
     expect(journey.cameFrom.value).toBeNull();
     expect(service.trail).toEqual([]);
+    // There «Назад» goes no further, and the steps end: the next flight is written.
+    await fly(A);
+    expect(service.trail).toEqual([A]);
+  });
+
+  it('from nowhere, with «Назад» pressed at the page’s star, the steps end once «Назад» is back there', async () => {
+    await fly(P);
+    // The game asks the trail nothing: the flight said nothing is behind.
+    expect(await back()).toBe(P);
+    await fly(B);
+    expect(service.trail).toEqual([]);
+    expect(await back()).toBe(P);
+    await fly(A);
+    expect(service.trail).toEqual([A]);
   });
 });
