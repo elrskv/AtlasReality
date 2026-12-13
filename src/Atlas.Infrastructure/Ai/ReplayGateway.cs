@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Settings;
@@ -20,6 +21,12 @@ namespace Atlas.Infrastructure.Ai;
 internal sealed partial class ReplayGateway(
     IOptions<AtlasOptions> options, IHostEnvironment environment, TimeProvider time, ILogger<ReplayGateway> log) : IAiGateway
 {
+    // The answer written again after its link marks were replaced: Russian text is kept as it is, not escaped.
+    private static readonly JsonSerializerOptions Written = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
     // How many times each file has answered since the service started: the n-th call to a file with "answers" gets the n-th one.
     private readonly ConcurrentDictionary<string, int> _served = new(StringComparer.Ordinal);
 
@@ -89,22 +96,60 @@ internal sealed partial class ReplayGateway(
 
     // A recorded check names a link as "$1", "$2"...: the N-th live link of the knowledge in the order of the compass, as the handler of
     // the check passes them. A "$N" past the end of the list stays as it is, and the parser of the check refuses it as a foreign link.
+    // Only the "id" of an item of "links" is read as a mark: a "$1" in the text of a fix or in a claim is text and stays. The answer is
+    // read as JSON, the marks are replaced and it is written again; an answer that is not a JSON object is returned as it is.
     private static string SubstituteLinks(string text, IReadOnlyList<int>? linkIds)
     {
-        if (linkIds is null || !text.Contains("\"$", StringComparison.Ordinal))
+        if (linkIds is null || !text.Contains('$', StringComparison.Ordinal))
         {
             return text;
         }
 
-        return LinkMark().Replace(text, match =>
+        int start = text.IndexOf('{', StringComparison.Ordinal);
+        int end = text.LastIndexOf('}');
+        if (start < 0 || end <= start)
         {
-            int n = int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
-            return n >= 1 && n <= linkIds.Count ? linkIds[n - 1].ToString(System.Globalization.CultureInfo.InvariantCulture) : match.Value;
-        });
+            return text;
+        }
+
+        JsonObject? root;
+        try
+        {
+            root = JsonNode.Parse(text[start..(end + 1)]) as JsonObject;
+        }
+        catch (JsonException)
+        {
+            return text;
+        }
+
+        if (root?["links"] is not JsonArray links)
+        {
+            return text;
+        }
+
+        bool changed = false;
+        foreach (JsonNode? item in links)
+        {
+            if (item is JsonObject change && change["id"] is JsonValue idValue && idValue.TryGetValue(out string? mark)
+                && MarkNumber(mark) is { } n && n >= 1 && n <= linkIds.Count)
+            {
+                change["id"] = linkIds[n - 1];
+                changed = true;
+            }
+        }
+
+        return changed ? text[..start] + root.ToJsonString(Written) + text[(end + 1)..] : text;
     }
 
-    [System.Text.RegularExpressions.GeneratedRegex("\"\\$(\\d{1,9})\"")]
-    private static partial System.Text.RegularExpressions.Regex LinkMark();
+    // "$3" gives 3; anything else is not a mark.
+    private static int? MarkNumber(string? mark)
+    {
+        System.Globalization.CultureInfo invariant = System.Globalization.CultureInfo.InvariantCulture;
+        return mark is { Length: > 1 and <= 10 } && mark[0] == '$'
+            && int.TryParse(mark.AsSpan(1), System.Globalization.NumberStyles.None, invariant, out int n)
+            ? n
+            : null;
+    }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Replay answer for {Purpose} '{Key}' from {File}, answer {Number}")]
     private static partial void LogAnswer(ILogger logger, string purpose, string key, string file, int number);

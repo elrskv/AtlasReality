@@ -7,6 +7,7 @@ internal sealed class CapturingLogProvider : ILoggerProvider
 {
     private readonly List<string> _lines = [];
     private readonly List<(LogLevel Level, string Message)> _entries = [];
+    private readonly List<(LogLevel Level, Exception Exception)> _exceptions = [];
 
     /// <summary>The messages written so far, by any category.</summary>
     public IReadOnlyList<string> Snapshot()
@@ -26,18 +27,31 @@ internal sealed class CapturingLogProvider : ILoggerProvider
         }
     }
 
+    /// <summary>The exceptions the messages carried, with the level of the message.</summary>
+    public IReadOnlyList<(LogLevel Level, Exception Exception)> Exceptions()
+    {
+        lock (_lines)
+        {
+            return [.. _exceptions];
+        }
+    }
+
     public ILogger CreateLogger(string categoryName) => new Capturing(this);
 
     public void Dispose()
     {
     }
 
-    private void Add(LogLevel level, string line)
+    private void Add(LogLevel level, string line, Exception? exception)
     {
         lock (_lines)
         {
             _lines.Add(line);
             _entries.Add((level, line));
+            if (exception is not null)
+            {
+                _exceptions.Add((level, exception));
+            }
         }
     }
 
@@ -49,6 +63,6 @@ internal sealed class CapturingLogProvider : ILoggerProvider
 
         public void Log<TState>(
             LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-            => owner.Add(logLevel, formatter(state, exception));
+            => owner.Add(logLevel, formatter(state, exception), exception);
     }
 }

@@ -30,26 +30,32 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
 
     private async Task<CardCheck> ReserveInGateAsync(int knowledgeId, int descriptionId, CancellationToken ct)
     {
-        int attempts = await AttemptsTodayAsync(ct);
+        int attempts = await AttemptsTodayAsync(time.GetUtcNow(), ct);
         bool room = board.Reserve(knowledgeId, descriptionId, attempts, options.Value.DailyCap);
         return room ? CardCheck.Pending : CardCheck.Deferred;
     }
 
     private async Task<RequestOutcome> RequestInGateAsync(int knowledgeId, int descriptionId, CancellationToken ct)
     {
-        int attempts = await AttemptsTodayAsync(ct);
+        int attempts = await AttemptsTodayAsync(time.GetUtcNow(), ct);
         return board.Request(knowledgeId, descriptionId, attempts, options.Value.DailyCap);
     }
 
     // The row is saved first and the place goes second: for an instant both count, which only makes the cap stricter, never looser.
     private async Task<bool> AttemptInGateAsync(Generation attempt, int descriptionId, CancellationToken ct)
     {
+        // One reading of the clock inside the gate dates the row and bounds the day the cap is counted for: a move of the clock past
+        // midnight while the attempt waited for the gate cannot put the row in one day and count the cap of another.
+        DateTimeOffset now = time.GetUtcNow();
+
         // The hard check of the cap, in the same step as the save: the attempts of the day are counted under the gate.
-        if (await AttemptsTodayAsync(ct) >= options.Value.DailyCap)
+        if (await AttemptsTodayAsync(now, ct) >= options.Value.DailyCap)
         {
             return false;
         }
 
+        // The database keeps microseconds; the clock of the service has more, and the border of the day must see the same instant.
+        attempt.StartedAt = new DateTimeOffset(now.Ticks - (now.Ticks % 10), now.Offset);
         db.Generations.Add(attempt);
         await db.SaveChangesAsync(ct);
         board.Attempted(descriptionId);
@@ -58,7 +64,7 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
 
     private async Task<int> RefillInGateAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct)
     {
-        int attempts = await AttemptsTodayAsync(ct);
+        int attempts = await AttemptsTodayAsync(time.GetUtcNow(), ct);
         return board.Refill(newestFirst, attempts, options.Value.DailyCap);
     }
 
@@ -75,11 +81,12 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         }
     }
 
-    // The attempts of the local day [midnight, midnight + 1 day) by the clock of the service: the same clock that stamps the row of an
-    // attempt, so the count and the border of the day agree. Only the checks the service made count, not the calls of the probe.
-    private async Task<int> AttemptsTodayAsync(CancellationToken ct)
+    // The attempts of the local day [midnight, midnight + 1 day) of the given moment by the clock of the service: the same reading that
+    // stamps the row of an attempt, so the count and the border of the day agree. Only the checks the service made count, not the calls
+    // of the probe.
+    private async Task<int> AttemptsTodayAsync(DateTimeOffset now, CancellationToken ct)
     {
-        DateTime today = time.GetLocalNow().Date;
+        DateTime today = TimeZoneInfo.ConvertTime(now, time.LocalTimeZone).Date;
         TimeZoneInfo zone = time.LocalTimeZone;
         // In UTC: the database takes only that offset.
         DateTimeOffset start = new DateTimeOffset(today, zone.GetUtcOffset(today)).ToUniversalTime();

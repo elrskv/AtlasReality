@@ -81,14 +81,14 @@ internal sealed partial class Handler(
         }
 
         // 3. The attempt: a row of its own, saved before the AI is asked, so that the count of the day survives a stop. 2. The cap is
-        // checked again in the same step, under the gate of the budget.
+        // checked again in the same step, under the gate of the budget, which also dates the row: its start and the day the cap is
+        // counted for come from one reading of the clock.
         var attempt = new Generation
         {
             Purpose = GenerationPurpose.Verify,
             PromptVersion = VerifyPrompt.Version,
             KnowledgeId = id,
             Model = "",
-            StartedAt = Microseconds(time.GetUtcNow()),
         };
         if (!await budget.AttemptAsync(attempt, version, ct))
         {
@@ -123,7 +123,9 @@ internal sealed partial class Handler(
         string body;
         try
         {
-            answer = VerifyAnswerParser.Parse(reply.Text, [.. asked.Select(a => a.Id)]);
+            // After "more" only the links under CHECK THIS may be changed: naming one that was checked before is a bad answer.
+            int[] named = [.. asked.Where(a => !scope.OnlyAdded || a.Step != Verification.AiVerified).Select(a => a.Id)];
+            answer = VerifyAnswerParser.Parse(reply.Text, named);
             body = VerifyFixes.Apply(description.Body, answer.Fixes, scope.Start);
         }
         catch (BadVerifyAnswerException exception)
@@ -203,6 +205,8 @@ internal sealed partial class Handler(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 // Not told by the database: if the version is not written the next scan picks the card up, if it is, "done" is read.
+                // The transition is "forget", not "failed", and it is not silent: the exception goes to the log.
+                LogOutcomeUnknown(logger, exception, version);
                 board.Settle(version, null);
                 return;
             }
@@ -336,9 +340,10 @@ internal sealed partial class Handler(
         }
     }
 
-    // The database keeps microseconds; the clock of the service has more, and the border of the day must see the same instant.
-    private static DateTimeOffset Microseconds(DateTimeOffset moment) =>
-        new(moment.Ticks - (moment.Ticks % 10), moment.Offset);
+    [LoggerMessage(
+        Level = LogLevel.Error,
+        Message = "Check of the version {DescriptionId}: the commit was not confirmed and the database could not tell if it was made")]
+    private static partial void LogOutcomeUnknown(ILogger logger, Exception exception, int descriptionId);
 
     [LoggerMessage(
         Level = LogLevel.Warning, Message = "Check of knowledge {KnowledgeId}, version {DescriptionId}: the AI gave no answer ({Reason})")]

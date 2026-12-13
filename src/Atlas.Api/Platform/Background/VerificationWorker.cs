@@ -54,6 +54,14 @@ internal sealed partial class VerificationWorker(
     {
         try
         {
+            // The day may have changed while the last check ran: with an empty queue the wait below would not end at that midnight, so
+            // the change is looked for before the wait as well as after it.
+            if (Today() != day)
+            {
+                await RescanAsync(stopping);
+                return Today();
+            }
+
             VerificationTicket? ticket = await consumer.TakeAsync(UntilMidnight(), stopping);
             DateOnly today = Today();
             if (today != day)

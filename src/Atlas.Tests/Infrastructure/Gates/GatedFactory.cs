@@ -46,6 +46,9 @@ public class GatedFactory : AtlasFactory
             services.AddScoped<IVerificationBudget>(
                 sp => new BudgetSpy(ActivatorUtilities.CreateInstance<VerificationBudget>(sp), Hooks));
 
+            services.RemoveAll<ICommitOutcome>();
+            services.AddScoped<ICommitOutcome>(sp => new OutcomeSpy(ActivatorUtilities.CreateInstance<CommitOutcome>(sp), Hooks));
+
             services.RemoveAll<IWrittenKnowledgeReader>();
             services.AddScoped<IWrittenKnowledgeReader>(
                 sp => new WrittenReaderSpy(ActivatorUtilities.CreateInstance<WrittenKnowledgeReader>(sp), Hooks));

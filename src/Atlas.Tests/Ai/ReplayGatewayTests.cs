@@ -194,8 +194,35 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
         AiReply reply = await gateway.AskAsync(VerifyRequest("Звезда") with { ReplayLinkIds = [501, 502] }, Ct);
         AiReply without = await gateway.AskAsync(VerifyRequest("Звезда"), Ct);
 
-        Assert.Equal("""{"links": [{"id": 502}, {"id": "$9"}]}""", reply.Text);
+        Assert.Equal("""{"links":[{"id":502},{"id":"$9"}]}""", reply.Text);
         Assert.Contains("\"$2\"", without.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_dollar_number_is_replaced_only_in_the_id_of_a_link_and_not_in_the_text_of_the_answer()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            (
+                "verify-a.json",
+                """
+                {"key": "*", "text": {
+                  "fixes": [{"find": "цена", "replace": "цена \"$1\" рубль"}],
+                  "links": [{"id": "$1", "action": "fix", "claim": "Связь стоит \"$2\" и ещё \"$1\".", "status": "theory"}],
+                  "corrections": ["Было \"$1\""]
+                }}
+                """));
+
+        AiReply reply = await gateway.AskAsync(VerifyRequest("Звезда") with { ReplayLinkIds = [501, 502] }, Ct);
+
+        using var document = System.Text.Json.JsonDocument.Parse(reply.Text);
+        System.Text.Json.JsonElement root = document.RootElement;
+        Assert.Equal("цена \"$1\" рубль", root.GetProperty("fixes")[0].GetProperty("replace").GetString());
+        System.Text.Json.JsonElement link = root.GetProperty("links")[0];
+        Assert.Equal(501, link.GetProperty("id").GetInt32());
+        Assert.Equal("Связь стоит \"$2\" и ещё \"$1\".", link.GetProperty("claim").GetString());
+        Assert.Equal("Было \"$1\"", root.GetProperty("corrections")[0].GetString());
+        Assert.Contains("цена", reply.Text, StringComparison.Ordinal);
     }
 
     [Fact]

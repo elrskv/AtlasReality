@@ -140,6 +140,31 @@ public sealed class VerifyScopeScenarioTests(TestDatabase database, CardWorkerFa
         Assert.Equal(2, Hooks.CallsOf("verify"));
     }
 
+    [Fact]
+    public async Task A_change_of_a_link_that_was_checked_before_is_a_bad_answer_for_the_check_after_more()
+    {
+        int light = await IdOfAsync(Star);
+        Hooks.Answer = request => request.Purpose switch
+        {
+            "card" => request.ReplayVariant == "more" ? NewWay() : OldCard(),
+            "verify" => request.Prompt.Contains(CheckThis, StringComparison.Ordinal)
+                ? DropsALinkOfTheContext(request)
+                : VerifyAnswerJson([], []),
+            _ => null,
+        };
+        await WriteCardAsync(light);
+        KnowledgeView checkedCard = await UntilCheckAsync(light, CardCheck.Done);
+        int linksBefore = checkedCard.Card!.Links.Count;
+        long retiredBefore = await CountAsync("link", $"from_id = {light} AND retired_at IS NOT NULL");
+
+        Assert.True((await MoreAsync(light)).IsSuccessStatusCode);
+        KnowledgeView after = await UntilCheckAsync(light, CardCheck.Failed);
+
+        Assert.Equal(2, Hooks.CallsOf("verify"));
+        Assert.Equal(linksBefore + 1, after.Card!.Links.Count);
+        Assert.Equal(retiredBefore, await CountAsync("link", $"from_id = {light} AND retired_at IS NOT NULL"));
+    }
+
     private Task<HttpResponseMessage> MoreAsync(int id) => Client.PostAsync($"/api/knowledge/{id}/card/more", null, Ct);
 
     // The old ways are of the families explanation and application: the new one, of structure, comes first by the compass.
@@ -169,6 +194,10 @@ public sealed class VerifyScopeScenarioTests(TestDatabase database, CardWorkerFa
         object[] links = [new { id = first, action = "fix", claim = "Свет несёт энергию в виде фотонов.", status = "theory" }];
         return VerifyAnswerJson([], links, "Уточнена связь с энергией.");
     }
+
+    // The first link by the compass is the new one, under CHECK THIS; the second is an old one, in the context: it may not be touched.
+    private static string DropsALinkOfTheContext(AiRequest request) =>
+        VerifyAnswerJson([], [new { id = request.ReplayLinkIds![1], action = "drop" }]);
 
     private static string FailsThenPasses(AiRequest request, ConcurrentQueue<string> prompts)
     {
