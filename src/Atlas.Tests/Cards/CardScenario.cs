@@ -16,6 +16,9 @@ public abstract class CardScenario(TestDatabase database, GatedFactory factory) 
     protected Task<HttpResponseMessage> WriteCardAsync(int id, string query = "") =>
         Client.PostAsync($"/api/knowledge/{id}/card{query}", null, Ct);
 
+    /// <summary>The number of rows of a table of the test copy that fit the condition.</summary>
+    protected Task<long> CountAsync(string table, string where) => ScalarAsync<long>($"SELECT count(*) FROM atlas.{table} WHERE {where}");
+
     /// <summary>GET /api/knowledge/{id}.</summary>
     protected Task<HttpResponseMessage> GetAsync(int id) => Client.GetAsync($"/api/knowledge/{id}", Ct);
 
