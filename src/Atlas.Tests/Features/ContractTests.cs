@@ -54,6 +54,115 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         Assert.All(Addresses, a => Assert.Contains(Template().Replace(a, "{x}"), asked));
     }
 
+    [Theory]
+    [InlineData("GetKnowledge")]
+    [InlineData("FlyTo")]
+    [InlineData("GoBack")]
+    [InlineData("GetTrail")]
+    public async Task The_answers_of_the_reads_keep_to_a_number_without_null(string operation)
+    {
+        JsonObject document = await ServedAsync();
+
+        string[] schemas = [.. Reachable(document, operation)];
+
+        Assert.DoesNotContain(schemas, IsWritten);
+        foreach (JsonNode to in schemas.Select(s => Schema(document, s)["properties"]?["to"]).OfType<JsonNode>())
+        {
+            Assert.Equal("integer", to["type"]!.GetValue<string>());
+        }
+    }
+
+    [Theory]
+    [InlineData("WriteCard")]
+    [InlineData("WriteMore")]
+    public async Task The_answers_of_the_writes_have_schemas_of_their_own_where_to_may_be_null(string operation)
+    {
+        JsonObject document = await ServedAsync();
+
+        string[] schemas = [.. Reachable(document, operation)];
+
+        Assert.Equal(["WrittenCardView", "WrittenKnowledgeView", "WrittenMention", "WrittenWay"], schemas.Where(IsWritten).Order());
+        // No schema of the readings and no inheritance: the sky reads the two kinds apart.
+        Assert.All(schemas, s => Assert.Null(Schema(document, s)["allOf"]));
+        Assert.DoesNotContain(schemas, s => s is "KnowledgeView" or "CardView" or "Way" or "Mention");
+        foreach (string name in new[] { "WrittenWay", "WrittenMention" })
+        {
+            string[] type = Strings(Schema(document, name)["properties"]!["to"]!["type"]);
+            Assert.Equal(["integer", "null"], type.Order());
+            Assert.Contains("to", Required(document, name));
+        }
+    }
+
+    [Fact]
+    public async Task The_answer_of_a_write_requires_what_the_sky_cannot_do_without()
+    {
+        JsonObject document = await ServedAsync();
+
+        string[] onTheKnowledge = ["dry", "cardWriting", "cardWritingP50Seconds"];
+        string[] onTheCard = ["check", "extended", "corrections", "mentions"];
+
+        Assert.All(onTheKnowledge, name => Assert.Contains(name, Required(document, "WrittenKnowledgeView")));
+        Assert.All(onTheCard, name => Assert.Contains(name, Required(document, "WrittenCardView")));
+        string[] check = Strings(Schema(document, "CardCheck")["enum"]);
+        Assert.Equal(["deferred", "done", "failed", "none", "pending"], check.Order());
+    }
+
+    private static bool IsWritten(string schema) => schema.StartsWith("Written", StringComparison.Ordinal);
+
+    private async Task<JsonObject> ServedAsync()
+    {
+        using HttpClient client = factory.CreateClient();
+        string served = await client.GetStringAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        return JsonNode.Parse(served)!.AsObject();
+    }
+
+    private static JsonNode Schema(JsonObject document, string name) => document["components"]!["schemas"]![name]!;
+
+    private static string[] Required(JsonObject document, string name) => Strings(Schema(document, name)["required"]);
+
+    private static string[] Strings(JsonNode? array) => [.. array!.AsArray().Select(v => v!.GetValue<string>())];
+
+    // The names of the schemas the 200 answer of an operation refers to, directly or through others.
+    private static SortedSet<string> Reachable(JsonObject document, string operationId)
+    {
+        JsonNode operation = document["paths"]!.AsObject()
+            .SelectMany(p => p.Value!.AsObject())
+            .Single(o => o.Value!["operationId"]?.GetValue<string>() == operationId).Value!;
+        var found = new SortedSet<string>(StringComparer.Ordinal);
+        var queue = new Queue<JsonNode>();
+        queue.Enqueue(operation["responses"]!["200"]!);
+        while (queue.Count > 0)
+        {
+            JsonNode node = queue.Dequeue();
+            if (node is JsonObject map)
+            {
+                foreach ((string key, JsonNode? value) in map)
+                {
+                    if (key == "$ref" && value!.GetValue<string>().Split('/')[^1] is { } name && found.Add(name))
+                    {
+                        queue.Enqueue(Schema(document, name));
+                    }
+                    else if (value is not null)
+                    {
+                        queue.Enqueue(value);
+                    }
+                }
+            }
+            else if (node is JsonArray list)
+            {
+                foreach (JsonNode? item in list)
+                {
+                    if (item is not null)
+                    {
+                        queue.Enqueue(item);
+                    }
+                }
+            }
+        }
+
+        return found;
+    }
+
     private static IEnumerable<string> Operations(string json)
     {
         return JsonElement.Parse(json).GetProperty("paths").EnumerateObject()
