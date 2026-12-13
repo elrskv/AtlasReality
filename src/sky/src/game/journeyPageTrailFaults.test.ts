@@ -22,13 +22,27 @@ describe('around the page’s stars, when something goes wrong', () => {
     expect(service.trail).toEqual([A]);
   });
 
-  it('a flight whose answer was lost just before stays behind the page’s star', async () => {
+  it('a flight that never reached the service is not behind the page’s star (clarification 10)', async () => {
     const { service, fly, back } = await pageTrail();
     await fly(X, A);
     service.next = 'drop';
     await fly(B);
     await fly(P);
+    expect(await back()).toBe(A);
+    expect(await back()).toBe(X);
+    expect(service.trail).toEqual([X]);
+  });
+
+  it('a flight written with its answer lost is behind the page’s star, and «Назад» goes on by the trail', async () => {
+    const { service, fly, back } = await pageTrail();
+    await fly(X, A);
+    service.next = 'lose';
+    await fly(B);
+    await fly(P);
     expect(await back()).toBe(B);
+    expect(await back()).toBe(A);
+    expect(await back()).toBe(X);
+    expect(service.trail).toEqual([X]);
   });
 
   it('a page’s star the sky had not learnt is learnt from the flight’s own 404', async () => {
@@ -39,6 +53,24 @@ describe('around the page’s stars, when something goes wrong', () => {
     expect(journey.knowledge.value?.star.name).toBe('Q');
     expect(await back()).toBe(A);
     expect(service.trail).toEqual([A]);
+  });
+
+  it('a page’s star the sky had not learnt is learnt on a flight from another page’s star too', async () => {
+    const { journey, fly } = await pageTrail([P]);
+    await fly(A, P, Q);
+    expect(journey.standingAt.value).toBe(Q);
+    expect(journey.notice.value).toBeNull();
+    expect(journey.knowledge.value?.star.name).toBe('Q');
+  });
+
+  it('a star never visited catches fire when flown to past the page’s star; a visited one does not again', async () => {
+    const { stars, fly } = await pageTrail();
+    await fly(A, P, B);
+    expect(stars.get(B)?.kindled).toBe(true);
+    // X burned before (visited on the author's sky).
+    await fly(X);
+    expect(stars.get(X)?.kindled).toBeUndefined();
+    expect(stars.get(X)?.visited).toBe(true);
   });
 
   it('a page’s star is shown by its name when the sky asks for it again', async () => {

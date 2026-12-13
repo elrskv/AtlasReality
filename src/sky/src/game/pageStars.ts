@@ -52,7 +52,7 @@ class PageStars {
   private readonly pageOnly = new Map<KnowledgeId, string>();
   /** Where the author is while there are no steps, as the game shows it. */
   private here: Trail = { standingAt: null, cameFrom: null };
-  /** Whether the service has told where the author is (a trail read or an arrival). */
+  /** Whether the service has told where the author is (a trail read or an arrival) since its last unknown write. */
   private told = false;
   /** Writes sent to the service: a trail read begun before the last one is out of date. */
   private writes = 0;
@@ -118,9 +118,18 @@ class PageStars {
   private async step(to: KnowledgeId): Promise<Result<Arrival>> {
     const view = await this.knowledge(to);
     if (view.ok) {
-      // An old number comes back as the knowledge it was merged into.
-      this.steps.push({ at: view.value.star.id, name: this.pageOnly.get(view.value.star.id) ?? null });
-      return this.shown(view.value);
+      // An old number comes back as the knowledge it was merged into. A dry service says «first visit» of
+      // any star the author has not been to; the sky's store knows which burn and sets alight only the rest.
+      const at = view.value.star.id;
+      const name = this.pageOnly.get(at) ?? null;
+      this.steps.push({ at, name });
+      return this.shown(view.value, name === null);
+    }
+    // This very read may have found it to be the page's.
+    const learnt = this.pageOnly.get(to);
+    if (learnt !== undefined) {
+      this.steps.push({ at: to, name: learnt });
+      return this.shown(pageView(to, learnt));
     }
     // The game keeps a flight that failed without a refusal on the screen, and so does the trail.
     if (!isRefusal(view.error)) this.steps.push({ at: to, name: null });
@@ -138,14 +147,19 @@ class PageStars {
     if (result.ok) {
       this.here = result.value.trail;
       this.told = true;
-    } else if (to !== null && !isRefusal(result.error)) {
-      // The game keeps a flight that may have been written on the screen.
-      this.here = { standingAt: to, cameFrom: this.here.standingAt };
+    } else if (!isRefusal(result.error)) {
+      // The game keeps a flight that may have been written on the screen; the trail, read before the steps
+      // begin, says whether it was (clarification 10).
+      if (to !== null) this.here = { standingAt: to, cameFrom: this.here.standingAt };
+      this.told = false;
     }
     return result;
   }
 
-  /** The first step: the trail as the game shows it now lies under the steps (read once if never told). */
+  /**
+   * The first step: the trail lies under the steps — read first if the service has not told it since its
+   * last unknown write; if it cannot be read, the trail as the game shows it.
+   */
   private async begin(): Promise<void> {
     if (!this.told) await this.trail();
     this.base = this.here;
@@ -159,8 +173,8 @@ class PageStars {
     return { standingAt: top.at, cameFrom: n >= 2 ? (this.steps[n - 2]?.at ?? null) : this.base.standingAt };
   }
 
-  private shown(knowledge: KnowledgeView): Result<Arrival> {
-    return ok({ trail: this.seen(), knowledge, firstVisit: false });
+  private shown(knowledge: KnowledgeView, firstVisit = false): Result<Arrival> {
+    return ok({ trail: this.seen(), knowledge, firstVisit });
   }
 }
 

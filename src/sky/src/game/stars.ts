@@ -137,7 +137,8 @@ export class StarStore {
     const star = this.stars.get(id);
     if (star === undefined) return;
     const { awaiting, ...answer } = star;
-    if (awaiting === undefined && (!first || star.kindled === true)) return;
+    // A star that burns is never set alight again, whatever the answer says.
+    if (awaiting === undefined && (!first || star.kindled === true || star.visited)) return;
     // Each flight waits for its own answer: the star stays dim until the last one queued is answered.
     const left = (awaiting ?? 1) - 1;
     const waiting = left > 0 ? { ...answer, awaiting: left } : answer;

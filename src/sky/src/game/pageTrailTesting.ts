@@ -10,6 +10,7 @@ import type { AnsweredQuestion, Arrival, KnowledgeId, SkySnapshot, Trail } from 
 import { withPageStars } from './pageStars';
 import type { AtlasApi } from './ports';
 import { fail, ok, type Result } from './result';
+import type { StarStore } from './stars';
 import { knowledgeView, starInfo, stubApi } from './testing';
 
 /** P (77) and Q (78) were made by a dry answer and rolled back with it. */
@@ -33,7 +34,8 @@ const dry: AnsweredQuestion = {
 
 const theSky: SkySnapshot = {
   constellations: [{ questionId: 1, question: 'q', steps: [X, A, B, C] }],
-  stars: [X, A, B, C, OLD_A, ...PAGE].map((id) => starInfo(id)),
+  // X burns: the author has been there.
+  stars: [starInfo(X, 0, true), ...[A, B, C, OLD_A, ...PAGE].map((id) => starInfo(id))],
   standingAt: null,
 };
 
@@ -125,17 +127,20 @@ export class FakeService {
 export async function pageTrail(learnt: readonly KnowledgeId[] = PAGE): Promise<{
   service: FakeService;
   journey: Journey;
+  stars: StarStore;
   fly: (...stars: KnowledgeId[]) => Promise<void>;
   back: () => Promise<KnowledgeId | null>;
 }> {
   const service = new FakeService();
   await service.api.ask('q', 'send');
   for (const id of learnt) await service.api.knowledge(id);
-  const journey = new Bench().make(service.api);
+  const bench = new Bench();
+  const journey = bench.make(service.api);
   journey.enter(theSky);
   return {
     service,
     journey,
+    stars: bench.stars,
     fly: async (...stars) => {
       for (const star of stars) {
         await journey.flyTo(star);

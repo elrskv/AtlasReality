@@ -98,12 +98,16 @@ describe('StarStore', () => {
   it('marks a star kindled only by a first visit, and keeps the mark when its batch is put again', () => {
     const store = new StarStore();
     store.put('sky', { stars: [star(1), star(2)], threads: [] });
+    store.expectVisit(1);
+    store.expectVisit(2);
     store.kindle(1);
     store.kindle(2);
     store.answered(1, true);
+    store.answered(2, false);
     const after = store.revision.value;
     store.answered(1, true);
-    store.answered(2, false);
+    // A star that burned before its flight is not set alight, whatever the answer says.
+    store.answered(2, true);
     store.answered(42, true);
     expect(store.revision.value).toBe(after);
     expect(store.get(1)?.kindled).toBe(true);
