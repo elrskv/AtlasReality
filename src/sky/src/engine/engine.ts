@@ -52,6 +52,8 @@ export interface World {
   readonly glow: LinkGlow;
   /** The cards being written: each gets its ring, its strain and its burst (spec F002). */
   readonly loaders?: CardLoaders;
+  /** The turn of the ways after a card changed them (spec F002): their visibility and the share of their length drawn. */
+  readonly waysTurn?: { readonly alpha: number; readonly grow: number };
 }
 
 export interface EngineHooks {
@@ -360,7 +362,7 @@ export class Engine {
       this.hero.radius,
     );
     this.ribbons.show(world.links());
-    this.ribbons.update(seconds, world.glow);
+    this.ribbons.update(seconds, world.glow, world.waysTurn);
   }
 
   private resize(): void {

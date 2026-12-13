@@ -40,14 +40,32 @@ function cardWays(view: KnowledgeView, card: Card): readonly Way[] {
   return targeted.length === 0 && view.trial !== null ? view.ways : targeted;
 }
 
+/**
+ * Every way the star of `view` has. With a card, the ways are the card's links; the rule by the article's
+ * links gives the first ways only while there is no card (constitution, article 11). A card without links
+ * shows no ways: on purpose.
+ */
+export function starWays(view: KnowledgeView): readonly Way[] {
+  return view.card === null ? view.ways : cardWays(view, view.card);
+}
+
+/** Whether two sets of ways draw the same: the same targets, families and captions, in the same order. */
+export function sameWays(a: readonly Way[], b: readonly Way[]): boolean {
+  return (
+    a.length === b.length &&
+    a.every((way, i) => {
+      const other = b[i];
+      return other?.to === way.to && other.family === way.family && other.label === way.label;
+    })
+  );
+}
+
 /** The ways of `view` in `mode`, page `page` (from 0; wraps around). */
 export function waysShown(view: KnowledgeView, mode: WaysMode, page: number): WaysShown {
   if (mode === 'atlas' && view.card !== null) {
     return { ways: cardWays(view, view.card), remaining: 0, canPage: false };
   }
-  // With a card, the ways are the card's links; the rule by the article's links gives the first ways only
-  // while there is no card (constitution, article 11). A card without links shows no ways: on purpose.
-  const all = view.card === null ? view.ways : cardWays(view, view.card);
+  const all = starWays(view);
   const pages = Math.max(Math.ceil(all.length / WAYS_PER_PAGE), 1);
   const at = ((page % pages) + pages) % pages;
   const start = at * WAYS_PER_PAGE;

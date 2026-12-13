@@ -10,7 +10,15 @@ import type { LinkSet } from '../game/linkSet';
 import { LINK } from './look';
 import { RIBBON_ATTRIBUTE, RibbonBuffers, type RibbonArrays, type RibbonBuffer } from './ribbonBuffers';
 import { makePixelAngle, ribbonMaterial, ribbonPosition, routeLook } from './ribbonNodes';
-import { makeWayCrowd, makeWayGlow, NO_SLOT, setWayCrowd, wayLook } from './wayNodes';
+import {
+  makeWayCrowd,
+  makeWayGlow,
+  makeWayTurn,
+  NO_SLOT,
+  setWayCrowd,
+  WAY_GROW_EDGE,
+  wayLook,
+} from './wayNodes';
 
 /** Which array fills which vertex attribute. */
 const ATTRIBUTES: readonly (readonly [string, keyof RibbonArrays])[] = [
@@ -38,6 +46,7 @@ export class Ribbons {
   private readonly pixelAngle = makePixelAngle();
   private readonly glow = makeWayGlow();
   private readonly crowd = makeWayCrowd();
+  private readonly turn = makeWayTurn();
   private readonly materials: readonly MeshBasicNodeMaterial[];
   private readonly routes: Mesh;
   private readonly ways: Mesh;
@@ -49,7 +58,7 @@ export class Ribbons {
     const routes = ribbonMaterial(ribbonPosition(LINK.routeHalfWidth, this.pixelAngle), routeLook(this.time));
     const ways = ribbonMaterial(
       ribbonPosition(LINK.wayHalfWidth, this.pixelAngle),
-      wayLook(this.time, this.glow, this.crowd, withDashes),
+      wayLook(this.time, this.glow, this.crowd, withDashes, this.turn),
     );
     this.materials = [routes, ways];
     this.routes = new Mesh(makeGeometry(this.buffers.routes), routes);
@@ -69,9 +78,14 @@ export class Ribbons {
     this.refresh(this.ways, this.buffers.ways, grew);
   }
 
-  /** Move the time and the lights: the way under the cursor (by its place in the set) and the crowd. */
-  update(seconds: number, glow: LinkGlow): void {
+  /**
+   * Move the time and the lights: the way under the cursor (by its place in the set) and the crowd. `turn`
+   * is the turn of the ways (their visibility and the share of their length drawn); whole ways without it.
+   */
+  update(seconds: number, glow: LinkGlow, turn?: { readonly alpha: number; readonly grow: number }): void {
     this.time.value += seconds;
+    this.turn.alpha.value = turn?.alpha ?? 1;
+    this.turn.reach.value = (turn?.grow ?? 1) * (1 + WAY_GROW_EDGE);
     const places = this.set?.places;
     this.glow.lighting.value = places?.get(glow.litId) ?? NO_SLOT;
     this.glow.lightingAmount.value = glow.litK;

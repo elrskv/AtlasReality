@@ -30,6 +30,7 @@
   overflow: hidden;
   color: var(--ink);
   font-weight: 400;
+  text-align: center;
   text-overflow: ellipsis;
   text-shadow:
     0 0 3px rgb(2 3 10),
@@ -38,6 +39,14 @@
 
 .star-label--current {
   font-weight: 500;
+}
+
+/* The second line under a name («пишется…», «путей нет…»): smaller and dimmer than the name (F002, clarification 12). */
+.star-label__note {
+  display: block;
+  color: var(--ink-dim);
+  font-size: 0.85em;
+  font-weight: 400;
 }
 
 .plate {

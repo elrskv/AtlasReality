@@ -27,6 +27,10 @@ export const ru = {
     readLabel: 'Читать карточку этой звезды',
     nextOnRoute: 'Дальше по маршруту',
     moreWays: 'Другие пути',
+    /** The second line under a star's name (F002): its card is being written; it has no way. */
+    cardWritingNote: 'пишется…',
+    noWaysNote: 'путей нет — «Назад»',
+    noWaysMoreNote: 'путей нет — «Назад» или «Ещё» в карточке',
     waysLeft: 'ещё',
     mode: 'Как показывать пути',
     modeExplorer: 'исследователь',

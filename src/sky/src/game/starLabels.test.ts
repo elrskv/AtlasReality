@@ -132,6 +132,47 @@ describe('labelCandidates', () => {
   });
 });
 
+describe('the second line of a label (spec F002)', () => {
+  const notes = (...pairs: [number, string][]): ReadonlyMap<number, string> => new Map(pairs);
+
+  it('goes with the current star, a route star and a way, and the others have none', () => {
+    const set = labelCandidates(input({ notes: notes([1, 'no ways'], [2, 'writing'], [10, 'writing']) }));
+    expect(set.map((c) => [c.id, c.note])).toEqual([
+      [1, 'no ways'],
+      [2, 'writing'],
+      [3, undefined],
+      [10, 'writing'],
+      [11, undefined],
+      [12, undefined],
+    ]);
+  });
+
+  it('names a star being written that nothing else names, last, after the ways', () => {
+    const set = labelCandidates(input({ notes: notes([20, 'writing'], [21, 'writing']) }));
+    expect(kinds(set).slice(-2)).toEqual([
+      [20, LabelKind.Writing],
+      [21, LabelKind.Writing],
+    ]);
+    expect(LabelKind.Writing).toBeGreaterThan(LabelKind.Way);
+    expect(set.at(-1)?.note).toBe('writing');
+    expect(set.at(-1)?.name).toBe('star 21');
+  });
+
+  it('does not name a star twice, and skips a star the sky does not show', () => {
+    const set = labelCandidates(input({ notes: notes([10, 'writing'], [999, 'writing']) }));
+    expect(set.filter((c) => c.id === 10)).toHaveLength(1);
+    expect(set.some((c) => c.id === 999)).toBe(false);
+  });
+
+  it('names nothing at the whole sky: only the circle is left', () => {
+    expect(labelCandidates(input({ level: 'sky', notes: notes([20, 'writing']) }))).toEqual([]);
+  });
+
+  it('leaves a set without notes as it was', () => {
+    expect(labelCandidates(input()).every((c) => !('note' in c))).toBe(true);
+  });
+});
+
 describe('routeOf', () => {
   it('takes the route the author came along', () => {
     const routes = [route(1, [1, 2, 3]), route(2, [5, 4, 1, 6])];

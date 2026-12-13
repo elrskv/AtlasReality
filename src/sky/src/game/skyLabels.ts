@@ -24,6 +24,8 @@ export interface LabelSources {
   readonly standingAt: ReadonlySignal<KnowledgeId | null>;
   readonly cameFrom: ReadonlySignal<KnowledgeId | null>;
   readonly ways: ReadonlySignal<WaysShown | null>;
+  /** The second line under the names of the stars that have one (`CardSky.notes`); none without the card. */
+  readonly notes?: ReadonlySignal<ReadonlyMap<KnowledgeId, string>>;
 }
 
 const NONE: readonly AreaLabel[] = [];
@@ -74,6 +76,7 @@ export class SkyLabels {
         hinted: sources.hinted.value,
         constellations: sources.constellations.value,
         ways: sources.ways.value?.ways ?? [],
+        ...(sources.notes === undefined ? {} : { notes: sources.notes.value }),
         stars: byId,
       });
     });

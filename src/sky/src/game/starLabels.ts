@@ -18,6 +18,8 @@ export const LabelKind = {
   Route: 2,
   /** A way of the current star, by how near it is on the screen. */
   Way: 3,
+  /** A star whose card is being written, named by nothing above: it is named for its second line. */
+  Writing: 4,
 } as const;
 
 export type LabelKindValue = (typeof LabelKind)[keyof typeof LabelKind];
@@ -31,6 +33,8 @@ export interface LabelCandidate {
   readonly kind: LabelKindValue;
   /** The step of a route star; `0` for the others. */
   readonly order: number;
+  /** The second line under the name (spec F002): «пишется…», «путей нет…»; none when absent. */
+  readonly note?: string;
 }
 
 /** What depends on the mode (clarification 12), not on the device. */
@@ -61,6 +65,8 @@ export interface LabelInput {
   readonly constellations: readonly ConstellationInfo[];
   /** The ways shown now (`WaysView.shown`). */
   readonly ways: readonly Way[];
+  /** The second line of the stars that have one; a star with one and no other name is named last. */
+  readonly notes?: ReadonlyMap<KnowledgeId, string>;
   readonly stars: { get(id: KnowledgeId): Star | undefined };
 }
 
@@ -87,6 +93,10 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
   const { standing, stars } = input;
   const current = standing === null ? undefined : stars.get(standing);
   if (input.level === 'sky' || standing === null || current === undefined) return [];
+  const noteOf = (id: KnowledgeId): { note?: string } => {
+    const note = input.notes?.get(id);
+    return note === undefined ? {} : { note };
+  };
   const set: LabelCandidate[] = [
     {
       id: standing,
@@ -94,6 +104,7 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
       position: current.position,
       kind: LabelKind.Current,
       order: 0,
+      ...noteOf(standing),
     },
   ];
   const taken = new Set<KnowledgeId>([standing]);
@@ -101,7 +112,7 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
     const star = stars.get(id);
     if (star === undefined || taken.has(id)) return;
     taken.add(id);
-    set.push({ id, name: name ?? star.name, position: star.position, kind, order });
+    set.push({ id, name: name ?? star.name, position: star.position, kind, order, ...noteOf(id) });
   };
   if (input.hinted !== null) add(input.hinted, LabelKind.Named, 0);
   const steps = routeOf(input.constellations, standing, input.cameFrom)?.steps ?? [];
@@ -109,5 +120,9 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
     add(id, LabelKind.Route, step);
   });
   for (const way of input.ways) add(way.to, LabelKind.Way, 0, way.name);
+  // A star being written and named by nothing above is named last, for its second line.
+  input.notes?.forEach((_note, id) => {
+    add(id, LabelKind.Writing, set.length);
+  });
   return set.slice(0, LABEL_CAPACITY);
 }

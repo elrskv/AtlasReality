@@ -255,7 +255,7 @@ export class Journey {
     // Where the camera was sent tells the level, unless the hand has moved it nearer or farther since.
     const level = this.framing.heading();
     if (level !== 'star' || this.standing.value === null) {
-      this.drawBack(level);
+      this.framing.drawBack(level, this.standing.value, this.routes.value, this.store);
       return;
     }
     const { move, on } = this.moves.back();
@@ -272,7 +272,7 @@ export class Journey {
       if (!result.ok) {
         if (result.error.code === 'nothing-behind') {
           this.came.value = null;
-          this.drawBack('star');
+          this.framing.drawBack('star', this.standing.value, this.routes.value, this.store);
         } else this.problem.value = 'back-failed';
         // A flight answered while this waited was not shown: it was not the latest move.
         const at = this.standing.value;
@@ -332,7 +332,7 @@ export class Journey {
   private arriveBack(to: KnowledgeId | null, cameFrom: KnowledgeId | null, view: KnowledgeView): void {
     const star = to === null ? undefined : (this.store.get(to) ?? this.placeNear(view.star));
     if (star === undefined) {
-      this.drawBack('star');
+      this.framing.drawBack('star', this.standing.value, this.routes.value, this.store);
       return;
     }
     this.travel(star, null);
@@ -398,12 +398,13 @@ export class Journey {
     if (result.ok && this.standing.value === id) this.show(result.value);
   }
 
+  /** The star shown now has a newer knowledge (a card was written, a check finished): its ways are drawn anew. */
+  refresh(view: KnowledgeView): void {
+    if (this.view.value?.star.id === view.star.id) this.show(view);
+  }
+
   private show(view: KnowledgeView): void {
     this.view.value = view;
     this.waysView.reset();
-  }
-
-  private drawBack(level: Level): void {
-    this.framing.drawBack(level, this.standing.value, this.routes.value, this.store);
   }
 }
