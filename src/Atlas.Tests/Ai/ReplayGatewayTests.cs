@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Features.Cards.Ai;
@@ -13,6 +14,8 @@ namespace Atlas.Tests.Ai;
 
 public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<AtlasFactory>, IDisposable
 {
+    private static readonly string[] Families = ["structure", "cause", "explanation", "history", "application", "kinship_dispute"];
+
     private readonly List<string> _folders = [];
 
     private IAiGateway Gateway => factory.Services.GetRequiredService<IAiGateway>();
@@ -225,6 +228,50 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
             }
         }
     }
+
+    [Fact]
+    public void Every_verify_replay_file_holds_an_answer_the_parser_accepts()
+    {
+        int[] links = [1, 2, 3, 4, 5, 6];
+        string[] files = [.. Directory.EnumerateFiles(TestSettings.ReplayDir, "verify-*.json")];
+
+        Assert.NotEmpty(files);
+        foreach (string file in files)
+        {
+            var recorded = Recorded.Read(file);
+            Assert.All(recorded.Answers, answer => VerifyAnswerParser.Parse(Numbered(answer.Text), links));
+        }
+    }
+
+    [Fact]
+    public void The_recorded_check_of_the_card_fixes_it_and_the_broken_one_does_not_fit_its_text()
+    {
+        string card = CardAnswerParser.Parse(ReplayText("card-checked.json"), Families).Description;
+        VerifyAnswer fixing = VerifyAnswerParser.Parse(Numbered(ReplayText("verify-fixes.json")), [1, 2, 3, 4]);
+        VerifyAnswer broken = VerifyAnswerParser.Parse(ReplayText("verify-broken.json"), [1, 2, 3, 4]);
+
+        string fixedText = VerifyFixes.Apply(card, fixing.Fixes);
+
+        Assert.Contains("в 1752 году", fixedText, StringComparison.Ordinal);
+        Assert.Equal(2, Assert.Single(fixing.Links).Id);
+        Assert.NotEmpty(fixing.Corrections);
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply(card, broken.Fixes));
+    }
+
+    [Fact]
+    public void The_recorded_check_that_drops_everything_names_every_link_of_the_card_for_any_star()
+    {
+        int links = CardAnswerParser.Parse(ReplayText("card-any.json"), Families).Links.Count;
+        VerifyAnswer dropping = VerifyAnswerParser.Parse(Numbered(ReplayText("verify-drop-all.json")), [.. Enumerable.Range(1, links)]);
+
+        Assert.Equal(links, dropping.Links.Count);
+        Assert.All(dropping.Links, change => Assert.Equal(VerifyAction.Drop, change.Action));
+    }
+
+    // What the gateway does to "$N" (the parser then reads the numbers of the links), without a gateway: the N-th link is the number N.
+    private static string Numbered(string text) => Regex.Replace(text, "\"\\$(\\d+)\"", "$1", RegexOptions.None, TimeSpan.FromSeconds(1));
+
+    private static string ReplayText(string file) => Recorded.Read(Path.Combine(TestSettings.ReplayDir, file)).Answers[0].Text;
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 

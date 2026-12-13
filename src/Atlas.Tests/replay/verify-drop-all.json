@@ -1,0 +1,13 @@
+{
+  "key": "Приливное замедление",
+  "text": {
+    "fixes": [],
+    "links": [
+      { "id": "$1", "action": "drop" },
+      { "id": "$2", "action": "drop" },
+      { "id": "$3", "action": "drop" },
+      { "id": "$4", "action": "drop" }
+    ],
+    "corrections": [ "Все связи сняты: ни одна не подтвердилась." ]
+  }
+}
