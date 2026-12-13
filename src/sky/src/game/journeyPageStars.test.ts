@@ -38,6 +38,7 @@ beforeEach(async () => {
   api = withPageStars(
     stubApi({
       ask: () => Promise.resolve(ok(dry)),
+      trail: () => Promise.resolve(ok({ standingAt: null, cameFrom: null })),
       fly: (to) => {
         flights.push(to);
         return to === 77 ? Promise.resolve(fail('service', 'нет', 'not-found', 404)) : flyOk(to);

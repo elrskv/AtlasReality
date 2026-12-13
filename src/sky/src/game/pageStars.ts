@@ -16,7 +16,7 @@
 // for the knowledge (the sky asks for every star of an unkept answer it lacks, `unsavedRoutes.ts`) or for
 // the flight itself.
 
-import type { AnsweredQuestion, Arrival, KnowledgeId, KnowledgeView, Trail } from './model';
+import type { AnsweredQuestion, Arrival, KnowledgeId, KnowledgeView, SkySnapshot, Trail } from './model';
 import { NOTHING_BEHIND } from './moves';
 import type { AtlasApi } from './ports';
 import { isRefusal, ok, type Failure, type Result } from './result';
@@ -59,8 +59,16 @@ class PageStars {
   /** Where the author was when the steps began: the service still has them there. */
   private base: Trail = this.here;
   private readonly steps: Step[] = [];
+  /** The stars the author has been to, as far as the page has heard: no first visit there again. */
+  private readonly burnt = new Set<KnowledgeId>();
 
   constructor(private readonly api: AtlasApi) {}
+
+  readonly sky = async (): Promise<Result<SkySnapshot>> => {
+    const result = await this.api.sky();
+    if (result.ok) for (const star of result.value.stars) if (star.visited) this.burnt.add(star.id);
+    return result;
+  };
 
   readonly heard = (result: Result<AnsweredQuestion>): Result<AnsweredQuestion> => {
     if (result.ok) for (const step of result.value.route) this.named.set(step.knowledge, step.name);
@@ -104,6 +112,14 @@ class PageStars {
       return this.passed(await this.api.back(), null);
     }
     const below = this.steps.at(-2);
+    // Leaving the steps for the service's trail: it must be known where the service has the author (the
+    // trail could not be read when the steps began, after an unknown write); until then the author stays.
+    if (below === undefined && !this.told) {
+      const read = await this.api.trail();
+      if (!read.ok) return read;
+      this.base = read.value;
+      this.told = true;
+    }
     const to = below?.at ?? this.base.standingAt;
     if (to === null) return NOTHING_BEHIND;
     const view = await this.knowledge(to);
@@ -118,12 +134,14 @@ class PageStars {
   private async step(to: KnowledgeId): Promise<Result<Arrival>> {
     const view = await this.knowledge(to);
     if (view.ok) {
-      // An old number comes back as the knowledge it was merged into. A dry service says «first visit» of
-      // any star the author has not been to; the sky's store knows which burn and sets alight only the rest.
+      // An old number comes back as the knowledge it was merged into. A first visit, as the service would
+      // say it, to a star it knows that the author has not been to.
       const at = view.value.star.id;
       const name = this.pageOnly.get(at) ?? null;
+      const first = name === null && !this.burnt.has(at);
+      this.burnt.add(at);
       this.steps.push({ at, name });
-      return this.shown(view.value, name === null);
+      return this.shown(view.value, first);
     }
     // This very read may have found it to be the page's.
     const learnt = this.pageOnly.get(to);
@@ -147,6 +165,7 @@ class PageStars {
     if (result.ok) {
       this.here = result.value.trail;
       this.told = true;
+      this.burnt.add(result.value.knowledge.star.id);
     } else if (!isRefusal(result.error)) {
       // The game keeps a flight that may have been written on the screen; the trail, read before the steps
       // begin, says whether it was (clarification 10).
@@ -183,6 +202,7 @@ export function withPageStars(api: AtlasApi): AtlasApi {
   const page = new PageStars(api);
   return {
     ...api,
+    sky: page.sky,
     ask: (question, submission) => api.ask(question, submission).then(page.heard),
     askNext: (id, n, submission) => api.askNext(id, n, submission).then(page.heard),
     bySubmission: (submission, timeoutMs) => api.bySubmission(submission, timeoutMs).then(page.heard),

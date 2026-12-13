@@ -92,6 +92,7 @@ export class FakeService {
 
   readonly api: AtlasApi = withPageStars(
     stubApi({
+      sky: () => Promise.resolve(ok(theSky)),
       ask: () => Promise.resolve(ok(dry)),
       fly: (asked) => {
         if (PAGE.includes(asked)) return Promise.resolve(fail('service', 'no', 'not-found', 404));
@@ -132,6 +133,7 @@ export async function pageTrail(learnt: readonly KnowledgeId[] = PAGE): Promise<
   back: () => Promise<KnowledgeId | null>;
 }> {
   const service = new FakeService();
+  await service.api.sky();
   await service.api.ask('q', 'send');
   for (const id of learnt) await service.api.knowledge(id);
   const bench = new Bench();

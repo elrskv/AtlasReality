@@ -3,7 +3,7 @@
 // service: `pageTrailTesting.ts`).
 
 import { describe, expect, it } from 'vitest';
-import { A, B, P, pageTrail, Q, X } from './pageTrailTesting';
+import { A, B, OLD_A, P, pageTrail, Q, X } from './pageTrailTesting';
 
 describe('around the page’s stars, when something goes wrong', () => {
   it('a star that could not be read on the way stays on the trail the author saw', async () => {
@@ -71,6 +71,28 @@ describe('around the page’s stars, when something goes wrong', () => {
     await fly(X);
     expect(stars.get(X)?.kindled).toBeUndefined();
     expect(stars.get(X)?.visited).toBe(true);
+  });
+
+  it('an old number past the page’s star does not set alight the star it was merged into, visited before', async () => {
+    const { stars, fly } = await pageTrail();
+    await fly(X, A, P);
+    const before = stars.get(A)?.kindled;
+    await fly(OLD_A);
+    expect(stars.get(A)?.kindled).toBe(before);
+  });
+
+  it('after a flight that never reached the service, «Назад» waits at the page’s star until the trail is read', async () => {
+    const { service, fly, back } = await pageTrail();
+    await fly(X, A);
+    service.next = 'drop';
+    await fly(B);
+    service.trailDown = true;
+    await fly(P);
+    expect(await back()).toBe(P);
+    service.trailDown = false;
+    expect(await back()).toBe(A);
+    expect(await back()).toBe(X);
+    expect(service.trail).toEqual([X]);
   });
 
   it('a page’s star is shown by its name when the sky asks for it again', async () => {
