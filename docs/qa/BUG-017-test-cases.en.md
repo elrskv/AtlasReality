@@ -60,3 +60,13 @@ From the frontend's hand-over. Run on 1dc2f8f or later. D-21 needs the real AI (
 | D-29 | `GET /api/sky` fails after a dry answer, then «Следующий вопрос» | The sky is read again first, then the question goes as own text; while the sky still fails nothing is sent and the error shows over the answer |
 | D-30 | A pending note under `atlas.pending-question` or `atlas.pending-question.dry` (matching the page's mode), then reload | Looked up by its number; «Повторить» is never offered |
 | D-31 | Stub: resend differing only by zero-width characters or Unicode normalisation; then two texts sharing their first 1000 characters | 409; then 422 |
+
+## The rewritten page-only trail (d651571)
+
+From the frontend's hand-over, on top of D-27 and D-28. Run on d651571 or later. A, B, C, X are known stars, P is created by a dry answer.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-32 | Trail X → A → P → A, then «Назад» three times | P, A, X; the service's trail ends at [X] |
+| D-33 | Trail A → P → B → C → B, then «Назад» to the start | C, B, P, A |
+| D-34 | «Назад» from B succeeds on the service but its answer is lost; press «Назад» again | P; no second `POST /api/trail/back`; the page reads `GET /api/trail` first |
