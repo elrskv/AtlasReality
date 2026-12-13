@@ -45,6 +45,8 @@ public static class ApplicationSetup
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
         // The locks of the new names and the knowledge made for them: shared by questions and cards.
         services.AddScoped<INameSettling, NameSettling>();
+        // What a card and a "more" write alike: rows of the call, the description, the links and their reconciliation.
+        services.AddScoped<ICardRows, CardRows>();
         // A singleton: it holds the numbers of submission that requests of this process are handling now (ADR 0010; one instance only).
         services.AddSingleton<ISubmissionLock, SubmissionLock>();
         // A singleton under several interfaces: the lock, the states, the queue and the marks of the cards of this process are one
