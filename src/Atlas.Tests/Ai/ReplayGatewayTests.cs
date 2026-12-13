@@ -31,6 +31,20 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     }
 
     [Fact]
+    public async Task Every_recorded_file_of_the_catalogue_is_in_the_table_of_its_readme()
+    {
+        string readme = await File.ReadAllTextAsync(Path.Combine(TestSettings.ReplayDir, "README.md"), Ct);
+
+        string[] missing = [.. Directory.EnumerateFiles(TestSettings.ReplayDir, "*.json")
+            .Select(Path.GetFileName)
+            .OfType<string>()
+            .Where(name => !readme.Contains($"`{name}`", StringComparison.Ordinal))
+            .Order(StringComparer.Ordinal)];
+
+        Assert.Empty(missing);
+    }
+
+    [Fact]
     public async Task A_file_for_the_scenario_more_does_not_answer_a_card_and_the_other_way_round()
     {
         ReplayGateway gateway = Make(
