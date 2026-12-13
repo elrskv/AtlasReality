@@ -47,7 +47,8 @@ export interface TierLook {
   readonly nebulaSteps: number;
   /** Fine noise at the edges of the gas, where it curls. */
   readonly nebulaCurl: boolean;
-  /** The gas's glow and absorption are multiplied by this: the simple tier's coarse volume is denser. */
+  /** The gas's glow and absorption are multiplied by this: the simple tier's coarse volume blurs the gas into
+   * thicker masses with no curl to thin them (chosen by the shots beside probe 021, T50). */
   readonly nebulaGain: number;
   /** MSAA samples of the scene pass; 0 turns MSAA off and FXAA on. */
   readonly msaaSamples: number;
@@ -88,7 +89,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     lightVoxels: 0,
     nebulaSteps: 26,
     nebulaCurl: false,
-    nebulaGain: 0.3,
+    nebulaGain: 0.4,
     msaaSamples: 0,
     gasLight: false,
     starSegments: 32,

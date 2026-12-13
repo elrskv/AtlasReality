@@ -1,7 +1,8 @@
 // The gas of the nebula as a 3D texture: density in red, hue (cold 0 → warm 1) in green, dust in blue. The full tier
 // fills it with a compute shader on the GPU, the simple tier on the processor (task T09). Both draw the
-// same kind of shape — a thick tilted sheet, torn by fractal noise and bent by a slow warp — but not the
-// same gas: the processor has its own noise, with a layer fewer to stay quick.
+// same kind of shape — a thick tilted sheet, torn by fractal noise and bent by a slow warp — from Perlin
+// noise summed alike, but not the same gas: the processor's noise has its own table and a layer fewer to
+// stay quick, and its threshold is higher, standing in for the curl that eats thin gas in the full tier.
 
 import {
   clamp,
@@ -30,7 +31,7 @@ import {
   type Renderer,
 } from 'three/webgpu';
 import { NEBULA } from './look';
-import { ValueNoise } from './noise';
+import { PerlinNoise } from './noise';
 
 /** The sheet's normal (before normalising) and how thin it is. */
 const SHEET_NORMAL: readonly [number, number, number] = [0.3, 1, 0.45];
@@ -65,10 +66,11 @@ const WARP_OFFSET_Y = 5;
 const WARP_OFFSET_Z = 9;
 /** Dense gas saturates: density is stretched by this before clamping. */
 const DENSITY_STRETCH = 3.5;
-/** Brings each noise's typical range onto 0–1: MaterialX fBm on the GPU, value noise on the processor. */
-const GPU_RANGE = { scale: 0.45, bias: 0.5 } as const;
-const CPU_RANGE = { scale: 1.0, bias: 0.2 } as const;
-const NOISE_SEED = 7_331;
+/** Brings the fBm's typical range onto 0–1, on the GPU and on the processor alike. */
+const NOISE_RANGE = { scale: 0.45, bias: 0.5 } as const;
+/** Noise below this is empty space on the processor: above `NEBULA.threshold`, as the simple tier has no
+ * curl to eat the thin gas, which otherwise veils the whole view (T50, by the shots beside probe 021). */
+const CPU_THRESHOLD = 0.5;
 const BYTE = 255;
 
 /** The envelope of the gas at box point `q` (centred, −1…1): sheet × ball. */
@@ -89,14 +91,11 @@ const dustFrom = (noise: number, envelope: number): number =>
   Math.min(Math.max((noise - DUST_THRESHOLD) * DUST_STRETCH * envelope, 0), 1);
 
 const densityFrom = (noise: number, envelope: number): number =>
-  Math.min(
-    Math.max(((noise * envelope - NEBULA.threshold) / (1 - NEBULA.threshold)) * DENSITY_STRETCH, 0),
-    1,
-  );
+  Math.min(Math.max(((noise * envelope - CPU_THRESHOLD) / (1 - CPU_THRESHOLD)) * DENSITY_STRETCH, 0), 1);
 
 /** Fill a `size`³ volume on the processor (simple tier). */
 export function volumeOnCpu(size: number): Texture {
-  const noise = new ValueNoise(NOISE_SEED);
+  const noise = new PerlinNoise();
   const data = new Uint8Array(size * size * size * 4);
   for (let z = 0; z < size; z++)
     for (let y = 0; y < size; y++)
@@ -108,13 +107,13 @@ export function volumeOnCpu(size: number): Texture {
         const wy = noise.fractal(p[0] * f + WARP_OFFSET_Y, p[1] * f, p[2] * f, WARP_OCTAVES) * w;
         const wz = noise.fractal(p[0] * f, p[1] * f + WARP_OFFSET_Z, p[2] * f, WARP_OCTAVES) * w;
         const k = NEBULA.frequency;
-        const n = noise.fractal((p[0] + wx) * k, (p[1] + wy) * k, (p[2] + wz) * k, CPU_OCTAVES);
+        const n = noise.fractal((p[0] + wx) * k, (p[1] + wy) * k, (p[2] + wz) * k, CPU_OCTAVES, GAIN);
         const envelope = envelopeCpu([p[0] * 2 - 1, p[1] * 2 - 1, p[2] * 2 - 1]);
-        const density = densityFrom(n * CPU_RANGE.scale + CPU_RANGE.bias, envelope);
+        const density = densityFrom(n * NOISE_RANGE.scale + NOISE_RANGE.bias, envelope);
         const hue = noise.noise(p[0] * HUE_FREQUENCY + HUE_SHIFT, p[1] * HUE_FREQUENCY, p[2] * HUE_FREQUENCY);
         const d = k * DUST_FREQUENCY;
         const grit = noise.fractal(p[0] * d + DUST_SHIFT, p[1] * d, p[2] * d, DUST_OCTAVES);
-        const dust = dustFrom(grit * CPU_RANGE.scale + CPU_RANGE.bias, envelope);
+        const dust = dustFrom(grit * NOISE_RANGE.scale + NOISE_RANGE.bias, envelope);
         const tone = Math.min(Math.max(hue * HUE_STRETCH * 0.5 + 0.5 + (p[0] - 0.5) * HUE_LEAN, 0), 1);
         data.set([density * BYTE, tone * BYTE, dust * BYTE, BYTE], ((z * size + y) * size + x) * 4);
       }
@@ -137,7 +136,7 @@ function envelopeGpu(p: Node<'vec3'>): Node<'float'> {
 /** Dust on the GPU, for box point `p` (0…1). */
 function dustGpu(p: Node<'vec3'>): Node<'float'> {
   const grit = mx_fractal_noise_float(p.mul(NEBULA.frequency * DUST_FREQUENCY).add(DUST_SHIFT), DUST_OCTAVES);
-  const n = grit.mul(GPU_RANGE.scale).add(GPU_RANGE.bias);
+  const n = grit.mul(NOISE_RANGE.scale).add(NOISE_RANGE.bias);
   return clamp(n.sub(DUST_THRESHOLD).mul(DUST_STRETCH).mul(envelopeGpu(p)), 0, 1);
 }
 
@@ -145,7 +144,7 @@ function dustGpu(p: Node<'vec3'>): Node<'float'> {
 function densityGpu(p: Node<'vec3'>): Node<'float'> {
   const warp = mx_fractal_noise_vec3(p.mul(WARP_FREQUENCY), WARP_OCTAVES).mul(WARP_REACH);
   const noise = mx_fractal_noise_float(p.add(warp).mul(NEBULA.frequency), OCTAVES, LACUNARITY, GAIN);
-  const n = noise.mul(GPU_RANGE.scale).add(GPU_RANGE.bias);
+  const n = noise.mul(NOISE_RANGE.scale).add(NOISE_RANGE.bias);
   return clamp(
     n
       .mul(envelopeGpu(p))
