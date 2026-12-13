@@ -44,7 +44,9 @@ internal sealed class SubmissionReader(AtlasDbContext db) : ISubmissionReader
             "in progress" => CommitState.InProgress,
             "committed" => CommitState.Committed,
             "aborted" => CommitState.Aborted,
-            _ => CommitState.Unknown,
+            "unknown" => CommitState.Unknown,
+            // Not one of the documented answers: an error, so the caller asks again instead of reading once and letting the number go.
+            _ => throw new InvalidOperationException($"pg_xact_status answered '{status}'."),
         };
     }
 }

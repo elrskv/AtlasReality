@@ -148,7 +148,8 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     {
         if (transactionId is not { } transaction)
         {
-            // COMMIT was never sent: nothing of it can be stored.
+            // WriteTransaction always gives an id; from another implementation an empty one means COMMIT was never sent:
+            // nothing is stored.
             return null;
         }
 

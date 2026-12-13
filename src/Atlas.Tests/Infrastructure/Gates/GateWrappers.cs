@@ -137,6 +137,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
                 {
                     long id = await WriteTransaction.ReadIdAsync(db, ct);
                     _late = CommitLaterAsync();
+                    hooks.LateCommitted = _late;
                     throw new CommitOutcomeUnknownException(
                         id, new IOException("The connection was lost while the commit was still running."));
                 }

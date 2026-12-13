@@ -20,8 +20,8 @@ internal sealed class WriteTransaction(
     /// <param name="ct">Cancels the read.</param>
     internal static Task<long> ReadIdAsync(AtlasDbContext db, CancellationToken ct)
     {
-        // Raw SQL: EF Core has no API for it. The transaction has written rows, so it has an id already; xid8 goes out as text, then
-        // bigint (the ids of one server stay far below 2^63).
+        // Raw SQL: EF Core has no API for it. pg_current_xact_id gives the transaction an id if it has none yet (one that wrote
+        // nothing then commits harmlessly); xid8 goes out as text, then bigint (the ids of one server stay far below 2^63).
         FormattableString sql = $"SELECT pg_current_xact_id()::text::bigint AS \"Value\"";
         return db.Database.SqlQuery<long>(sql).SingleAsync(ct);
     }

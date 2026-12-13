@@ -63,6 +63,9 @@ public sealed class GateHooks
     /// <summary>With <see cref="CommitMode.CommitLate"/>: the commit is made once this gate is opened.</summary>
     public Gate LateCommit { get; set; } = new();
 
+    /// <summary>With <see cref="CommitMode.CommitLate"/>: the late commit, for the test to await (its failure is not lost).</summary>
+    public Task? LateCommitted { get; set; }
+
     /// <summary>Runs after each look of the service at the status of a transaction: what it found and the count of looks (from
     /// 1).</summary>
     public Func<CommitState, int, Task>? AfterStatus { get; set; }
@@ -107,7 +110,10 @@ public sealed class GateHooks
         BeforeCommit = null;
         AfterSave = null;
         Commit = CommitMode.Real;
+        // A test that failed before it let the late commit go must not leave the transaction open on atlas_test, holding its locks.
+        LateCommit.Open();
         LateCommit = new Gate();
+        LateCommitted = null;
         AfterStatus = null;
         Interlocked.Exchange(ref _statusLooks, 0);
         BeforeRelease = null;

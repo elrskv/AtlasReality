@@ -148,6 +148,7 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         HttpResponseMessage lookup = await FindAsync(key);
         looked.Open();
         Hooks.LateCommit.Open();
+        await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         QuestionView written = await OkAsync(await asking);
 
         Assert.Equal(CommitState.InProgress, states.First());
