@@ -5,6 +5,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { WritingInput } from './cardText';
 import { postOutcome, searchOutcome, searchPause, type WritingKind } from './cardSearch';
+import { listening, rest, untilVisible } from './cardSearchWait';
 import type { KnowledgeBook } from './knowledgeBook';
 import type { KnowledgeId, KnowledgeView } from './model';
 import type { CardBuzz, Clock, LoaderSink, NoticeSink, PageSight, WritingNote, WritingNotes } from './ports';
@@ -110,13 +111,30 @@ export class CardWriting {
    */
   noticed(view: KnowledgeView): void {
     if (!view.cardWriting) return;
-    const id = view.star.id;
-    const known = this.runs.get(id);
-    if (known?.phase === 'writing') return;
+    // A press is kept under the number pressed, the snapshot under the canonical one: match both canonical.
+    const canonical = this.deps.book.canonicalId(view.star.id);
+    let id = view.star.id;
+    for (const [key, run] of this.runs) {
+      if (this.deps.book.canonicalId(key) !== canonical) continue;
+      id = key;
+      if (run.phase === 'writing') {
+        // A writing seen while waiting for the answer is a writing seen (clarification 5).
+        if (!run.seenWriting) this.sawWriting(id, run);
+        return;
+      }
+      if (run.noted) {
+        // A failed press that left its note (the link was down): the POST may have reached the service, so
+        // its search goes on under the same note, until a final outcome.
+        const again: Run = { ...run, phase: 'writing', error: null, seenWriting: true };
+        this.set(id, again);
+        this.deps.notes.update(this.noteOf(id, again));
+        this.deps.loaders.begin(id, again.pressedAt, again.p50);
+        void this.search(id, again.op, false);
+        return;
+      }
+    }
     if (view.card?.extended === true) return;
     const kind: WritingKind = view.card === null ? 'card' : 'more';
-    // A failed local press leaves its note when the link was down; the foreign writing takes over.
-    if (known?.noted === true) this.deps.notes.remove(id, known.op);
     const run = this.begin(id, kind, this.deps.clock.now(), true, this.mark(), false, view);
     void this.search(id, run.op, false);
   }
@@ -225,11 +243,13 @@ export class CardWriting {
     for (;;) {
       const before = this.runs.get(id);
       if (before?.op !== op) return;
-      if (first) await this.untilVisible();
-      else await this.rest(searchPause(this.deps.clock.now() - before.pressedAt));
-      first = false;
+      const { sight, clock } = this.deps;
+      if (first) await untilVisible(sight);
+      else await rest(sight, clock, searchPause(clock.now() - before.pressedAt));
       if (!this.live(id, op)) return;
-      const answer = await this.deps.book.knowledge(id);
+      // A return to the page during the read makes it old: one fresh read follows at once.
+      const { value: answer, returned } = await listening(sight, this.deps.book.knowledge(id));
+      first = returned;
       const run = this.runs.get(id);
       if (!this.live(id, op) || run === undefined) return;
       const outcome = searchOutcome(run.kind, answer, run, this.deps.clock.now());
@@ -254,44 +274,5 @@ export class CardWriting {
     const seen: Run = { ...run, seenWriting: true };
     this.set(id, seen);
     if (run.noted) this.deps.notes.update(this.noteOf(id, seen));
-  }
-
-  private untilVisible(): Promise<void> {
-    const { sight } = this.deps;
-    if (sight.visible()) return Promise.resolve();
-    return new Promise<void>((resolve) => {
-      const stop = sight.onChange(() => {
-        if (!sight.visible()) return;
-        stop();
-        resolve();
-      });
-    });
-  }
-
-  /**
-   * Rests `ms` and, if the page was hidden when it ran out (or hidden meanwhile), until the page is back.
-   * A return to the page while the rest is still running ends it at once: one read on return.
-   */
-  private rest(ms: number): Promise<void> {
-    const { sight, clock } = this.deps;
-    return new Promise<void>((resolve) => {
-      let hidden = !sight.visible();
-      let finished = false;
-      let stop = (): void => undefined;
-      const finish = (): void => {
-        if (finished) return;
-        finished = true;
-        stop();
-        resolve();
-      };
-      stop = sight.onChange(() => {
-        if (!sight.visible()) hidden = true;
-        else if (hidden) finish();
-      });
-      void clock.wait(ms).then(() => {
-        if (sight.visible()) finish();
-        else hidden = true;
-      });
-    });
   }
 }

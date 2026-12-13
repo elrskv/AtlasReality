@@ -75,8 +75,9 @@ export type PostOutcome =
  */
 export function postOutcome(result: Result<unknown>, dryPage: boolean, isRetry: boolean): PostOutcome {
   if (result.ok) return 'ready';
-  const { kind, status, message } = result.error;
-  if (kind === 'offline') return dryPage || isRetry ? 'no-link' : 'search';
+  const { kind, status, message, code } = result.error;
   if (status === 409) return 'search';
-  return { failed: message };
+  // Only the service's own refusal (it names a code) is final; a 500 of a proxy proves nothing, the POST may have gone through.
+  if (kind === 'service' && code !== null) return { failed: message };
+  return dryPage || isRetry ? 'no-link' : 'search';
 }

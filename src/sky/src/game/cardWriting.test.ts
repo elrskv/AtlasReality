@@ -148,7 +148,7 @@ describe('errors and «Повторить»', () => {
 
   it('a failed «Повторить» says no link and keeps the note', async () => {
     const post = script(
-      fail<WrittenKnowledge>('service', 'ошибка', null, 500),
+      fail<WrittenKnowledge>('service', 'ошибка', 'ai-bad-answer', 502),
       fail<WrittenKnowledge>('offline', 'нет связи'),
     );
     const r = rig({ writeCard: post, knowledge: script(ok(view(1, 'none', true))) });
