@@ -35,3 +35,16 @@ From the frontend's hand-over. Run when rendering is allowed, on a deploy at 92d
 | D-18 | `?dry`: send a question, cut the connection, open the same tab without `?dry` | The dry pending send is not resent; the writing instance gets no `POST` |
 | D-19 | `?dry`: next question of a dry answer fails, reload, «Повторить» | Goes as a question of its own; no 404 |
 | D-20 | Cut the connection after sending and leave it off past 200 s | The search stops at its 200 s window, then «Повторить» |
+
+## The follow-up (034547b)
+
+From the frontend's hand-over; criteria 11 and 3. Run on 034547b or later. It replaces D-03 and D-17: a created star opens by its name, with no ways and no notice. D-21 needs the real AI (`qa-ai`) or the stub.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-21 | Dry answer that creates a knowledge: fly to that star (`GET /api/knowledge/{id}` is 404) | Opens by its name; no ways, no flight-refused notice; no `POST /api/trail/flights` for it |
+| D-22 | «Назад» from that star | Back to the star you came from; no `POST /api/trail/back` |
+| D-23 | Two dry answers whose question ids repeat | Both constellations stay |
+| D-24 | «Следующий вопрос» of a dry answer, then of a kept one | Dry: `POST /api/questions` with the suggestion's text. Kept: `POST /api/questions/{id}/next/{n}`; its 404 is shown as is, no fallback |
+| D-25 | A pending send left by a build before 034547b, then reload | Ignored (key `atlas.pending-question.v2`) |
+| D-26 | Stub: resend while the send is being answered, same `Idempotency-Key`, same text with extra spaces | 409, not 422 |
