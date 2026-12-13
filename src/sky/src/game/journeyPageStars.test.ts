@@ -27,11 +27,14 @@ let bench: Bench;
 let flights: KnowledgeId[];
 let backs: number;
 let api: AtlasApi;
+/** The service cannot be reached for a knowledge other than 77. */
+let offline: boolean;
 
 beforeEach(async () => {
   bench = new Bench();
   flights = [];
   backs = 0;
+  offline = false;
   api = withPageStars(
     stubApi({
       ask: () => Promise.resolve(ok(dry)),
@@ -44,7 +47,13 @@ beforeEach(async () => {
         return flyOk(1);
       },
       knowledge: (id) =>
-        Promise.resolve(id === 77 ? fail<never>('service', 'нет', 'not-found', 404) : ok(knowledgeView(id))),
+        Promise.resolve(
+          id === 77
+            ? fail<never>('service', 'нет', 'not-found', 404)
+            : offline
+              ? fail<never>('offline', 'нет связи')
+              : ok(knowledgeView(id)),
+        ),
     }),
   );
   // What asking does: the answer comes, and the sky asks for its stars it lacks.
@@ -98,6 +107,47 @@ describe('a star the service does not know (BUG-017)', () => {
     await journey.back();
     expect(flights).toEqual([2]);
     expect(backs).toBe(1);
+  });
+
+  it('stays on the trail when the author flies on from it to a star the service knows', async () => {
+    const journey = bench.make(api);
+    journey.enter(laid);
+    await journey.flyTo(1);
+    land(journey);
+    await journey.flyTo(77);
+    land(journey);
+    await journey.flyTo(2);
+    land(journey);
+    expect(journey.cameFrom.value).toBe(77);
+    // «Назад» from 2 comes to 77 — the service is moved back too, it never knew 77 — and then to 1.
+    await journey.back();
+    land(journey);
+    expect(journey.standingAt.value).toBe(77);
+    expect(journey.cameFrom.value).toBe(1);
+    expect(journey.knowledge.value?.star.name).toBe('Приливное трение');
+    expect(backs).toBe(1);
+    await journey.back();
+    land(journey);
+    expect(journey.standingAt.value).toBe(1);
+    expect(backs).toBe(1);
+  });
+
+  it('keeps its place when the star behind it cannot be read: the next «Назад» tries the same again', async () => {
+    const journey = bench.make(api);
+    journey.enter(laid);
+    await journey.flyTo(1);
+    land(journey);
+    await journey.flyTo(77);
+    land(journey);
+    offline = true;
+    await journey.back();
+    land(journey);
+    expect(journey.standingAt.value).toBe(77);
+    offline = false;
+    await journey.back();
+    land(journey);
+    expect(journey.standingAt.value).toBe(1);
+    expect(backs).toBe(0);
   });
 
   it('has nothing behind it when it was the first star flown to', async () => {

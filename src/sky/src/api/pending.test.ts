@@ -63,13 +63,23 @@ describe('sessionPending', () => {
     }
   });
 
-  it('reads no note an older page kept: its mode is not known, so it is neither sought nor sent again', () => {
+  it('reads a note an older page kept under the key of its mode to be sought only, never sent again', () => {
     const storage = memory();
-    const valid = JSON.stringify(own);
-    storage.setItem('atlas.pending-question', valid);
-    storage.setItem('atlas.pending-question.dry', valid);
-    expect(sessionPending(storage).load()).toBeNull();
-    expect(sessionPending(storage, true).load()).toBeNull();
+    storage.setItem('atlas.pending-question', JSON.stringify(own));
+    // A next question of an older page kept its text, and one older still did not: both are read.
+    storage.setItem(
+      'atlas.pending-question.dry',
+      JSON.stringify({ ...next, sent: { ...next.sent, text: 't' } }),
+    );
+    expect(sessionPending(storage).load()).toEqual({ ...own, seekOnly: true });
+    expect(sessionPending(storage, true).load()).toEqual({ ...next, seekOnly: true });
+    // A note of this page goes first; clearing it clears the older one too.
+    const store = sessionPending(storage);
+    store.save(next);
+    expect(store.load()).toEqual(next);
+    store.clear();
+    expect(store.load()).toBeNull();
+    expect(storage.items.has('atlas.pending-question')).toBe(false);
   });
 
   it('keeps a dry page apart: the same tab without ?dry does not see its send, nor the other way round', () => {

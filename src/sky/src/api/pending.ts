@@ -3,13 +3,15 @@
 // (`game/pending.ts`); this module only keeps the note. Storage may be missing or full (a private tab): then
 // nothing is kept. A note of the old kind (the text and a time) is not read.
 //
-// The key carries the note's version: a note an older page kept (`atlas.pending-question`, `….dry`) is not
-// read, as whether it was sent dry cannot be told, and a send must never go again in another mode. Its
-// answer, if any, is on the service; only the wait for it is lost.
+// The key carries the note's version. A note an older page kept (`atlas.pending-question`, `….dry`) is read
+// when this page has none, from the key of the page's mode, to be looked for by its number only: whether it
+// was sent dry cannot be told (a page older still kept dry and writing sends under one key), and a send
+// must never go again in another mode, so it is not sent again.
 
 import type { PendingQuestion, PendingStore, Sent } from '../game/pending';
 
 const KEY = 'atlas.pending-question.v2';
+const OLDER_KEY = 'atlas.pending-question';
 
 /** The part of `Storage` that is used, so that tests need no browser. */
 export type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -57,10 +59,14 @@ function parse(text: string | null): PendingQuestion | null {
  */
 export function sessionPending(storage: SessionStorageLike, dryRun = false): PendingStore {
   const key = dryRun ? `${KEY}.dry` : KEY;
+  const older = dryRun ? `${OLDER_KEY}.dry` : OLDER_KEY;
   return {
     load: () => {
       try {
-        return parse(storage.getItem(key));
+        const own = parse(storage.getItem(key));
+        if (own !== null) return own;
+        const kept = parse(storage.getItem(older));
+        return kept === null ? null : { ...kept, seekOnly: true };
       } catch {
         return null;
       }
@@ -75,6 +81,7 @@ export function sessionPending(storage: SessionStorageLike, dryRun = false): Pen
     clear: () => {
       try {
         storage.removeItem(key);
+        storage.removeItem(older);
       } catch {
         // Nothing to remove from a storage that cannot be reached.
       }

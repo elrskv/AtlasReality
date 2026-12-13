@@ -40,7 +40,7 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
   // 422 (another one) at once, as the real one.
   const header = request.headers['idempotency-key'];
   const submission = asksTheAi && typeof header === 'string' ? header : null;
-  // Compared as written sends are: the cleaned text, so a send differing by spaces is the same request.
+  // Compared as written sends are: the canonical text, so a send differing by spaces is the same request.
   const sent = service.sentAs(method, url, body);
   const busy = service.startWriting(submission, sent);
   if (busy !== null) return busy;

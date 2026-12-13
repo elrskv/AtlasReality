@@ -11,6 +11,7 @@ const apiOver = (service = new StubService(), dryRun = false): AtlasApi =>
 
 const SUBMISSION = '3f2c1a9e-5b7d-4c11-8a02-6d9e0b1c2d3e';
 const OTHER = '9a8b7c6d-1e2f-4a3b-8c4d-5e6f7a8b9c0d';
+const OTHER_LONG = '5d4c3b2a-9e8f-4d7c-9b6a-0f1e2d3c4b5a';
 
 /** The questions the stand-in has asked, newest first: the service's list, read behind the api's back. */
 const asked = (service: StubService): string[] => {
@@ -136,6 +137,10 @@ describe('AtlasApi over the stand-in service', () => {
     expect(service.startWriting(SUBMISSION, post('Вопрос'))).toBeNull();
     expect(service.startWriting(SUBMISSION, post('  Вопрос \n'))).toMatchObject({ status: 409 });
     expect(service.startWriting(SUBMISSION, post('Другой'))).toMatchObject({ status: 422 });
+    // Two long texts alike in their first 1 000 characters are two sends: the fingerprint is never cut.
+    const long = 'а'.repeat(1_000);
+    expect(service.startWriting(OTHER_LONG, post(`${long}1`))).toBeNull();
+    expect(service.startWriting(OTHER_LONG, post(`${long}2`))).toMatchObject({ status: 422 });
     const next = (n: number): string =>
       service.sentAs('POST', new URL(`http://stub/api/questions/5/next/${String(n)}?dry=true`), {});
     expect(service.startWriting(OTHER, next(1))).toBeNull();

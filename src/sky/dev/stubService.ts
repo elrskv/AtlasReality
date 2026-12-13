@@ -3,7 +3,14 @@
 // прогон»): the database transaction is rolled back, so no visit and no question is kept, but the trail
 // lives in the session and moves.
 
-import { cleanQuestion, DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
+import {
+  cleanQuestion,
+  DEFAULT_SIZE,
+  MAX_SIZE,
+  QuestionBook,
+  submissionText,
+  type Row,
+} from './stubQuestions.ts';
 import { WORLD, WORLD_LINKS } from './linkStars.ts';
 import { KNOWLEDGE, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 
@@ -48,8 +55,8 @@ interface StarBody {
   readonly visited: boolean;
 }
 
-/** What an own question sends, to tell one send from another: its cleaned text. */
-const ownSent = (text: string): string => `own:${cleanQuestion(text)}`;
+/** What an own question sends, to tell one send from another: its canonical text, never cut. */
+const ownSent = (text: string): string => `own:${submissionText(text)}`;
 /** What a next question sends: the question and the number of the suggestion. */
 const nextSent = (id: number, n: number): string => `next:${String(id)}:${String(n)}`;
 
@@ -93,7 +100,7 @@ export class StubService {
   }
 
   /**
-   * What a request sends, as a written send is compared (B001 1.3): the cleaned text of an own question,
+   * What a request sends, as a written send is compared (B001 1.3.1): the canonical text of an own question,
    * the question and the number of a next one. Two sends differing only by spaces are the same request.
    */
   sentAs(method: string, url: URL, body: Readonly<Record<string, unknown>>): string {
