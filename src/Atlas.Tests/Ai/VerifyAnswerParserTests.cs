@@ -60,6 +60,11 @@ public sealed class VerifyAnswerParserTests
     [InlineData("""Результат [проверено]: [{"fixes":[],"links":[],"corrections":[]}]""")]
     [InlineData("Всё верно, ничего менять не нужно.")]
     [InlineData("{\"fixes\": [], \"links\": ")]
+    [InlineData("""{"result":{"fixes":[],"links":[],"corrections":[]},"next":""")]
+    [InlineData("""{"result":{"fixes":[],"links":[],"corrections":[]},"next": потом""")]
+    [InlineData("""Итог [ {"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} {"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("Первый:\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nВторой: {\"fixes\":[],\"links\":[]}")]
     public void An_answer_that_is_not_the_three_arrays_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 

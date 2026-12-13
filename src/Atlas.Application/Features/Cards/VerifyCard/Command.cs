@@ -42,6 +42,9 @@ internal sealed partial class Handler(
     TimeProvider time,
     ILogger<Handler> logger) : ICommandHandler<Command, Unit>
 {
+    // The outcome of the version is already recorded on the board: an exception after that must not turn it into "failed".
+    private bool _settled;
+
     /// <summary>Checks the card; the exceptions it lets out are for the log of the service, not for a client.</summary>
     /// <param name="command">Which knowledge and which version of its description.</param>
     /// <param name="ct">The token of the service stopping: a stop leaves the state as it is, the attempt row keeps the count.</param>
@@ -56,8 +59,10 @@ internal sealed partial class Handler(
             // The service stops: the process ends, the card is picked up by the first scan of the next start.
             throw;
         }
-        catch
+        catch when (!_settled)
         {
+            // A check that broke before its outcome was recorded is failed; one whose outcome is recorded keeps it. Either way the
+            // exception goes on to the loop of the background service, the one handler of the errors of the background (standard §4).
             board.Settle(command.DescriptionId, CardCheck.Failed);
             throw;
         }
@@ -200,21 +205,25 @@ internal sealed partial class Handler(
         }
         catch (CommitOutcomeUnknownException)
         {
-            bool stored;
+            bool? stored = null;
             try
             {
                 stored = await outcome.DescriptionOfGenerationExistsAsync(attemptId, ct);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
+            finally
             {
                 // Not told by the database: if the version is not written the next scan picks the card up, if it is, "done" is read.
-                // The transition is "forget", not "failed", and it is not silent: the exception goes to the log.
-                LogOutcomeUnknown(logger, exception, version);
-                board.Settle(version, null);
-                return;
+                // The transition is "forget", not "failed"; it is recorded here, and the exception goes on, unchanged, to the loop of
+                // the background service, which writes it to the log whole.
+                if (stored is null)
+                {
+                    LogOutcomeUnknown(logger, version);
+                    board.Settle(version, null);
+                    _settled = true;
+                }
             }
 
-            if (stored)
+            if (stored.Value)
             {
                 board.Verified(written.KnowledgeId, version, written.Written);
                 return;
@@ -350,9 +359,10 @@ internal sealed partial class Handler(
     }
 
     [LoggerMessage(
-        Level = LogLevel.Error,
-        Message = "Check of the version {DescriptionId}: the commit was not confirmed and the database could not tell if it was made")]
-    private static partial void LogOutcomeUnknown(ILogger logger, Exception exception, int descriptionId);
+        Level = LogLevel.Warning,
+        Message = "Check of the version {DescriptionId}: the commit was not confirmed and the database could not tell if it was made; " +
+            "the state is forgotten")]
+    private static partial void LogOutcomeUnknown(ILogger logger, int descriptionId);
 
     [LoggerMessage(
         Level = LogLevel.Warning, Message = "Check of knowledge {KnowledgeId}, version {DescriptionId}: the AI gave no answer ({Reason})")]

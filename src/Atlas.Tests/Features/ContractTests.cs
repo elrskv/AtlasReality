@@ -107,6 +107,18 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         Assert.Equal(["deferred", "done", "failed", "none", "pending"], check.Order());
     }
 
+    [Fact]
+    public async Task A_way_of_a_reading_always_has_its_claim_and_status_which_may_be_null()
+    {
+        JsonObject document = await ServedAsync();
+
+        string[] required = Required(document, "Way");
+
+        Assert.Contains("claim", required);
+        Assert.Contains("status", required);
+        Assert.Equal(["null", "string"], Strings(Schema(document, "Way")["properties"]!["claim"]!["type"]).Order());
+    }
+
     private static bool IsWritten(string schema) => schema.StartsWith("Written", StringComparison.Ordinal);
 
     private async Task<JsonObject> ServedAsync()

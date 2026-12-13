@@ -55,14 +55,16 @@ internal sealed partial class VerificationWorker(
         try
         {
             // The day may have changed while the last check ran: with an empty queue the wait below would not end at that midnight, so
-            // the change is looked for before the wait as well as after it.
-            if (Today() != day)
+            // the change is looked for before the wait as well as after it. The day and the wait come from one reading of the clock: a
+            // midnight between two readings would leave the loop in the old day waiting for the midnight after the new one.
+            DateTimeOffset now = time.GetLocalNow();
+            if (DayOf(now) != day)
             {
                 await RescanAsync(stopping);
                 return Today();
             }
 
-            VerificationTicket? ticket = await consumer.TakeAsync(UntilMidnight(), stopping);
+            VerificationTicket? ticket = await consumer.TakeAsync(UntilMidnight(now), stopping);
             DateOnly today = Today();
             if (today != day)
             {
@@ -131,14 +133,13 @@ internal sealed partial class VerificationWorker(
         }
     }
 
-    private DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+    private DateOnly Today() => DayOf(time.GetLocalNow());
 
-    // The time to the next local midnight: a wait for a card ends there, and the day is told apart from the one before.
-    private TimeSpan UntilMidnight()
-    {
-        DateTimeOffset now = time.GetLocalNow();
-        return now.Date.AddDays(1) - now.DateTime;
-    }
+    private static DateOnly DayOf(DateTimeOffset localNow) => DateOnly.FromDateTime(localNow.DateTime);
+
+    // The time from the given local moment to the next local midnight: a wait for a card ends there, and the day is told apart from the
+    // one before.
+    private static TimeSpan UntilMidnight(DateTimeOffset localNow) => localNow.Date.AddDays(1) - localNow.DateTime;
 
     [LoggerMessage(Level = LogLevel.Information, Message = "The checks of the cards are off: this instance cannot write")]
     private static partial void LogOff(ILogger logger);

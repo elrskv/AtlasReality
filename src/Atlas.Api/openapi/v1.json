@@ -1030,15 +1030,19 @@
                       "to": 48211,
                       "name": "Рассеяние света",
                       "kind": "concept",
-                      "family": "explanation",
-                      "label": "почему небо голубое"
+                      "family": null,
+                      "label": null,
+                      "claim": null,
+                      "status": null
                     },
                     {
                       "to": 3110,
                       "name": "Оптика",
                       "kind": "concept",
                       "family": null,
-                      "label": null
+                      "label": null,
+                      "claim": null,
+                      "status": null
                     }
                   ],
                   "fogCount": 212,
@@ -1128,7 +1132,9 @@
                         "name": "Рассеяние света",
                         "kind": "concept",
                         "family": null,
-                        "label": null
+                        "label": null,
+                        "claim": null,
+                        "status": null
                       }
                     ],
                     "fogCount": 212,
@@ -1252,7 +1258,9 @@
                         "name": "Рассеяние света",
                         "kind": "concept",
                         "family": null,
-                        "label": null
+                        "label": null,
+                        "claim": null,
+                        "status": null
                       }
                     ],
                     "fogCount": 212,
@@ -1554,7 +1562,7 @@
             "items": {
               "$ref": "#/components/schemas/Way"
             },
-            "description": "The card's links first, then the first candidates (probe 018)."
+            "description": "A star with a card: exactly the live links of its card, no candidates. A star without a card: the first candidates of its article (B001, refinement 20; B003)."
           },
           "fogCount": {
             "type": "integer",
@@ -1889,7 +1897,9 @@
           "name",
           "kind",
           "family",
-          "label"
+          "label",
+          "claim",
+          "status"
         ],
         "type": "object",
         "properties": {

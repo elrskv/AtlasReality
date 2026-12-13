@@ -62,8 +62,10 @@ internal sealed class CardReader : ICardReader
                 k.Id,
                 k.Title,
                 k.Kind ?? SnakeCaseEnumConverter<KnowledgeKind>.TryParse(draftKinds.GetValueOrDefault(k.Id)),
-                null,
-                null));
+                Family: null,
+                Label: null,
+                Claim: null,
+                Status: null));
     }
 
     // The "corrections" of a reply of the second pass: only the strings of the array; a reply that is not what was stored by the

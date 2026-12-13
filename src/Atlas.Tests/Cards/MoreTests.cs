@@ -207,6 +207,30 @@ public sealed class MoreTests(TestDatabase database, CardChecksFactory factory)
     }
 
     [Fact]
+    public async Task The_names_of_the_old_text_that_have_no_reconciliation_row_are_reconciled_anew()
+    {
+        int light = await IdOfAsync(Star);
+        // A card of the probe, written here: the probe kept no rows for the names its text marks.
+        await WriteCardOfTheProbeAsync(light);
+        long removed = await ScalarAsync<long>($"""
+            WITH gone AS (
+                DELETE FROM atlas.reconciliation
+                WHERE context = 'description'
+                  AND generation_id = (SELECT generation_id FROM atlas.description WHERE knowledge_id = {light} AND is_current)
+                RETURNING 1)
+            SELECT count(*) FROM gone
+            """);
+        Assert.Equal(3, removed);
+        AnswerCardAndMore(GoodCard(), MoreAnswerJson("Ещё одно о свете."));
+
+        WrittenKnowledgeView more = await ReadAsync<WrittenKnowledgeView>(await MoreAsync(light));
+
+        Assert.Equal(3, await Reconciled(light, "description"));
+        int?[] named = [await IdOfAsync("Электромагнитное излучение"), await IdOfAsync("Фотон"), await IdOfAsync("Оптика")];
+        Assert.Equal(named, more.Card!.Mentions.Select(m => m.To));
+    }
+
+    [Fact]
     public async Task A_trial_run_answers_the_extended_card_and_stores_nothing()
     {
         int light = await IdOfAsync(Star);

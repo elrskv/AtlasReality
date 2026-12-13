@@ -16,5 +16,5 @@ public sealed record Way(
     KnowledgeKind? Kind,
     string? Family,
     string? Label,
-    string? Claim = null,
-    EpistemicStatus? Status = null);
+    string? Claim,
+    EpistemicStatus? Status);

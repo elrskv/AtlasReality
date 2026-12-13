@@ -29,6 +29,13 @@ public sealed class CardForceDryTests(TestDatabase database, ForceDryFactory fac
         Assert.Equal(CardCheck.None, card.Check);
         Assert.InRange(card.Links.Count, 1, 6);
         Assert.Equal(card.Links, written.Ways);
+        Assert.All(written.Ways, way =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(way.Family));
+            Assert.False(string.IsNullOrWhiteSpace(way.Label));
+            Assert.False(string.IsNullOrWhiteSpace(way.Claim));
+            Assert.NotNull(way.Status);
+        });
         Assert.Equal(before, await AtlasRowsAsync());
         Assert.Null((await ReadAsync<KnowledgeView>(await Client.GetAsync($"/api/knowledge/{light}", Ct))).Card);
     }

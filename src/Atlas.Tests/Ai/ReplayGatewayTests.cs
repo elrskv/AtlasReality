@@ -199,6 +199,25 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     }
 
     [Fact]
+    public async Task A_dollar_number_is_found_in_the_object_the_parser_of_the_check_reads_with_a_brace_in_the_words_before_it()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            (
+                "verify-a.json",
+                """
+                {"key": "*",
+                 "text": "Итог {проверки}: {\"fixes\": [], \"links\": [{\"id\": \"$1\", \"action\": \"drop\"}], \"corrections\": []}"}
+                """));
+
+        AiReply reply = await gateway.AskAsync(VerifyRequest("Звезда") with { ReplayLinkIds = [501, 502] }, Ct);
+
+        Assert.StartsWith("Итог {проверки}: ", reply.Text, StringComparison.Ordinal);
+        VerifyAnswer answer = VerifyAnswerParser.Parse(reply.Text, [501, 502]);
+        Assert.Equal(501, Assert.Single(answer.Links).Id);
+    }
+
+    [Fact]
     public async Task A_dollar_number_outside_the_list_stays_as_it_is()
     {
         ReplayGateway gateway = Make(

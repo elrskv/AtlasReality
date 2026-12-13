@@ -97,7 +97,8 @@ internal sealed partial class ReplayGateway(
     // A recorded check names a link as "$1", "$2"...: the N-th live link of the knowledge in the order of the compass, as the handler of
     // the check passes them. A "$N" past the end of the list stays as it is, and the parser of the check refuses it as a foreign link.
     // Only the "id" of an item of "links" is read as a mark: a "$1" in the text of a fix or in a claim is text and stays. The answer is
-    // read as JSON, the marks are replaced and it is written again; an answer that is not a JSON object is returned as it is.
+    // read as JSON, the marks are replaced and it is written again; an answer that is not a JSON object is returned as it is. The object
+    // is found as the reader of the check finds it (AnswerJson), so the words around it, braces and all, stay as they were.
     private static string SubstituteLinks(string text, IReadOnlyList<int>? linkIds)
     {
         if (linkIds is null || !text.Contains('$', StringComparison.Ordinal))
@@ -105,24 +106,13 @@ internal sealed partial class ReplayGateway(
             return text;
         }
 
-        int start = text.IndexOf('{', StringComparison.Ordinal);
-        int end = text.LastIndexOf('}');
-        if (start < 0 || end <= start)
+        AnswerJsonSpan span = AnswerJson.Find(text);
+        if (span.Problem is not null)
         {
             return text;
         }
 
-        JsonObject? root;
-        try
-        {
-            root = JsonNode.Parse(text[start..(end + 1)]) as JsonObject;
-        }
-        catch (JsonException)
-        {
-            return text;
-        }
-
-        if (root?["links"] is not JsonArray links)
+        if (JsonNode.Parse(text.Substring(span.Start, span.Length)) is not JsonObject root || root["links"] is not JsonArray links)
         {
             return text;
         }
@@ -138,7 +128,7 @@ internal sealed partial class ReplayGateway(
             }
         }
 
-        return changed ? text[..start] + root.ToJsonString(Written) + text[(end + 1)..] : text;
+        return changed ? text[..span.Start] + root.ToJsonString(Written) + text[span.End..] : text;
     }
 
     // "$3" gives 3; anything else is not a mark.

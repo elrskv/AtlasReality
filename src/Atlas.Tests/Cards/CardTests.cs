@@ -120,6 +120,38 @@ public sealed class CardTests(TestDatabase database, CardChecksFactory factory)
         Assert.Equal(before, await AtlasRowsAsync());
     }
 
+    [Fact]
+    public async Task A_knowledge_without_an_article_gets_a_card_whose_links_are_all_the_AIs_own()
+    {
+        // A knowledge the AI named that no article has, made by the test: no start of an article, no candidates.
+        int named = await ScalarAsync<int>("""
+            WITH k AS (INSERT INTO atlas.knowledge (title, origin) VALUES ('Выдуманное знание без статьи для карточки', 'ai') RETURNING id)
+            SELECT id FROM k
+            """);
+        static object Own(string to, string family, string kind, string claim) =>
+            new { to, family, kind, claim, status = "theory", source = "own" };
+        object[] own =
+        [
+            Own("Фотон", "structure", "состоит из", "Состоит из фотонов."),
+            Own("Оптика", "application", "изучается в", "Изучает оптика."),
+        ];
+        AnswerCardWith(System.Text.Json.JsonSerializer.Serialize(new { description = "Знание о [[Фотон|фотонах]].", links = own }));
+
+        WrittenKnowledgeView written = await ReadAsync<WrittenKnowledgeView>(await WriteCardAsync(named));
+
+        Assert.Null(written.ArticleStart);
+        Assert.Equal(0, written.FogCount);
+        WrittenCardView card = Assert.IsType<WrittenCardView>(written.Card);
+        Assert.Equal(CardCheck.Pending, card.Check);
+        int[] targets = [await IdOfAsync("Фотон"), await IdOfAsync("Оптика")];
+        Assert.Equal(targets.Order(), card.Links.Select(l => l.To!.Value).Order());
+        Assert.Equal(card.Links, written.Ways);
+        Assert.Equal(2, await CountAsync("link", $"from_id = {named} AND retired_at IS NULL AND origin = 'ai'"));
+        Assert.Equal(0, await CountAsync("link", $"from_id = {named} AND origin <> 'ai'"));
+        KnowledgeView read = await ReadAsync<KnowledgeView>(await GetAsync(named));
+        Assert.Equal(card.Links.Select(l => l.To!.Value), read.Ways.Select(w => w.To));
+    }
+
     private static JsonNode Parse(string json) => JsonNode.Parse(json)!;
 
     // The reconciliation rows of the call that wrote the current description of the knowledge, in one context.

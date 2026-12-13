@@ -55,7 +55,6 @@ internal sealed partial class Handler(
     {
         // 1. The card the paragraph continues.
         Description prior = await db.Descriptions
-            .Include(d => d.Generation)
             .Where(d => d.KnowledgeId == id && d.IsCurrent)
             .OrderByDescending(d => d.Id)
             .FirstOrDefaultAsync(ct) ?? throw new CardMissingException();
@@ -98,10 +97,11 @@ internal sealed partial class Handler(
             ?? throw new AiBadAnswerException(MessageKey.AiMoreTooLong.With());
         string body = prior.Body + "\n\n" + paragraph;
 
-        // 6. The names of the new paragraph: those the card has marked already keep their rows, the others are reconciled with the
-        // targets of the new links in one call.
+        // 6. The names of the whole new text: those the card has marked already keep their rows; the others - new in the paragraph, or
+        // marked in the old text without a row (a card of the probe) - are reconciled with the targets of the new links in one call, as
+        // the check does (spec B003, "Асинхронно", point 3).
         IReadOnlyList<Reconciliation> carried = await PriorMentionsAsync(prior, body, ct);
-        string[] fresh = [.. CardText.Read(paragraph).Mentions
+        string[] fresh = [.. CardText.Read(body).Mentions
             .Select(m => m.Target)
             .Distinct(StringComparer.Ordinal)
             .Where(n => carried.All(r => r.Said.Trim() != n))];

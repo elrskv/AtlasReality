@@ -1,5 +1,5 @@
-using System.Text;
 using System.Text.Json;
+using Atlas.Application.Common.Ai;
 using Atlas.Domain.Codes;
 
 namespace Atlas.Application.Features.Cards.Ai;
@@ -23,10 +23,17 @@ internal static class VerifyAnswerParser
     /// <exception cref="BadVerifyAnswerException">The answer has not the required form.</exception>
     public static VerifyAnswer Parse(string text, IReadOnlyCollection<int> linkIds)
     {
-        // The first value that starts with a bracket of either kind and is complete JSON. A code fence or a sentence before it is
-        // forgiven, also one with a bracket of its own; an array that holds the object is not, the root must be the object.
-        (JsonDocument document, string json) = FindValue(text);
-        using (document)
+        // The one standalone value of the answer (AnswerJson, shared with the replay of recorded checks). A code fence or a sentence
+        // around it is forgiven, also one with a bracket of its own; an object cut out of a broken structure and a second object are
+        // not, and an array that holds the object is not either: the root must be the object.
+        AnswerJsonSpan span = AnswerJson.Find(text);
+        if (span.Problem is { } problem)
+        {
+            throw new BadVerifyAnswerException(problem);
+        }
+
+        string json = text.Substring(span.Start, span.Length);
+        using (var document = JsonDocument.Parse(json))
         {
             JsonElement root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
@@ -38,37 +45,6 @@ internal static class VerifyAnswerParser
             List<VerifyLinkChange> links = ReadLinks(Array(root, "links"), linkIds);
             return new VerifyAnswer(fixes, links, ReadCorrections(Array(root, "corrections")), json);
         }
-    }
-
-    // Tries each opening bracket in turn: the value that starts there must be read to its end. What follows the value is not looked at.
-    private static (JsonDocument Document, string Json) FindValue(string text)
-    {
-        bool bracket = false;
-        for (int start = text.AsSpan().IndexOfAny('{', '['); start >= 0; start = NextBracket(text, start))
-        {
-            bracket = true;
-            byte[] bytes = Encoding.UTF8.GetBytes(text[start..]);
-            var reader = new Utf8JsonReader(bytes);
-            try
-            {
-                if (JsonDocument.TryParseValue(ref reader, out JsonDocument? document))
-                {
-                    return (document, Encoding.UTF8.GetString(bytes, 0, (int)reader.BytesConsumed));
-                }
-            }
-            catch (JsonException)
-            {
-                // Not a value that starts here: a bracket of the words, or of a broken object. The next one is tried.
-            }
-        }
-
-        throw new BadVerifyAnswerException(bracket ? "the answer is not JSON" : "the answer has no JSON object");
-    }
-
-    private static int NextBracket(string text, int after)
-    {
-        int next = text.AsSpan(after + 1).IndexOfAny('{', '[');
-        return next < 0 ? -1 : after + 1 + next;
     }
 
     private static JsonElement Array(JsonElement root, string name)
