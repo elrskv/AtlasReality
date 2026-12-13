@@ -37,7 +37,8 @@ const hasTarget = (link: CardLink): link is Way => link.to !== null;
  */
 function cardWays(view: KnowledgeView, card: Card): readonly Way[] {
   const targeted = card.links.filter(hasTarget);
-  return targeted.length === 0 && view.trial !== null ? view.ways : targeted;
+  // Only a trial card keeps the ways the star had; a trial «more» stands on the saved card and its links.
+  return targeted.length === 0 && view.trial === 'card' ? view.ways : targeted;
 }
 
 /**

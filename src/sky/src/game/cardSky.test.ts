@@ -19,7 +19,7 @@ const targets = (view: KnowledgeView | null): number[] =>
 const withCard = (
   links: readonly Way[],
   overrides: Parameters<typeof cardOf>[1] = {},
-  trial: 'card' | null = null,
+  trial: KnowledgeView['trial'] = null,
 ): KnowledgeView => ({ ...knowledgeView(1, FOG, cardOf(links, overrides)), trial });
 
 /** The author at star 1, the sky's knowledge of it being the fog's ways; `answers` are the next snapshots. */
@@ -197,6 +197,14 @@ describe('the second line of a label', () => {
     const r = await rig();
     await press(r, withCard([], { extended: true }));
     r.cardSky.advance(WAYS_FADE_SECONDS);
+    expect([...r.cardSky.notes.value]).toEqual([[1, TEXTS.noWays]]);
+  });
+
+  it('keeps «путей нет…» after a trial «more» with no way, now without «Ещё»', async () => {
+    const r = await rig();
+    await press(r, withCard([]));
+    r.cardSky.advance(WAYS_FADE_SECONDS);
+    await press(r, withCard([], {}, 'more'));
     expect([...r.cardSky.notes.value]).toEqual([[1, TEXTS.noWays]]);
   });
 

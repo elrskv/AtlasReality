@@ -53,9 +53,10 @@ export class CardSky {
       const latest = at === null ? undefined : deps.book.view(at);
       // The card is the newest one; the line waits for the swap, so it never stands over ways still drawn.
       if (at !== null && !notes.has(at) && shown !== null && starWays(shown).length === 0) {
-        const card = latest?.trial === null ? latest.card : null;
+        // A trial «more» keeps the saved card under it: still no way, and «Ещё» is spent (clarification 17).
+        const card = latest === undefined || latest.trial === 'card' ? null : latest.card;
         if (latest !== undefined && card !== null && starWays(latest).length === 0) {
-          notes.set(at, card.extended ? texts.noWays : texts.noWaysMore);
+          notes.set(at, card.extended || latest.trial === 'more' ? texts.noWays : texts.noWaysMore);
         }
       }
       return notes;
