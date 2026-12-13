@@ -18,7 +18,23 @@ internal static class MergedTargets
     /// <param name="ct">Cancels the reads.</param>
     public static async Task<Resolution[]> FinalAsync(IAtlasDb db, Resolution[] targets, CancellationToken ct)
     {
-        int?[] final = [.. targets.Select(t => t.KnowledgeId)];
+        int?[] final = await FollowAsync(db, [.. targets.Select(t => t.KnowledgeId)], ct);
+        return [.. targets.Select((t, i) => final[i] == t.KnowledgeId ? t : t with { KnowledgeId = final[i] })];
+    }
+
+    /// <summary>The knowledge each number went into, hop by hop up to the bound; a number that was not merged is its own.</summary>
+    /// <param name="db">The write entrance; the merges are read as they are committed.</param>
+    /// <param name="ids">The numbers of the targets of links that are held.</param>
+    /// <param name="ct">Cancels the reads.</param>
+    public static async Task<int[]> FinalIdsAsync(IAtlasDb db, int[] ids, CancellationToken ct)
+    {
+        int?[] final = await FollowAsync(db, [.. ids.Select(i => (int?)i)], ct);
+        return [.. final.Select(f => f!.Value)];
+    }
+
+    private static async Task<int?[]> FollowAsync(IAtlasDb db, int?[] start, CancellationToken ct)
+    {
+        int?[] final = start;
         for (int hop = 0; hop < MaxMergeHops; hop++)
         {
             int[] heads = [.. final.OfType<int>().Distinct()];
@@ -40,6 +56,6 @@ internal static class MergedTargets
             }
         }
 
-        return [.. targets.Select((t, i) => final[i] == t.KnowledgeId ? t : t with { KnowledgeId = final[i] })];
+        return final;
     }
 }

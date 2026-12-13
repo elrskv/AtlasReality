@@ -300,8 +300,15 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
         {
             int room = cap - attemptsToday - _slots.Count;
             int queued = 0;
-            foreach (QueuedCard card in newestFirst)
+            foreach (QueuedCard read in newestFirst)
             {
+                // The rescan read the version some time ago: a newer one may have been confirmed since. The place goes to the newest
+                // version the board knows, and only if it waits for one (deferred or failed); a stale version never takes a place.
+                if (!NewestWaiting(read, out QueuedCard card))
+                {
+                    continue;
+                }
+
                 bool busy = _inFlight?.KnowledgeId == card.KnowledgeId || _queued.ContainsKey(card.KnowledgeId);
                 if (busy || IsPending(card.DescriptionId))
                 {
@@ -326,6 +333,25 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
             _version++;
             return queued;
         }
+    }
+
+    // Under the lock of the board. The card as the board sees it now: the one that was read when it is the newest known version, the
+    // newest one when it waits for a check, nothing when the newest has nothing to wait for (it is checked, or unknown to the board).
+    private bool NewestWaiting(QueuedCard read, out QueuedCard card)
+    {
+        card = read;
+        if (!_newest.TryGetValue(read.KnowledgeId, out int newest) || newest <= read.DescriptionId)
+        {
+            return true;
+        }
+
+        if (!_checks.TryGetValue(newest, out (int KnowledgeId, CardCheck State) check) || check.State is CardCheck.Done or CardCheck.None)
+        {
+            return false;
+        }
+
+        card = new QueuedCard(read.KnowledgeId, newest);
+        return true;
     }
 
     /// <inheritdoc />

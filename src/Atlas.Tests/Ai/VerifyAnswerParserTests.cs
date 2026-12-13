@@ -57,10 +57,23 @@ public sealed class VerifyAnswerParserTests
     [InlineData("```json\n[{\"fixes\": [], \"links\": [], \"corrections\": []}]\n```")]
     [InlineData("""Результат: [{"fixes":[],"links":[],"corrections":[]}]""")]
     [InlineData("Вот результат:\n```json\n[{\"fixes\": [], \"links\": [], \"corrections\": []}]\n```")]
+    [InlineData("""Результат [проверено]: [{"fixes":[],"links":[],"corrections":[]}]""")]
     [InlineData("Всё верно, ничего менять не нужно.")]
     [InlineData("{\"fixes\": [], \"links\": ")]
     public void An_answer_that_is_not_the_three_arrays_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+
+    [Theory]
+    [InlineData("""Результат [проверено]: {"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("""Вот {итог} проверки: {"fixes":[],"links":[],"corrections":[]} Готово [1].""")]
+    [InlineData("Результат [проверено]:\n```json\n{\"fixes\": [], \"links\": [], \"corrections\": [\"Есть [скобки] и }\"]}\n```")]
+    public void A_bracket_in_the_words_around_the_object_is_forgiven(string text)
+    {
+        VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
+
+        Assert.Empty(answer.Fixes);
+        Assert.Empty(answer.Links);
+    }
 
     [Theory]
     [InlineData("""{"fixes": [{"replace": "x"}], "links": [], "corrections": []}""")]

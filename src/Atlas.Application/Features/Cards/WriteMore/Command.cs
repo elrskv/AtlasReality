@@ -75,9 +75,15 @@ internal sealed partial class Handler(
             .OrderBy(l => l.Id)
             .Select(l => new { l.ToId, Live = l.RetiredAt == null, l.To!.Title })
             .ToListAsync(ct);
-        HashSet<int> linked = [.. held.Select(l => l.ToId)];
-        int[] liveTargets = [.. held.Where(l => l.Live).Select(l => l.ToId).Distinct()];
-        string[] liveTitles = [.. held.Where(l => l.Live).DistinctBy(l => l.ToId).Select(l => l.Title)];
+        // The targets as the reader shows them: one that was merged after the link was made is the knowledge it went into, so a way to
+        // it is not a new way, live or withdrawn.
+        int[] heldIds = [.. held.Select(l => l.ToId).Distinct()];
+        int[] heldFinal = await MergedTargets.FinalIdsAsync(db, heldIds, ct);
+        var finalOf = heldIds.Zip(heldFinal).ToDictionary(p => p.First, p => p.Second);
+        HashSet<int> linked = [.. heldFinal];
+        int[] liveTargets = [.. held.Where(l => l.Live).Select(l => finalOf[l.ToId]).Distinct()];
+        int liveRows = held.Count(l => l.Live);
+        string[] liveTitles = [.. held.Where(l => l.Live).DistinctBy(l => finalOf[l.ToId]).Select(l => l.Title)];
         Candidate[] candidates = [.. source.Candidates.Where(c => !linked.Contains(c.Id))];
 
         // 4-5. The AI answers outside any transaction; the paragraph is fitted to the card it continues.
@@ -102,7 +108,7 @@ internal sealed partial class Handler(
         int[] neighbours = [id, .. liveTargets];
         IReadOnlyList<Resolution> resolved = await reconciler.ResolveAsync([.. answer.Links.Select(l => l.To), .. fresh], neighbours, ct);
         Resolution[] targets = await MergedTargets.FinalAsync(db, [.. resolved.Take(answer.Links.Count)], ct);
-        List<CardLinkRow> chosen = Choose(id, source, answer, targets, linked, liveTargets.Length);
+        List<CardLinkRow> chosen = Choose(id, source, answer, targets, linked, liveRows);
         Resolution[] mentions = [.. resolved.Skip(answer.Links.Count)];
 
         // 7-8. The short transaction: the names, the kinds, the old version set aside, the new one written with its links.
@@ -158,9 +164,10 @@ internal sealed partial class Handler(
     // The selection of the new links, in this order, with the limit last: the star itself goes, a repeated target goes, a target the
     // star has a link to (live or withdrawn) goes; then no more than two, and so that the card has eight ways at most. None is allowed.
     private List<CardLinkRow> Choose(
-        int id, CardSource source, MoreAnswer answer, Resolution[] resolved, HashSet<int> linked, int liveCount)
+        int id, CardSource source, MoreAnswer answer, Resolution[] resolved, HashSet<int> linked, int liveRows)
     {
-        int room = Math.Min(MaxNewLinks, MaxLinks - liveCount);
+        // The room is counted by the live rows of links the star has, not by their targets: the card keeps eight ways at most.
+        int room = Math.Max(0, Math.Min(MaxNewLinks, MaxLinks - liveRows));
         var chosen = new List<CardLinkRow>();
         var seen = new HashSet<string>(StringComparer.Ordinal);
         for (int i = 0; i < answer.Links.Count; i++)

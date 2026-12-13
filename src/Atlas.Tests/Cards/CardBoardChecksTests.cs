@@ -367,6 +367,42 @@ public sealed class CardBoardChecksTests
     }
 
     [Fact]
+    public async Task A_rescan_that_read_a_version_replaced_meanwhile_gives_the_place_to_the_newest_version()
+    {
+        CardBoard board = NewBoard();
+        // The day was full when "more" wrote version 102 (deferred); the rescan of the new day had read 101 before that.
+        board.Reserve(9, 901, 0, 1);
+        Assert.False(board.Reserve(1, 102, 0, 1));
+        board.Confirm(1, 102);
+        board.Settle(901, CardCheck.Failed);
+
+        int queued = board.Refill([new(1, 101)], attemptsToday: 0, cap: 1);
+
+        Assert.Equal(1, queued);
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task A_rescan_that_read_a_replaced_version_does_not_queue_a_newest_one_that_has_no_waiting_state()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 102, 0, 5);
+        board.Confirm(1, 102);
+        VerificationTicket? ticket = await TakeNow(board);
+        board.Settle(102, null);
+        board.Complete(ticket!.Value);
+
+        int queued = board.Refill([new(1, 101)], attemptsToday: 0, cap: 5);
+
+        Assert.Equal(0, queued);
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
     public void The_places_taken_before_a_rescan_count_in_it()
     {
         CardBoard board = NewBoard();
