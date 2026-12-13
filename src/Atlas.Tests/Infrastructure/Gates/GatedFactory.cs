@@ -49,7 +49,8 @@ public class GatedFactory : AtlasFactory
                 sp => new TransactionsSpy(ActivatorUtilities.CreateInstance<WriteTransactions>(sp), Hooks));
 
             // Composed with the interceptors the product adds itself.
-            services.ConfigureDbContext<Atlas.Infrastructure.Persistence.AtlasDbContext>(o => o.AddInterceptors(new SaveSpy(Hooks)));
+            services.ConfigureDbContext<Atlas.Infrastructure.Persistence.AtlasDbContext>(
+                o => o.AddInterceptors(new SaveSpy(Hooks), new ReadSpy(Hooks)));
 
             if (Time is { } time)
             {
