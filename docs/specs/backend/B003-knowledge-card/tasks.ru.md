@@ -42,7 +42,7 @@
 
 Сценарий идёт до конца, прежде чем начинается UC-2. Порядок: общие службы → срез → тесты.
 
-- [ ] T18 — Инфраструктура тестов: `GateHooks.Answer` (ответ по назначению, сценарию, `ReplayLinkIds`), счётчики обращений по назначению, `ScriptedAi` зовёт его первым; `CardFactory : GatedFactory` (`ManualTimeProvider`, `DailyCap` параметром) · файлы: `Atlas.Tests/Infrastructure/Gates/` · проверка: весь прежний набор тестов зелёный
+- [x] T18 — Инфраструктура тестов: `GateHooks.Answer` (ответ по назначению, сценарию, `ReplayLinkIds`), счётчики обращений по назначению, `ScriptedAi` зовёт его первым; `CardFactory : GatedFactory` (`ManualTimeProvider`, `DailyCap` параметром) · файлы: `Atlas.Tests/Infrastructure/Gates/` · проверка: весь прежний набор тестов зелёный
 - [ ] T19 — `INameSettling`/`NameSettling` вынесены из `QuestionAnswering`; поведение вопросов прежнее · проверка: `NewNameRaceTests`, `QuestionTests`, `SubmissionTests` зелёные без правок
 - [ ] T20 — Начальные соседи сверки: `INameReconciler.ResolveAsync(names, neighbours, ct)`, `NameReconciler` строка 23 · проверка: `NameReconcilerTests` — сосед-звезда выбирает знание; прежняя перегрузка ведёт себя как раньше
 - [ ] T21 — `ICardSourceReader`, `CardSourceReader`, `CardSource`, `Candidate`: `draft.first_ways(id, 100)` с названиями, семейства, `taken`, `ArticleLinksAsync` · проверка: `CardSourceReaderTests` на `atlas_test` — знание со статьёй и вне реестра

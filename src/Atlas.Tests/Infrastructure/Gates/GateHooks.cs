@@ -26,6 +26,7 @@ public enum CommitMode
 public sealed class GateHooks
 {
     private readonly ConcurrentDictionary<Guid, int> _looks = new();
+    private readonly ConcurrentDictionary<string, int> _byPurpose = new(StringComparer.Ordinal);
     private int _aiCalls;
 
     /// <summary>How many times the AI was asked.</summary>
@@ -34,6 +35,15 @@ public sealed class GateHooks
     /// <summary>The text of the answer of the AI for a question (by the text of the question); the default route is used
     /// otherwise.</summary>
     public ConcurrentDictionary<string, string> Answers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The text of the answer by what is asked (the purpose, the scenario, the links named in <see cref="AiRequest.ReplayLinkIds"/>):
+    /// it is asked first; null leaves the answer to <see cref="Answers"/> and the default route.
+    /// </summary>
+    public Func<AiRequest, string?>? Answer { get; set; }
+
+    /// <summary>How many times the AI was asked for each purpose (<c>route</c>, <c>card</c>, <c>verify</c>).</summary>
+    public int CallsOf(string purpose) => _byPurpose.GetValueOrDefault(purpose);
 
     /// <summary>Runs in each call to the AI before it answers: a test makes the AI slow, or stops it, or makes it fail.</summary>
     public Func<AiRequest, CancellationToken, Task>? AiBefore { get; set; }
@@ -64,7 +74,11 @@ public sealed class GateHooks
     public ConcurrentQueue<int> LockKinds { get; } = new();
 
     /// <summary>Counts a call to the AI.</summary>
-    public void CountAi() => Interlocked.Increment(ref _aiCalls);
+    public void CountAi(AiRequest request)
+    {
+        Interlocked.Increment(ref _aiCalls);
+        _byPurpose.AddOrUpdate(request.Purpose, 1, (_, n) => n + 1);
+    }
 
     /// <summary>Counts a look for a number of submission and says which one it is (counted from 1).</summary>
     public int CountLook(Guid id) => _looks.AddOrUpdate(id, 1, (_, n) => n + 1);
@@ -80,8 +94,10 @@ public sealed class GateHooks
     public void Reset()
     {
         Interlocked.Exchange(ref _aiCalls, 0);
+        _byPurpose.Clear();
         _looks.Clear();
         Answers.Clear();
+        Answer = null;
         AiBefore = null;
         AfterFind = null;
         BeforeBegin = null;

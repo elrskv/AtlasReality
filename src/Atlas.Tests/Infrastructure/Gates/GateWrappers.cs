@@ -12,13 +12,13 @@ internal sealed class ScriptedAi(GateHooks hooks) : IAiGateway
 
     public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
-        hooks.CountAi();
+        hooks.CountAi(request);
         if (hooks.AiBefore is { } before)
         {
             await before(request, ct);
         }
 
-        string text = hooks.Answers.GetValueOrDefault(request.ReplayKey, Default);
+        string text = hooks.Answer?.Invoke(request) ?? hooks.Answers.GetValueOrDefault(request.ReplayKey, Default);
         return new AiReply("test", text, 1, "{}");
     }
 }
