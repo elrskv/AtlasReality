@@ -24,10 +24,22 @@ export interface AtlasApi {
    * of asking the AI again.
    */
   ask(question: string, submission: string): Promise<Result<AnsweredQuestion>>;
-  /** Ask suggested question `n` (1–3) from the answer to `id`, with the number of this send. Writes. */
-  askNext(id: QuestionId, n: 1 | 2 | 3, submission: string): Promise<Result<AnsweredQuestion>>;
-  /** The question asked with this submission number, to find an answer after a lost connection. */
-  bySubmission(submission: string): Promise<Result<AnsweredQuestion>>;
+  /**
+   * Ask suggested question `n` (1–3) from the answer to `id`, with the number of this send. Writes.
+   * `suggested` is the question's own text: a dry run asks it as a question of its own where the service
+   * does not keep the answer `id` (BUG-009), also after a reload.
+   */
+  askNext(
+    id: QuestionId,
+    n: 1 | 2 | 3,
+    submission: string,
+    suggested: string,
+  ): Promise<Result<AnsweredQuestion>>;
+  /**
+   * The question asked with this submission number, to find an answer after a lost connection. `timeoutMs`:
+   * how long to wait for the reply, at most the usual time.
+   */
+  bySubmission(submission: string, timeoutMs?: number): Promise<Result<AnsweredQuestion>>;
   /** A question with its answer. */
   question(id: QuestionId): Promise<Result<AnsweredQuestion>>;
   /** Where the author stands in this session. */

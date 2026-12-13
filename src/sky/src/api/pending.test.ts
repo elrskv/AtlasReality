@@ -21,7 +21,11 @@ const own: PendingQuestion = {
   sent: { kind: 'own', text: 'Что такое свет?' },
   sentAt: 123,
 };
-const next: PendingQuestion = { number: 'b', sent: { kind: 'next', from: 7, n: 2 }, sentAt: 456 };
+const next: PendingQuestion = {
+  number: 'b',
+  sent: { kind: 'next', from: 7, n: 2, text: 'А почему?' },
+  sentAt: 456,
+};
 
 describe('sessionPending', () => {
   it('keeps the send with its number until it is cleared', () => {
@@ -45,7 +49,8 @@ describe('sessionPending', () => {
       '{"kind":"own","text":"a","since":1}',
       '{"number":"a","sent":{"kind":"own"},"sentAt":1}',
       '{"number":"","sent":{"kind":"own","text":"a"},"sentAt":1}',
-      '{"number":"a","sent":{"kind":"next","from":0,"n":1},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":0,"n":1,"text":"a"},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":1,"n":1},"sentAt":1}',
       '{"number":"a","sent":{"kind":"next","from":1,"n":4},"sentAt":1}',
       '{"number":"a","sent":{"kind":"x"},"sentAt":1}',
       '{"number":"a","sent":{"kind":"own","text":"a"},"sentAt":"1"}',
@@ -54,6 +59,15 @@ describe('sessionPending', () => {
       storage.setItem('atlas.pending-question', bad);
       expect(store.load(), bad).toBeNull();
     }
+  });
+
+  it('keeps a dry page apart: the same tab without ?dry does not see its send, nor the other way round', () => {
+    const storage = memory();
+    sessionPending(storage, true).save(own);
+    expect(sessionPending(storage).load()).toBeNull();
+    expect(sessionPending(storage, true).load()).toEqual(own);
+    sessionPending(storage).save(next);
+    expect(sessionPending(storage, true).load()).toEqual(own);
   });
 
   it('survives a storage that refuses', () => {

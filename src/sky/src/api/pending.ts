@@ -25,9 +25,9 @@ function parseSent(value: unknown): Sent | null {
   if (sent['kind'] === 'own') return typeof text === 'string' ? { kind: 'own', text } : null;
   const from = sent['from'];
   const n = choice(sent['n']);
-  if (sent['kind'] !== 'next' || n === null) return null;
+  if (sent['kind'] !== 'next' || n === null || typeof text !== 'string') return null;
   return typeof from === 'number' && Number.isSafeInteger(from) && from >= 1
-    ? { kind: 'next', from, n }
+    ? { kind: 'next', from, n, text }
     : null;
 }
 
@@ -47,25 +47,30 @@ function parse(text: string | null): PendingQuestion | null {
   }
 }
 
-export function sessionPending(storage: SessionStorageLike): PendingStore {
+/**
+ * The note of the page; `dryRun`: a dry page keeps its note apart, so that a send made dry is never sent
+ * again by the same tab opened without `?dry`, nor the other way round.
+ */
+export function sessionPending(storage: SessionStorageLike, dryRun = false): PendingStore {
+  const key = dryRun ? `${KEY}.dry` : KEY;
   return {
     load: () => {
       try {
-        return parse(storage.getItem(KEY));
+        return parse(storage.getItem(key));
       } catch {
         return null;
       }
     },
     save: (pending) => {
       try {
-        storage.setItem(KEY, JSON.stringify(pending));
+        storage.setItem(key, JSON.stringify(pending));
       } catch {
         // Not kept: a reload before the answer then loses the wait, nothing worse.
       }
     },
     clear: () => {
       try {
-        storage.removeItem(KEY);
+        storage.removeItem(key);
       } catch {
         // Nothing to remove from a storage that cannot be reached.
       }

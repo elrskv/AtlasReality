@@ -11,6 +11,7 @@ import { findAnswer, type PendingQuestion, type PendingStore, type Sent } from '
 import type { AtlasApi, Clock, Entropy } from './ports';
 import type { Failure } from './result';
 import { uuidV4 } from './submission';
+import { UnsavedRoutes } from './unsavedRoutes';
 
 /** The service is still writing this very send: look for it by its number. */
 const IN_PROGRESS = 'question-in-progress';
@@ -42,6 +43,8 @@ export class Asking {
   private readBefore: AnsweredQuestion | null = null;
   /** The send that has no outcome yet, with its number: «Повторить» sends it again. */
   private held: PendingQuestion | null = null;
+  /** The answers of this page the service did not keep, drawn from their routes. */
+  private readonly unsaved: UnsavedRoutes;
 
   /** The field of the question is on the screen. */
   readonly fieldOpen: ReadonlySignal<boolean> = this.open;
@@ -61,7 +64,9 @@ export class Asking {
     private readonly pending: PendingStore,
     private readonly sky: Constellations,
     private readonly entropy: Entropy,
-  ) {}
+  ) {
+    this.unsaved = new UnsavedRoutes(api);
+  }
 
   /**
    * The sky is on the screen. On an empty sky the field is open at once (clarification 6); a question the
@@ -110,8 +115,9 @@ export class Asking {
   /** Ask suggested question `n` of the answer being read. */
   async askNext(n: 1 | 2 | 3): Promise<void> {
     const from = this.reply.value;
-    if (from === null || from.next[n - 1] === undefined || this.working.value) return;
-    await this.send({ kind: 'next', from: from.id, n }, from);
+    const text = from?.next[n - 1];
+    if (from === null || text === undefined || this.working.value) return;
+    await this.send({ kind: 'next', from: from.id, n, text }, from);
   }
 
   /**
@@ -149,7 +155,7 @@ export class Asking {
     const result =
       sent.kind === 'own'
         ? await this.api.ask(sent.text, number)
-        : await this.api.askNext(sent.from, sent.n, number);
+        : await this.api.askNext(sent.from, sent.n, number, sent.text);
     if (result.ok) await this.finish(result.value);
     else await this.answeredWithError(waiting, result.error);
   }
@@ -184,7 +190,8 @@ export class Asking {
     // read finds the answer again.
     const sky = await this.api.sky();
     this.forget();
-    if (sky.ok) this.sky.layRoute(sky.value, answer.id);
+    // An answer the service did not keep (a dry run) is drawn from its own route (BUG-017).
+    if (sky.ok) this.sky.layRoute(await this.unsaved.onto(sky.value, answer), answer.id);
     this.typed.value = '';
     this.open.value = false;
     this.working.value = false;

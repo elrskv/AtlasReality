@@ -73,7 +73,7 @@ describe('AtlasApi over the stand-in service', () => {
       },
     });
     const first = value(await api.ask('Вопрос', SUBMISSION));
-    value(await api.askNext(first.id, 1, OTHER));
+    value(await api.askNext(first.id, 1, OTHER, first.next[0] ?? ''));
     await api.bySubmission(SUBMISSION);
     await api.sky();
     expect(seen).toEqual([
@@ -99,22 +99,34 @@ describe('AtlasApi over the stand-in service', () => {
     const service = new StubService();
     const api = apiOver(service);
     expect(await api.bySubmission(SUBMISSION)).toMatchObject({ ok: false, error: { status: 404 } });
-    expect(service.startWriting(SUBMISSION)).toBeNull();
+    const request = '/api/questions {"question":"Вопрос"}';
+    expect(service.startWriting(SUBMISSION, request)).toBeNull();
     expect(await api.bySubmission(SUBMISSION)).toMatchObject({
       ok: false,
       error: { status: 409, code: 'question-in-progress' },
     });
-    // A second send of the same number, while the first is being answered, is refused at once.
-    expect(service.startWriting(SUBMISSION)).toMatchObject({
+    // A second send of the same number, while the first is being answered: 409 for the same request,
+    // 422 for another (B001, criterion 15a).
+    expect(service.startWriting(SUBMISSION, request)).toMatchObject({
       status: 409,
       body: { type: 'question-in-progress' },
     });
-    service.stopWriting(SUBMISSION);
+    expect(service.startWriting(SUBMISSION, '/api/questions {"question":"Другой"}')).toMatchObject({
+      status: 422,
+      body: { type: 'submission-mismatch' },
+    });
+    // Only the request that holds the number lets it go.
+    service.stopWriting(SUBMISSION, '/api/questions {"question":"Другой"}');
+    expect(service.startWriting(SUBMISSION, request)).toMatchObject({ status: 409 });
+    service.stopWriting(SUBMISSION, request);
     value(await api.ask('Вопрос', SUBMISSION));
     expect(await api.ask('Другой вопрос', SUBMISSION)).toMatchObject({
       ok: false,
       error: { status: 422, code: 'submission-mismatch' },
     });
+    // A written number goes on, also twice at once: each send gets the written question back.
+    expect(service.startWriting(SUBMISSION, request)).toBeNull();
+    expect(service.startWriting(SUBMISSION, request)).toBeNull();
   });
 
   it('reads a question asked before the product: no next questions', () => {
@@ -145,9 +157,24 @@ describe('AtlasApi over the stand-in service', () => {
     const api = apiOver(service, true);
     const answer = value(await api.ask('Пробный вопрос', SUBMISSION));
     const suggested = answer.next[0];
-    const next = value(await api.askNext(answer.id, 1, OTHER));
+    const next = value(await api.askNext(answer.id, 1, OTHER, suggested ?? ''));
     expect(next.question).toBe(suggested);
     expect(asked(service)).not.toContain(suggested);
+  });
+
+  it('asks it as a question of its own after a reload too, when the dry service does not know the answer', async () => {
+    const service = new StubService();
+    const answer = value(await apiOver(service, true).ask('Пробный вопрос', SUBMISSION));
+    const suggested = answer.next[0] ?? '';
+    // A new page: this client never saw the trial answer.
+    const next = value(await apiOver(service, true).askNext(answer.id, 1, OTHER, suggested));
+    expect(next.question).toBe(suggested);
+    expect(asked(service)).not.toContain(suggested);
+  });
+
+  it('does not ask the text instead when a writing page gets 404', async () => {
+    const result = await apiOver().askNext(987_654, 1, OTHER, 'чужой текст');
+    expect(result.ok).toBe(false);
   });
 
   it('flies, writes the first visit once, and goes back', async () => {

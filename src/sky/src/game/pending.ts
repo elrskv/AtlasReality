@@ -10,13 +10,15 @@ import type { Failure, Result } from './result';
 export const SEARCH_EVERY_MS = 3_000;
 /** How long an answer is awaited from the send: the service waits for the AI up to 180 s, ms. */
 export const SEARCH_FOR_MS = 200_000;
+/** A look at the service gets at least this long, ms, even at the end of the window. */
+export const SEARCH_LEAST_LOOK_MS = 1_000;
 /** The service cuts a question to this many characters (B001, `HumanText.Clean`). */
 export const MAX_QUESTION = 1_000;
 
 /** What was sent: the author's own question, or suggested question `n` of the answer `from`. */
 export type Sent =
   | { readonly kind: 'own'; readonly text: string }
-  | { readonly kind: 'next'; readonly from: QuestionId; readonly n: 1 | 2 | 3 };
+  | { readonly kind: 'next'; readonly from: QuestionId; readonly n: 1 | 2 | 3; readonly text: string };
 
 /** A question sent and not yet answered, kept in the session until the answer comes. */
 export interface PendingQuestion {
@@ -45,7 +47,9 @@ const isNotYet = (error: Failure): boolean =>
  * Ask the service for the question of `pending` every 3 seconds until 200 seconds have passed since it was
  * sent. 404 and 409 mean «not yet» and are not told to the author; so does a lost connection. Any other
  * error of the service is final and is returned. `null` when no answer was found in time.
- * (An offline failure has no status, so the one test covers it.)
+ * (An offline failure has no status, so the one test covers it.) The window holds: each wait and each look
+ * gets only the time left (a look at least {@link SEARCH_LEAST_LOOK_MS}); the service is always looked at
+ * once, also on a reload after the window.
  */
 export async function findAnswer(
   api: AtlasApi,
@@ -54,10 +58,11 @@ export async function findAnswer(
 ): Promise<Result<AnsweredQuestion> | null> {
   const until = pending.sentAt + SEARCH_FOR_MS;
   for (;;) {
-    const found = await api.bySubmission(pending.number);
+    const found = await api.bySubmission(pending.number, Math.max(until - clock.now(), SEARCH_LEAST_LOOK_MS));
     if (found.ok) return found;
     if (!isNotYet(found.error)) return found;
-    if (clock.now() >= until) return null;
-    await clock.wait(SEARCH_EVERY_MS);
+    const left = until - clock.now();
+    if (left <= 0) return null;
+    await clock.wait(Math.min(SEARCH_EVERY_MS, left));
   }
 }
