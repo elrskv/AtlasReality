@@ -26,6 +26,9 @@ const readBody = async (request: IncomingMessage): Promise<Record<string, unknow
 const send = (response: ServerResponse, reply: StubReply): void => {
   response.statusCode = reply.status;
   response.setHeader('Content-Type', reply.status < 400 ? 'application/json' : 'application/problem+json');
+  // B001 (clarification 17) asks it of the search by the number of a send; the stand-in says it of every
+  // reply, none of which is worth keeping.
+  response.setHeader('Cache-Control', 'no-store');
   response.end(JSON.stringify(reply.body));
 };
 
@@ -33,16 +36,18 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
   const method = request.method ?? 'GET';
   const body = method === 'POST' ? await readBody(request) : {};
   const asksTheAi = routeKey(method, url.pathname).startsWith('POST /questions');
-  // The number of the send; a second send with the number being answered gets 409 at once, as the real one.
+  // The number of the send; a second send with the number being answered gets 409 (the same request) or
+  // 422 (another one) at once, as the real one.
   const header = request.headers['idempotency-key'];
   const submission = asksTheAi && typeof header === 'string' ? header : null;
-  const busy = service.startWriting(submission);
+  const sent = `${url.pathname} ${JSON.stringify(body)}`;
+  const busy = service.startWriting(submission, sent);
   if (busy !== null) return busy;
   try {
     await delay(asksTheAi ? AI_DELAY_MS : NETWORK_DELAY_MS);
     return await service.dispatchAsync(method, url, body, submission);
   } finally {
-    service.stopWriting(submission);
+    service.stopWriting(submission, sent);
   }
 }
 

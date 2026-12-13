@@ -168,6 +168,8 @@ Check after each: `dotnet build src/Atlas.slnx` — 0 warnings; all tests; `git 
 
 The author (§141): «Command, Query, Validator и их Handler можно писать в одном файле я же говорил что это исключение» — he named the exception in §85 and it was lost with §97. Stronger than the text above: in `Atlas.Application` a use case's command or query, validator, handler, response and helper records **may** lie in one file `Command.cs` or `Query.cs`; everything else is one type per file; the endpoint and the request body stay in `Atlas.Api`. A permission, not a requirement: existing use cases are not rewritten. The architecture test recognises a use case folder by `Command.cs`, `Query.cs` or `Endpoint.cs`, so with the use case file under these names it does not change.
 
+**Later (§142, TD-30, 13 December 2026).** The author told us to rework the existing use cases: all ten are laid out this way. A new use case follows the same layout — the assistant's choice (§41), the author may cancel it. A response named in the API contract (`QuestionSummary`, `SkySnapshot`, `ConstellationInfo`) stays in the feature folder: the namespace of a use case folder would add its name to the OpenAPI schema name.
+
 ## Rejected
 
 - ~~Endpoints in `Atlas.Api`, handlers in `Atlas.Application`~~ — rejection lifted: the author chose exactly this (§104, addendum 2).

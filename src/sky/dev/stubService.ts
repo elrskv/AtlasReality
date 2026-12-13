@@ -20,6 +20,9 @@ const problem = (status: number, code: string, detail: string): StubReply => ({
   body: { type: code, title: code, status, detail },
 });
 
+/** The number of a send came with another question (B001 1.3). */
+const mismatch = (): StubReply =>
+  problem(422, 'submission-mismatch', 'Этот номер отправки уже занят другим вопросом.');
 const aiFailed = (): StubReply => problem(502, 'ai-bad-answer', 'ИИ ответил не по форме; попробуйте ещё раз');
 
 const found = (body: unknown): StubReply => ({ status: 200, body });
@@ -53,8 +56,8 @@ export class StubService {
   private readonly book: QuestionBook;
   /** Questions written, by the number of the send (the `Idempotency-Key`), as B001 1.3 keeps them. */
   private readonly submissions = new Map<string, Written>();
-  /** Numbers of the sends being answered now: the AI is working on them. */
-  private readonly writing = new Set<string>();
+  /** Numbers of the sends being answered now, with the request each is for: the AI is working on them. */
+  private readonly writing = new Map<string, string>();
   private standingAt: number | null = null;
   private readonly history: number[] = [];
   private readonly cards: StubCards;
@@ -93,19 +96,24 @@ export class StubService {
   }
 
   /**
-   * The AI starts on the send `submission` (`null`: it has no number). Gives the 409 `question-in-progress`
-   * the service answers when the same send is being answered already, else `null` and the send is marked.
+   * The AI starts on the send `submission` (`null`: it has no number) for `request` (its address and body),
+   * as B001 1.3 (criterion 15a): a number already written goes on and gets the written question back; while
+   * the number is being answered, the same request gets 409 `question-in-progress` and another one 422.
+   * Else `null`, and the number is held for `request`.
    */
-  startWriting(submission: string | null): StubReply | null {
-    if (submission === null) return null;
-    if (this.writing.has(submission)) return this.inProgress();
-    this.writing.add(submission);
-    return null;
+  startWriting(submission: string | null, request: string): StubReply | null {
+    if (submission === null || this.submissions.has(submission)) return null;
+    const held = this.writing.get(submission);
+    if (held === undefined) {
+      this.writing.set(submission, request);
+      return null;
+    }
+    return held === request ? this.inProgress() : mismatch();
   }
 
-  /** The AI is done with the send `submission`. */
-  stopWriting(submission: string | null): void {
-    if (submission !== null) this.writing.delete(submission);
+  /** The AI is done with the send `submission` it held for `request`. */
+  stopWriting(submission: string | null, request: string): void {
+    if (submission !== null && this.writing.get(submission) === request) this.writing.delete(submission);
   }
 
   /**
@@ -237,9 +245,7 @@ export class StubService {
   ): StubReply {
     const written = submission === null ? undefined : this.submissions.get(submission);
     if (written !== undefined) {
-      return written.signature === signature
-        ? this.question(written.id)
-        : problem(422, 'submission-mismatch', 'Этот номер отправки уже занят другим вопросом.');
+      return written.signature === signature ? this.question(written.id) : mismatch();
     }
     const made = make();
     if ('status' in made) return made;

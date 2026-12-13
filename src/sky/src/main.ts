@@ -134,7 +134,7 @@ function makeGame(api: AtlasApi): {
   const asking = new Asking(
     api,
     browserClock,
-    sessionPending(window.sessionStorage),
+    sessionPending(window.sessionStorage, query.has('dry')),
     journey,
     browserEntropy,
   );

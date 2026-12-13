@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { answered, apiOver, refused } from './askingTesting';
-import { findAnswer, SEARCH_EVERY_MS, SEARCH_FOR_MS, type PendingQuestion } from './pending';
+import {
+  findAnswer,
+  SEARCH_EVERY_MS,
+  SEARCH_FOR_MS,
+  SEARCH_LEAST_LOOK_MS,
+  type PendingQuestion,
+} from './pending';
 import type { AtlasApi } from './ports';
 import { fail, ok } from './result';
 import { InstantClock } from './testing';
@@ -71,6 +77,27 @@ describe('findAnswer', () => {
     expect(await findAnswer(api, clock, pending(5_000))).toBeNull();
     expect(clock.time).toBeGreaterThanOrEqual(5_000 + SEARCH_FOR_MS);
     expect(clock.time).toBeLessThan(5_000 + SEARCH_FOR_MS + SEARCH_EVERY_MS);
+  });
+
+  it('keeps the 200 seconds when each look takes time: waits and looks get only the time left', async () => {
+    const clock = new InstantClock();
+    const timeouts: number[] = [];
+    const api = apiOver({
+      bySubmission: (_number, timeoutMs) => {
+        timeouts.push(timeoutMs ?? Infinity);
+        clock.time += 2_500;
+        return Promise.resolve(refused(404, 'not-found', 'нет'));
+      },
+    });
+    expect(await findAnswer(api, clock, pending(0))).toBeNull();
+    expect(clock.time).toBeLessThanOrEqual(SEARCH_FOR_MS + SEARCH_LEAST_LOOK_MS + 2_500);
+    expect(clock.waits.every((ms) => ms <= SEARCH_EVERY_MS)).toBe(true);
+    // Every look is given no more than what was left of the window when it started (at least 1 s).
+    let at = 0;
+    timeouts.forEach((timeout, i) => {
+      expect(timeout).toBe(Math.max(SEARCH_FOR_MS - at, SEARCH_LEAST_LOOK_MS));
+      at += 2_500 + (clock.waits[i] ?? 0);
+    });
   });
 
   it('looks once more when the page is reloaded after the window has passed', async () => {
