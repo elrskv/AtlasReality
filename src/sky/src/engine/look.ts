@@ -160,6 +160,9 @@ export const NEBULA = {
   frequency: 3.4,
   /** Noise below this is empty space; above it, gas. */
   threshold: 0.42,
+  /** …the same in the volume the processor fills (simple tier): higher, as that tier has no curl to eat the
+   * thin gas, which otherwise veils the whole view (T50, by the shots beside probe 021). */
+  thresholdWithoutCurl: 0.5,
   /** Gas colours: the dense core; teal and rose of probe 021, blended by hue. */
   core: [0.9, 0.8, 0.95] satisfies Rgb,
   cold: [0.05, 0.36, 0.75] satisfies Rgb,

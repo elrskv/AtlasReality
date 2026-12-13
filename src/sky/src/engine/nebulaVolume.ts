@@ -68,9 +68,8 @@ const WARP_OFFSET_Z = 9;
 const DENSITY_STRETCH = 3.5;
 /** Brings the fBm's typical range onto 0–1, on the GPU and on the processor alike. */
 const NOISE_RANGE = { scale: 0.45, bias: 0.5 } as const;
-/** Noise below this is empty space on the processor: above `NEBULA.threshold`, as the simple tier has no
- * curl to eat the thin gas, which otherwise veils the whole view (T50, by the shots beside probe 021). */
-const CPU_THRESHOLD = 0.5;
+/** Noise below this is empty space on the processor (`look.ts`). */
+const CPU_THRESHOLD = NEBULA.thresholdWithoutCurl;
 const BYTE = 255;
 
 /** The envelope of the gas at box point `q` (centred, −1…1): sheet × ball. */
