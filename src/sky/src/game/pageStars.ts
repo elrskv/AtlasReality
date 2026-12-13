@@ -121,7 +121,13 @@ class PageStars {
       this.told = true;
     }
     const to = below?.at ?? this.base.standingAt;
-    if (to === null) return NOTHING_BEHIND;
+    if (to === null) {
+      // Nothing behind the first step: the steps end here, and the next flight goes to the service, which
+      // has the author nowhere, as the game now does.
+      this.steps.pop();
+      this.here = this.base;
+      return NOTHING_BEHIND;
+    }
     const view = await this.knowledge(to);
     // The author stays until the star behind can be shown, and the next «Назад» tries again.
     if (!view.ok) return view;
@@ -169,7 +175,11 @@ class PageStars {
     } else if (!isRefusal(result.error)) {
       // The game keeps a flight that may have been written on the screen; the trail, read before the steps
       // begin, says whether it was (clarification 10).
-      if (to !== null) this.here = { standingAt: to, cameFrom: this.here.standingAt };
+      if (to !== null) {
+        this.here = { standingAt: to, cameFrom: this.here.standingAt };
+        // The game lit it on landing; a step there later is no first visit to show.
+        this.burnt.add(to);
+      }
       this.told = false;
     }
     return result;

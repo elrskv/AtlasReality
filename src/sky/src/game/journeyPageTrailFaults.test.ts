@@ -73,6 +73,28 @@ describe('around the page’s stars, when something goes wrong', () => {
     expect(stars.get(X)?.visited).toBe(true);
   });
 
+  it('a star lit by a flight whose answer was lost is no first visit when flown to past the page’s star', async () => {
+    const { service, stars, fly } = await pageTrail();
+    service.next = 'lose';
+    await fly(X, B);
+    const before = stars.get(B)?.kindled;
+    await fly(P, B);
+    expect(stars.get(B)?.kindled).toBe(before);
+  });
+
+  it('with nothing behind the first page’s star, «Назад» ends the steps: the next flight is written', async () => {
+    const { service, journey, fly, back } = await pageTrail();
+    service.next = 'drop';
+    await fly(A);
+    service.trailDown = true;
+    await fly(P);
+    service.trailDown = false;
+    expect(await back()).toBe(P);
+    expect(journey.cameFrom.value).toBeNull();
+    await fly(B);
+    expect(service.trail).toEqual([B]);
+  });
+
   it('an old number past the page’s star does not set alight the star it was merged into, visited before', async () => {
     const { stars, fly } = await pageTrail();
     await fly(X, A, P);
