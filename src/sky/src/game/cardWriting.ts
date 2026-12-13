@@ -73,7 +73,14 @@ export class CardWriting {
 
   /** What the window needs to choose the button or the wait; reactive. */
   writingInput(id: KnowledgeId): WritingInput {
-    const writing = this.shown.value.get(id);
+    // The window asks by the canonical number; a writing is kept by the number pressed (a merge may differ).
+    const shown = this.shown.value;
+    const canonical = this.deps.book.canonicalId(id);
+    let writing = shown.get(id);
+    for (const [key, entry] of shown) {
+      if (writing !== undefined) break;
+      if (this.deps.book.canonicalId(key) === canonical) writing = entry;
+    }
     return writing === undefined
       ? { phase: 'none', kind: 'card', error: null }
       : { phase: writing.phase, kind: writing.kind, error: writing.error };

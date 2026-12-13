@@ -45,6 +45,19 @@ export const ru = {
     cardArticle: 'Начало статьи',
     cardNoCard: 'карточки пока нет',
     cardNoArticle: 'статьи в Википедии нет',
+    /** The window's writing controls (F002, items 1, 2, 6, 8). */
+    cardWrite: 'Написать карточку',
+    cardMore: 'Ещё',
+    cardRetry: 'Повторить',
+    cardWaitingCard: 'ИИ пишет карточку…',
+    cardWaitingMore: 'ИИ дописывает карточку…',
+    cardWaitTypical: 'обычно около',
+    cardWritingFailed: 'карточка не написана',
+    cardMoreFailed: 'карточка не дописана',
+    cardCorrections: 'Проверка ИИ поправила',
+    /** The trial run's lines (F002, item 9, clarification 14). */
+    cardTrialCard: 'пробный прогон — карточка не сохранена',
+    cardTrialMore: 'пробный прогон — продолжение не сохранено',
     ask: 'Спросить',
     askLabel: 'Ваш вопрос',
     askPlaceholder: 'О чём хочется узнать?',
@@ -129,6 +142,17 @@ export const ru = {
     has_source: 'создано ИИ, есть источник',
     human_verified: 'создано ИИ, проверено человеком',
   } satisfies Record<Verification, string>,
+  /** The marks of a card while its second pass is not done (F002, item 5); the others are in `verification`. */
+  cardMark: {
+    checking: 'создано ИИ · ждёт проверки',
+    queued: 'создано ИИ · в очереди на проверку',
+  },
+  /** The status words of a link that is not an established fact (F002, clarification 9). */
+  linkWord: {
+    theory: 'теория',
+    hypothesis: 'гипотеза',
+    interpretation: 'толкование',
+  } satisfies Record<'theory' | 'hypothesis' | 'interpretation', string>,
   /** Texts of the service's error codes (ProblemDetails `type`, ADR 0008); a code not listed here has none. */
   errors: {
     'invalid-input': 'атлас не понял запрос',

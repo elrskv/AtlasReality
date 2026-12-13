@@ -22,7 +22,7 @@ export interface CardSkyTexts {
 }
 
 export interface CardSkyDeps {
-  readonly book: Pick<KnowledgeBook, 'view'>;
+  readonly book: Pick<KnowledgeBook, 'view' | 'canonicalId'>;
   readonly journey: Pick<Journey, 'standingAt' | 'knowledge' | 'refresh'>;
   readonly writing: Pick<CardWriting, 'entries'>;
   readonly texts: CardSkyTexts;
@@ -42,7 +42,8 @@ export class CardSky {
     this.notes = computed(() => {
       const notes = new Map<KnowledgeId, string>();
       for (const [id, entry] of writing.entries.value) {
-        if (entry.phase === 'writing') notes.set(id, texts.writing);
+        // Stars are drawn by the canonical number; a writing is kept by the number pressed.
+        if (entry.phase === 'writing') notes.set(deps.book.canonicalId(id), texts.writing);
       }
       const at = journey.standingAt.value;
       const shown = journey.knowledge.value;
