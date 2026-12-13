@@ -7,13 +7,13 @@ import {
   MathUtils,
   PerspectiveCamera,
   Scene,
-  Vector3,
   type Renderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
 import type { Drawn, FrameCost, FrameStats } from '../game/frameStats';
 import type { ScreenPoint } from '../game/labels';
 import type { LinkGlow } from '../game/linkGlow';
+import type { CardLoaders } from '../game/loaderPose';
 import type { LinkSet } from '../game/linkSet';
 import type { KnowledgeId } from '../game/model';
 import type { FrameChainKind, QualityTier } from '../game/quality';
@@ -31,7 +31,9 @@ import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
 import { RevealBook } from './reveal';
 import { Ribbons } from './ribbons';
+import { screenPoint } from './screenPoint';
 import { Traveller } from './traveller';
+import { Writings } from './writings';
 
 /** What the engine draws, as the game keeps it; read every frame, never written. */
 export interface World {
@@ -47,6 +49,8 @@ export interface World {
   /** The links on the sky (a new object whenever they change) and the light of the way under the cursor. */
   readonly links: () => LinkSet;
   readonly glow: LinkGlow;
+  /** The cards being written: each gets its ring, its strain and its burst (spec F002). */
+  readonly loaders?: CardLoaders;
 }
 
 export interface EngineHooks {
@@ -85,12 +89,12 @@ export class Engine {
   private readonly hero: HeroStar;
   private readonly ribbons: Ribbons;
   private readonly traveller = new Traveller();
+  private readonly writings = new Writings();
   private readonly picker = new Picker();
   private world: World | null = null;
   /** The revision of the star store last drawn; `-1` — nothing drawn yet. */
   private drawnRevision = -1;
   private targets: readonly PickTarget[] = [];
-  private readonly projected = new Vector3();
   private afterFrame: (() => void) | null = null;
   /** The canvas's size in CSS pixels, kept by `resize`: read every frame by the labels. */
   readonly viewport = { width: 1, height: 1 };
@@ -131,6 +135,7 @@ export class Engine {
       this.nebula.object,
       this.ribbons.object,
       this.stars.object,
+      this.writings.ring.object,
       this.traveller.object,
     );
     this.chain = new FrameChain(renderer, this.scene, this.camera, look.msaaSamples, chain, look.bloom);
@@ -173,6 +178,8 @@ export class Engine {
     await this.nebula.prepare(this.renderer, this.tier === 'full');
     await this.renderer.compileAsync(this.scene, this.camera);
     this.chain.render();
+    // The ring was kept at one nothing-instance so that its shader was built above; now it draws what is written.
+    this.writings.ring.release();
   }
 
   /** Draw `world` from now on. */
@@ -198,15 +205,7 @@ export class Engine {
    * `false` where it is behind the eye. Allocates nothing: the windows call it every frame.
    */
   project(position: Vec3, into: ScreenPoint): boolean {
-    const point = this.projected.set(position[0], position[1], position[2]);
-    point.applyMatrix4(this.camera.matrixWorldInverse);
-    const depth = -point.z;
-    if (depth <= this.camera.near) return false;
-    const focal = this.viewport.height / 2 / Math.tan(MathUtils.degToRad(this.camera.fov) / 2);
-    into.x = this.viewport.width / 2 + (point.x / depth) * focal;
-    into.y = this.viewport.height / 2 - (point.y / depth) * focal;
-    into.depth = depth;
-    into.scale = focal / depth;
+    if (!screenPoint(this.camera, this.viewport, position, into)) return false;
     // The star in close-up is drawn larger than its instance: its label stands below the drawn ball.
     const hero = this.hero.object.position;
     const atHero =
@@ -287,6 +286,7 @@ export class Engine {
     this.hero.dispose();
     this.ribbons.dispose();
     this.traveller.dispose();
+    this.writings.dispose();
     this.chain.dispose();
     releaseGpu(this.renderer, this.device);
   }
@@ -333,6 +333,8 @@ export class Engine {
     const standing = world.standing();
     const star = standing === null ? null : (world.stars.get(standing) ?? null);
     this.hero.update(seconds, star, world.eye, this.camera.aspect, this.targets);
+    this.drawStars(world);
+    this.writings.update(world, Date.now(), this.stars, this.hero); // the game's clock: presses survive a reload
     this.shine(this.lightOn ? this.hero.lightStrength : 0);
     this.traveller.update(
       seconds,
@@ -343,11 +345,16 @@ export class Engine {
     );
     this.ribbons.show(world.links());
     this.ribbons.update(seconds, world.glow);
+  }
+
+  /** Take the stars from the world when the sky changed. */
+  private drawStars(world: World): void {
     const revision = world.stars.revision.peek();
     if (revision === this.drawnRevision) return;
     this.drawnRevision = revision;
     const stars = world.stars.all();
     this.stars.show(stars);
+    this.writings.rewritten();
     this.starCount = stars.length;
     this.targets = stars.map((star) => ({ star, radius: starRadius(star.generality) }));
   }

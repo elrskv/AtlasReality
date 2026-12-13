@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>F002 T07 - the writing indicator</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #02030a;
+        color: #cfd6ea;
+        font:
+          14px system-ui,
+          sans-serif;
+        overflow: hidden;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #meter {
+        position: fixed;
+        left: 12px;
+        bottom: 10px;
+        font-variant-numeric: tabular-nums;
+        opacity: 0.8;
+        white-space: pre;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <div id="meter"></div>
+    <script type="module" src="./loader.ts"></script>
+  </body>
+</html>

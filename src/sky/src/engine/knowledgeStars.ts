@@ -39,6 +39,7 @@ import {
   Vector3,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
+import type { KnowledgeId } from '../game/model';
 import { burns, type Star } from '../game/stars';
 import { KNOWLEDGE_STAR, type Rgb } from './look';
 import { plasma } from './plasma';
@@ -55,6 +56,7 @@ import {
   RING_WIDTH,
   type RevealBook,
 } from './reveal';
+import { strained } from './strain';
 
 /** Room for this many stars before the buffers first grow. */
 const FIRST_CAPACITY = 256;
@@ -100,6 +102,7 @@ class StarBuffers {
   readonly tints: InstancedBufferAttribute;
   readonly centres: InstancedBufferAttribute;
   readonly reveals: InstancedBufferAttribute;
+  readonly strains: InstancedBufferAttribute;
   readonly spheres: InstancedMesh;
   private readonly halo: Sprite;
   private readonly haloMaterial = new SpriteNodeMaterial();
@@ -116,10 +119,13 @@ class StarBuffers {
     this.tints = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.centres = new InstancedBufferAttribute(new Float32Array(capacity * 4), 4);
     this.reveals = new InstancedBufferAttribute(new Float32Array(capacity).fill(NO_REVEAL), 1);
+    // The strain of a card being written (strain.ts): its level and the flash, both 0 for a star not written.
+    this.strains = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
     this.geometry = new SphereGeometry(1, segments, Math.max(segments / 2, MIN_RINGS));
     this.geometry.setAttribute('tint', this.tints);
     this.geometry.setAttribute('centre', this.centres);
     this.geometry.setAttribute('reveal', this.reveals);
+    this.geometry.setAttribute('strain', this.strains);
     this.spheres = new InstancedMesh(this.geometry, this.sphereMaterial(), capacity);
     this.spheres.frustumCulled = false;
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
@@ -137,6 +143,8 @@ class StarBuffers {
     this.tints.needsUpdate = true;
     this.centres.needsUpdate = true;
     this.reveals.needsUpdate = true;
+    this.strains.array.fill(0);
+    this.strains.needsUpdate = true;
   }
 
   dispose(): void {
@@ -151,7 +159,10 @@ class StarBuffers {
   private sphereMaterial(): MeshBasicNodeMaterial {
     const tint = attribute<'vec4'>('tint', 'vec4');
     const centre = attribute<'vec4'>('centre', 'vec4');
-    const { burn, flash } = catching(this.elapsed, tint.w, attribute<'float'>('reveal', 'float'));
+    const caught = catching(this.elapsed, tint.w, attribute<'float'>('reveal', 'float'));
+    const { burn } = caught;
+    const strain = attribute<'vec2'>('strain', 'vec2');
+    const s = strained(strain.x, strain.y, this.elapsed, caught.flash);
     const material = new MeshBasicNodeMaterial();
     const surface = plasma({
       normal: normalLocal,
@@ -165,8 +176,8 @@ class StarBuffers {
     // A star not yet visited is the same ball of plasma, banked low: cells, spots and the darker limb
     // keep it round (a flat fill read as a disc that had not loaded). A visited one burns and blooms.
     const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), burn);
-    const flashed = vec3(...FLASH_COLOUR).mul(flash.mul(FLASH_SURFACE));
-    material.colorNode = vec4(surface.mul(gain).add(flashed).add(this.lit(surface)), 1);
+    const flashed = vec3(...FLASH_COLOUR).mul(s.flash.mul(FLASH_SURFACE));
+    material.colorNode = vec4(surface.mul(gain).mul(s.core).add(flashed).add(this.lit(surface)), 1);
     return material;
   }
 
@@ -182,11 +193,10 @@ class StarBuffers {
   private makeHaloMaterial(): SpriteNodeMaterial {
     const tint = instancedBufferAttribute<'vec4'>(this.tints, 'vec4');
     const centre = instancedBufferAttribute<'vec4'>(this.centres, 'vec4');
-    const { burn, flash, ring } = catching(
-      this.elapsed,
-      tint.w,
-      instancedBufferAttribute<'float'>(this.reveals, 'float'),
-    );
+    const caught = catching(this.elapsed, tint.w, instancedBufferAttribute<'float'>(this.reveals, 'float'));
+    const { burn, ring } = caught;
+    const strain = instancedBufferAttribute<'vec2'>(this.strains, 'vec2');
+    const s = strained(strain.x, strain.y, this.elapsed, caught.flash);
     const phase = centre.x.mul(PHASE_SCALE_X).add(centre.z.mul(PHASE_SCALE_Z));
     // The rays turn slowly, each star from its own angle.
     const angle = this.elapsed.mul(RAY_TURN).add(phase);
@@ -204,12 +214,15 @@ class StarBuffers {
     const glow = exp(r.mul(-GLOW_FALLOFF).div(breath));
     const rayX = exp(p.y.abs().mul(-RAY_THINNESS)).mul(exp(p.x.abs().mul(-RAY_LENGTH).mul(shiver)));
     const rayY = exp(p.x.abs().mul(-RAY_THINNESS)).mul(exp(p.y.abs().mul(-RAY_LENGTH).mul(shiver)));
-    const rays = max(rayX, rayY).mul(mix(float(DIM_RAYS), float(1), burn).add(flash.mul(FLASH_RAYS)));
+    const rays = max(rayX, rayY)
+      .mul(mix(float(DIM_RAYS), float(1), burn).add(s.flash.mul(FLASH_RAYS)))
+      .mul(s.rays);
     // The ring runs from the star to the halo's edge as it fades.
     const ringAt = float(RING_FROM).add(ring.oneMinus().mul(RING_RUN));
     const wave = exp(r.sub(ringAt).div(RING_WIDTH).pow(2).negate()).mul(ring).mul(RING_GAIN);
     const light = glow
-      .mul(mix(float(DIM_GLOW), float(1), burn).add(flash.mul(FLASH_HALO)))
+      .mul(mix(float(DIM_GLOW), float(1), burn).add(s.flash.mul(FLASH_HALO)))
+      .mul(s.halo)
       .add(rays)
       .add(wave);
     const m = this.haloMaterial;
@@ -259,6 +272,8 @@ export class KnowledgeStars {
   };
   private readonly matrix = new Matrix4();
   private buffers: StarBuffers;
+  /** Where each star is among the instances, as `show` last laid them out. */
+  private readonly places = new Map<KnowledgeId, number>();
 
   constructor(
     private readonly segments: number,
@@ -275,10 +290,26 @@ export class KnowledgeStars {
   /** Draw exactly `stars`. */
   show(stars: readonly Star[]): void {
     if (stars.length > this.buffers.capacity) this.grow(stars.length);
+    this.places.clear();
     stars.forEach((star, i) => {
       this.write(star, i);
+      this.places.set(star.id, i);
     });
     this.buffers.show(stars.length);
+  }
+
+  /** The instance that draws knowledge `id`, or -1 when the sky does not show it. */
+  placeOf(id: KnowledgeId): number {
+    return this.places.get(id) ?? -1;
+  }
+
+  /** Strain the star at `index`: its level and its flash (strain.ts). Zeros take it back to a plain star. */
+  strain(index: number, level: number, flash: number): void {
+    const array = this.buffers.strains.array;
+    if (array[index * 2] === level && array[index * 2 + 1] === flash) return;
+    array[index * 2] = level;
+    array[index * 2 + 1] = flash;
+    this.buffers.strains.needsUpdate = true;
   }
 
   update(seconds: number): void {
