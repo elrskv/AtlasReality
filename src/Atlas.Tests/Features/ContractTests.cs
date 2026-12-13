@@ -24,6 +24,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         "POST /api/trail/flights",
         "POST /api/trail/back",
         "POST /api/knowledge/{id}/card",
+        "POST /api/knowledge/{id}/card/verification",
     ];
 
     [Fact]

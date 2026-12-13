@@ -41,6 +41,9 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         ["POST /api/knowledge/{id}/card"] = (null, typeof(WrittenKnowledgeView)),
     };
 
+    // The addresses that answer 202 or 200 without a body: there is nothing to give an example of.
+    private static readonly HashSet<string> WithoutBody = ["POST /api/knowledge/{id}/card/verification"];
+
     [Fact]
     public async Task Every_operation_has_a_summary_and_every_parameter_a_description()
     {
@@ -76,6 +79,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
     [InlineData("POST /api/questions/{id}/next/{n}")]
     [InlineData("POST /api/trail/flights")]
     [InlineData("POST /api/trail/back")]
+    [InlineData("POST /api/knowledge/{id}/card/verification")]
     public async Task Every_writing_operation_describes_the_403_of_a_foreign_site(string address)
     {
         JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;
@@ -95,6 +99,11 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
                 Assert.True(body.GetProperty("content").GetProperty(Json).TryGetProperty("example", out _), $"{address}: no body example");
             }
 
+            if (WithoutBody.Contains(address))
+            {
+                continue;
+            }
+
             Assert.True(TryOk(operation, out JsonElement ok), $"{address}: no 200 answer with {Json} content");
             Assert.True(ok.TryGetProperty("example", out _), $"{address}: no example of the 200 answer");
         }
@@ -112,6 +121,11 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
 
         foreach ((string address, JsonElement operation) in await OperationsAsync())
         {
+            if (WithoutBody.Contains(address))
+            {
+                continue;
+            }
+
             Assert.True(Types.TryGetValue(address, out (Type? Body, Type Ok) types), $"{address}: not in the table of types");
             if (types.Body is not null)
             {

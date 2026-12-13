@@ -1,5 +1,5 @@
 # The addresses of specs B001 (criterion 8) and B003 (criterion 14).
-# Since B001 1.3 the writing requests (1-12 and 28-35) go to product-test-write (5093) by default: it writes to its own copy atlas_try
+# Since B001 1.3 the writing requests (1-12 and 28-36) go to product-test-write (5093) by default: it writes to its own copy atlas_try
 # (src/tools/New-Copy.ps1 -Name atlas_try) and answers from recorded files, and the log of its start names atlas_try - look at it
 # before the first writing request. To run them on the product (5090, the author's layer, the real AI) change @host by hand.
 # Requests 13-18: dry runs (criterion 14), also on product-test-write (5093).
@@ -207,3 +207,6 @@ POST {{host}}/api/knowledge/5376/card
 
 ### 35. B003 UC-1: the same request again - 200 with the same card, the AI is not asked, no row is added
 POST {{host}}/api/knowledge/5376/card
+
+### 36. B003 UC-4: check the card again - 202 without a body while it waits or is being checked (the check runs in the background), 200 when it is checked already; with dry=true or on an instance that cannot write - 409 verification-off, daily cap spent - 409 verification-cap
+POST {{host}}/api/knowledge/5376/card/verification
