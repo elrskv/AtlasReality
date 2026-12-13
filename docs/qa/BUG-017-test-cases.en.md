@@ -70,3 +70,14 @@ From the frontend's hand-over, on top of D-27 and D-28. Run on d651571 or later.
 | D-32 | Trail X → A → P → A, then «Назад» three times | P, A, X; the service's trail ends at [X] |
 | D-33 | Trail A → P → B → C → B, then «Назад» to the start | C, B, P, A |
 | D-34 | «Назад» from B succeeds on the service but its answer is lost; press «Назад» again | P; no second `POST /api/trail/back`; the page reads `GET /api/trail` first |
+
+## f6e43ec
+
+From the frontend's hand-over. The whole list runs on f6e43ec or later.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-35 | Fly to an old merged id of the star the service stands at | Nothing is added to the trail |
+| D-36 | «Назад» from the service's only star | Returns to the page's star before it |
+| D-37 | «Назад» or a flight answered 5xx, or its answer lost | Settled by `GET /api/trail` before the next write |
+| D-38 | A flight that never reached the service | Leaves the trail |
