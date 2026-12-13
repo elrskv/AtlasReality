@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using Atlas.Api.Platform.Endpoints;
 using Atlas.Application;
@@ -131,6 +132,40 @@ public sealed partial class ArchitectureTests(AtlasFactory factory) : IClassFixt
                 .Any(p => p.StatusCode == StatusCodes.Status403Forbidden))
             .Select(e => e.DisplayName ?? e.RoutePattern.RawText ?? "(unnamed)")];
         Assert.True(missing.Length == 0, $"Writing endpoints without 403:{Environment.NewLine}{string.Join(Environment.NewLine, missing)}");
+    }
+
+    // The board of the checks is internal to Application; the background service in Api reaches the queue only through the public
+    // IVerificationConsumer (plan B003, finding 8; ADR 0008): its names do not appear in the sources of Api.
+    [Fact]
+    public void The_api_sources_do_not_name_the_board_of_the_checks()
+    {
+        string[] names = ["ICheckBoard", "ICardLock", "CardBoard"];
+        List<string> found = [];
+        foreach (string file in Directory.EnumerateFiles(Path.Combine(SourceRoot(), "Atlas.Api"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
+                && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)))
+        {
+            string text = File.ReadAllText(file);
+            found.AddRange(names.Where(n => Regex.IsMatch(text, $@"\b{n}\b", RegexOptions.None, TimeSpan.FromSeconds(5)))
+                .Select(n => $"{Path.GetRelativePath(SourceRoot(), file)} names {n}"));
+        }
+
+        string list = string.Join(Environment.NewLine, found);
+        Assert.True(found.Count == 0, $"Api names the internals of Application:{Environment.NewLine}{list}");
+    }
+
+    [Fact]
+    public void Application_shows_its_internals_to_the_tests_and_to_no_one_else()
+    {
+        Assembly application = typeof(ApplicationSetup).Assembly;
+        string[] shown = [.. application.GetCustomAttributes<InternalsVisibleToAttribute>().Select(a => a.AssemblyName)];
+        string csproj = File.ReadAllText(Path.Combine(SourceRoot(), "Atlas.Application", "Atlas.Application.csproj"));
+        const string Item = "<InternalsVisibleTo\\s+Include=\"([^\"]+)\"";
+        MatchCollection items = Regex.Matches(csproj, Item, RegexOptions.None, TimeSpan.FromSeconds(5));
+        string[] declared = [.. items.Select(m => m.Groups[1].Value)];
+
+        Assert.Equal(["Atlas.Tests"], shown);
+        Assert.Equal(["Atlas.Tests"], declared);
     }
 
     private static IEnumerable<string> ForeignScenarios(string file, string own, HashSet<string> scenarios)
