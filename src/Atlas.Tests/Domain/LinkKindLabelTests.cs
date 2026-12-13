@@ -19,8 +19,8 @@ public sealed class LinkKindLabelTests
     [InlineData("Раздел физики")]
     [InlineData("РАЗДЕЛ ФИЗИКИ")]
     [InlineData("  раздел   физики ")]
+    // Computed outside the code: the first four bytes of SHA-256("1:раздел физики"), big-endian, signed
     public void The_lock_key_does_not_depend_on_case_or_spaces(string written) =>
-        // Computed outside the code: the first four bytes of SHA-256("1:раздел физики"), big-endian, signed
         Assert.Equal(-1729147125, LinkKindLockKeys.KeyOf(1, written));
 
     [Fact]

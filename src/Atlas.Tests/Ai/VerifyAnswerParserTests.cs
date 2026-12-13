@@ -67,10 +67,14 @@ public sealed class VerifyAnswerParserTests
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
     [Fact]
-    public void A_fix_may_replace_with_nothing() =>
-        Assert.Equal(
-            new TextFix("лишнее", ""),
-            Assert.Single(VerifyAnswerParser.Parse("""{"fixes": [{"find": "лишнее", "replace": ""}], "links": [], "corrections": []}""", Links).Fixes));
+    public void A_fix_may_replace_with_nothing()
+    {
+        const string text = """{"fixes": [{"find": "лишнее", "replace": ""}], "links": [], "corrections": []}""";
+
+        VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
+
+        Assert.Equal(new TextFix("лишнее", ""), Assert.Single(answer.Fixes));
+    }
 
     [Theory]
     [InlineData("""{"id": 99, "action": "drop"}""")]
@@ -82,14 +86,20 @@ public sealed class VerifyAnswerParserTests
     [InlineData("""{"id": 10, "action": "fix", "claim": "   "}""")]
     [InlineData("""{"id": 10, "action": "drop"}, {"id": 10, "action": "drop"}""")]
     [InlineData("""{"id": 10, "action": "drop"}, {"id": 10, "action": "fix", "claim": "Ещё."}""")]
-    public void A_link_change_that_is_foreign_repeated_or_off_the_form_is_bad(string change) =>
-        Assert.Throws<BadVerifyAnswerException>(
-            () => VerifyAnswerParser.Parse($$"""{"fixes": [], "links": [{{change}}], "corrections": []}""", Links));
+    public void A_link_change_that_is_foreign_repeated_or_off_the_form_is_bad(string change)
+    {
+        string text = $$"""{"fixes": [], "links": [{{change}}], "corrections": []}""";
+
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+    }
 
     [Fact]
-    public void A_correction_that_is_not_a_string_is_bad() =>
-        Assert.Throws<BadVerifyAnswerException>(
-            () => VerifyAnswerParser.Parse("""{"fixes": [], "links": [], "corrections": [5]}""", Links));
+    public void A_correction_that_is_not_a_string_is_bad()
+    {
+        const string text = """{"fixes": [], "links": [], "corrections": [5]}""";
+
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+    }
 
     [Fact]
     public void Corrections_are_cut_and_limited_because_they_are_only_for_the_reader()
@@ -111,41 +121,44 @@ public sealed class VerifyFixesTests
 {
     private static TextFix Fix(string find, string replace) => new(find, replace);
 
-    [Fact]
-    public void An_edit_replaces_the_piece_it_found_once() =>
-        Assert.Equal(
-            "Открыт в 1905 году, в [[Берн|Берне]].",
-            VerifyFixes.Apply("Открыт в 1903 году, в [[Берн|Берне]].", [Fix("1903", "1905")]));
+    private static string ErrorOf(string text, TextFix[] fixes, int scopeStart = 0) =>
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply(text, fixes, scopeStart)).Message;
 
     [Fact]
-    public void Several_edits_are_made_at_their_places_in_the_original_whatever_the_order_given() =>
-        Assert.Equal("Аа Бб ВВВ", VerifyFixes.Apply("А Б В", [Fix("В", "ВВВ"), Fix("А", "Аа"), Fix("Б", "Бб")]));
+    public void An_edit_replaces_the_piece_it_found_once()
+    {
+        string result = VerifyFixes.Apply("Открыт в 1903 году, в [[Берн|Берне]].", [Fix("1903", "1905")]);
+
+        Assert.Equal("Открыт в 1905 году, в [[Берн|Берне]].", result);
+    }
+
+    [Fact]
+    public void Several_edits_are_made_at_their_places_in_the_original_whatever_the_order_given()
+    {
+        string result = VerifyFixes.Apply("А Б В", [Fix("В", "ВВВ"), Fix("А", "Аа"), Fix("Б", "Бб")]);
+
+        Assert.Equal("Аа Бб ВВВ", result);
+    }
 
     [Fact]
     public void An_edit_that_finds_nothing_is_bad() =>
-        Assert.Contains(
-            "not in the text",
-            Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply("Текст.", [Fix("нет", "есть")])).Message,
-            StringComparison.Ordinal);
+        Assert.Contains("not in the text", ErrorOf("Текст.", [Fix("нет", "есть")]), StringComparison.Ordinal);
 
     [Fact]
     public void An_edit_that_finds_two_places_is_bad() =>
-        Assert.Contains(
-            "more than once",
-            Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply("Да, да и да.", [Fix("да", "нет")])).Message,
-            StringComparison.Ordinal);
+        Assert.Contains("more than once", ErrorOf("Да, да и да.", [Fix("да", "нет")]), StringComparison.Ordinal);
 
     [Fact]
     public void The_comparison_is_ordinal_so_the_case_counts() =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply("Свет.", [Fix("свет", "луч")]));
 
     [Fact]
-    public void Overlapping_edits_are_bad() =>
-        Assert.Contains(
-            "overlap",
-            Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply("Закон Ньютона", [Fix("Закон Нью", "Правило"), Fix("Ньютона", "Эйлера")]))
-                .Message,
-            StringComparison.Ordinal);
+    public void Overlapping_edits_are_bad()
+    {
+        string message = ErrorOf("Закон Ньютона", [Fix("Закон Нью", "Правило"), Fix("Ньютона", "Эйлера")]);
+
+        Assert.Contains("overlap", message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void The_same_piece_twice_is_bad() =>
@@ -153,24 +166,22 @@ public sealed class VerifyFixesTests
 
     [Fact]
     public void Edits_that_leave_the_text_empty_are_bad() =>
-        Assert.Contains(
-            "empty",
-            Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply("Всё.", [Fix("Всё.", "  ")])).Message,
-            StringComparison.Ordinal);
+        Assert.Contains("empty", ErrorOf("Всё.", [Fix("Всё.", "  ")]), StringComparison.Ordinal);
 
     [Theory]
     [InlineData("Слово [[Оптика]] тут.", "[[Оптика]]", "[[Оптика")]
     [InlineData("Слово тут.", "Слово", "[[[Слово]]")]
     [InlineData("Слово тут.", "Слово", "Слово]]")]
     public void Edits_that_leave_marks_unclosed_are_bad(string text, string find, string replace) =>
-        Assert.Contains(
-            "marks",
-            Assert.Throws<BadVerifyAnswerException>(() => VerifyFixes.Apply(text, [Fix(find, replace)])).Message,
-            StringComparison.Ordinal);
+        Assert.Contains("marks", ErrorOf(text, [Fix(find, replace)]), StringComparison.Ordinal);
 
     [Fact]
-    public void An_edit_may_add_the_marks_a_second_pass_found_missing() =>
-        Assert.Equal("Говорил [[Эйнштейн]] тут.", VerifyFixes.Apply("Говорил Эйнштейн тут.", [Fix("Эйнштейн", "[[Эйнштейн]]")]));
+    public void An_edit_may_add_the_marks_a_second_pass_found_missing()
+    {
+        string result = VerifyFixes.Apply("Говорил Эйнштейн тут.", [Fix("Эйнштейн", "[[Эйнштейн]]")]);
+
+        Assert.Equal("Говорил [[Эйнштейн]] тут.", result);
+    }
 
     [Fact]
     public void With_a_scope_the_earlier_text_is_neither_searched_nor_changed()
@@ -185,11 +196,13 @@ public sealed class VerifyFixesTests
     }
 
     [Fact]
-    public void With_a_scope_a_piece_that_stands_only_in_the_earlier_text_is_not_found() =>
-        Assert.Contains(
-            "not in the text",
-            Assert.Throws<BadVerifyAnswerException>(
-                () => VerifyFixes.Apply("Первый абзац про 1903.\n\nВторой абзац.", [Fix("1903", "1905")], "Первый абзац про 1903.".Length + 2))
-                .Message,
-            StringComparison.Ordinal);
+    public void With_a_scope_a_piece_that_stands_only_in_the_earlier_text_is_not_found()
+    {
+        const string earlier = "Первый абзац про 1903.";
+        string text = earlier + "\n\nВторой абзац.";
+
+        string message = ErrorOf(text, [Fix("1903", "1905")], earlier.Length + 2);
+
+        Assert.Contains("not in the text", message, StringComparison.Ordinal);
+    }
 }

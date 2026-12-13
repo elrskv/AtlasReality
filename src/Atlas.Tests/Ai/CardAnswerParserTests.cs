@@ -89,9 +89,12 @@ public sealed class CardAnswerParserTests
     }
 
     [Fact]
-    public void A_description_over_the_limit_is_card_no_description() =>
-        Assert.Throws<AiBadAnswerException>(
-            () => CardAnswerParser.Parse(Answer("\"" + new string('а', 4001) + "\"", $"[{GoodLink}]"), Families));
+    public void A_description_over_the_limit_is_card_no_description()
+    {
+        string answer = Answer("\"" + new string('а', 4001) + "\"", $"[{GoodLink}]");
+
+        Assert.Throws<AiBadAnswerException>(() => CardAnswerParser.Parse(answer, Families));
+    }
 
     [Theory]
     [InlineData("""{"family": "context", "kind": "вид", "claim": "Утверждение."}""", "no target")]
@@ -159,10 +162,14 @@ public sealed class CardAnswerParserTests
     [InlineData("[]")]
     [InlineData("""[{"family": "nowhere"}]""")]
     [InlineData("\"not an array\"")]
-    public void No_usable_link_is_card_no_links(string links) =>
-        Assert.Equal(
-            MessageKey.AiCardNoLinks.With().Key,
-            Assert.Throws<AiBadAnswerException>(() => CardAnswerParser.Parse(Answer("\"Текст.\"", links), Families)).Detail.Key);
+    public void No_usable_link_is_card_no_links(string links)
+    {
+        string answer = Answer("\"Текст.\"", links);
+
+        AiBadAnswerException error = Assert.Throws<AiBadAnswerException>(() => CardAnswerParser.Parse(answer, Families));
+
+        Assert.Equal(MessageKey.AiCardNoLinks.With().Key, error.Detail.Key);
+    }
 
     [Theory]
     [InlineData("Конечно! Вот карточка.")]

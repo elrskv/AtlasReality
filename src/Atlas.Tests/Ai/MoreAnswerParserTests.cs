@@ -8,8 +8,10 @@ public sealed class MoreAnswerParserTests
 {
     private static readonly string[] Families = ["explanation", "context"];
 
-    private const string GoodLink =
-        """{"to": "Оптика", "family": "context", "kind": "раздел физики", "claim": "Свет изучает оптика.", "status": "theory", "source": "own"}""";
+    private const string GoodLink = """
+        {"to": "Оптика", "family": "context", "kind": "раздел физики", "claim": "Свет изучает оптика.",
+         "status": "theory", "source": "own"}
+        """;
 
     [Fact]
     public void A_paragraph_and_links_are_read()
@@ -32,7 +34,8 @@ public sealed class MoreAnswerParserTests
     [Fact]
     public void A_link_that_is_not_usable_is_dropped_with_its_reason()
     {
-        string text = $$"""{"paragraph": "Текст.", "links": [{"to": "Оптика", "family": "nowhere", "kind": "вид", "claim": "У."}, {{GoodLink}}]}""";
+        const string bad = """{"to": "Оптика", "family": "nowhere", "kind": "вид", "claim": "У."}""";
+        string text = $$"""{"paragraph": "Текст.", "links": [{{bad}}, {{GoodLink}}]}""";
 
         MoreAnswer answer = MoreAnswerParser.Parse(text, Families);
 
@@ -44,23 +47,32 @@ public sealed class MoreAnswerParserTests
     [InlineData("""{"links": []}""")]
     [InlineData("""{"paragraph": "  ", "links": []}""")]
     [InlineData("""{"paragraph": 5}""")]
-    public void An_empty_paragraph_is_more_no_paragraph(string text) =>
-        Assert.Equal(
-            MessageKey.AiMoreNoParagraph.With().Key,
-            Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse(text, Families)).Detail.Key);
+    public void An_empty_paragraph_is_more_no_paragraph(string text)
+    {
+        AiBadAnswerException error = Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse(text, Families));
+
+        Assert.Equal(MessageKey.AiMoreNoParagraph.With().Key, error.Detail.Key);
+    }
 
     [Fact]
-    public void Marks_that_are_not_closed_are_card_brackets() =>
-        Assert.Equal(
-            MessageKey.AiCardBrackets.With().Key,
-            Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse("""{"paragraph": "Незакрытая [[Оптика."}""", Families))
-                .Detail.Key);
+    public void Marks_that_are_not_closed_are_card_brackets()
+    {
+        const string text = """{"paragraph": "Незакрытая [[Оптика."}""";
+
+        AiBadAnswerException error = Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse(text, Families));
+
+        Assert.Equal(MessageKey.AiCardBrackets.With().Key, error.Detail.Key);
+    }
 
     [Theory]
     [InlineData("Нет объекта")]
     [InlineData("{\"paragraph\": ")]
-    public void An_answer_off_the_form_is_ai_bad_answer(string text) =>
-        Assert.Equal(ProblemCode.AiBadAnswer, Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse(text, Families)).Code);
+    public void An_answer_off_the_form_is_ai_bad_answer(string text)
+    {
+        AiBadAnswerException error = Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse(text, Families));
+
+        Assert.Equal(ProblemCode.AiBadAnswer, error.Code);
+    }
 }
 
 public sealed class MoreParagraphTests
