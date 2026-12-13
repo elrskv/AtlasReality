@@ -1,10 +1,13 @@
+using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Stars;
 using Atlas.Domain;
 using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
 using Atlas.Infrastructure.Readers;
+using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Options;
 using Npgsql;
 
 namespace Atlas.Tests.Infrastructure;
@@ -42,7 +45,9 @@ public sealed class WrittenReadSpikeTests(TestDatabase database)
         Assert.Equal("Spike: unwritten card", await read.Knowledge.Where(k => k.Id == knowledge.Id).Select(k => k.Title).SingleAsync(ct));
         Assert.Equal("spike body", await read.Descriptions.Where(d => d.KnowledgeId == knowledge.Id).Select(d => d.Body).SingleAsync(ct));
         Assert.True(await read.Candidates.AnyAsync(ct), "the draft is read through the same connection");
-        KnowledgeView? view = await new KnowledgeReader(read).ReadAsync(knowledge.Id, ct);
+        using var board = new CardBoard(TimeProvider.System);
+        var reader = new KnowledgeReader(read, new CardReader(), board, Options.Create(new AtlasOptions()));
+        KnowledgeView? view = await reader.ReadAsync(knowledge.Id, ct);
         Assert.Equal("spike body", view?.Card?.Description);
 
         await using NpgsqlConnection other = await database.OpenAsync(ct);

@@ -1,14 +1,20 @@
 using Atlas.Application.Features.Stars;
 using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
+using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Atlas.Infrastructure.Readers;
 
 /// <summary>
 /// Reads a knowledge for <see cref="Atlas.Application.Features.Stars.GetKnowledge.Query"/> and for the arrival of a flight.
 /// </summary>
-internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
+internal sealed class KnowledgeReader(
+    AtlasReadDbContext db,
+    ICardReader cards,
+    ICardMarks marks,
+    IOptions<AtlasOptions> options) : IKnowledgeReader
 {
     /// <summary>Ways shown before the fog (plan B001: <c>draft.first_ways(knowledge, 12)</c>).</summary>
     public const int FirstWays = 12;
@@ -53,7 +59,8 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
         // Generality: how many articles link here. Counted from the candidates, which hold the article links of the draft.
         int generality = await db.Candidates.CountAsync(c => c.ToId == id, ct);
 
-        CardView? card = await ReadCardAsync(id, ct);
+        CardMarksSnapshot mark = marks.Read(id);
+        CardView? card = await ReadCardAsync(id, mark, ct);
         // With a card the ways are exactly its links, in their order; the first-ways rule is for a star without one (criterion 10).
         List<Way> ways;
         if (card is not null)
@@ -94,63 +101,27 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
             ways,
             fog,
             card,
-            CardWriting: false,
+            mark.Writing,
             CardWritingP50Seconds: 8);
     }
 
-    /// <summary>The current description and the live links the AI chose; null when no card was written.</summary>
-    private async Task<CardView?> ReadCardAsync(int id, CancellationToken ct)
+    /// <summary>The current description, the live links the AI chose and what goes with them; null when no card was written.</summary>
+    private async Task<CardView?> ReadCardAsync(int id, CardMarksSnapshot mark, CancellationToken ct)
     {
-        var description = await db.Descriptions
-            .Where(d => d.KnowledgeId == id && d.IsCurrent)
-            .OrderByDescending(d => d.Id)
-            .Select(d => new { d.Body, d.Verification })
-            .FirstOrDefaultAsync(ct);
-        if (description is null)
+        CardSnapshot? card = await cards.ReadAsync(db, id, ct);
+        if (card is null)
         {
             return null;
         }
 
-        // Retired links are withdrawn, not deleted; they are not shown. Ordered by the compass: family position, then age.
-        var links = await db.Links
-            .Where(l => l.FromId == id && l.RetiredAt == null)
-            .OrderBy(l => l.Kind!.Family!.Position)
-            .ThenBy(l => l.Id)
-            .Select(l => new { l.ToId, Family = l.Kind!.Family!.Code, l.Kind.Label })
-            .ToListAsync(ct);
-        Dictionary<int, Way> targets = await DetailsAsync([.. links.Select(l => l.ToId)], ct);
-        // One way per target star: two links to the same star (different kinds) show once, the first by the order above.
-        return new CardView(
-            CardText.ForDisplay(description.Body),
-            description.Verification,
-            [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })],
-            CardCheck.None,
-            Extended: false,
-            [],
-            []);
+        CardCheck check = CardCheckRule.Of(card.Verification, card.DescriptionId, card.WrittenByService, mark, !options.Value.ForceDry);
+        return new CardView(card.Description, card.Verification, card.Links, check, card.Extended, card.Corrections, card.Mentions);
     }
 
     /// <summary>Ways without a link for the given stars, in the given order; a star that cannot be read is skipped.</summary>
     private async Task<IEnumerable<Way>> WaysToAsync(IReadOnlyList<int> ids, CancellationToken ct)
     {
-        Dictionary<int, Way> details = await DetailsAsync(ids, ct);
+        Dictionary<int, Way> details = await cards.DetailsAsync(db, ids, ct);
         return ids.Where(details.ContainsKey).Select(i => details[i]);
-    }
-
-    /// <summary>Title and kind of each knowledge, as a way without a link.</summary>
-    private async Task<Dictionary<int, Way>> DetailsAsync(IReadOnlyCollection<int> ids, CancellationToken ct)
-    {
-        var known = await db.Knowledge.Where(k => ids.Contains(k.Id)).Select(k => new { k.Id, k.Title, k.Kind }).ToListAsync(ct);
-        Dictionary<int, string> draftKinds = await db.Kinds
-            .Where(k => ids.Contains(k.KnowledgeId))
-            .ToDictionaryAsync(k => k.KnowledgeId, k => k.Kind, ct);
-        return known.ToDictionary(
-            k => k.Id,
-            k => new Way(
-                k.Id,
-                k.Title,
-                k.Kind ?? SnakeCaseEnumConverter<KnowledgeKind>.TryParse(draftKinds.GetValueOrDefault(k.Id)),
-                null,
-                null));
     }
 }

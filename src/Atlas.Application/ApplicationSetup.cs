@@ -1,6 +1,9 @@
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Cards;
+using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Questions.Submissions;
+using Atlas.Application.Features.Stars;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -42,6 +45,13 @@ public static class ApplicationSetup
         services.AddScoped<IQuestionAnswering, QuestionAnswering>();
         // A singleton: it holds the numbers of submission that requests of this process are handling now (ADR 0010; one instance only).
         services.AddSingleton<ISubmissionLock, SubmissionLock>();
+        // A singleton under several interfaces: the lock, the states, the queue and the marks of the cards of this process are one
+        // memory with one lock and one counter of changes (plan B003, decision 2; one instance only).
+        services.AddSingleton(sp => new CardBoard(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<ICardLock>(sp => sp.GetRequiredService<CardBoard>());
+        services.AddSingleton<ICheckBoard>(sp => sp.GetRequiredService<CardBoard>());
+        services.AddSingleton<IVerificationConsumer>(sp => sp.GetRequiredService<CardBoard>());
+        services.AddSingleton<ICardMarks>(sp => sp.GetRequiredService<CardBoard>());
         return services;
     }
 }

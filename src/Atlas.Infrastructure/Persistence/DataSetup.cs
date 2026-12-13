@@ -38,6 +38,7 @@ public static class DataSetup
         // Readers that run SQL by hand stay here, behind the interfaces of the slices that use them (ADR 0008).
         services.AddScoped<IVisitWriter, VisitWriter>();
         services.AddScoped<INameReconciler, NameReconciler>();
+        services.AddScoped<ICardReader, CardReader>();
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
         services.AddScoped<ISkyReader, SkyReader>();
         return services;
