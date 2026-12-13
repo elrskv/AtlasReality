@@ -60,6 +60,12 @@ public sealed class GateHooks
     /// <summary>Runs after rows were written in a transaction that is not yet committed (inside <c>SaveChanges</c>).</summary>
     public Func<Task>? AfterSave { get; set; }
 
+    /// <summary>Runs when a card or a "more" asks for its lock, before it is asked: the number of the knowledge.</summary>
+    public Func<int, CancellationToken, Task>? BeforeCardLock { get; set; }
+
+    /// <summary>Runs when the write of a check asks for the lock of the card, before it is asked: the number of the knowledge.</summary>
+    public Func<int, CancellationToken, Task>? BeforeApplying { get; set; }
+
     /// <summary>What happens to the next commits.</summary>
     public CommitMode Commit { get; set; } = CommitMode.Real;
 
@@ -103,6 +109,8 @@ public sealed class GateHooks
         BeforeBegin = null;
         BeforeCommit = null;
         AfterSave = null;
+        BeforeCardLock = null;
+        BeforeApplying = null;
         Commit = CommitMode.Real;
         BeforeRelease = null;
         LockAlls.Clear();
