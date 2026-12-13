@@ -23,7 +23,7 @@ const own: PendingQuestion = {
 };
 const next: PendingQuestion = {
   number: 'b',
-  sent: { kind: 'next', from: 7, n: 2, text: 'А почему?' },
+  sent: { kind: 'next', from: 7, n: 2 },
   sentAt: 456,
 };
 
@@ -42,6 +42,8 @@ describe('sessionPending', () => {
   it('ignores a note that is not a pending send, the old kind of note included', () => {
     const storage = memory();
     const store = sessionPending(storage);
+    store.save(own);
+    const [key] = [...storage.items.keys()];
     for (const bad of [
       'nope',
       '[]',
@@ -49,16 +51,25 @@ describe('sessionPending', () => {
       '{"kind":"own","text":"a","since":1}',
       '{"number":"a","sent":{"kind":"own"},"sentAt":1}',
       '{"number":"","sent":{"kind":"own","text":"a"},"sentAt":1}',
-      '{"number":"a","sent":{"kind":"next","from":0,"n":1,"text":"a"},"sentAt":1}',
-      '{"number":"a","sent":{"kind":"next","from":1,"n":1},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":0,"n":1},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":1.5,"n":1},"sentAt":1}',
       '{"number":"a","sent":{"kind":"next","from":1,"n":4},"sentAt":1}',
       '{"number":"a","sent":{"kind":"x"},"sentAt":1}',
       '{"number":"a","sent":{"kind":"own","text":"a"},"sentAt":"1"}',
       '{"number":"a","sent":{"kind":"own","text":"a"}}',
     ]) {
-      storage.setItem('atlas.pending-question', bad);
+      storage.setItem(key ?? '', bad);
       expect(store.load(), bad).toBeNull();
     }
+  });
+
+  it('reads no note an older page kept: its mode is not known, so it is neither sought nor sent again', () => {
+    const storage = memory();
+    const valid = JSON.stringify(own);
+    storage.setItem('atlas.pending-question', valid);
+    storage.setItem('atlas.pending-question.dry', valid);
+    expect(sessionPending(storage).load()).toBeNull();
+    expect(sessionPending(storage, true).load()).toBeNull();
   });
 
   it('keeps a dry page apart: the same tab without ?dry does not see its send, nor the other way round', () => {

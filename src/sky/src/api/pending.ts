@@ -2,10 +2,14 @@
 // clarification 18): its number, what was sent and when. The rule of finding the answer lives in the game
 // (`game/pending.ts`); this module only keeps the note. Storage may be missing or full (a private tab): then
 // nothing is kept. A note of the old kind (the text and a time) is not read.
+//
+// The key carries the note's version: a note an older page kept (`atlas.pending-question`, `….dry`) is not
+// read, as whether it was sent dry cannot be told, and a send must never go again in another mode. Its
+// answer, if any, is on the service; only the wait for it is lost.
 
 import type { PendingQuestion, PendingStore, Sent } from '../game/pending';
 
-const KEY = 'atlas.pending-question';
+const KEY = 'atlas.pending-question.v2';
 
 /** The part of `Storage` that is used, so that tests need no browser. */
 export type SessionStorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -25,9 +29,9 @@ function parseSent(value: unknown): Sent | null {
   if (sent['kind'] === 'own') return typeof text === 'string' ? { kind: 'own', text } : null;
   const from = sent['from'];
   const n = choice(sent['n']);
-  if (sent['kind'] !== 'next' || n === null || typeof text !== 'string') return null;
+  if (sent['kind'] !== 'next' || n === null) return null;
   return typeof from === 'number' && Number.isSafeInteger(from) && from >= 1
-    ? { kind: 'next', from, n, text }
+    ? { kind: 'next', from, n }
     : null;
 }
 

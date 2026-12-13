@@ -53,7 +53,7 @@ describe('continuations on the stand-in, as B001', () => {
     const first = value(await api.ask('Почему светит Солнце?', SEND(1)));
     const newer = value(await api.ask('Другой вопрос', SEND(2)));
     const listedBefore = JSON.stringify(listing(service, '?size=200').body);
-    const continued = value(await api.askNext(first.id, 1, SEND(3), first.next[0] ?? ''));
+    const continued = value(await api.askNext(first.id, 1, SEND(3)));
     // The row of the suggestion is older than both questions, yet the answer is the newest in the list.
     expect(continued.id).toBeGreaterThan(first.id);
     expect(listedBefore).not.toContain(`"id":${String(continued.id)},`);
@@ -61,7 +61,7 @@ describe('continuations on the stand-in, as B001', () => {
     const listed = listing(service, '').body;
     expect(Array.isArray(listed) && listed[0]).toMatchObject({ id: continued.id });
     // The second time, with a send of its own, it is a new row.
-    const again = value(await api.askNext(first.id, 1, SEND(4), first.next[0] ?? ''));
+    const again = value(await api.askNext(first.id, 1, SEND(4)));
     expect(again.id).not.toBe(continued.id);
     expect(again.question).toBe(continued.question);
   });
@@ -71,9 +71,7 @@ describe('continuations on the stand-in, as B001', () => {
     const first = value(await api.ask('Вопрос', SEND(1)));
     expect(first.next.some((text) => text.includes('  '))).toBe(true);
     const spaced = first.next.findIndex((text) => text.includes('  '));
-    const continued = value(
-      await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3, SEND(2), first.next[spaced] ?? ''),
-    );
+    const continued = value(await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3, SEND(2)));
     expect(continued.question).toBe(first.next[spaced]);
   });
 
@@ -106,9 +104,7 @@ describe('finding the answer after a lost connection, on the stand-in', () => {
     value(await plain.ask('Вопрос о воде', SEND(2)));
     const api = apiOver(service, lostAfterServing);
     const spaced = first.next.findIndex((text) => text.includes('  '));
-    expect((await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3, SEND(3), 'x')).ok).toBe(
-      false,
-    );
+    expect((await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3, SEND(3))).ok).toBe(false);
     expect(value(await api.bySubmission(SEND(3))).question).toBe(first.next[spaced]);
   });
 

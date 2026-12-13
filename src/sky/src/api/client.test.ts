@@ -73,7 +73,7 @@ describe('AtlasApi over the stand-in service', () => {
       },
     });
     const first = value(await api.ask('Вопрос', SUBMISSION));
-    value(await api.askNext(first.id, 1, OTHER, first.next[0] ?? ''));
+    value(await api.askNext(first.id, 1, OTHER));
     await api.bySubmission(SUBMISSION);
     await api.sky();
     expect(seen).toEqual([
@@ -129,6 +129,20 @@ describe('AtlasApi over the stand-in service', () => {
     expect(service.startWriting(SUBMISSION, request)).toBeNull();
   });
 
+  it('takes a send that differs only by spaces for the same request while it is answered (409, not 422)', () => {
+    const service = new StubService();
+    const post = (question: string): string =>
+      service.sentAs('POST', new URL('http://stub/api/questions'), { question });
+    expect(service.startWriting(SUBMISSION, post('Вопрос'))).toBeNull();
+    expect(service.startWriting(SUBMISSION, post('  Вопрос \n'))).toMatchObject({ status: 409 });
+    expect(service.startWriting(SUBMISSION, post('Другой'))).toMatchObject({ status: 422 });
+    const next = (n: number): string =>
+      service.sentAs('POST', new URL(`http://stub/api/questions/5/next/${String(n)}?dry=true`), {});
+    expect(service.startWriting(OTHER, next(1))).toBeNull();
+    expect(service.startWriting(OTHER, next(1))).toMatchObject({ status: 409 });
+    expect(service.startWriting(OTHER, next(2))).toMatchObject({ status: 422 });
+  });
+
   it('reads a question asked before the product: no next questions', () => {
     const old = {
       id: 1,
@@ -152,29 +166,17 @@ describe('AtlasApi over the stand-in service', () => {
     expect(value(await apiOver(service).fly(29)).firstVisit).toBe(true);
   });
 
-  it('asks a next question of a trial answer as a trial question of its own (BUG-009)', async () => {
-    const service = new StubService();
-    const api = apiOver(service, true);
-    const answer = value(await api.ask('Пробный вопрос', SUBMISSION));
-    const suggested = answer.next[0];
-    const next = value(await api.askNext(answer.id, 1, OTHER, suggested ?? ''));
-    expect(next.question).toBe(suggested);
-    expect(asked(service)).not.toContain(suggested);
-  });
-
-  it('asks it as a question of its own after a reload too, when the dry service does not know the answer', async () => {
+  it('gives a next question’s 404 as it is, on a dry page too: it asks nothing else instead (clarification 18)', async () => {
+    // Which answer the service did not keep is the game's to know (BUG-009): it sends such a next question
+    // as a question of its own before it leaves.
     const service = new StubService();
     const answer = value(await apiOver(service, true).ask('Пробный вопрос', SUBMISSION));
-    const suggested = answer.next[0] ?? '';
-    // A new page: this client never saw the trial answer.
-    const next = value(await apiOver(service, true).askNext(answer.id, 1, OTHER, suggested));
-    expect(next.question).toBe(suggested);
-    expect(asked(service)).not.toContain(suggested);
-  });
-
-  it('does not ask the text instead when a writing page gets 404', async () => {
-    const result = await apiOver().askNext(987_654, 1, OTHER, 'чужой текст');
-    expect(result.ok).toBe(false);
+    for (const api of [apiOver(service, true), apiOver(service)]) {
+      const result = await api.askNext(answer.id, 1, OTHER);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.error.status).toBe(404);
+    }
+    expect(asked(service)).not.toContain(answer.next[0]);
   });
 
   it('flies, writes the first visit once, and goes back', async () => {

@@ -20,6 +20,7 @@ import { gameControls } from './game/controls';
 import { FrameMeter } from './game/frameStats';
 import { Gestures } from './game/input';
 import { Journey } from './game/journey';
+import { withPageStars } from './game/pageStars';
 import { SkyLabels } from './game/skyLabels';
 import { linksOff, SkyLinks } from './game/skyLinks';
 import type { AtlasApi } from './game/ports';
@@ -104,7 +105,7 @@ async function startEngine(
 }
 
 /** The game's parts, made before the renderer so that the first frame already has a camera. */
-function makeGame(api: AtlasApi): {
+function makeGame(service: AtlasApi): {
   stars: StarStore;
   camera: CameraRig;
   journey: Journey;
@@ -113,6 +114,8 @@ function makeGame(api: AtlasApi): {
   asking: Asking;
   links: SkyLinks;
 } {
+  // Stars an unkept answer made are flown to and left on the page only (BUG-017).
+  const api = withPageStars(service);
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(api, stars, camera, browserHaptics);

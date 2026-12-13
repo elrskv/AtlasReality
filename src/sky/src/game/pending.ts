@@ -18,7 +18,7 @@ export const MAX_QUESTION = 1_000;
 /** What was sent: the author's own question, or suggested question `n` of the answer `from`. */
 export type Sent =
   | { readonly kind: 'own'; readonly text: string }
-  | { readonly kind: 'next'; readonly from: QuestionId; readonly n: 1 | 2 | 3; readonly text: string };
+  | { readonly kind: 'next'; readonly from: QuestionId; readonly n: 1 | 2 | 3 };
 
 /** A question sent and not yet answered, kept in the session until the answer comes. */
 export interface PendingQuestion {

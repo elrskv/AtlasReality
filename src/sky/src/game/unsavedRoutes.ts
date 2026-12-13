@@ -3,9 +3,23 @@
 // from its own route, and keeps it as long as the page lives: a later answer's sky has it too. A star the
 // author's sky lacks is asked for (its kind, areas and generality); a knowledge the service does not know
 // (created by the answer and rolled back with it) is a plain star of the answer's name.
+//
+// The service's number of such an answer means nothing after it: a dry next question of a kept answer
+// reuses the number of the suggestion it answers, so two answers may come with one number. Each unkept
+// answer is laid under a number of the page instead, far above any the service gives.
 
-import type { AnsweredQuestion, ConstellationInfo, KnowledgeId, SkySnapshot, StarInfo } from './model';
+import type {
+  AnsweredQuestion,
+  ConstellationInfo,
+  KnowledgeId,
+  QuestionId,
+  SkySnapshot,
+  StarInfo,
+} from './model';
 import type { AtlasApi } from './ports';
+
+/** The page numbers its unkept constellations from here: 2⁴⁰, beyond the service's numbers. */
+const PAGE_NUMBERS_FROM = 2 ** 40;
 
 /** A star of the answer's name only: nothing more is known of it. */
 const plainStar = (id: KnowledgeId, name: string): StarInfo => ({
@@ -17,28 +31,44 @@ const plainStar = (id: KnowledgeId, name: string): StarInfo => ({
   visited: false,
 });
 
+/** The sky with the answer on it, and the number its constellation is laid under. */
+export interface Laid {
+  readonly sky: SkySnapshot;
+  readonly questionId: QuestionId;
+}
+
 export class UnsavedRoutes {
   private readonly routes: ConstellationInfo[] = [];
   private readonly stars = new Map<KnowledgeId, StarInfo>();
+  private readonly unkept = new WeakSet<AnsweredQuestion>();
 
   constructor(private readonly api: AtlasApi) {}
 
+  /** Whether `answer` was laid as an answer the service did not keep. */
+  holds(answer: AnsweredQuestion): boolean {
+    return this.unkept.has(answer);
+  }
+
   /** The service's `sky` with every unkept answer of this page on it, `answer` among them if it is not kept. */
-  async onto(sky: SkySnapshot, answer: AnsweredQuestion): Promise<SkySnapshot> {
-    const kept = (id: number): boolean => sky.constellations.some((c) => c.questionId === id);
-    if (!kept(answer.id) && !this.routes.some((c) => c.questionId === answer.id))
-      await this.remember(sky, answer);
+  async onto(sky: SkySnapshot, answer: AnsweredQuestion): Promise<Laid> {
+    const kept = sky.constellations.some((c) => c.questionId === answer.id);
+    const questionId = kept ? answer.id : await this.remember(sky, answer);
     const onSky = new Set(sky.stars.map((star) => star.id));
     return {
-      ...sky,
-      constellations: [...sky.constellations, ...this.routes.filter((c) => !kept(c.questionId))],
-      stars: [...sky.stars, ...[...this.stars.values()].filter((star) => !onSky.has(star.id))],
+      sky: {
+        ...sky,
+        constellations: [...sky.constellations, ...this.routes],
+        stars: [...sky.stars, ...[...this.stars.values()].filter((star) => !onSky.has(star.id))],
+      },
+      questionId,
     };
   }
 
-  private async remember(sky: SkySnapshot, answer: AnsweredQuestion): Promise<void> {
+  private async remember(sky: SkySnapshot, answer: AnsweredQuestion): Promise<QuestionId> {
+    const questionId = PAGE_NUMBERS_FROM + this.routes.length;
+    this.unkept.add(answer);
     this.routes.push({
-      questionId: answer.id,
+      questionId,
       question: answer.question,
       steps: answer.route.map((step) => step.knowledge),
     });
@@ -56,5 +86,6 @@ export class UnsavedRoutes {
       }),
     );
     for (const star of found) this.stars.set(star.id, star);
+    return questionId;
   }
 }
