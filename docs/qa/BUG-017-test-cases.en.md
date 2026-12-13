@@ -81,3 +81,15 @@ From the frontend's hand-over. The whole list runs on f6e43ec or later.
 | D-36 | «Назад» from the service's only star | Returns to the page's star before it |
 | D-37 | «Назад» or a flight answered 5xx, or its answer lost | Settled by `GET /api/trail` before the next write |
 | D-38 | A flight that never reached the service | Leaves the trail |
+
+## 5908196: no trail calls past an unkept star
+
+From the frontend's hand-over. From the first flight to an unkept star until «Назад» comes back past it, the sky sends no `POST /api/trail/flights` and no `POST /api/trail/back`. These cases replace D-27, D-28, D-32, D-33, D-34 and D-37. Run on 5908196 or later. P is the unkept star.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-39 | Trail X → A → P → B → C, then «Назад» four times | B, P, A with no trail calls; then X with one `POST /api/trail/back` |
+| D-40 | Trail A → P → A, then «Назад» twice | P, then A |
+| D-41 | Flights inside the stretch, network log | Only `GET /api/knowledge/{id}` |
+| D-42 | Reload inside the stretch | Returns to the star before it (by design) |
+| D-43 | Flight to an unkept star whose knowledge read failed offline | Still lands; the flight's own 404 marks it |
