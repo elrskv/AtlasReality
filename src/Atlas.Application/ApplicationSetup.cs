@@ -51,6 +51,10 @@ public static class ApplicationSetup
         services.AddScoped<ICardTurn, CardTurn>();
         // Reads the primary database in a scope of its own when the confirmation of a commit is lost.
         services.AddScoped<ICommitOutcome, CommitOutcome>();
+        // Checks Atlas:Verification at start; the binding of the section is done by the API, which owns the configuration.
+        services.AddSingleton<IValidateOptions<VerificationOptions>, VerificationOptionsValidator>();
+        // The daily cap of the checks: the count of the attempts and the place taken in the memory are one step under one gate.
+        services.AddScoped<IVerificationBudget, VerificationBudget>();
         // A singleton: it holds the numbers of submission that requests of this process are handling now (ADR 0010; one instance only).
         services.AddSingleton<ISubmissionLock, SubmissionLock>();
         // A singleton under several interfaces: the lock, the states, the queue and the marks of the cards of this process are one
