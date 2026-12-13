@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Persistence;
+using Atlas.Application.Features.Cards;
 using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Infrastructure.Persistence;
@@ -40,6 +41,10 @@ public class GatedFactory : AtlasFactory
             // The lock of the cards is a singleton too: the board itself, wrapped once on its way to the handlers.
             services.RemoveAll<ICardLock>();
             services.AddSingleton<ICardLock>(sp => new CardLockSpy(sp.GetRequiredService<CardBoard>(), Hooks));
+
+            services.RemoveAll<IWrittenKnowledgeReader>();
+            services.AddScoped<IWrittenKnowledgeReader>(
+                sp => new WrittenReaderSpy(ActivatorUtilities.CreateInstance<WrittenKnowledgeReader>(sp), Hooks));
 
             services.RemoveAll<ISubmissionReader>();
             services.AddScoped<ISubmissionReader>(sp => new ReaderSpy(ActivatorUtilities.CreateInstance<SubmissionReader>(sp), Hooks));
