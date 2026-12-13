@@ -98,3 +98,7 @@ From the frontend's hand-over. From the first flight to an unkept star until «�
 
 - D-01: the «пробный прогон — ответ не сохранён» line under «создано ИИ» exists only from 9b975e8. On 5908196 its absence is known.
 - 1e43d0a, 185865f, fe12a8f and 3a867c8 change the trail's edge cases (lost writes, a first visit flashing past a page star, «Назад» at a first page star with nothing behind). Before running D-39 to D-43 on a build that holds them, rewrite those cases from `journeyPageTrail*.test.ts`.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-44 | Criterion 11 on a writing instance (`qa-write`, build with 9b975e8 or later): open `?dry`, ask a question, fly to a new star | The answer window shows «пробный прогон — ответ не сохранён»; every `POST` carries `dry=true`; row counts of the instance's database are the same before and after |
