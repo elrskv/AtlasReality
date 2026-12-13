@@ -1,0 +1,94 @@
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Cards.Board;
+using Atlas.Application.Features.Stars;
+
+namespace Atlas.Application.Features.Cards;
+
+/// <summary>
+/// The end of a write of a card and of a "more", the same for both (plan B003, steps 10-14 of the card): the place in the daily cap, the
+/// answer read in the writing transaction, the limit, the commit with the outcome of a lost confirmation, the queue.
+/// </summary>
+internal sealed class CardFinish(
+    IVerificationBudget budget,
+    ICheckBoard board,
+    IWrittenKnowledgeReader written,
+    ICommitOutcome outcome,
+    WriteMode mode)
+{
+    /// <summary>Reads the answer, commits and, when the card is written for good, puts it in the queue of the checks.</summary>
+    /// <param name="id">The knowledge.</param>
+    /// <param name="transaction">The write transaction that holds the rows of <paramref name="attached"/>, already saved.</param>
+    /// <param name="attached">The rows that were written.</param>
+    /// <param name="ct">The token of the limit of the whole write; cancels the reading, never the commit.</param>
+    /// <param name="stopping">The token of the application stopping; ends the wait for the outcome of a lost commit.</param>
+    public async Task<WrittenKnowledgeView> FinishAsync(
+        int id, IWriteTransaction transaction, AttachedCard attached, CancellationToken ct, CancellationToken stopping)
+    {
+        int descriptionId = attached.Description.Id;
+        WrittenKnowledgeView view = await ReadAnswerAsync(id, attached, ct);
+        await CommitAsync(transaction, descriptionId, stopping);
+        if (!mode.IsDry)
+        {
+            board.Confirm(id, descriptionId);
+        }
+
+        return view;
+    }
+
+    // The answer is what the writing transaction sees, so it is the same projection as GET. From this point, until the commit is known,
+    // any way out takes the state of the version back: the transaction is rolled back for certain, the commit has not begun.
+    private async Task<WrittenKnowledgeView> ReadAnswerAsync(int id, AttachedCard attached, CancellationToken ct)
+    {
+        int descriptionId = attached.Description.Id;
+        try
+        {
+            if (!mode.IsDry)
+            {
+                await budget.ReserveAsync(id, descriptionId, ct);
+            }
+
+            KnowledgeView read = await written.ReadAsync(id, mode.IsDry ? attached.Generation.Id : null, ct);
+            IReadOnlySet<int> rolledBack = mode.IsDry ? new HashSet<int>(attached.Created.Select(k => k.Id)) : new HashSet<int>();
+            WrittenKnowledgeView view = WrittenKnowledge.From(read, mode.IsDry, rolledBack);
+            // The last point where the limit may still cancel the write (inside the guard, so the place is given back);
+            // the commit that has begun is never cancelled.
+            ct.ThrowIfCancellationRequested();
+            return view;
+        }
+        catch
+        {
+            board.Withdraw(descriptionId);
+            throw;
+        }
+    }
+
+    // A lost confirmation is not a failure: the primary database is asked, and a card that it has is a stored card. When it has not,
+    // or cannot say, the state goes and the request fails.
+    private async Task CommitAsync(IWriteTransaction transaction, int descriptionId, CancellationToken stopping)
+    {
+        try
+        {
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch (CommitOutcomeUnknownException)
+        {
+            bool stored;
+            try
+            {
+                stored = await outcome.DescriptionExistsAsync(descriptionId, stopping);
+            }
+            catch
+            {
+                board.Withdraw(descriptionId);
+                throw;
+            }
+
+            if (!stored)
+            {
+                board.Withdraw(descriptionId);
+                throw;
+            }
+        }
+    }
+}

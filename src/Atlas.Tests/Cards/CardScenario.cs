@@ -33,6 +33,18 @@ public abstract class CardScenario(TestDatabase database, GatedFactory factory) 
         return JsonSerializer.Serialize(new { description, links = chosen });
     }
 
+    /// <summary>The answer of the AI for "more": the paragraph and the new links (to, family, kind, claim).</summary>
+    protected static string MoreAnswerJson(string paragraph, params (string To, string Family, string Kind, string Claim)[] links)
+    {
+        var chosen = links.Select(
+            l => new { to = l.To, family = l.Family, kind = l.Kind, claim = l.Claim, status = "established", source = "list" });
+        return JsonSerializer.Serialize(new { paragraph, links = chosen });
+    }
+
+    /// <summary>The answer of the AI for a card and for "more", each by the scenario of the request.</summary>
+    protected void AnswerCardAndMore(string card, string more) =>
+        Hooks.Answer = request => request.Purpose == "card" ? (request.ReplayVariant == "more" ? more : card) : null;
+
     /// <summary>The text of <see cref="GoodCard"/> as the AI wrote it, with its marks.</summary>
     protected const string GoodDescription =
         "Свет — это [[Электромагнитное излучение|излучение]], которое видит глаз; его частицы — [[Фотон|фотоны]]. Изучает свет [[Оптика]].";

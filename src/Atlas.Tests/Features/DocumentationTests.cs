@@ -39,6 +39,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         ["POST /api/trail/flights"] = (typeof(FlyRequest), typeof(Arrival)),
         ["POST /api/trail/back"] = (null, typeof(Arrival)),
         ["POST /api/knowledge/{id}/card"] = (null, typeof(WrittenKnowledgeView)),
+        ["POST /api/knowledge/{id}/card/more"] = (null, typeof(WrittenKnowledgeView)),
     };
 
     // The addresses that answer 202 or 200 without a body: there is nothing to give an example of.
@@ -80,6 +81,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
     [InlineData("POST /api/trail/flights")]
     [InlineData("POST /api/trail/back")]
     [InlineData("POST /api/knowledge/{id}/card/verification")]
+    [InlineData("POST /api/knowledge/{id}/card/more")]
     public async Task Every_writing_operation_describes_the_403_of_a_foreign_site(string address)
     {
         JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;

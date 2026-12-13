@@ -2,9 +2,7 @@ using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
-using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Cards.Ai;
-using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Stars;
 using Atlas.Domain;
@@ -32,19 +30,12 @@ internal sealed partial class Handler(
     IWriteTransactions transactions,
     IAtlasDb db,
     IKnowledgeReader reader,
-    IWrittenKnowledgeReader written,
-    IVerificationBudget budget,
-    ICheckBoard board,
-    ICommitOutcome outcome,
-    WriteMode mode,
+    CardFinish finish,
     TimeProvider time,
     ILogger<Handler> logger) : ICommandHandler<Command, WrittenKnowledgeView>
 {
     /// <summary>The most ways a card keeps (spec B003, UC-1).</summary>
     private const int MaxLinks = 6;
-
-    /// <summary>The longest chain of merges that is followed (the reading of a knowledge has the same bound).</summary>
-    private const int MaxMergeHops = 8;
 
     /// <summary>Writes the card, or answers with the one that is written already.</summary>
     /// <param name="command">Which knowledge.</param>
@@ -80,7 +71,7 @@ internal sealed partial class Handler(
             [.. answer.Links.Select(l => l.To), .. mentionNames], [id], ct);
         // A target that was merged is replaced by the knowledge it went into, along the whole chain, before the star itself and the
         // repeats are dropped: two names of one knowledge are one way.
-        Resolution[] targets = await FinalTargetsAsync([.. resolved.Take(answer.Links.Count)], ct);
+        Resolution[] targets = await MergedTargets.FinalAsync(db, [.. resolved.Take(answer.Links.Count)], ct);
         List<CardLinkRow> chosen = Choose(id, source, answer, targets);
         Resolution[] mentions = [.. resolved.Skip(answer.Links.Count)];
 
@@ -94,99 +85,8 @@ internal sealed partial class Handler(
         AttachedCard attached = await rows.AttachAsync(input, kinds, ct);
         await db.SaveChangesAsync(ct);
 
-        int descriptionId = attached.Description.Id;
-        WrittenKnowledgeView view = await ReadAnswerAsync(id, attached, ct);
-        await CommitAsync(transaction, descriptionId, stopping);
-        if (!mode.IsDry)
-        {
-            board.Confirm(id, descriptionId);
-        }
-
-        return view;
-    }
-
-    // The answer is what the writing transaction sees, so it is the same projection as GET. From this point, until the commit is known,
-    // any way out takes the state of the version back: the transaction is rolled back for certain, the commit has not begun.
-    private async Task<WrittenKnowledgeView> ReadAnswerAsync(int id, AttachedCard attached, CancellationToken ct)
-    {
-        int descriptionId = attached.Description.Id;
-        try
-        {
-            if (!mode.IsDry)
-            {
-                await budget.ReserveAsync(id, descriptionId, ct);
-            }
-
-            KnowledgeView read = await written.ReadAsync(id, mode.IsDry ? attached.Generation.Id : null, ct);
-            IReadOnlySet<int> rolledBack = mode.IsDry ? new HashSet<int>(attached.Created.Select(k => k.Id)) : new HashSet<int>();
-            WrittenKnowledgeView view = WrittenKnowledge.From(read, mode.IsDry, rolledBack);
-            // The last point where the limit may still cancel the write (inside the guard, so the place is given back);
-            // the commit that has begun is never cancelled.
-            ct.ThrowIfCancellationRequested();
-            return view;
-        }
-        catch
-        {
-            board.Withdraw(descriptionId);
-            throw;
-        }
-    }
-
-    // A lost confirmation is not a failure: the primary database is asked, and a card that it has is a stored card. When it has not,
-    // or cannot say, the state goes and the request fails.
-    private async Task CommitAsync(IWriteTransaction transaction, int descriptionId, CancellationToken stopping)
-    {
-        try
-        {
-            await transaction.CommitAsync(CancellationToken.None);
-        }
-        catch (CommitOutcomeUnknownException)
-        {
-            bool stored;
-            try
-            {
-                stored = await outcome.DescriptionExistsAsync(descriptionId, stopping);
-            }
-            catch
-            {
-                board.Withdraw(descriptionId);
-                throw;
-            }
-
-            if (!stored)
-            {
-                board.Withdraw(descriptionId);
-                throw;
-            }
-        }
-    }
-
-    // The same rule as the reading of a knowledge: a merged knowledge is the one it went into, followed hop by hop up to the bound.
-    private async Task<Resolution[]> FinalTargetsAsync(Resolution[] targets, CancellationToken ct)
-    {
-        int?[] final = [.. targets.Select(t => t.KnowledgeId)];
-        for (int hop = 0; hop < MaxMergeHops; hop++)
-        {
-            int[] heads = [.. final.OfType<int>().Distinct()];
-            Dictionary<int, int> merged = await db.Knowledge
-                .AsNoTracking()
-                .Where(k => heads.Contains(k.Id) && k.MergedIntoId != null)
-                .ToDictionaryAsync(k => k.Id, k => k.MergedIntoId!.Value, ct);
-            if (merged.Count == 0)
-            {
-                break;
-            }
-
-            for (int i = 0; i < final.Length; i++)
-            {
-                if (final[i] is { } head && merged.TryGetValue(head, out int into))
-                {
-                    final[i] = into;
-                }
-            }
-        }
-
-        return [.. targets.Select((t, i) => final[i] == t.KnowledgeId ? t : t with { KnowledgeId = final[i] })];
+        // Steps 10-14: the place, the answer read in the transaction, the limit, the commit, the queue.
+        return await finish.FinishAsync(id, transaction, attached, ct, stopping);
     }
 
     // The selection of the links, in this order, with the limit of six last: the star itself goes, a repeated target goes (the first
