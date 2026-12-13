@@ -6,7 +6,7 @@ using MediatR;
 namespace Atlas.Application.Common.Pipeline;
 
 /// <summary>
-/// Runs the validators of a request (<c>Validator.cs</c> next to the command or query) before its handler.
+/// Runs the validators of a request (the <c>Validator</c> in the file of the command or query) before its handler.
 /// The first failure becomes <see cref="InvalidInputException"/>, so the answer is the same 400 as for any bad input.
 /// </summary>
 internal sealed class ValidationBehavior<TRequest, TResponse>(IEnumerable<IValidator<TRequest>> validators)

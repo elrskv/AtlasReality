@@ -122,30 +122,8 @@ public sealed class HomeAddressTests(TestDatabase database, HomeFactory factory)
         await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Такого адреса нет.");
     }
 
-    // Plan, order of steps: the origin check stands before the local-only one, so on the home address, where both refuse, a post from a
-    // foreign site is 403 forbidden-origin, and the same post from the home page itself is the 404 of the local-only step.
-    [Theory]
-    [InlineData("http://example.com", HttpStatusCode.Forbidden)]
-    [InlineData("http://{home}", HttpStatusCode.NotFound)]
-    public async Task A_post_to_the_description_page_on_the_home_address_meets_the_origin_check_first(string origin, HttpStatusCode expected)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, "/swagger");
-        request.Headers.Host = HomePort;
-        request.Headers.TryAddWithoutValidation(LocalAddressStartupFilter.Header, Home);
-        request.Headers.TryAddWithoutValidation("Origin", origin.Replace("{home}", HomePort, StringComparison.Ordinal));
-
-        HttpResponseMessage response = await Client.SendAsync(request, Ct);
-
-        if (expected == HttpStatusCode.Forbidden)
-        {
-            await Expect.AssertAsync(
-                response, HttpStatusCode.Forbidden, "forbidden-origin", "Запрос с чужого сайта", "Запрос с чужого сайта отклонён.");
-        }
-        else
-        {
-            await Expect.AssertAsync(response, HttpStatusCode.NotFound, "not-found", "Не найдено", "Такого адреса нет.");
-        }
-    }
+    // The order of the origin check and the local-only one on the home address: HomeGuardOrderTests, with a handler that tells a refusal
+    // from a missing address.
 
     [Theory]
     [InlineData("/swagger/index.html")]
