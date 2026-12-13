@@ -72,6 +72,9 @@ public sealed class GateHooks
     /// <summary>Runs when a written card asks the budget of the checks for a place, before it is asked.</summary>
     public Func<Task>? BeforeReserve { get; set; }
 
+    /// <summary>Runs after the row of a check's attempt was committed and the place of the card handed over to it.</summary>
+    public Func<Task>? AfterAttempt { get; set; }
+
     /// <summary>Runs when a card or a "more" asks for its lock, before it is asked: the number of the knowledge.</summary>
     public Func<int, CancellationToken, Task>? BeforeCardLock { get; set; }
 
@@ -124,6 +127,7 @@ public sealed class GateHooks
         AfterSave = null;
         BeforeRead = null;
         BeforeReserve = null;
+        AfterAttempt = null;
         BeforeWrittenRead = null;
         BeforeCardLock = null;
         BeforeApplying = null;
