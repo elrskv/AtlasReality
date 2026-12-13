@@ -69,9 +69,11 @@ describe('WaysTurn', () => {
     const turn = new WaysTurn();
     turn.begin(vi.fn());
     turn.advance(WAYS_FADE_SECONDS + 0.2);
+    const grown = turn.grow;
     const again = vi.fn();
     turn.begin(again);
-    expect([turn.alpha, turn.fading]).toEqual([1, true]);
+    // The ways still growing fade from the length they have: no jump to their whole length.
+    expect([turn.alpha, turn.fading, turn.grow]).toEqual([1, true, grown]);
     turn.advance(WAYS_FADE_SECONDS);
     expect(again).toHaveBeenCalledTimes(1);
   });

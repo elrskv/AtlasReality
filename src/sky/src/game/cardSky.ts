@@ -99,12 +99,18 @@ export class CardSky {
     journey.refresh(latest);
   }
 
-  /** The knowledge the book holds of `at` has other ways than the one the journey shows. */
+  /**
+   * The knowledge the book holds of `at` draws other ways than the one the journey shows. Tracked in the effect on
+   * both sides: whichever changes last is compared. The same ways with a card where there was none are taken
+   * quietly, with no turn: atlas mode reads the card (all its links at once, no pages).
+   */
   private differs(at: KnowledgeId): boolean {
     const { journey, book } = this.deps;
     const latest = book.view(at);
-    const shown = journey.knowledge.peek();
+    const shown = journey.knowledge.value;
     if (latest === undefined || shown === null || shown.star.id !== latest.star.id) return false;
-    return !sameWays(starWays(shown), starWays(latest));
+    if (!sameWays(starWays(shown), starWays(latest))) return true;
+    if ((shown.card === null) !== (latest.card === null) && !this.turn.fading) journey.refresh(latest);
+    return false;
   }
 }

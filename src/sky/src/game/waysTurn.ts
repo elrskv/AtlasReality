@@ -25,13 +25,15 @@ export class WaysTurn {
     return this.running;
   }
 
-  /** Start a turn; `onSwitch` is called once, when the old ways are gone. A turn already on starts over. */
+  /**
+   * Start a turn; `onSwitch` is called once, when the old ways are gone. A turn already on starts over; ways still
+   * growing fade from the length they have (no jump to their whole length).
+   */
   begin(onSwitch: () => void): void {
     this.onSwitch = onSwitch;
     this.running = true;
     this.elapsed = 0;
     this.alpha = 1;
-    this.grow = 1;
   }
 
   /** The author left the star: the turn ends and the ways are whole at once. */

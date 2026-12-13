@@ -47,6 +47,8 @@
   color: var(--ink-dim);
   font-size: 0.85em;
   font-weight: 400;
+  /* The note «путей нет…» with «Ещё» is wider than a label: the note wraps, the name keeps one line. */
+  white-space: normal;
 }
 
 .plate {

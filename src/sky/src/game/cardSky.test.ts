@@ -71,8 +71,28 @@ describe('the turn of the ways', () => {
     const r = await rig();
     await press(r, withCard(FOG, { description: 'a card the ways of which are the fog’s' }));
     expect(r.cardSky.turn.turning).toBe(false);
+    // The card itself is taken quietly, with no turn: atlas mode reads it.
+    expect(r.refresh).toHaveBeenCalledTimes(1);
+    expect(r.journey.knowledge.value?.card).not.toBeNull();
+    await press(r, withCard(FOG, { description: 'the same ways again' }));
     r.cardSky.advance(2);
-    expect(r.refresh).not.toHaveBeenCalled();
+    expect(r.cardSky.turn.turning).toBe(false);
+    expect(r.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts the turn when the journey shows its knowledge after the book took a newer one', async () => {
+    const r = await rig();
+    const flight = r.journey.flyTo(2);
+    await flush();
+    r.answers.push({ ...withCard([way(30)]), star: { ...withCard([]).star, id: 2 } });
+    await r.book.writeCard(2);
+    await flight;
+    land(r.journey);
+    await flush();
+    expect(r.journey.standingAt.value).toBe(2);
+    expect(r.cardSky.turn.fading).toBe(true);
+    r.cardSky.advance(WAYS_FADE_SECONDS);
+    expect(r.journey.ways.value?.ways.map((w) => w.to)).toEqual([30]);
   });
 
   it('other targets, other families and other captions are other ways', async () => {
@@ -105,13 +125,15 @@ describe('the turn of the ways', () => {
     expect(r.journey.ways.value?.ways.map((w) => w.to)).toEqual([13, 14]);
   });
 
-  it('a latest snapshot with the ways already drawn ends the turn with no swap', async () => {
+  it('a latest snapshot with the ways already drawn ends the turn with no swap of the ways', async () => {
     const r = await rig();
     await press(r, withCard([way(12)]));
     r.cardSky.advance(0.2);
     await press(r, withCard(FOG));
     r.cardSky.advance(5);
-    expect(r.refresh).not.toHaveBeenCalled();
+    // Only its card is taken, quietly; the ways drawn stay.
+    expect(r.refresh).toHaveBeenCalledTimes(1);
+    expect(r.journey.ways.value?.ways.map((w) => w.to)).toEqual([10, 11]);
     expect(r.cardSky.turn.turning).toBe(false);
   });
 
