@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
+using Atlas.Application.Features.Cards.Ai;
 using Atlas.Infrastructure.Ai;
 using Atlas.Infrastructure.Settings;
 using Atlas.Tests.Infrastructure;
@@ -168,6 +169,30 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
 
         Assert.NotEmpty(files);
         Assert.All(files, file => Assert.NotEmpty(Recorded.Read(file).Answers));
+    }
+
+    [Fact]
+    public void Every_card_replay_file_holds_a_card_the_parser_accepts_except_the_two_that_are_broken_on_purpose()
+    {
+        string[] families = ["structure", "cause", "explanation", "history", "application", "kinship_dispute"];
+        foreach (string file in Directory.EnumerateFiles(TestSettings.ReplayDir, "card-*.json"))
+        {
+            var recorded = Recorded.Read(file);
+            for (int i = 0; i < recorded.Answers.Count; i++)
+            {
+                bool broken = recorded.File == "card-broken.json" || (recorded.File == "card-retry.json" && i == 0);
+                string text = recorded.Answers[i].Text;
+                if (broken)
+                {
+                    Assert.Throws<AiBadAnswerException>(() => CardAnswerParser.Parse(text, families));
+                }
+                else
+                {
+                    int links = CardAnswerParser.Parse(text, families).Links.Count;
+                    Assert.True(links >= 4, $"{recorded.File}, answer {i + 1}: {links} links, under four");
+                }
+            }
+        }
     }
 
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
