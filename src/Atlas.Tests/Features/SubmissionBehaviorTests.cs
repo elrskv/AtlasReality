@@ -20,6 +20,9 @@ public sealed class SubmissionBehaviorTests
 {
     private static readonly Guid Id = Guid.Parse("11111111-2222-4333-8444-555555555555");
 
+    // The id of the transaction whose COMMIT lost its confirmation; the reader of a test says how it ended.
+    private const long Transaction = 41;
+
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -319,7 +322,7 @@ public sealed class SubmissionBehaviorTests
         {
             // From now on the reads of the request wait: the outcome of the commit is being learnt.
             h.Reader.OnFind = (_, _) => Pause(reading, letGo.Task);
-            throw new CommitOutcomeUnknownException(new IOException("connection lost at COMMIT"));
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
         });
         await reading.Task;
         h.Reader.OnFind = null;
@@ -340,7 +343,7 @@ public sealed class SubmissionBehaviorTests
         var h = new Harness();
 
         await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => h.RunAsync(new Ask("why", Id), _ =>
-            throw new CommitOutcomeUnknownException(new IOException("connection lost at COMMIT"))));
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"))));
 
         Assert.Null(h.Locks.Peek(Id));
         // The number is free: a repeat runs the command.
@@ -357,7 +360,7 @@ public sealed class SubmissionBehaviorTests
         {
             h.Reader.Store(Id, "why", Harness.ViewOf(7));
             h.Reader.OnFind = (_, _) => fails-- > 0 ? throw new IOException("the database is down") : Task.CompletedTask;
-            throw new CommitOutcomeUnknownException(new IOException("connection lost at COMMIT"));
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
         });
 
         // The deadline of the request is one timer; every pause between two reads is another.
@@ -371,21 +374,81 @@ public sealed class SubmissionBehaviorTests
         Assert.Equal(7, (await call).Id);
     }
 
+    // B001, clarification 17: the number is held until the outcome is known, whatever goes wrong while it is learnt.
     [Fact]
-    public async Task A_fault_of_the_look_after_a_lost_commit_that_is_not_the_database_ends_the_waiting_and_frees_the_number()
+    public async Task A_fault_of_the_look_after_a_lost_commit_that_is_not_the_database_is_tried_again_and_the_number_stays_held()
     {
         var h = new Harness();
+        int fails = 1;
         Task<QuestionView> call = h.RunAsync(new Ask("why", Id), _ =>
         {
-            h.Reader.OnFind = (_, _) => throw new InvalidOperationException("a bug, not a lost connection");
-            throw new CommitOutcomeUnknownException(new IOException("connection lost at COMMIT"));
+            h.Reader.Store(Id, "why", Harness.ViewOf(7));
+            var bug = new InvalidOperationException("a bug, not a lost connection");
+            h.Reader.OnFind = (_, _) => fails-- > 0 ? throw bug : Task.CompletedTask;
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
         });
 
-        // Not retried every second for ever: the request fails with the original failure, and the clock is never moved.
-        await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => call.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        await WaitForTimersAsync(h.Time, 2);
+        Assert.False(call.IsCompleted);
+        Assert.NotNull(h.Locks.Peek(Id));
+        h.Time.Advance(QuestionDeadline.Reread);
 
+        Assert.Equal(7, (await call).Id);
+    }
+
+    // ADR 0010, addendum 3, item 1: a read that finds nothing while the transaction is still committing does not settle anything.
+    [Fact]
+    public async Task A_commit_still_in_progress_is_waited_for_and_its_question_is_given_once_it_is_committed()
+    {
+        var h = new Harness();
+        h.Reader.Status = _ => CommitState.InProgress;
+        Task<QuestionView> call = h.RunAsync(new Ask("why", Id), _ =>
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT")));
+
+        await WaitForTimersAsync(h.Time, 2);
+        // Meanwhile the number is held: a repeat is in progress, the AI is not asked.
+        await Assert.ThrowsAsync<QuestionInProgressException>(() =>
+            h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(99))));
+        h.Reader.Store(Id, "why", Harness.ViewOf(7));
+        h.Reader.Status = id => id == Transaction ? CommitState.Committed : CommitState.Unknown;
+        h.Time.Advance(QuestionDeadline.Reread);
+
+        Assert.Equal(7, (await call).Id);
         Assert.Null(h.Locks.Peek(Id));
-        Assert.Equal(1, h.Reader.Finds - 2);
+    }
+
+    [Fact]
+    public async Task An_aborted_commit_fails_and_frees_the_number_without_reading_the_question()
+    {
+        var h = new Harness();
+        h.Reader.Status = _ => CommitState.Aborted;
+        int before = 0;
+
+        await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => h.RunAsync(new Ask("why", Id), _ =>
+        {
+            before = h.Reader.Finds;
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
+        }));
+
+        Assert.Equal(before, h.Reader.Finds);
+        Assert.Null(h.Locks.Peek(Id));
+    }
+
+    [Fact]
+    public async Task A_commit_that_was_never_sent_fails_at_once_and_frees_the_number()
+    {
+        var h = new Harness();
+        int before = 0;
+
+        await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => h.RunAsync(new Ask("why", Id), _ =>
+        {
+            before = h.Reader.Finds;
+            throw new CommitOutcomeUnknownException(null, new IOException("connection lost before COMMIT"));
+        }));
+
+        Assert.Equal(before, h.Reader.Finds);
+        Assert.Equal(0, h.Reader.Statuses);
+        Assert.Null(h.Locks.Peek(Id));
     }
 
     [Fact]
@@ -468,7 +531,15 @@ public sealed class SubmissionBehaviorTests
         private readonly ConcurrentDictionary<Guid, int> _calls = new();
         private int _finds;
 
+        private int _statuses;
+
         public int Finds => Volatile.Read(ref _finds);
+
+        /// <summary>How many times the status of a transaction was asked.</summary>
+        public int Statuses => Volatile.Read(ref _statuses);
+
+        /// <summary>How a transaction ended; by default the server does not know it, and the row decides.</summary>
+        public Func<long, CommitState> Status { get; set; } = _ => CommitState.Unknown;
 
         /// <summary>Runs in each look, before it answers: the number and how many looks there have been for it (counted from 1).</summary>
         public Func<Guid, int, Task>? OnFind { get; set; }
@@ -490,6 +561,12 @@ public sealed class SubmissionBehaviorTests
             }
 
             return _written.GetValueOrDefault(id);
+        }
+
+        public Task<CommitState> StatusAsync(long transactionId, CancellationToken ct)
+        {
+            Interlocked.Increment(ref _statuses);
+            return Task.FromResult(Status(transactionId));
         }
     }
 }

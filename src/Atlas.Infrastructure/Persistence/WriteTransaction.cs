@@ -8,8 +8,24 @@ namespace Atlas.Infrastructure.Persistence;
 /// <summary>
 /// The transaction is null in a dry run: it belongs to the interceptor, which rolls it back, so it is never committed here.
 /// </summary>
-internal sealed class WriteTransaction(AtlasDbContext db, IDbContextTransaction? transaction) : IWriteTransaction
+/// <param name="db">The write context the transaction belongs to.</param>
+/// <param name="transaction">The transaction; null in a dry run.</param>
+/// <param name="readId">Reads the id of the transaction on the server; null reads it from <paramref name="db"/> (tests put their
+/// own).</param>
+internal sealed class WriteTransaction(
+    AtlasDbContext db, IDbContextTransaction? transaction, Func<CancellationToken, Task<long>>? readId = null) : IWriteTransaction
 {
+    /// <summary>The id of the transaction on the server, the one <c>pg_xact_status</c> takes.</summary>
+    /// <param name="db">The write context, inside its transaction.</param>
+    /// <param name="ct">Cancels the read.</param>
+    internal static Task<long> ReadIdAsync(AtlasDbContext db, CancellationToken ct)
+    {
+        // Raw SQL: EF Core has no API for it. The transaction has written rows, so it has an id already; xid8 goes out as text, then
+        // bigint (the ids of one server stay far below 2^63).
+        FormattableString sql = $"SELECT pg_current_xact_id()::text::bigint AS \"Value\"";
+        return db.Database.SqlQuery<long>(sql).SingleAsync(ct);
+    }
+
     /// <inheritdoc />
     // Raw SQL: EF Core has no API for advisory locks. pg_advisory_xact_lock waits for the lock and releases it at the end of the
     // transaction, so it must run inside the one this object holds (a dry run holds it in the interceptor). The values go as
@@ -50,6 +66,9 @@ internal sealed class WriteTransaction(AtlasDbContext db, IDbContextTransaction?
             return;
         }
 
+        // Before COMMIT: if its confirmation is lost, the id is how the caller learns from the server whether it committed (ADR 0010,
+        // addendum 3, item 1). A failure here is an ordinary failure: COMMIT was not sent, and disposing rolls the transaction back.
+        long id = await (readId ?? (token => ReadIdAsync(db, token)))(ct);
         try
         {
             await transaction.CommitAsync(ct);
@@ -63,7 +82,7 @@ internal sealed class WriteTransaction(AtlasDbContext db, IDbContextTransaction?
         {
             // Whatever else went wrong at COMMIT, the caller cannot tell whether the rows are stored: the confirmation may be lost after
             // the server has done its part. It reads the database again and decides (spec B001, clarification 17).
-            throw new CommitOutcomeUnknownException(exception);
+            throw new CommitOutcomeUnknownException(id, exception);
         }
     }
 

@@ -1,8 +1,6 @@
 using Atlas.Application.Common.Errors;
-using System.Data.Common;
 using Atlas.Application.Common.Persistence;
 using MediatR;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -129,7 +127,7 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
         {
             // The number stays "executing" meanwhile, so a repeat is answered 409 and the AI is not called again.
             LogOutcomeUnknown(logger, id, unknown);
-            SubmittedQuestion? written = await ReadUntilAnsweredAsync(id, stopping);
+            SubmittedQuestion? written = await SettleAsync(id, unknown.TransactionId, stopping);
             if (written is null)
             {
                 // Not stored after all: the number is free again, and the request fails as an unexpected failure.
@@ -140,39 +138,48 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
         }
     }
 
-    // The connection of the request is under suspicion after a lost commit, so the question is read in a scope of its own, and again
-    // every second while the database is unreachable (a transient fault) until it answers or the application stops. Any other fault is
-    // not about the connection and retrying would not help: the waiting ends, the number is let go and the request fails as it was.
-    private async Task<SubmittedQuestion?> ReadUntilAnsweredAsync(Guid id, CancellationToken stopping)
+    // Holds the number until the outcome of the commit is known (spec B001, clarification 17, criterion 15а; ADR 0010, addendum 3,
+    // item 1). The question alone cannot tell: a read may start while the original transaction is still finishing its COMMIT and miss a
+    // row that is about to appear. So the server is asked how the transaction ended, and only "committed" or "aborted" settles it. The
+    // connection of the request is under suspicion, so everything is read in a scope of its own. Any failure of these reads, whatever it
+    // is, is tried again every second: letting the number go without an outcome could call the AI a second time. Only the stopping of the
+    // application ends the wait.
+    private async Task<SubmittedQuestion?> SettleAsync(Guid id, long? transactionId, CancellationToken stopping)
     {
+        if (transactionId is not { } transaction)
+        {
+            // COMMIT was never sent: nothing of it can be stored.
+            return null;
+        }
+
         while (true)
         {
             try
             {
-                return await ReadInNewScopeAsync(id, stopping);
+                await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+                ISubmissionReader fresh = scope.ServiceProvider.GetRequiredService<ISubmissionReader>();
+                switch (await fresh.StatusAsync(transaction, stopping))
+                {
+                    case CommitState.Aborted:
+                        return null;
+                    case CommitState.Unknown:
+                        // The server no longer knows the id (it cannot be younger than this request): the row decides.
+                        return await fresh.FindAsync(id, stopping);
+                    case CommitState.Committed when await fresh.FindAsync(id, stopping) is { } written:
+                        return written;
+                    default:
+                        // Still in progress, or committed but not yet visible to a new snapshot: look again in a second.
+                        LogStillUnsettled(logger, id);
+                        break;
+                }
             }
-            catch (Exception exception) when (exception is not OperationCanceledException && IsTransient(exception))
+            catch (Exception exception) when (!stopping.IsCancellationRequested)
             {
                 LogRereadFailed(logger, id, exception);
-                await Task.Delay(QuestionDeadline.Reread, time, stopping);
             }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                LogRereadGaveUp(logger, id, exception);
-                return null;
-            }
-        }
-    }
 
-    // A fault of the database or of the connection to it: the driver's, the network's, a timeout, or the retries of EF Core given up.
-    private static bool IsTransient(Exception exception)
-    {
-        if (exception is DbException or IOException or TimeoutException or RetryLimitExceededException)
-        {
-            return true;
+            await Task.Delay(QuestionDeadline.Reread, time, stopping);
         }
-
-        return exception.InnerException is { } inner && IsTransient(inner);
     }
 
     private async Task<SubmittedQuestion?> ReadInNewScopeAsync(Guid id, CancellationToken ct)
@@ -192,7 +199,7 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading submission {SubmissionId} after a lost commit failed; trying again")]
     private static partial void LogRereadFailed(ILogger logger, Guid submissionId, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Error,
-        Message = "Reading submission {SubmissionId} after a lost commit failed for a reason that is not the connection; giving up")]
-    private static partial void LogRereadGaveUp(ILogger logger, Guid submissionId, Exception exception);
+    [LoggerMessage(Level = LogLevel.Information,
+        Message = "The commit of submission {SubmissionId} is not settled yet; looking again in a second")]
+    private static partial void LogStillUnsettled(ILogger logger, Guid submissionId);
 }

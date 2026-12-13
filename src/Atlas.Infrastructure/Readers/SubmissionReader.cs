@@ -29,4 +29,22 @@ internal sealed class SubmissionReader(AtlasDbContext db) : ISubmissionReader
             db.Questions.AsNoTracking(), db.RouteSteps.AsNoTracking(), written.Id, ct);
         return view is null ? null : new SubmittedQuestion(written.SubmissionFingerprint ?? "", view);
     }
+
+    /// <inheritdoc />
+    // Raw SQL: EF Core has no API for the status of a transaction. pg_xact_status is null for an id the server does not know; the id goes
+    // as a parameter (bigint) and is turned into xid8 through text.
+    public async Task<CommitState> StatusAsync(long transactionId, CancellationToken ct)
+    {
+        string status = await db.Database
+            .SqlQuery<string>(
+                $"SELECT coalesce(pg_xact_status(({transactionId})::text::xid8)::text, 'unknown') AS \"Value\"")
+            .SingleAsync(ct);
+        return status switch
+        {
+            "in progress" => CommitState.InProgress,
+            "committed" => CommitState.Committed,
+            "aborted" => CommitState.Aborted,
+            _ => CommitState.Unknown,
+        };
+    }
 }

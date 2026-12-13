@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Atlas.Application.Common.Ai;
+using Atlas.Application.Features.Questions.Submissions;
 
 namespace Atlas.Tests.Infrastructure.Gates;
 
@@ -15,6 +16,12 @@ public enum CommitMode
 
     /// <summary>The commit is not made at all, and the service learns that the outcome is unknown.</summary>
     FailBeforeCommit,
+
+    /// <summary>
+    /// The service learns that the outcome is unknown while the transaction is still open; it commits later, once
+    /// <see cref="GateHooks.LateCommit"/> is opened: a COMMIT still running when the confirmation is lost.
+    /// </summary>
+    CommitLate,
 }
 
 /// <summary>
@@ -53,6 +60,18 @@ public sealed class GateHooks
     /// <summary>What happens to the next commits.</summary>
     public CommitMode Commit { get; set; } = CommitMode.Real;
 
+    /// <summary>With <see cref="CommitMode.CommitLate"/>: the commit is made once this gate is opened.</summary>
+    public Gate LateCommit { get; set; } = new();
+
+    /// <summary>Runs after each look of the service at the status of a transaction: what it found and the count of looks (from
+    /// 1).</summary>
+    public Func<CommitState, int, Task>? AfterStatus { get; set; }
+
+    private int _statusLooks;
+
+    /// <summary>Counts a look at the status of a transaction and says which one it is (counted from 1).</summary>
+    public int CountStatusLook() => Interlocked.Increment(ref _statusLooks);
+
     /// <summary>Runs when a request lets go of its number of submission, after its commit and before the number is free.</summary>
     public Func<Task>? BeforeRelease { get; set; }
 
@@ -88,6 +107,9 @@ public sealed class GateHooks
         BeforeCommit = null;
         AfterSave = null;
         Commit = CommitMode.Real;
+        LateCommit = new Gate();
+        AfterStatus = null;
+        Interlocked.Exchange(ref _statusLooks, 0);
         BeforeRelease = null;
         LockAlls.Clear();
         LockKinds.Clear();
