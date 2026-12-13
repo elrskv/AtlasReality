@@ -49,7 +49,8 @@ export function dueReads(watched: readonly Watched[], now: number, visible: bool
 export class CardWatch {
   private readonly wroteIds = new Set<KnowledgeId>();
   private readonly lastRead = new Map<KnowledgeId, number>();
-  private readonly inFlight = new Set<KnowledgeId>();
+  /** Reads out now, by knowledge (a fresh read may go beside an older one: the book drops the older answer). */
+  private readonly inFlight = new Map<KnowledgeId, number>();
   private readonly seen = new Map<KnowledgeId, KnowledgeView>();
   private readonly stops: (() => void)[] = [];
   private live = true;
@@ -103,7 +104,8 @@ export class CardWatch {
   /** `CardWriting`'s `onSaved`: a fresh read at once; the schedule goes on from it. */
   kick = (id: KnowledgeId): void => {
     this.wrote(id);
-    void this.read(this.book.canonicalId(id), true);
+    // A hidden tab reads nothing: the return reads every watched knowledge, this one among them.
+    if (this.sight.visible()) void this.read(this.book.canonicalId(id), 'kick');
   };
 
   dispose(): void {
@@ -146,29 +148,35 @@ export class CardWatch {
           lastRead: this.lastRead.get(id) ?? now,
         });
       }
-      for (const id of dueReads(watched, now, this.sight.visible())) void this.read(id, false);
+      for (const id of dueReads(watched, now, this.sight.visible())) void this.read(id, 'schedule');
     }
   }
 
   /** The tab is back: one read per watched knowledge, whatever its check. */
   private onReturn(): void {
     for (const id of this.ids()) {
-      if (this.readable(id)) void this.read(id, false);
+      if (this.readable(id)) void this.read(id, 'return');
     }
   }
 
-  private async read(id: KnowledgeId, force: boolean): Promise<void> {
-    if (this.inFlight.has(id) && !force) return;
-    // A kick reads even a knowledge whose search has just ended, but never a pinned trial.
-    if (force ? (this.book.peekView(id)?.trial ?? null) !== null : !this.readable(id)) return;
-    this.inFlight.add(id);
+  /**
+   * Read `id`. A scheduled read waits for the one out; a return or a kick must show the state after its moment,
+   * so it goes at once beside an older read. A kick reads even a knowledge whose search has just ended.
+   */
+  private async read(id: KnowledgeId, why: 'schedule' | 'return' | 'kick'): Promise<void> {
+    const out = this.inFlight.get(id) ?? 0;
+    if (out > 0 && why === 'schedule') return;
+    if (why === 'kick' ? (this.book.peekView(id)?.trial ?? null) !== null : !this.readable(id)) return;
+    this.inFlight.set(id, out + 1);
     this.lastRead.set(id, this.clock.now());
     try {
       await this.book.knowledge(id);
     } catch {
       // A failed read is the next scheduled one's business.
     } finally {
-      this.inFlight.delete(id);
+      const left = (this.inFlight.get(id) ?? 1) - 1;
+      if (left > 0) this.inFlight.set(id, left);
+      else this.inFlight.delete(id);
     }
   }
 }

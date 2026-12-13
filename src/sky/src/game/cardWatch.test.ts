@@ -203,6 +203,36 @@ describe('CardWatch', () => {
     expect(t.book.peekView(4)?.card?.description).toBe('newer');
   });
 
+  it('reads afresh on return beside a read started before the tab was hidden', async () => {
+    const t = setup({ 4: withCheck(4, 'pending') });
+    await t.book.knowledge(4);
+    t.current.value = 4;
+    t.hold(true);
+    await t.clock.advance(5000);
+    t.sight.set(false);
+    t.served.set(4, withCheck(4, 'done', { description: 'newer' }));
+    t.hold(false);
+    t.sight.set(true);
+    await flush();
+    expect(t.book.peekView(4)?.card?.description).toBe('newer');
+    t.parked[0]?.resolve();
+    await flush();
+    expect(t.book.peekView(4)?.card?.description).toBe('newer');
+  });
+
+  it('keeps a kick in a hidden tab for the return', async () => {
+    const t = setup({ 4: withCheck(4, 'pending') });
+    await t.book.knowledge(4);
+    t.sight.set(false);
+    t.log.length = 0;
+    t.watch.kick(4);
+    await flush();
+    expect(t.log).toEqual([]);
+    t.sight.set(true);
+    await flush();
+    expect(t.log).toHaveLength(1);
+  });
+
   it('shows the final check result with its corrections', async () => {
     const t = setup({ 5: withCheck(5, 'pending', { description: 'first' }) });
     await t.book.knowledge(5);
