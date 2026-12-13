@@ -17,6 +17,9 @@ public sealed class AtlasReadDbContext(DbContextOptions<AtlasReadDbContext> opti
     /// <summary>Table <c>atlas.name</c>.</summary>
     public IQueryable<KnowledgeName> Names => Set<KnowledgeName>();
 
+    /// <summary>Table <c>atlas.generation</c>: the version of the prompt and the reply of a call.</summary>
+    public IQueryable<Generation> Generations => Set<Generation>();
+
     /// <summary>Table <c>atlas.description</c>.</summary>
     public IQueryable<Description> Descriptions => Set<Description>();
 

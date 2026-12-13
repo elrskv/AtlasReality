@@ -33,7 +33,7 @@
 
 ### Ф2. Чтение
 
-- [ ] T14 — `Generation.StartedAt` с открытым `set`; `IAtlasDb` + `Descriptions`, `LinkKinds`, `LinkFamilies`, `Claims`; `AtlasReadDbContext.Generations` · проверка: сборка, `ModelTests`, `MigrationsTests` — «различий нет» (схема не тронута)
+- [x] T14 — `Generation.StartedAt` с открытым `set`; `IAtlasDb` + `Descriptions`, `LinkKinds`, `LinkFamilies`, `Claims`; `AtlasReadDbContext.Generations` · проверка: сборка, `ModelTests`, `MigrationsTests` — «различий нет» (схема не тронута)
 - [ ] T15 — Новые поля `KnowledgeView`, `CardView`, `Way`; `ICardReader`, `CardReader`, `CardSnapshot` (описание, `extended`, `corrections`, `mentions`, новейшее утверждение связи) · файлы: `Features/Stars/*`, `Atlas.Infrastructure/Readers/` · проверка: `KnowledgeTests` — карточка пробы: `check = none`, `extended = false`, `corrections` пуст, `mentions` по строкам сверки; у пути по правилу `claim`/`status` пусты (К 3, 13)
 - [ ] T16 — Согласованное чтение в `KnowledgeReader` (`RepeatableRead`, отметки до и после, до трёх попыток) и медиана запросом в снимке; регистрация `CardBoard` одиночкой в `ApplicationSetup` · проверка: `KnowledgeReaderTests` — заслонка между снимком и вторым чтением отметок, чтение повторено; `CardPaceTests` — меньше пяти строк → 8 (К 3, 5)
 - [ ] T17 — Коды ошибок: `ProblemCode` + 4, четыре исключения, `MessageKey`, `ProblemTable`, `Messages.resx`, `MessageKeys.cs`, случаи `ai-bad-answer.detail.*` карточки · проверка: `ProblemBodyTests`, `MessageResourcesTests`, `ErrorCodesTests` (К 10)

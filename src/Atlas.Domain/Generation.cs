@@ -26,8 +26,11 @@ public sealed class Generation
     /// <summary>Navigation to <see cref="KnowledgeId"/>.</summary>
     public Knowledge? Knowledge { get; set; }
 
-    /// <summary>When the call started; set by the database.</summary>
-    public DateTimeOffset StartedAt { get; private set; }
+    /// <summary>
+    /// When the call started; set by the database unless left unset. The row of a check attempt sets it itself from the clock of the
+    /// service, so that the count of attempts per day and the border of the day use one clock (plan B003, "Данные").
+    /// </summary>
+    public DateTimeOffset StartedAt { get; set; }
 
     /// <summary>How long the call took, in milliseconds.</summary>
     public int? DurationMs { get; set; }
