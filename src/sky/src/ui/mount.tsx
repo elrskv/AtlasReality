@@ -12,7 +12,6 @@ import '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { render, type JSX } from 'preact';
 import type { BootPhase } from '../game/boot';
-import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
 import type { AreaLabel, Plate } from '../game/labels';
 import type { LabelCandidate } from '../game/starLabels';
@@ -20,7 +19,7 @@ import { BootScreen } from './BootScreen';
 import { locale } from './locale';
 import { Meter, type MeterModel } from './Meter';
 import type { LabelPlacer } from './labelPlacer';
-import { NoticeLine } from './NoticeLine';
+import { NoticeLine, type NoticeModel } from './NoticeLine';
 import { SkyCard, type SkyWindowsModel } from './SkyWindows';
 import { Layer } from './Layer';
 import { Reticle } from './Reticle';
@@ -38,9 +37,8 @@ export interface UiModel {
   /** The service's text while the phase is `broken`. */
   readonly problem: ReadonlySignal<string | null>;
   readonly tier: ReadonlySignal<QualityTier | null>;
-  /** What did not reach the atlas; touching the line hides it. */
-  readonly notice: ReadonlySignal<Notice | null>;
-  readonly dismissNotice: () => void;
+  /** The line of messages: what did not reach the atlas, and the end of a writing; touching the line hides it. */
+  readonly notices: NoticeModel;
   /** The question: field, waiting, answer. */
   readonly question: QuestionModel;
   /** The meter panel: `?meter` or `?debug` in the address; `null` without them. */
@@ -67,7 +65,7 @@ export interface UiModel {
 function Dock({ model }: { readonly model: UiModel }): JSX.Element {
   return (
     <div class="dock">
-      <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
+      <NoticeLine model={model.notices} />
       <QuestionField model={model.question} />
       <WaysButtons model={model.sky} />
       <div class="dock__corner">

@@ -201,6 +201,32 @@ body {
   pointer-events: auto;
   cursor: pointer;
 }
+/* A message about a card: the text, which dismisses it, and «Читать». The pill is the same as `.notice`. */
+.notice--card {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: fit-content;
+  padding: 0.2rem 0.4rem 0.2rem 0.4rem;
+  cursor: default;
+}
+
+.notice__text,
+.notice__read {
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notice__read {
+  border: 1px solid rgba(255, 207, 138, 0.5);
+  font-weight: 500;
+}
+
 .meter__buttons {
   display: flex;
   gap: 0.5rem;

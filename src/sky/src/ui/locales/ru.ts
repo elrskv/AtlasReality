@@ -54,6 +54,11 @@ export const ru = {
     cardWaitTypical: 'обычно около',
     cardWritingFailed: 'карточка не написана',
     cardMoreFailed: 'карточка не дописана',
+    /** The line of notices at the end of a writing; `{name}` is the knowledge, `{text}` the reason (F002, item 15). */
+    noticeWritten: 'Карточка «{name}» написана',
+    noticeExtended: 'Карточка «{name}» дописана',
+    noticeFailed: 'Карточка «{name}» не написана: {text}',
+    noticeMoreFailed: 'Карточка «{name}» не дописана: {text}',
     cardCorrections: 'Проверка ИИ поправила',
     /** The trial run's lines (F002, item 9, clarification 14). */
     cardTrialCard: 'пробный прогон — карточка не сохранена',

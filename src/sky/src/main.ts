@@ -21,9 +21,8 @@ import { FrameMeter } from './game/frameStats';
 import { Gestures } from './game/input';
 import { Journey } from './game/journey';
 import { KnowledgeBook } from './game/knowledgeBook';
-import { SkyLabels } from './game/skyLabels';
+import type { SkyLabels } from './game/skyLabels';
 import { linksOff, SkyLinks } from './game/skyLinks';
-import type { AtlasApi } from './game/ports';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
@@ -31,6 +30,7 @@ import { chainFor, chooseTier, simpleTierUrl, type FrameChainKind, type QualityT
 import { LabelPlacer } from './ui/labelPlacer';
 import { errorText, locale } from './ui/locale';
 import { watchPageInput } from './engine/pageInput';
+import { makeCard, type CardParts } from './makeCard';
 import type { MeterModel } from './ui/Meter';
 import { mountUi, type UiModel } from './ui/mount';
 import type { SkyWindowsModel } from './ui/SkyWindows';
@@ -105,7 +105,7 @@ async function startEngine(
 }
 
 /** The game's parts, made before the renderer so that the first frame already has a camera. */
-function makeGame(api: AtlasApi): {
+function makeGame(book: KnowledgeBook): {
   stars: StarStore;
   camera: CameraRig;
   journey: Journey;
@@ -113,11 +113,13 @@ function makeGame(api: AtlasApi): {
   placer: LabelPlacer;
   asking: Asking;
   links: SkyLinks;
+  card: CardParts;
 } {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
-  const journey = new Journey(api, stars, camera, browserHaptics);
+  const journey = new Journey(book, stars, camera, browserHaptics);
   const query = new URLSearchParams(window.location.search);
+  const card = makeCard(book, journey, query.has('dry'));
   const off = linksOff(query.get('links'), !import.meta.env.PROD || query.has('debug'));
   const links = new SkyLinks(
     {
@@ -130,15 +132,15 @@ function makeGame(api: AtlasApi): {
     { off },
   );
   exposeLinks(links, window.location.search);
-  const labels = new SkyLabels(journey, stars);
+  const labels = card.labels(stars);
   const asking = new Asking(
-    api,
+    book,
     browserClock,
     sessionPending(window.sessionStorage, query.has('dry')),
     journey,
     browserEntropy,
   );
-  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links };
+  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links, card };
 }
 
 /** Draw the frames of the meter's «замерить» and say so if the browser cannot. */
@@ -178,6 +180,7 @@ function skyWindows(book: KnowledgeBook, game: ReturnType<typeof makeGame>): Sky
     resetView: () => {
       game.camera.resetView();
     },
+    cardDeps: game.card.window,
   };
 }
 
@@ -193,6 +196,8 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
     standing: () => journey.standingAt.peek(),
     links: () => links.set.peek(),
     glow: links.glow,
+    loaders: game.card.loaders,
+    waysTurn: game.card.sky.turn,
   });
   placer.attach(engine);
   engine.onFrame(() => {
@@ -255,8 +260,7 @@ function mountWindows(
     },
     tier: boot.tier,
     problem: boot.problem,
-    notice: game.journey.notice,
-    dismissNotice: game.journey.dismissNotice.bind(game.journey),
+    notices: game.card.notices,
     question: game.asking,
     meter: query.has('meter') || query.has('debug') ? meterModel(meter) : null,
     sky: skyWindows(book, game),
@@ -308,6 +312,7 @@ async function main(): Promise<void> {
     query.has('meter') || query.has('debug'),
     (seconds) => {
       if (engine !== null) game.journey.fit(engine.aspect);
+      game.card.sky.advance(seconds);
       game.journey.update(seconds);
       game.links.advance(seconds);
       gestures.tick(performance.now());
