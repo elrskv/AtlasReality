@@ -13,6 +13,7 @@ public class CardFactory : GatedFactory
 
     private readonly ManualTimeProvider _clock = new();
     private readonly int _dailyCap;
+    private readonly bool _worker;
 
     /// <summary>A factory with the cap 0: the checks are off for the day.</summary>
     public CardFactory()
@@ -21,13 +22,25 @@ public class CardFactory : GatedFactory
     }
 
     /// <summary>A factory with the given cap of checks a day.</summary>
-    public CardFactory(int dailyCap) => _dailyCap = dailyCap;
+    /// <param name="dailyCap">How many checks may start in a local day.</param>
+    /// <param name="worker">
+    /// False runs the service without its background part: the queue and the states stay as the test leaves them, nobody takes the
+    /// cards to check them. The default is the service as it runs.
+    /// </param>
+    public CardFactory(int dailyCap, bool worker = true)
+    {
+        _dailyCap = dailyCap;
+        _worker = worker;
+    }
 
     /// <summary>The clock of the service.</summary>
     public ManualTimeProvider Clock => _clock;
 
     /// <inheritdoc />
     protected override ManualTimeProvider? Time => _clock;
+
+    /// <inheritdoc />
+    protected override bool RunsWorker => _worker;
 
     /// <inheritdoc />
     protected override IReadOnlyDictionary<string, string?> Extra => CapSetting(_dailyCap);

@@ -22,7 +22,7 @@ public sealed class RescanTests(TestDatabase database, CardOffFactory factory)
         int newer = await IdOfAsync("Гравитация");
         await WriteAsync(older);
         await WriteAsync(newer);
-        using var service = new CardFactory(5);
+        using var service = new CardRoomFactory();
         service.Hooks.Reset();
 
         int queued = await RescanAsync(service);
@@ -51,7 +51,7 @@ public sealed class RescanTests(TestDatabase database, CardOffFactory factory)
                 RETURNING 1)
             SELECT count(*) FROM changed
             """);
-        using var service = new CardFactory(5);
+        using var service = new CardRoomFactory();
         service.Hooks.Reset();
 
         int queued = await RescanAsync(service);
@@ -69,7 +69,7 @@ public sealed class RescanTests(TestDatabase database, CardOffFactory factory)
     public async Task A_star_without_a_card_is_not_taken()
     {
         int star = await IdOfAsync("Свет");
-        using var service = new CardFactory(5);
+        using var service = new CardRoomFactory();
 
         int queued = await RescanAsync(service);
 
@@ -84,7 +84,7 @@ public sealed class RescanTests(TestDatabase database, CardOffFactory factory)
         int newer = await IdOfAsync("Гравитация");
         await WriteAsync(older);
         await WriteAsync(newer);
-        using var service = new CardFactory(1);
+        using var service = new CardFactory(1, worker: false);
 
         int queued = await RescanAsync(service);
 

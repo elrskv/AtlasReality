@@ -1,0 +1,146 @@
+using Atlas.Application.Features.Cards;
+using Atlas.Infrastructure.Settings;
+using MediatR;
+using Microsoft.Extensions.Options;
+using RescanCommand = Atlas.Application.Features.Cards.RescanCards.Command;
+using VerifyCommand = Atlas.Application.Features.Cards.VerifyCard.Command;
+
+namespace Atlas.Api.Platform.Background;
+
+/// <summary>
+/// The second pass of the cards (ADR 0011, spec B003, "Асинхронно"): takes a card from the queue, one at a time, and sends the command
+/// that checks it. An entry point like an address: there is no logic here, the work is in the scenarios <c>RescanCards</c> and
+/// <c>VerifyCard</c>, and the queue and the states belong to <c>Atlas.Application</c>, which this service sees only through
+/// <see cref="IVerificationConsumer"/>. The <c>catch</c> of the loop is the one handler of the errors of the background, as the exception
+/// handler is for a request: the error goes to the log whole and the loop goes on. An instance that cannot write has no queue and the
+/// service ends at once.
+/// </summary>
+internal sealed partial class VerificationWorker(
+    IVerificationConsumer consumer,
+    IServiceScopeFactory scopes,
+    IOptions<AtlasOptions> options,
+    TimeProvider time,
+    ILogger<VerificationWorker> logger) : BackgroundService
+{
+    /// <summary>How long the first scan waits before it asks again while the database does not answer.</summary>
+    private static readonly TimeSpan RescanRetry = TimeSpan.FromSeconds(30);
+
+    /// <inheritdoc />
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        if (options.Value.ForceDry)
+        {
+            LogOff(logger);
+            return;
+        }
+
+        try
+        {
+            await RescanAsync(stoppingToken);
+            DateOnly day = Today();
+            while (!stoppingToken.IsCancellationRequested)
+            {
+                day = await StepAsync(day, stoppingToken);
+            }
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            // The service stops: the attempt in flight keeps its row, the queue is built again at the next start.
+        }
+    }
+
+    // One turn of the loop: a card, or the change of the day, or nothing. Returns the day the loop now stands in.
+    private async Task<DateOnly> StepAsync(DateOnly day, CancellationToken stopping)
+    {
+        try
+        {
+            VerificationTicket? ticket = await consumer.TakeAsync(UntilMidnight(), stopping);
+            DateOnly today = Today();
+            if (today != day)
+            {
+                // A card taken on the border of the day goes back to the head of the queue, its place and state kept.
+                if (ticket is { } taken)
+                {
+                    consumer.GiveBack(taken);
+                }
+
+                await RescanAsync(stopping);
+                return today;
+            }
+
+            if (ticket is { } next)
+            {
+                await VerifyAsync(next, stopping);
+            }
+        }
+        catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            LogLoopFailed(logger, exception);
+        }
+
+        return day;
+    }
+
+    private async Task VerifyAsync(VerificationTicket ticket, CancellationToken stopping)
+    {
+        try
+        {
+            await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ISender>()
+                .Send(new VerifyCommand(ticket.KnowledgeId, ticket.DescriptionId), stopping);
+        }
+        finally
+        {
+            consumer.Complete(ticket);
+        }
+    }
+
+    // At the start and at the change of the day; asks again every half a minute while the database is not there.
+    private async Task RescanAsync(CancellationToken stopping)
+    {
+        while (true)
+        {
+            try
+            {
+                await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+                int queued = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RescanCommand(), stopping);
+                LogRescanned(logger, queued);
+                return;
+            }
+            catch (OperationCanceledException) when (stopping.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                LogRescanFailed(logger, exception);
+                await Task.Delay(RescanRetry, time, stopping);
+            }
+        }
+    }
+
+    private DateOnly Today() => DateOnly.FromDateTime(time.GetLocalNow().DateTime);
+
+    // The time to the next local midnight: a wait for a card ends there, and the day is told apart from the one before.
+    private TimeSpan UntilMidnight()
+    {
+        DateTimeOffset now = time.GetLocalNow();
+        return now.Date.AddDays(1) - now.DateTime;
+    }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "The checks of the cards are off: this instance cannot write")]
+    private static partial void LogOff(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Scan of the cards: {Queued} put in the queue")]
+    private static partial void LogRescanned(ILogger logger, int queued);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Scan of the cards failed; asking again in half a minute")]
+    private static partial void LogRescanFailed(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The background check of a card failed")]
+    private static partial void LogLoopFailed(ILogger logger, Exception exception);
+}

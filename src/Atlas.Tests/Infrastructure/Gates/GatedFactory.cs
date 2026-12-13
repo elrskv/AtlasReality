@@ -1,3 +1,4 @@
+using Atlas.Api.Platform.Background;
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Persistence;
 using Atlas.Application.Features.Cards;
@@ -25,6 +26,9 @@ public class GatedFactory : AtlasFactory
 
     /// <summary>The clock of the service when it must be the test's own; null leaves the system clock.</summary>
     protected virtual ManualTimeProvider? Time => null;
+
+    /// <summary>True when the background service of the checks runs in this service, as it does in the product.</summary>
+    protected virtual bool RunsWorker => true;
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -60,6 +64,12 @@ public class GatedFactory : AtlasFactory
             // Composed with the interceptors the product adds itself.
             services.ConfigureDbContext<Atlas.Infrastructure.Persistence.AtlasDbContext>(
                 o => o.AddInterceptors(new SaveSpy(Hooks), new ReadSpy(Hooks)));
+
+            // The background service of the checks: a test that looks at the queue and the states itself runs without it.
+            if (!RunsWorker)
+            {
+                services.Remove(services.Single(d => d.ImplementationType == typeof(VerificationWorker)));
+            }
 
             if (Time is { } time)
             {
