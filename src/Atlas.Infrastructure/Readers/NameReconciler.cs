@@ -14,13 +14,18 @@ namespace Atlas.Infrastructure.Readers;
 internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
 {
     /// <inheritdoc />
-    public async Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, CancellationToken ct)
+    public Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, CancellationToken ct) =>
+        ResolveAsync(names, [], ct);
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Resolution>> ResolveAsync(
+        IReadOnlyList<string> names, IReadOnlyList<int> initialNeighbours, CancellationToken ct)
     {
         // byName: the settled resolution of each cleaned name; open: names the first look could not settle; neighbours: the knowledge
-        // already settled unambiguously, which the open names are judged against (rule point 5).
+        // already settled unambiguously (and the ones given beforehand), which the open names are judged against (rule point 5).
         var byName = new Dictionary<string, Resolution>(StringComparer.Ordinal);
         var open = new List<(string Said, string Name, FirstLook Look)>();
-        var neighbours = new HashSet<int>();
+        var neighbours = new HashSet<int>(initialNeighbours);
 
         // One query for all names of the route; only what stays open after it asks again, one name at a time (at most ten).
         string[] cleaned = names.Select(ReconciliationRule.Clean).Distinct(StringComparer.Ordinal).ToArray();
