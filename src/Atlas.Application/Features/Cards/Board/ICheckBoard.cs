@@ -1,0 +1,59 @@
+using Atlas.Application.Features.Stars;
+
+namespace Atlas.Application.Features.Cards.Board;
+
+/// <summary>
+/// The states of the second pass, the places of the daily cap and the queue: every change of state and every enqueue goes through here
+/// (plan B003, "Правила состояний"). A state belongs to a version of the description; an old attempt never touches a newer version.
+/// </summary>
+internal interface ICheckBoard
+{
+    /// <summary>The gate that joins "is there room" and "take the room" (<c>VerificationBudget</c>); held for ms.</summary>
+    SemaphoreSlim Gate { get; }
+
+    /// <summary>One step: attempts today plus places taken below the cap give a place and <c>pending</c>, else <c>deferred</c>.</summary>
+    /// <param name="knowledgeId">The knowledge.</param>
+    /// <param name="descriptionId">The version of the description just written.</param>
+    /// <param name="attemptsToday">Rows of attempts today in the database.</param>
+    /// <param name="cap">The daily cap.</param>
+    /// <returns>True when a place was taken.</returns>
+    bool Reserve(int knowledgeId, int descriptionId, int attemptsToday, int cap);
+
+    /// <summary>A rollback is certain: the state and the place of the version go.</summary>
+    /// <param name="descriptionId">The version.</param>
+    void Withdraw(int descriptionId);
+
+    /// <summary>The commit is known: <c>pending</c> goes to the queue, the older versions of the knowledge are forgotten.</summary>
+    /// <param name="knowledgeId">The knowledge.</param>
+    /// <param name="descriptionId">The version committed.</param>
+    void Confirm(int knowledgeId, int descriptionId);
+
+    /// <summary>A manual request, one step: already queued, no room, or a place + <c>pending</c> + the queue.</summary>
+    /// <param name="knowledgeId">The knowledge.</param>
+    /// <param name="descriptionId">Its current version.</param>
+    /// <param name="attemptsToday">Rows of attempts today in the database.</param>
+    /// <param name="cap">The daily cap.</param>
+    RequestOutcome Request(int knowledgeId, int descriptionId, int attemptsToday, int cap);
+
+    /// <summary>The row of the attempt is committed: the place goes, from now on the row counts.</summary>
+    /// <param name="descriptionId">The version the attempt is for.</param>
+    void Attempted(int descriptionId);
+
+    /// <summary>
+    /// The outcome of a check for the version: <c>failed</c>, <c>deferred</c> or null (forget the state); the place goes. It never
+    /// creates a state: a version that was forgotten stays forgotten.
+    /// </summary>
+    /// <param name="descriptionId">The version.</param>
+    /// <param name="state">The new state; null forgets it.</param>
+    void Settle(int descriptionId, CardCheck? state);
+
+    /// <summary>
+    /// A rescan, one step: the queue, the places and what is in flight stay; the cards that are not yet <c>pending</c> take the room
+    /// that is left, the first in the list first, and the rest become <c>deferred</c>. Marks the first rescan as done.
+    /// </summary>
+    /// <param name="newestFirst">The cards of the service, the newest first.</param>
+    /// <param name="attemptsToday">Rows of attempts today in the database.</param>
+    /// <param name="cap">The daily cap.</param>
+    /// <returns>How many cards were put in the queue.</returns>
+    int Refill(IReadOnlyList<QueuedCard> newestFirst, int attemptsToday, int cap);
+}

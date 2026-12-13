@@ -53,6 +53,10 @@ internal static class ProblemTable
             ProblemCode.NothingBehind => new(Status409Conflict, "nothing-behind", MessageKeys.NothingBehindTitle),
             ProblemCode.QuestionInProgress => new(Status409Conflict, "question-in-progress", MessageKeys.QuestionInProgressTitle),
             ProblemCode.SubmissionMismatch => new(Status422UnprocessableEntity, "submission-mismatch", MessageKeys.SubmissionMismatchTitle),
+            ProblemCode.CardInProgress => new(Status409Conflict, "card-in-progress", MessageKeys.CardInProgressTitle),
+            ProblemCode.CardMissing => new(Status404NotFound, "card-missing", MessageKeys.CardMissingTitle),
+            ProblemCode.VerificationOff => new(Status409Conflict, "verification-off", MessageKeys.VerificationOffTitle),
+            ProblemCode.VerificationCap => new(Status409Conflict, "verification-cap", MessageKeys.VerificationCapTitle),
             _ => throw new ArgumentOutOfRangeException(nameof(code)),
         };
     }

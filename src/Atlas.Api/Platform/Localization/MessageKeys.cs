@@ -35,6 +35,18 @@ internal static class MessageKeys
     /// <summary>The <c>title</c> of <c>submission-mismatch</c>.</summary>
     public static readonly MessageKey0 SubmissionMismatchTitle = new("submission-mismatch.title");
 
+    /// <summary>The <c>title</c> of <c>card-in-progress</c>.</summary>
+    public static readonly MessageKey0 CardInProgressTitle = new("card-in-progress.title");
+
+    /// <summary>The <c>title</c> of <c>card-missing</c>.</summary>
+    public static readonly MessageKey0 CardMissingTitle = new("card-missing.title");
+
+    /// <summary>The <c>title</c> of <c>verification-off</c>.</summary>
+    public static readonly MessageKey0 VerificationOffTitle = new("verification-off.title");
+
+    /// <summary>The <c>title</c> of <c>verification-cap</c>.</summary>
+    public static readonly MessageKey0 VerificationCapTitle = new("verification-cap.title");
+
     /// <summary>The <c>title</c> of <c>forbidden-origin</c>.</summary>
     public static readonly MessageKey0 ForbiddenOriginTitle = new("forbidden-origin.title");
 

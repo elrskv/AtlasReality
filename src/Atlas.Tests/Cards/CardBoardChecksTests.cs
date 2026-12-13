@@ -1,0 +1,312 @@
+using Atlas.Application.Features.Cards;
+using Atlas.Application.Features.Cards.Board;
+using Atlas.Application.Features.Stars;
+using Atlas.Tests.Infrastructure.Gates;
+
+namespace Atlas.Tests.Cards;
+
+/// <summary>The part of the board about states, places of the cap and the queue (T13).</summary>
+public sealed class CardBoardChecksTests
+{
+    private static readonly TimeSpan Soon = TimeSpan.FromSeconds(10);
+
+    private static CardBoard NewBoard() => new(TimeProvider.System);
+
+    private static CardCheck? StateOf(CardBoard board, int knowledgeId, int version) =>
+        board.Read(knowledgeId).Checks.TryGetValue(version, out CardCheck state) ? state : null;
+
+    private static Task<VerificationTicket?> TakeNow(CardBoard board) => board.TakeAsync(TimeSpan.Zero, CancellationToken.None);
+
+    [Fact]
+    public void A_place_below_the_cap_gives_pending_and_the_cap_is_counted_with_the_places_taken()
+    {
+        CardBoard board = NewBoard();
+
+        Assert.True(board.Reserve(1, 101, attemptsToday: 0, cap: 1));
+        Assert.False(board.Reserve(2, 201, attemptsToday: 0, cap: 1));
+
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 2, 201));
+    }
+
+    [Fact]
+    public void The_attempts_of_today_count_against_the_cap()
+    {
+        CardBoard board = NewBoard();
+
+        Assert.False(board.Reserve(1, 101, attemptsToday: 3, cap: 3));
+        Assert.True(board.Reserve(2, 201, attemptsToday: 2, cap: 3));
+    }
+
+    [Fact]
+    public void A_withdrawn_version_loses_its_state_and_its_place()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+
+        board.Withdraw(101);
+
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.True(board.Reserve(2, 201, 0, 1));
+    }
+
+    [Fact]
+    public async Task A_confirmed_pending_version_is_taken_with_its_number_and_stays_pending()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+
+        VerificationTicket? ticket = await TakeNow(board);
+
+        Assert.Equal(new VerificationTicket(1, 101), ticket);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task A_deferred_version_is_not_queued()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, attemptsToday: 5, cap: 5);
+
+        board.Confirm(1, 101);
+
+        Assert.Null(await TakeNow(board));
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 101));
+    }
+
+    [Fact]
+    public async Task Nothing_is_queued_before_the_commit_is_known()
+    {
+        CardBoard board = NewBoard();
+
+        board.Reserve(1, 101, 0, 5);
+
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task A_new_version_makes_the_older_ones_forgotten_and_takes_their_place_in_the_queue()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+        board.Reserve(1, 102, 0, 5);
+
+        board.Confirm(1, 102);
+
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+        Assert.True(board.Reserve(2, 201, 0, 2));
+    }
+
+    [Fact]
+    public async Task The_queue_goes_by_knowledge_in_the_order_of_confirming()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Reserve(2, 201, 0, 5);
+        board.Confirm(2, 201);
+        board.Confirm(1, 101);
+
+        VerificationTicket? first = await TakeNow(board);
+        board.Complete(first!.Value);
+        VerificationTicket? second = await TakeNow(board);
+
+        Assert.Equal(2, first!.Value.KnowledgeId);
+        Assert.Equal(1, second!.Value.KnowledgeId);
+    }
+
+    [Fact]
+    public async Task A_request_is_one_step_and_a_repeat_while_queued_or_in_flight_changes_nothing()
+    {
+        CardBoard board = NewBoard();
+
+        Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 5));
+        Assert.Equal(RequestOutcome.AlreadyQueued, board.Request(1, 101, 0, 5));
+        VerificationTicket? ticket = await TakeNow(board);
+        Assert.Equal(RequestOutcome.AlreadyQueued, board.Request(1, 101, 0, 5));
+        board.Complete(ticket!.Value);
+        board.Settle(101, CardCheck.Failed);
+
+        Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 5));
+    }
+
+    [Fact]
+    public void A_request_without_room_takes_nothing()
+    {
+        CardBoard board = NewBoard();
+
+        Assert.Equal(RequestOutcome.NoRoom, board.Request(1, 101, attemptsToday: 5, cap: 5));
+
+        Assert.Null(StateOf(board, 1, 101));
+    }
+
+    [Fact]
+    public void The_row_of_the_attempt_takes_over_from_the_place()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+
+        board.Attempted(101);
+
+        Assert.True(board.Reserve(2, 201, attemptsToday: 0, cap: 1));
+        Assert.False(board.Reserve(3, 301, attemptsToday: 1, cap: 1));
+    }
+
+    [Fact]
+    public void Settling_sets_the_state_and_frees_the_place()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+
+        board.Settle(101, CardCheck.Failed);
+
+        Assert.Equal(CardCheck.Failed, StateOf(board, 1, 101));
+        Assert.True(board.Reserve(2, 201, 0, 1));
+    }
+
+    [Fact]
+    public void Settling_with_null_forgets_the_state()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+
+        board.Settle(101, null);
+
+        Assert.Null(StateOf(board, 1, 101));
+    }
+
+    [Fact]
+    public void Settling_never_creates_a_state()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 102, 0, 5);
+        board.Confirm(1, 102);
+
+        board.Settle(101, CardCheck.Failed);
+
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+    }
+
+    [Fact]
+    public async Task An_old_attempt_in_flight_does_not_touch_the_newer_version()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+        VerificationTicket? ticket = await TakeNow(board);
+        board.Reserve(1, 102, 0, 5);
+        board.Confirm(1, 102);
+
+        board.Settle(101, CardCheck.Failed);
+        board.Complete(ticket!.Value);
+
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task A_card_given_back_goes_to_the_head_and_keeps_its_state()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Reserve(2, 201, 0, 5);
+        board.Confirm(1, 101);
+        board.Confirm(2, 201);
+        VerificationTicket? taken = await TakeNow(board);
+
+        board.GiveBack(taken!.Value);
+
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+        Assert.Equal(taken, await TakeNow(board));
+    }
+
+    [Fact]
+    public void A_rescan_takes_the_room_that_is_left_newest_first_and_defers_the_rest()
+    {
+        CardBoard board = NewBoard();
+        QueuedCard[] cards = [new(3, 301), new(2, 201), new(1, 101)];
+
+        int queued = board.Refill(cards, attemptsToday: 1, cap: 3);
+
+        Assert.Equal(2, queued);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 3, 301));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 2, 201));
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 101));
+        Assert.True(board.Read(1).Scanned);
+    }
+
+    [Fact]
+    public async Task A_rescan_leaves_the_queue_the_places_and_the_card_in_flight_alone_and_replaces_old_failures()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 9);
+        board.Confirm(1, 101);
+        VerificationTicket? flying = await TakeNow(board);
+        board.Request(2, 201, 0, 9);
+        board.Reserve(3, 301, 0, 9);
+        board.Settle(301, CardCheck.Failed);
+        QueuedCard[] cards = [new(1, 101), new(2, 201), new(3, 301)];
+
+        int queued = board.Refill(cards, attemptsToday: 0, cap: 9);
+
+        Assert.Equal(1, queued);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 3, 301));
+        Assert.Equal(new VerificationTicket(2, 201), await TakeNow(board));
+        board.Complete(flying!.Value);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+    }
+
+    [Fact]
+    public void The_places_taken_before_a_rescan_count_in_it()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(9, 901, 0, 2);
+
+        int queued = board.Refill([new(1, 101), new(2, 201)], attemptsToday: 0, cap: 2);
+
+        Assert.Equal(1, queued);
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 2, 201));
+    }
+
+    [Fact]
+    public async Task A_wait_for_a_card_ends_with_null_when_the_time_is_out()
+    {
+        var clock = new ManualTimeProvider();
+        using var board = new CardBoard(clock);
+
+        Task<VerificationTicket?> waiting = board.TakeAsync(TimeSpan.FromSeconds(30), CancellationToken.None);
+        Assert.False(waiting.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(31));
+
+        Assert.Null(await waiting.WaitAsync(Soon, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_wait_for_a_card_ends_when_a_card_is_confirmed()
+    {
+        CardBoard board = NewBoard();
+        Task<VerificationTicket?> waiting = board.TakeAsync(TimeSpan.FromHours(1), CancellationToken.None);
+        board.Reserve(1, 101, 0, 5);
+
+        board.Confirm(1, 101);
+
+        Assert.Equal(new VerificationTicket(1, 101), await waiting.WaitAsync(Soon, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task A_cancelled_wait_for_a_card_is_a_cancellation_not_null()
+    {
+        CardBoard board = NewBoard();
+        using var stop = new CancellationTokenSource();
+        Task<VerificationTicket?> waiting = board.TakeAsync(TimeSpan.FromHours(1), stop.Token);
+
+        await stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
+    }
+}

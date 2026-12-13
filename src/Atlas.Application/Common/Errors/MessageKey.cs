@@ -41,6 +41,18 @@ public static class MessageKey
     /// <summary>The submission number is taken by another question.</summary>
     public static readonly MessageKey0 SubmissionMismatch = new("submission-mismatch.detail");
 
+    /// <summary>The card of the knowledge is still being written.</summary>
+    public static readonly MessageKey0 CardInProgress = new("card-in-progress.detail");
+
+    /// <summary>The knowledge has no card yet.</summary>
+    public static readonly MessageKey0 CardMissing = new("card-missing.detail");
+
+    /// <summary>Checking cards is off on this instance.</summary>
+    public static readonly MessageKey0 VerificationOff = new("verification-off.detail");
+
+    /// <summary>The daily cap of checks is spent.</summary>
+    public static readonly MessageKey0 VerificationCap = new("verification-cap.detail");
+
     /// <summary>The AI did not answer in time (one text for every cause of a missed term).</summary>
     public static readonly MessageKey0 AiTimeout = new("ai-timeout.detail");
 

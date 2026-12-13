@@ -19,4 +19,12 @@ public enum ProblemCode
     QuestionInProgress,
     /// <summary>The submission number is taken by another question (422).</summary>
     SubmissionMismatch,
+    /// <summary>The card of this knowledge is being written now (409).</summary>
+    CardInProgress,
+    /// <summary>The knowledge has no card (404).</summary>
+    CardMissing,
+    /// <summary>This instance does not check cards, or the request is a trial one (409).</summary>
+    VerificationOff,
+    /// <summary>The daily cap of checks is spent (409).</summary>
+    VerificationCap,
 }
