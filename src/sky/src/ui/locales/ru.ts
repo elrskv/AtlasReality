@@ -50,6 +50,7 @@ export const ru = {
     answerRoute: 'Маршрут',
     answerNext: 'Спросить дальше',
     answerClose: 'Закрыть',
+    answerDry: 'пробный прогон — ответ не сохранён',
     askLost: 'ответ не найден',
     askRepeat: 'Повторить',
     meterFrame: 'кадр',

@@ -260,6 +260,7 @@ function mountWindows(
     notice: game.journey.notice,
     dismissNotice: game.journey.dismissNotice.bind(game.journey),
     question: game.asking,
+    dryRun: query.has('dry'),
     meter: query.has('meter') || query.has('debug') ? meterModel(meter) : null,
     sky: skyWindows(api, game),
     ...labelModel(game),

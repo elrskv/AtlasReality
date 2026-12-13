@@ -28,5 +28,7 @@ describe('the simple tier', () => {
     expect(gas / voxels).toBeGreaterThan(0.015);
     expect(gas / voxels).toBeLessThan(0.3);
     expect(dense / voxels).toBeLessThan(0.1);
-  });
+    // The whole 64³ volume on the processor: under 1 s alone, several times that with coverage
+    // (`npm run test`), where 5 s was not enough.
+  }, 30_000);
 });
