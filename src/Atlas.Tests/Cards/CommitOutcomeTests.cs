@@ -29,6 +29,19 @@ public sealed class CommitOutcomeTests(TestDatabase database)
     }
 
     [Fact]
+    public async Task A_description_written_by_a_call_is_found_by_the_number_of_the_call()
+    {
+        await using ServiceProvider services = Services(new Faults());
+        CommitOutcome outcome = Outcome(services);
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT min(generation_id) FROM atlas.description", connection);
+        int generation = (int)(await command.ExecuteScalarAsync(Ct))!;
+
+        Assert.True(await outcome.DescriptionOfGenerationExistsAsync(generation, Ct));
+        Assert.False(await outcome.DescriptionOfGenerationExistsAsync(int.MaxValue, Ct));
+    }
+
+    [Fact]
     public async Task A_fault_of_the_connection_is_waited_out_and_the_read_is_repeated_every_second()
     {
         var faults = new Faults(new NpgsqlException("the connection was lost"), new IOException("the network is down"));

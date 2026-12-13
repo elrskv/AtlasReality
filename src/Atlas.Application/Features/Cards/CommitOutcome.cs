@@ -9,24 +9,30 @@ namespace Atlas.Application.Features.Cards;
 internal sealed partial class CommitOutcome(IServiceScopeFactory scopes, TimeProvider time, ILogger<CommitOutcome> logger) : ICommitOutcome
 {
     /// <inheritdoc />
-    public async Task<bool> DescriptionExistsAsync(int descriptionId, CancellationToken stopping)
+    public Task<bool> DescriptionExistsAsync(int descriptionId, CancellationToken stopping) =>
+        AskAsync(db => db.Descriptions.AsNoTracking().AnyAsync(d => d.Id == descriptionId, stopping), descriptionId, stopping);
+
+    /// <inheritdoc />
+    public Task<bool> DescriptionOfGenerationExistsAsync(int generationId, CancellationToken stopping) =>
+        AskAsync(db => db.Descriptions.AsNoTracking().AnyAsync(d => d.GenerationId == generationId, stopping), generationId, stopping);
+
+    private async Task<bool> AskAsync(Func<IAtlasDb, Task<bool>> read, int number, CancellationToken stopping)
     {
         while (true)
         {
             try
             {
                 await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-                IAtlasDb db = scope.ServiceProvider.GetRequiredService<IAtlasDb>();
-                return await db.Descriptions.AsNoTracking().AnyAsync(d => d.Id == descriptionId, stopping);
+                return await read(scope.ServiceProvider.GetRequiredService<IAtlasDb>());
             }
             catch (Exception exception) when (exception is not OperationCanceledException && TransientFault.Is(exception))
             {
-                LogRereadFailed(logger, descriptionId, exception);
+                LogRereadFailed(logger, number, exception);
                 await Task.Delay(CardDeadline.Reread, time, stopping);
             }
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading description {DescriptionId} after a lost commit failed; trying again")]
-    private static partial void LogRereadFailed(ILogger logger, int descriptionId, Exception exception);
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Reading what a write {Number} stored after a lost commit failed; trying again")]
+    private static partial void LogRereadFailed(ILogger logger, int number, Exception exception);
 }

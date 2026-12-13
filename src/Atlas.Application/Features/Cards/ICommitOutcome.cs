@@ -16,4 +16,14 @@ internal interface ICommitOutcome
     /// <exception cref="OperationCanceledException">The service is stopping.</exception>
     /// <returns>True when the commit was made.</returns>
     Task<bool> DescriptionExistsAsync(int descriptionId, CancellationToken stopping);
+
+    /// <summary>
+    /// Whether a description written by the call with this number is in the database: what the write of a check asks, since the number of
+    /// its description is not known to it until the commit. Waits like <see cref="DescriptionExistsAsync"/>.
+    /// </summary>
+    /// <param name="generationId">The number of the row of the attempt that the new description belongs to.</param>
+    /// <param name="stopping">The token of the service stopping: it ends the waiting.</param>
+    /// <exception cref="OperationCanceledException">The service is stopping.</exception>
+    /// <returns>True when the commit was made.</returns>
+    Task<bool> DescriptionOfGenerationExistsAsync(int generationId, CancellationToken stopping);
 }

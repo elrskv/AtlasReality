@@ -1,0 +1,355 @@
+using Atlas.Application.Common.Ai;
+using Atlas.Application.Common.Errors;
+using Atlas.Application.Common.Messaging;
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Features.Cards.Ai;
+using Atlas.Application.Features.Cards.Board;
+using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Stars;
+using Atlas.Domain;
+using Atlas.Domain.Codes;
+using Atlas.Domain.Reconciling;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace Atlas.Application.Features.Cards.VerifyCard;
+
+/// <summary>
+/// The second pass over one card (spec B003, UC-3): the background service sends it for a ticket of the queue. It is not an address of
+/// the API and nobody sees its result: the state is read from the board and the database.
+/// </summary>
+/// <param name="KnowledgeId">The knowledge whose card is checked.</param>
+/// <param name="DescriptionId">The version of the description the place in the daily cap was taken for; not looked up again.</param>
+public sealed record Command(int KnowledgeId, int DescriptionId) : ICommand<Unit>;
+
+/// <summary>
+/// Handler of <see cref="Command"/> (plan B003, "Второй проход"). The rule of the exit: however it ends, the version it was given gets an
+/// outcome - <c>failed</c>, <c>deferred</c> or "forget" - and its place in the daily cap is freed or replaced by the row of the attempt.
+/// The state belongs to the version: an attempt that is out of date never touches the state of a newer one.
+/// </summary>
+internal sealed partial class Handler(
+    ICardSourceReader sources,
+    IAiGateway ai,
+    INameReconciler reconciler,
+    INameSettling settling,
+    ICardLock locks,
+    IVerificationBudget budget,
+    ICheckBoard board,
+    ICommitOutcome outcome,
+    IWriteTransactions transactions,
+    IAtlasDb db,
+    TimeProvider time,
+    ILogger<Handler> logger) : ICommandHandler<Command, Unit>
+{
+    /// <summary>Checks the card; the exceptions it lets out are for the log of the service, not for a client.</summary>
+    /// <param name="command">Which knowledge and which version of its description.</param>
+    /// <param name="ct">The token of the service stopping: a stop leaves the state as it is, the attempt row keeps the count.</param>
+    public async Task<Unit> Handle(Command command, CancellationToken ct)
+    {
+        try
+        {
+            await VerifyAsync(command.KnowledgeId, command.DescriptionId, ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // The service stops: the process ends, the card is picked up by the first scan of the next start.
+            throw;
+        }
+        catch
+        {
+            board.Settle(command.DescriptionId, CardCheck.Failed);
+            throw;
+        }
+
+        return Unit.Value;
+    }
+
+    private async Task VerifyAsync(int id, int version, CancellationToken ct)
+    {
+        // 1. The version is still the current one and is not checked: otherwise the ticket is out of date and ends by its own number.
+        var current = await db.Descriptions
+            .AsNoTracking()
+            .Where(d => d.KnowledgeId == id && d.IsCurrent)
+            .OrderByDescending(d => d.Id)
+            .Select(d => new { d.Id, d.Verification })
+            .FirstOrDefaultAsync(ct);
+        if (current is null || current.Id != version || current.Verification == Verification.AiVerified)
+        {
+            board.Settle(version, null);
+            return;
+        }
+
+        // 3. The attempt: a row of its own, saved before the AI is asked, so that the count of the day survives a stop. 2. The cap is
+        // checked again in the same step, under the gate of the budget.
+        var attempt = new Generation
+        {
+            Purpose = GenerationPurpose.Verify,
+            PromptVersion = VerifyPrompt.Version,
+            KnowledgeId = id,
+            Model = "",
+            StartedAt = Microseconds(time.GetUtcNow()),
+        };
+        if (!await budget.AttemptAsync(attempt, version, ct))
+        {
+            board.Settle(version, CardCheck.Deferred);
+            return;
+        }
+
+        // 4. What the AI is asked about.
+        Description description = await db.Descriptions.Include(d => d.Generation).SingleAsync(d => d.Id == version, ct);
+        List<Link> links = await LiveLinksAsync(id, ct);
+        List<Claim> claims = await ClaimsOfAsync(links, ct);
+        VerifyScope scope = await ScopeOfAsync(id, description, ct);
+        CardSource source = await sources.ReadAsync(id, ct) ?? throw new InvalidOperationException($"The knowledge {id} is not there.");
+        VerifyLink[] asked = [.. links.Select(l => AskedLink(l, NewestClaim(claims, l.Id)))];
+        var input = new VerifyInput(source.Title, source.ArticleStart, description.Body, scope, asked);
+
+        // 5. The AI answers outside any transaction; a limit or a missing AI is a failed check, the attempt stays without an answer.
+        AiReply reply;
+        try
+        {
+            reply = await ai.AskAsync(VerifyPrompt.For(input), ct);
+        }
+        catch (Exception exception) when (exception is AiTimeoutException or AiUnavailableException)
+        {
+            LogNotAnswered(logger, id, version, exception.GetType().Name);
+            board.Settle(version, CardCheck.Failed);
+            return;
+        }
+
+        // 6. The answer is read and its edits are made on the text that was checked.
+        VerifyAnswer answer;
+        string body;
+        try
+        {
+            answer = VerifyAnswerParser.Parse(reply.Text, [.. asked.Select(a => a.Id)]);
+            body = VerifyFixes.Apply(description.Body, answer.Fixes, scope.Start);
+        }
+        catch (BadVerifyAnswerException exception)
+        {
+            LogBadAnswer(logger, id, version, exception.Message);
+            board.Settle(version, CardCheck.Failed);
+            return;
+        }
+
+        // 7. The write of a check waits its turn behind a card or a "more" that is being written.
+        await using CardHold hold = await locks.EnterApplyingAsync(id, ct);
+
+        // 8. Fresh read under the lock: "more" may have been written meanwhile, then this result is for a text that is gone.
+        int? now = await db.Descriptions
+            .AsNoTracking()
+            .Where(d => d.KnowledgeId == id && d.IsCurrent)
+            .OrderByDescending(d => d.Id)
+            .Select(d => (int?)d.Id)
+            .FirstOrDefaultAsync(ct);
+        if (now != version)
+        {
+            LogDiscarded(logger, id, version);
+            board.Settle(version, null);
+            return;
+        }
+
+        // 9. The names of the new text: those that were marked before keep their rows, the others are reconciled.
+        IReadOnlyList<Reconciliation> carried = await PriorMentionsAsync(description, body, ct);
+        string[] fresh = [.. CardText.Read(body).Mentions
+            .Select(m => m.Target)
+            .Distinct(StringComparer.Ordinal)
+            .Where(n => carried.All(r => r.Said.Trim() != n))];
+        int[] neighbours = [id, .. links.Select(l => l.ToId).Distinct()];
+        IReadOnlyList<Resolution> resolved = fresh.Length == 0 ? [] : await reconciler.ResolveAsync(fresh, neighbours, ct);
+
+        // 10-11. One short transaction writes the result; the commit makes it true.
+        await using IWriteTransaction transaction = await transactions.BeginAsync(ct);
+        NamesSettled settled = await settling.LockNewAsync(transaction, resolved, ct);
+        IReadOnlyList<Knowledge?> made = settling.Materialize(settled.Resolutions);
+
+        description.IsCurrent = false;
+        await db.SaveChangesAsync(ct);
+        attempt.Model = reply.Model;
+        attempt.DurationMs = reply.DurationMs;
+        attempt.RawOutput = answer.Json;
+        db.Descriptions.Add(new Description
+        {
+            KnowledgeId = id,
+            Generation = attempt,
+            Body = body,
+            Verification = Verification.AiVerified,
+            IsCurrent = true,
+        });
+        ApplyToLinks(links, claims, answer, attempt);
+        AddMentionRows(attempt, carried, settled.Resolutions, made);
+        await db.SaveChangesAsync(ct);
+
+        await CommitAsync(transaction, version, attempt.Id, ct);
+    }
+
+    // The commit is never cancelled once begun. A lost confirmation is asked about in the primary database, under the same lock: a new
+    // version of the description made by this attempt means the check took place. An error before the commit is a rollback that is
+    // known: the caller's catch makes the check failed.
+    private async Task CommitAsync(IWriteTransaction transaction, int version, int attemptId, CancellationToken ct)
+    {
+        try
+        {
+            await transaction.CommitAsync(CancellationToken.None);
+        }
+        catch (CommitOutcomeUnknownException)
+        {
+            bool stored;
+            try
+            {
+                stored = await outcome.DescriptionOfGenerationExistsAsync(attemptId, ct);
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Not told by the database: if the version is not written the next scan picks the card up, if it is, "done" is read.
+                board.Settle(version, null);
+                return;
+            }
+
+            board.Settle(version, stored ? null : CardCheck.Failed);
+            return;
+        }
+
+        board.Settle(version, null);
+    }
+
+    // The links of the card in the order of the compass: family, then number. The recorded answers count by this order.
+    private Task<List<Link>> LiveLinksAsync(int id, CancellationToken ct)
+    {
+        return db.Links
+            .Include(l => l.To)
+            .Include(l => l.Kind!)
+            .ThenInclude(k => k.Family)
+            .Where(l => l.FromId == id && l.RetiredAt == null)
+            .OrderBy(l => l.Kind!.Family!.Position)
+            .ThenBy(l => l.Id)
+            .ToListAsync(ct);
+    }
+
+    private async Task<List<Claim>> ClaimsOfAsync(List<Link> links, CancellationToken ct)
+    {
+        int[] ids = [.. links.Select(l => l.Id)];
+        return await db.Claims.Where(c => c.LinkId != null && ids.Contains(c.LinkId.Value)).ToListAsync(ct);
+    }
+
+    // The newest claim of a link is the one with the greatest number.
+    private static Claim? NewestClaim(List<Claim> claims, int linkId) => claims.Where(c => c.LinkId == linkId).MaxBy(c => c.Id);
+
+    private static VerifyLink AskedLink(Link link, Claim? claim)
+    {
+        return new VerifyLink(
+            link.Id,
+            link.To!.Title,
+            link.Kind!.Family!.Code,
+            link.Kind.Label,
+            claim?.Body ?? "",
+            claim?.EpistemicStatus,
+            claim?.Verification ?? Verification.AiCreated);
+    }
+
+    private async Task<VerifyScope> ScopeOfAsync(int id, Description description, CancellationToken ct)
+    {
+        var before = await db.Descriptions
+            .AsNoTracking()
+            .Where(d => d.KnowledgeId == id && d.Id < description.Id)
+            .OrderByDescending(d => d.Id)
+            .Select(d => new { d.Verification, d.Body })
+            .FirstOrDefaultAsync(ct);
+        return VerifyScope.Of(description.Generation!.PromptVersion, description.Body, before?.Verification, before?.Body);
+    }
+
+    // The rows of the names the earlier text marked, for the names the new text still marks.
+    private async Task<IReadOnlyList<Reconciliation>> PriorMentionsAsync(Description description, string body, CancellationToken ct)
+    {
+        string[] named = [.. CardText.Read(body).Mentions.Select(m => m.Target).Distinct(StringComparer.Ordinal)];
+        if (named.Length == 0)
+        {
+            return [];
+        }
+
+        List<Reconciliation> rows = await db.Reconciliations
+            .AsNoTracking()
+            .Where(r => r.GenerationId == description.GenerationId && r.Context == ReconciliationContext.Description)
+            .OrderBy(r => r.Id)
+            .ToListAsync(ct);
+        return [.. rows.GroupBy(r => r.Said.Trim()).Where(g => named.Contains(g.Key)).Select(g => g.First())];
+    }
+
+    // A link that the answer does not list is confirmed; a fix is a new claim; a drop withdraws the link.
+    private void ApplyToLinks(List<Link> links, List<Claim> claims, VerifyAnswer answer, Generation attempt)
+    {
+        var changes = answer.Links.ToDictionary(c => c.Id);
+        DateTimeOffset moment = time.GetUtcNow();
+        foreach (Link link in links)
+        {
+            Claim? newest = NewestClaim(claims, link.Id);
+            if (!changes.TryGetValue(link.Id, out VerifyLinkChange? change))
+            {
+                newest?.Verification = Verification.AiVerified;
+                continue;
+            }
+
+            if (change.Action == VerifyAction.Drop)
+            {
+                link.RetiredAt = moment;
+                continue;
+            }
+
+            db.Claims.Add(new Claim
+            {
+                Link = link,
+                Body = change.Claim!,
+                EpistemicStatus = change.Status ?? newest?.EpistemicStatus,
+                Verification = Verification.AiVerified,
+                Generation = attempt,
+            });
+        }
+    }
+
+    private void AddMentionRows(
+        Generation attempt, IReadOnlyList<Reconciliation> carried, IReadOnlyList<Resolution> resolved, IReadOnlyList<Knowledge?> made)
+    {
+        foreach (Reconciliation row in carried)
+        {
+            db.Reconciliations.Add(new Reconciliation
+            {
+                Generation = attempt,
+                Context = ReconciliationContext.Description,
+                Said = row.Said,
+                Outcome = row.Outcome,
+                KnowledgeId = row.KnowledgeId,
+            });
+        }
+
+        for (int i = 0; i < resolved.Count; i++)
+        {
+            db.Reconciliations.Add(new Reconciliation
+            {
+                Generation = attempt,
+                Context = ReconciliationContext.Description,
+                Said = resolved[i].Said,
+                Outcome = resolved[i].Outcome,
+                KnowledgeId = resolved[i].KnowledgeId,
+                Knowledge = made[i],
+            });
+        }
+    }
+
+    // The database keeps microseconds; the clock of the service has more, and the border of the day must see the same instant.
+    private static DateTimeOffset Microseconds(DateTimeOffset moment) =>
+        new(moment.Ticks - (moment.Ticks % 10), moment.Offset);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning, Message = "Check of knowledge {KnowledgeId}, version {DescriptionId}: the AI gave no answer ({Reason})")]
+    private static partial void LogNotAnswered(ILogger logger, int knowledgeId, int descriptionId, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning, Message = "Check of knowledge {KnowledgeId}, version {DescriptionId}: the answer is unusable: {Reason}")]
+    private static partial void LogBadAnswer(ILogger logger, int knowledgeId, int descriptionId, string reason);
+
+    [LoggerMessage(
+        Level = LogLevel.Information,
+        Message = "Check of knowledge {KnowledgeId}, version {DescriptionId}: a newer version is written, the result is dropped")]
+    private static partial void LogDiscarded(ILogger logger, int knowledgeId, int descriptionId);
+}

@@ -21,7 +21,7 @@ internal sealed class BudgetSpy(IVerificationBudget inner, GateHooks hooks) : IV
     public Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, CancellationToken ct) =>
         inner.RequestAsync(knowledgeId, descriptionId, ct);
 
-    public Task AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
+    public Task<bool> AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
         inner.AttemptAsync(attempt, descriptionId, ct);
 
     public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct) => inner.RefillAsync(newestFirst, ct);

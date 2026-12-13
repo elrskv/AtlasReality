@@ -21,7 +21,7 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         UnderGateAsync(() => RequestInGateAsync(knowledgeId, descriptionId, ct), ct);
 
     /// <inheritdoc />
-    public Task AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
+    public Task<bool> AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
         UnderGateAsync(() => AttemptInGateAsync(attempt, descriptionId, ct), ct);
 
     /// <inheritdoc />
@@ -44,6 +44,12 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
     // The row is saved first and the place goes second: for an instant both count, which only makes the cap stricter, never looser.
     private async Task<bool> AttemptInGateAsync(Generation attempt, int descriptionId, CancellationToken ct)
     {
+        // The hard check of the cap, in the same step as the save: the attempts of the day are counted under the gate.
+        if (await AttemptsTodayAsync(ct) >= options.Value.DailyCap)
+        {
+            return false;
+        }
+
         db.Generations.Add(attempt);
         await db.SaveChangesAsync(ct);
         board.Attempted(descriptionId);
