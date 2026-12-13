@@ -93,7 +93,9 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
             lead,
             ways,
             fog,
-            card);
+            card,
+            CardWriting: false,
+            CardWritingP50Seconds: 8);
     }
 
     /// <summary>The current description and the live links the AI chose; null when no card was written.</summary>
@@ -121,7 +123,11 @@ internal sealed class KnowledgeReader(AtlasReadDbContext db) : IKnowledgeReader
         return new CardView(
             CardText.ForDisplay(description.Body),
             description.Verification,
-            [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })]);
+            [.. links.DistinctBy(l => l.ToId).Select(l => targets[l.ToId] with { Family = l.Family, Label = l.Label })],
+            CardCheck.None,
+            Extended: false,
+            [],
+            []);
     }
 
     /// <summary>Ways without a link for the given stars, in the given order; a star that cannot be read is skipped.</summary>

@@ -8,4 +8,13 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="Kind">Its kind; null when unknown.</param>
 /// <param name="Family">Family of the link (<c>atlas.link_family.code</c>); null for a candidate the AI has not chosen.</param>
 /// <param name="Label">How the card names the link; null for a candidate.</param>
-public sealed record Way(int To, string Name, KnowledgeKind? Kind, string? Family, string? Label);
+/// <param name="Claim">The newest claim of the link, one sentence; null for a candidate.</param>
+/// <param name="Status">The epistemic status of that claim; null for a candidate or when the AI named none.</param>
+public sealed record Way(
+    int To,
+    string Name,
+    KnowledgeKind? Kind,
+    string? Family,
+    string? Label,
+    string? Claim = null,
+    EpistemicStatus? Status = null);
