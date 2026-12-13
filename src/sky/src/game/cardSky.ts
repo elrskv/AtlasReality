@@ -42,8 +42,11 @@ export class CardSky {
     this.notes = computed(() => {
       const notes = new Map<KnowledgeId, string>();
       for (const [id, entry] of writing.entries.value) {
-        // Stars are drawn by the canonical number; a writing is kept by the number pressed.
-        if (entry.phase === 'writing') notes.set(deps.book.canonicalId(id), texts.writing);
+        // A writing is kept by the number pressed; the star may be drawn under it or under the canonical one.
+        if (entry.phase === 'writing') {
+          notes.set(id, texts.writing);
+          notes.set(deps.book.canonicalId(id), texts.writing);
+        }
       }
       const at = journey.standingAt.value;
       const shown = journey.knowledge.value;

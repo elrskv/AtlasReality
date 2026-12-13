@@ -110,6 +110,7 @@ describe('review of T04', () => {
     expect(r.writing.entries.value.size).toBe(1);
     // The window of the knowledge asks by its own number and still sees the writing pressed under 1.
     expect(r.writing.writingInput(2).phase).toBe('writing');
+    expect([r.writing.keyOf(2), r.writing.keyOf(1), r.writing.keyOf(7)]).toEqual([1, 1, 7]);
     await r.clock.advance(6_000);
     expect(r.events.filter((e) => e === 'buzz')).toHaveLength(1);
     expect(r.events.filter((e) => e.startsWith('written'))).toHaveLength(1);

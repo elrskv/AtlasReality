@@ -71,16 +71,21 @@ export class CardWriting {
 
   constructor(private readonly deps: CardWritingDeps) {}
 
+  /**
+   * The number the writing of `id` was pressed under: the window asks by the canonical number, a writing is kept
+   * by the number pressed, and a merge may make them differ. `id` itself when nothing is written. Reactive.
+   */
+  keyOf(id: KnowledgeId): KnowledgeId {
+    const shown = this.shown.value;
+    if (shown.has(id)) return id;
+    const canonical = this.deps.book.canonicalId(id);
+    for (const key of shown.keys()) if (this.deps.book.canonicalId(key) === canonical) return key;
+    return id;
+  }
+
   /** What the window needs to choose the button or the wait; reactive. */
   writingInput(id: KnowledgeId): WritingInput {
-    // The window asks by the canonical number; a writing is kept by the number pressed (a merge may differ).
-    const shown = this.shown.value;
-    const canonical = this.deps.book.canonicalId(id);
-    let writing = shown.get(id);
-    for (const [key, entry] of shown) {
-      if (writing !== undefined) break;
-      if (this.deps.book.canonicalId(key) === canonical) writing = entry;
-    }
+    const writing = this.shown.value.get(this.keyOf(id));
     return writing === undefined
       ? { phase: 'none', kind: 'card', error: null }
       : { phase: writing.phase, kind: writing.kind, error: writing.error };
@@ -98,9 +103,10 @@ export class CardWriting {
 
   /** «Повторить» after a failure: the same kind of writing again. */
   retry(id: KnowledgeId): Promise<void> {
-    const failed = this.runs.get(id);
+    const key = this.keyOf(id);
+    const failed = this.runs.get(key);
     if (failed?.phase !== 'failed') return Promise.resolve();
-    return this.press(id, failed.kind, true);
+    return this.press(key, failed.kind, true);
   }
 
   /** At the start of the page: every note found is a writing to look for, with a read at once. */

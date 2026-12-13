@@ -20,7 +20,7 @@ import './card.css';
 
 /** What the window needs of the writing of cards, and of the clock for its counter. */
 export interface CardDeps {
-  readonly writing: Pick<WritingMachine, 'entries' | 'writingInput' | 'write' | 'more' | 'retry'>;
+  readonly writing: Pick<WritingMachine, 'entries' | 'keyOf' | 'writingInput' | 'write' | 'more' | 'retry'>;
   /** What a trial «more» keeps of the saved card under it (`KnowledgeBook.savedBaseOf`). */
   readonly savedBaseOf: (id: KnowledgeId) => SavedBase | null;
   /** The game's clock, ms since the epoch (the press is stamped by it). */
@@ -48,7 +48,7 @@ function Writing({ view, deps }: Dealing & { readonly view: KnowledgeView }): JS
       waitFor={(now) =>
         waitOf(
           offer.offer === 'waiting' ? offer.kind : 'card',
-          writing.entries.value.get(id),
+          writing.entries.value.get(writing.keyOf(id)),
           now,
           view.cardWritingP50Seconds,
         )
@@ -117,7 +117,8 @@ function useFocusKeeper(root: { current: HTMLElement | null }): void {
       const gone = held.current;
       if (gone === null || gone.isConnected) return;
       held.current = null;
-      element.querySelector<HTMLElement>('#card-title')?.focus();
+      // The reader keeps their place in the text: the content changes in place (clarification 13).
+      element.querySelector<HTMLElement>('#card-title')?.focus({ preventScroll: true });
     });
     watch.observe(element, { childList: true, subtree: true });
     return () => {

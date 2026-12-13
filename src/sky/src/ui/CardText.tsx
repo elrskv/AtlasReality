@@ -33,7 +33,9 @@ function Paragraphs({
             const star = mentionStar(card, segment.mention);
             return (
               <button
-                key={at}
+                // Keyed by what it leads to: a new word at the same place is a new button, so the focus on
+                // the old one is not handed to it (the window's focus keeper then takes it to the title).
+                key={`${String(star?.id ?? '-')}:${segment.text}:${String(at)}`}
                 type="button"
                 class="card__word"
                 onClick={() => {
