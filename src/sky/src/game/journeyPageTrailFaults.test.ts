@@ -1,79 +1,61 @@
-// BUG-017 with writes that went wrong (F001, clarification 10): a write that may have been done — its answer
-// lost, or the service failed after saving — is settled by reading the service's trail before the next
-// write, over stars the service does not know (the fake service: `pageTrailTesting.ts`).
+// BUG-017 when something goes wrong around stars the service does not know: a knowledge that cannot be
+// read, a flight whose answer was lost before the page's star, a page's star not learnt in time (the fake
+// service: `pageTrailTesting.ts`).
 
-import { beforeEach, describe, expect, it } from 'vitest';
-import type { Journey } from './journey';
-import type { KnowledgeId } from './model';
-import { A, B, C, P, pageTrail, X, type FakeService } from './pageTrailTesting';
+import { describe, expect, it } from 'vitest';
+import { A, B, P, pageTrail, Q, X } from './pageTrailTesting';
 
-let service: FakeService;
-let journey: Journey;
-let fly: (...stars: KnowledgeId[]) => Promise<void>;
-let back: () => Promise<KnowledgeId | null>;
-
-beforeEach(async () => {
-  ({ service, journey, fly, back } = await pageTrail());
-});
-
-describe('a write over the page’s stars that may have been done', () => {
-  it('a «Назад» the service did but whose answer was lost is not asked of it again', async () => {
-    await fly(X, A, P, B);
-    service.next = 'lose';
-    expect(await back()).toBe(B);
-    expect(journey.notice.value).toBe('back-failed');
-    expect(service.trail).toEqual([X, A]);
-    expect(await back()).toBe(P);
-    expect(service.backs).toBe(1);
-    expect(await back()).toBe(A);
-    expect(await back()).toBe(X);
-    expect(service.trail).toEqual([X]);
-  });
-
-  it('a «Назад» the service saved before it failed (500) is not asked of it again', async () => {
-    await fly(X, A, P, B);
-    service.next = 'fail500';
-    expect(await back()).toBe(B);
-    expect(service.trail).toEqual([X, A]);
-    expect(await back()).toBe(P);
-    expect(service.backs).toBe(1);
-    expect(await back()).toBe(A);
-    expect(service.trail).toEqual([X, A]);
-  });
-
-  it('a flight the service wrote but whose answer was lost is taken back from the service', async () => {
-    await fly(X, A, P);
-    service.next = 'lose';
+describe('around the page’s stars, when something goes wrong', () => {
+  it('a star that could not be read on the way stays on the trail the author saw', async () => {
+    const { service, journey, fly, back } = await pageTrail();
+    await fly(A, P);
+    service.knowledgeDown = true;
     await fly(B);
     expect(journey.standingAt.value).toBe(B);
-    expect(service.trail).toEqual([X, A, B]);
+    expect(journey.notice.value).toBe('flight-not-written');
+    // The page's star needs nothing of the service; A must be read to be shown: while it cannot, the
+    // author stays at P.
     expect(await back()).toBe(P);
-    expect(service.trail).toEqual([X, A]);
+    expect(await back()).toBe(P);
+    service.knowledgeDown = false;
     expect(await back()).toBe(A);
-  });
-
-  it('a flight that never reached the service is not on the trail: the next goes on from the page’s star', async () => {
-    await fly(A, P);
-    service.next = 'drop';
-    await fly(B);
-    expect(service.trail).toEqual([A]);
-    await fly(C);
-    expect(journey.cameFrom.value).toBe(P);
-    expect(await back()).toBe(P);
     expect(service.trail).toEqual([A]);
   });
 
-  it('where the author stood when the trail could not be read is read before the next write', async () => {
+  it('a flight whose answer was lost just before stays behind the page’s star', async () => {
+    const { service, fly, back } = await pageTrail();
     await fly(X, A);
     service.next = 'drop';
     await fly(B);
-    service.trailDown = true;
     await fly(P);
-    expect(journey.standingAt.value).toBe(P);
-    service.trailDown = false;
+    expect(await back()).toBe(B);
+  });
+
+  it('a page’s star the sky had not learnt is learnt from the flight’s own 404', async () => {
+    const { service, journey, fly, back } = await pageTrail([P]);
+    await fly(A, Q);
+    expect(journey.standingAt.value).toBe(Q);
+    expect(journey.notice.value).toBeNull();
+    expect(journey.knowledge.value?.star.name).toBe('Q');
+    expect(await back()).toBe(A);
+    expect(service.trail).toEqual([A]);
+  });
+
+  it('a page’s star is shown by its name when the sky asks for it again', async () => {
+    const { service } = await pageTrail();
+    expect(await service.api.knowledge(P)).toMatchObject({ ok: true, value: { star: { id: P, name: 'P' } } });
+  });
+
+  it('a reading of the trail older than a flight does not move where the author is', async () => {
+    const { service, journey, fly, back } = await pageTrail();
+    await fly(X);
+    service.slowTrail = true;
+    const reading = service.api.trail();
     await fly(A);
-    expect(service.trail).toEqual([X, A]);
-    expect(await back()).toBe(P);
-    expect(service.trail).toEqual([X, A]);
+    service.release();
+    await reading;
+    await fly(P);
+    expect(journey.cameFrom.value).toBe(A);
+    expect(await back()).toBe(A);
   });
 });

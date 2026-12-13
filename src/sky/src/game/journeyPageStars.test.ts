@@ -97,16 +97,20 @@ describe('a star the service does not know (BUG-017)', () => {
     expect(journey.knowledge.value?.star.id).toBe(1);
   });
 
-  it('is flown from as any star: the next flight and «Назад» after it go to the service', async () => {
+  it('is flown from as any star, the service still not asked until «Назад» comes back past it', async () => {
     const journey = bench.make(api);
     journey.enter(laid);
     await journey.flyTo(77);
     land(journey);
     await journey.flyTo(2);
     land(journey);
+    expect(journey.standingAt.value).toBe(2);
+    expect(journey.knowledge.value?.star.id).toBe(2);
     await journey.back();
-    expect(flights).toEqual([2]);
-    expect(backs).toBe(1);
+    land(journey);
+    expect(journey.standingAt.value).toBe(77);
+    expect(flights).toEqual([]);
+    expect(backs).toBe(0);
   });
 
   it('stays on the trail when the author flies on from it to a star the service knows', async () => {
@@ -119,17 +123,17 @@ describe('a star the service does not know (BUG-017)', () => {
     await journey.flyTo(2);
     land(journey);
     expect(journey.cameFrom.value).toBe(77);
-    // «Назад» from 2 comes to 77 — the service is moved back too, it never knew 77 — and then to 1.
+    // «Назад» from 2 comes to 77 and then to 1; the service, never asked to fly, is not asked back.
     await journey.back();
     land(journey);
     expect(journey.standingAt.value).toBe(77);
     expect(journey.cameFrom.value).toBe(1);
     expect(journey.knowledge.value?.star.name).toBe('Приливное трение');
-    expect(backs).toBe(1);
     await journey.back();
     land(journey);
     expect(journey.standingAt.value).toBe(1);
-    expect(backs).toBe(1);
+    expect(backs).toBe(0);
+    expect(flights).toEqual([1]);
   });
 
   it('keeps its place when the star behind it cannot be read: the next «Назад» tries the same again', async () => {

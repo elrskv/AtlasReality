@@ -1,12 +1,12 @@
 // Shared ground for the tests of the trail over stars the service does not know (BUG-017). Only tests
 // import this module. The fake service keeps its trail as B001 does: a flight adds the star unless the
-// service stands there already, an old number merged into another knowledge is written as that one, and
-// «Назад» takes the last star off, refusing with 409 when one star or none is left.
+// service stands there already, an old number merged into another knowledge is written (and read) as that
+// one, and «Назад» takes the last star off, refusing with 409 when one star or none is left.
 
 import { answered } from './askingTesting';
 import type { Journey } from './journey';
 import { Bench, land } from './journeyTesting';
-import type { AnsweredQuestion, Arrival, KnowledgeId, SkySnapshot } from './model';
+import type { AnsweredQuestion, Arrival, KnowledgeId, SkySnapshot, Trail } from './model';
 import { withPageStars } from './pageStars';
 import type { AtlasApi } from './ports';
 import { fail, ok, type Result } from './result';
@@ -19,6 +19,7 @@ export const A = 2;
 export const B = 3;
 export const C = 4;
 export const P = 77;
+export const Q = 78;
 /** An old number of A, merged into it. */
 export const OLD_A = 9;
 
@@ -48,6 +49,23 @@ export class FakeService {
   next: Fault | null = null;
   /** The trail cannot be read. */
   trailDown = false;
+  /** Knowledge cannot be read. */
+  knowledgeDown = false;
+  /** The next reading of the trail is taken now and answered only when `release` is called. */
+  slowTrail = false;
+  release: () => void = () => undefined;
+
+  private readTrail(): Promise<Result<Trail>> {
+    if (this.trailDown) return Promise.resolve(fail<never>('offline', 'no connection'));
+    const now = ok({ standingAt: this.trail.at(-1) ?? null, cameFrom: this.trail.at(-2) ?? null });
+    if (!this.slowTrail) return Promise.resolve(now);
+    this.slowTrail = false;
+    return new Promise((resolve) => {
+      this.release = () => {
+        resolve(now);
+      };
+    });
+  }
 
   private answer(): Promise<Result<Arrival>> {
     const at = this.trail.at(-1) ?? 0;
@@ -87,22 +105,24 @@ export class FakeService {
         this.trail.pop();
         return this.answer();
       },
-      trail: () =>
-        Promise.resolve(
-          this.trailDown
-            ? fail<never>('offline', 'no connection')
-            : ok({ standingAt: this.trail.at(-1) ?? null, cameFrom: this.trail.at(-2) ?? null }),
-        ),
+      trail: () => this.readTrail(),
       knowledge: (id) =>
         Promise.resolve(
-          PAGE.includes(id) ? fail<never>('service', 'no', 'not-found', 404) : ok(knowledgeView(id)),
+          this.knowledgeDown
+            ? fail<never>('offline', 'no connection')
+            : PAGE.includes(id)
+              ? fail<never>('service', 'no', 'not-found', 404)
+              : ok(knowledgeView(id === OLD_A ? A : id)),
         ),
     }),
   );
 }
 
-/** A journey over a fresh fake service that has heard the dry answer and learnt P and Q are not its own. */
-export async function pageTrail(): Promise<{
+/**
+ * A journey over a fresh fake service that has heard the dry answer and learnt that the stars of `learnt`
+ * (P and Q by default) are not its own.
+ */
+export async function pageTrail(learnt: readonly KnowledgeId[] = PAGE): Promise<{
   service: FakeService;
   journey: Journey;
   fly: (...stars: KnowledgeId[]) => Promise<void>;
@@ -110,7 +130,7 @@ export async function pageTrail(): Promise<{
 }> {
   const service = new FakeService();
   await service.api.ask('q', 'send');
-  for (const id of PAGE) await service.api.knowledge(id);
+  for (const id of learnt) await service.api.knowledge(id);
   const journey = new Bench().make(service.api);
   journey.enter(theSky);
   return {
