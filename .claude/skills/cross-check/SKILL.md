@@ -20,7 +20,7 @@ python -I .claude/skills/cross-check/cross_check.py --kind <kind> --effort <low|
 - Never put your own reasoning, doubts or the author's chat into the prompt: the check is blind. Documents in the repository are fair game.
 - Run it in the background: a `high` call takes minutes.
 
-Output: JSON with `summary` and `findings` (`location`, `severity` blocker/major/minor, `issue`, `suggestion`) in Russian. The answer and a line in `data/cross_check/log.jsonl` (tokens, seconds, counts) are kept outside git.
+Output: JSON with `summary` and `findings` (`location`, `severity` blocker/major/minor, `issue`, `suggestion`) in English (§149; Codex lost Cyrillic in its saved answers on 13 December). The answer and a line in `data/cross_check/log.jsonl` (tokens, seconds, counts) are kept outside git.
 
 ## After the answer
 
