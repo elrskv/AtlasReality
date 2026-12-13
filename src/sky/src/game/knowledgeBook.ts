@@ -59,8 +59,10 @@ export class KnowledgeBook implements AtlasApi {
 
   sky: AtlasApi['sky'] = () => this.api.sky();
   ask: AtlasApi['ask'] = (question, submission) => this.api.ask(question, submission);
-  askNext: AtlasApi['askNext'] = (id, n, submission) => this.api.askNext(id, n, submission);
-  bySubmission: AtlasApi['bySubmission'] = (submission) => this.api.bySubmission(submission);
+  askNext: AtlasApi['askNext'] = (id, n, submission, suggested) =>
+    this.api.askNext(id, n, submission, suggested);
+  bySubmission: AtlasApi['bySubmission'] = (submission, timeoutMs) =>
+    this.api.bySubmission(submission, timeoutMs);
   question: AtlasApi['question'] = (id) => this.api.question(id);
   trail: AtlasApi['trail'] = () => this.api.trail();
 
