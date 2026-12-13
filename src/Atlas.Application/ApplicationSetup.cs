@@ -47,6 +47,8 @@ public static class ApplicationSetup
         services.AddScoped<INameSettling, NameSettling>();
         // What a card and a "more" write alike: rows of the call, the description, the links and their reconciliation.
         services.AddScoped<ICardRows, CardRows>();
+        // The limit, the merge and the lock around the write of a card and of a "more".
+        services.AddScoped<ICardTurn, CardTurn>();
         // A singleton: it holds the numbers of submission that requests of this process are handling now (ADR 0010; one instance only).
         services.AddSingleton<ISubmissionLock, SubmissionLock>();
         // A singleton under several interfaces: the lock, the states, the queue and the marks of the cards of this process are one
