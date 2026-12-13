@@ -234,6 +234,7 @@ function begin(
     },
   });
   parts.boot.graphicsReady(engine.tier);
+  parts.game.card.resume(); // the line of messages is up now: a writing found by a note can be told
   play(engine, parts.game, parts.gestures);
   engine.start();
 }

@@ -62,10 +62,10 @@ export interface UiModel {
  * buttons at the star, and the corner row — «Спросить» (or the waiting) and the switch of modes. They stand
  * in one column, so none can cover another whatever the width of the screen.
  */
-function Dock({ model }: { readonly model: UiModel }): JSX.Element {
+function Dock({ model, line }: { readonly model: UiModel; readonly line: boolean }): JSX.Element {
   return (
     <div class="dock">
-      <NoticeLine model={model.notices} />
+      {line && <NoticeLine model={model.notices} />}
       <QuestionField model={model.question} />
       <WaysButtons model={model.sky} />
       <div class="dock__corner">
@@ -77,6 +77,12 @@ function Dock({ model }: { readonly model: UiModel }): JSX.Element {
 }
 
 function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
+  const phase = model.phase.value;
+  const cardOpen = model.sky.card.value.status !== 'closed';
+  // The card and the line of messages outlive the video card (F002, clarification 20): with the sky lost they
+  // stand over its message. With the card open the line leaves the switched-off layer, so «Читать» still works.
+  const lost = phase === 'lost';
+  const floating = lost || (phase === 'ready' && cardOpen);
   return (
     <>
       <BootScreen
@@ -88,10 +94,10 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
       {/* The meter is a tool beside the game: the answer and the card, drawn later, lie above it. */}
       {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
       {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}
-      {model.phase.value === 'ready' && (
+      {phase === 'ready' && (
         <>
           {/* The card holds the touches and the keys: what is under it is switched off. */}
-          <Layer inert={model.sky.card.value.status !== 'closed'}>
+          <Layer inert={cardOpen}>
             <SkyLabels
               plate={model.plate}
               areas={model.areas}
@@ -100,11 +106,16 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
               placer={model.placer}
             />
             <TopBar journey={model.sky.journey} resetView={model.sky.resetView} />
-            <Dock model={model} />
+            <Dock model={model} line={!floating} />
             <QuestionWindow model={model.question} />
           </Layer>
-          <SkyCard model={model.sky} />
         </>
+      )}
+      {(phase === 'ready' || lost) && <SkyCard model={model.sky} />}
+      {floating && (
+        <div class="notice-float">
+          <NoticeLine model={model.notices} />
+        </div>
       )}
       <Reticle canvas={model.canvas} closed={model.onWay} />
     </>

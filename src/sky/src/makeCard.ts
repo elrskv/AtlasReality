@@ -32,6 +32,11 @@ export interface CardParts {
   readonly window: CardDeps;
   /** The labels of the sky, with the second lines of the card. */
   readonly labels: (stars: StarStore) => SkyLabels;
+  /**
+   * Look for the writings the notes of this browser hold (a reload during a writing). Called once the sky is up:
+   * an outcome found earlier would spend its 8 s of message before the line of messages can show it.
+   */
+  readonly resume: () => void;
 }
 
 /** The notes of the writings, in `localStorage`; where the browser gives none the page keeps none. */
@@ -128,7 +133,6 @@ export function makeCard(book: KnowledgeBook, journey: Journey, dry: boolean): C
   });
   const checks = new CardWatch(book, writing, clock, browserPageSight, journey.standingAt, journey.card);
   watch = checks;
-  writing.resume();
   const sky = new CardSky({
     book,
     journey,
@@ -150,5 +154,6 @@ export function makeCard(book: KnowledgeBook, journey: Journey, dry: boolean): C
     notices: noticeModel(journey, notices),
     window: { writing, savedBaseOf: (id) => book.savedBaseOf(id), now: () => clock.now() },
     labels: (stars) => skyLabels(journey, sky, stars),
+    resume: writing.resume.bind(writing),
   };
 }
