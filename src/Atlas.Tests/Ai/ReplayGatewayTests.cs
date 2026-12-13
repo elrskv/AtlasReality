@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
+using Atlas.Application.Features.Cards;
 using Atlas.Application.Features.Cards.Ai;
+using Atlas.Application.Features.Stars;
 using Atlas.Infrastructure.Ai;
 using Atlas.Infrastructure.Settings;
 using Atlas.Tests.Infrastructure;
@@ -209,7 +211,7 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     public void Every_card_replay_file_holds_a_card_the_parser_accepts_except_the_two_that_are_broken_on_purpose()
     {
         string[] families = ["structure", "cause", "explanation", "history", "application", "kinship_dispute"];
-        foreach (string file in Directory.EnumerateFiles(TestSettings.ReplayDir, "card-*.json"))
+        foreach (string file in Directory.EnumerateFiles(TestSettings.ReplayDir, "card-*.json").Where(f => !IsMore(f)))
         {
             var recorded = Recorded.Read(file);
             for (int i = 0; i < recorded.Answers.Count; i++)
@@ -228,6 +230,47 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
             }
         }
     }
+
+    [Fact]
+    public void Every_more_replay_file_holds_an_answer_the_parser_accepts_except_the_one_that_is_broken_on_purpose()
+    {
+        string[] families = ["structure", "cause", "explanation", "history", "application", "kinship_dispute"];
+        string[] files = [.. Directory.EnumerateFiles(TestSettings.ReplayDir, "card-more-*.json")];
+
+        Assert.Equal(4, files.Length);
+        foreach (string file in files)
+        {
+            var recorded = Recorded.Read(file);
+            Assert.Equal("more", recorded.Version);
+            Assert.All(recorded.Answers, answer =>
+            {
+                if (recorded.File == "card-more-broken.json")
+                {
+                    Assert.Throws<AiBadAnswerException>(() => MoreAnswerParser.Parse(answer.Text, families));
+                }
+                else
+                {
+                    Assert.NotEmpty(MoreAnswerParser.Parse(answer.Text, families).Paragraph);
+                }
+            });
+        }
+    }
+
+    [Fact]
+    public void The_long_recorded_paragraph_is_longer_than_the_recorded_card_so_that_it_is_cut()
+    {
+        string card = CardAnswerParser.Parse(ReplayText("card-any.json"), Families).Description;
+        string paragraph = MoreAnswerParser.Parse(ReplayText("card-more-long.json"), Families).Paragraph;
+
+        string? fitted = MoreParagraph.Fit(paragraph, CardText.ForDisplay(card).Length);
+
+        Assert.True(CardText.ForDisplay(paragraph).Length > CardText.ForDisplay(card).Length);
+        Assert.NotNull(fitted);
+        Assert.True(CardText.ForDisplay(fitted).Length <= CardText.ForDisplay(card).Length);
+        Assert.True(fitted.Length < paragraph.Length);
+    }
+
+    private static bool IsMore(string file) => Path.GetFileName(file).StartsWith("card-more-", StringComparison.Ordinal);
 
     [Fact]
     public void Every_verify_replay_file_holds_an_answer_the_parser_accepts()
