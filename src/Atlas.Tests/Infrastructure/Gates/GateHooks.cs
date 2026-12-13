@@ -69,6 +69,9 @@ public sealed class GateHooks
     /// <summary>Runs when the answer of a write is read inside its transaction, before it is read; it may throw.</summary>
     public Func<Task>? BeforeWrittenRead { get; set; }
 
+    /// <summary>Runs when a written card asks the budget of the checks for a place, before it is asked.</summary>
+    public Func<Task>? BeforeReserve { get; set; }
+
     /// <summary>Runs when a card or a "more" asks for its lock, before it is asked: the number of the knowledge.</summary>
     public Func<int, CancellationToken, Task>? BeforeCardLock { get; set; }
 
@@ -120,6 +123,7 @@ public sealed class GateHooks
         BeforeCommit = null;
         AfterSave = null;
         BeforeRead = null;
+        BeforeReserve = null;
         BeforeWrittenRead = null;
         BeforeCardLock = null;
         BeforeApplying = null;

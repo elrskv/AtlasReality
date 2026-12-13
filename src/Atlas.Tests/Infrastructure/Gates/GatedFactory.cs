@@ -42,6 +42,10 @@ public class GatedFactory : AtlasFactory
             services.RemoveAll<ICardLock>();
             services.AddSingleton<ICardLock>(sp => new CardLockSpy(sp.GetRequiredService<CardBoard>(), Hooks));
 
+            services.RemoveAll<IVerificationBudget>();
+            services.AddScoped<IVerificationBudget>(
+                sp => new BudgetSpy(ActivatorUtilities.CreateInstance<VerificationBudget>(sp), Hooks));
+
             services.RemoveAll<IWrittenKnowledgeReader>();
             services.AddScoped<IWrittenKnowledgeReader>(
                 sp => new WrittenReaderSpy(ActivatorUtilities.CreateInstance<WrittenKnowledgeReader>(sp), Hooks));

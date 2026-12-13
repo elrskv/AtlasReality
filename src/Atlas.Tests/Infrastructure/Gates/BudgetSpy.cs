@@ -1,0 +1,28 @@
+using Atlas.Application.Features.Cards;
+using Atlas.Application.Features.Cards.Board;
+using Atlas.Application.Features.Stars;
+using Atlas.Domain;
+
+namespace Atlas.Tests.Infrastructure.Gates;
+
+/// <summary>The budget of the checks with <see cref="GateHooks.BeforeReserve"/>: a test holds a card before it asks for a place.</summary>
+internal sealed class BudgetSpy(IVerificationBudget inner, GateHooks hooks) : IVerificationBudget
+{
+    public async Task<CardCheck> ReserveAsync(int knowledgeId, int descriptionId, CancellationToken ct)
+    {
+        if (hooks.BeforeReserve is { } before)
+        {
+            await before();
+        }
+
+        return await inner.ReserveAsync(knowledgeId, descriptionId, ct);
+    }
+
+    public Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, CancellationToken ct) =>
+        inner.RequestAsync(knowledgeId, descriptionId, ct);
+
+    public Task AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
+        inner.AttemptAsync(attempt, descriptionId, ct);
+
+    public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct) => inner.RefillAsync(newestFirst, ct);
+}
