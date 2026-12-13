@@ -163,6 +163,37 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     }
 
     [Fact]
+    public async Task A_dollar_number_in_a_recorded_check_becomes_the_link_of_that_place_in_the_order_of_the_compass()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            (
+                "verify-a.json",
+                """{"key": "*", "text": {"links": [{"id": "$1", "action": "drop"}, {"id": "$3", "action": "drop"}]}}"""));
+        AiRequest request = VerifyRequest("Звезда") with { ReplayLinkIds = [501, 502, 503] };
+
+        AiReply reply = await gateway.AskAsync(request, Ct);
+
+        using var document = System.Text.Json.JsonDocument.Parse(reply.Text);
+        int[] ids = [.. document.RootElement.GetProperty("links").EnumerateArray().Select(l => l.GetProperty("id").GetInt32())];
+        Assert.Equal([501, 503], ids);
+    }
+
+    [Fact]
+    public async Task A_dollar_number_outside_the_list_stays_as_it_is()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            ("verify-a.json", """{"key": "*", "text": "{\"links\": [{\"id\": \"$2\"}, {\"id\": \"$9\"}]}"}"""));
+
+        AiReply reply = await gateway.AskAsync(VerifyRequest("Звезда") with { ReplayLinkIds = [501, 502] }, Ct);
+        AiReply without = await gateway.AskAsync(VerifyRequest("Звезда"), Ct);
+
+        Assert.Equal("""{"links": [{"id": 502}, {"id": "$9"}]}""", reply.Text);
+        Assert.Contains("\"$2\"", without.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Every_replay_file_parses()
     {
         string[] files = [.. Directory.EnumerateFiles(TestSettings.ReplayDir, "*.json")];
@@ -199,6 +230,8 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
 
     private static AiRequest CardRequest(string key, string? variant) =>
         new("card", "product-card-1", "system", "prompt", key, variant);
+
+    private static AiRequest VerifyRequest(string key) => new("verify", "product-verify-1", "system", "prompt", key);
 
     // The gateway on a folder of its own with the files the test writes, and the clock the test moves.
     private ReplayGateway Make(TimeProvider clock, params (string Name, string Content)[] files)

@@ -70,7 +70,7 @@
 
 ## UC-3 — сервис проверяет карточку (Ф4; К 7, 8, 9)
 
-- [ ] T40 — Подстановка `"$N"` в `ReplayGateway` из `ReplayLinkIds` · проверка: `ReplayGatewayTests` — `$1` — первая по компасу; `$N` вне списка остаётся как есть
+- [x] T40 — Подстановка `"$N"` в `ReplayGateway` из `ReplayLinkIds` · проверка: `ReplayGatewayTests` — `$1` — первая по компасу; `$N` вне списка остаётся как есть
 - [ ] T41 — Срез `VerifyCard`: `VerifyPrompt`, `Command`, `Handler` (шаги 1–11, правило выхода), перенос и сверка упоминаний, `CommitOutcome.DescriptionOfGenerationExistsAsync` · проверка: `VerifyTests.Fixes_card` через область служб — правка, `drop`, `corrections`, упоминания прежних слов к прежним знаниям, `verify`, новая действующая версия, прежняя недействующая
 - [ ] T42 — Срез `RescanCards` (`Command`, `Handler`, `RefillAsync`) · проверка: `RescanTests` — карточки сервиса в очереди новыми первыми; карточка пробы `none`, обращений нет; знание без карточки не берётся; на `ForceDryFactory` после `RescanCards` обращений `verify` нет (К 9)
 - [ ] T43 — `VerificationWorker`, `BackgroundSetup`, `AddAtlasBackground(serves)` в `Platform/Setup.cs`: не в `migrate`, не при сборке описания, выход при `ForceDry`; `catch` цикла в журнал · проверка: `HostTests`, `StartupReportTests`, `DocumentationTests` зелёные; весь набор зелёный (риск 9)

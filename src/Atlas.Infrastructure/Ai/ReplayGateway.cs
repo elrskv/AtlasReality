@@ -83,8 +83,28 @@ internal sealed partial class ReplayGateway(
         }
 
         int durationMs = (int)time.GetElapsedTime(started).TotalMilliseconds;
-        return new AiReply("replay", answer.Text, durationMs, JsonSerializer.Serialize(new { replay = recorded.File }));
+        string text = SubstituteLinks(answer.Text, request.ReplayLinkIds);
+        return new AiReply("replay", text, durationMs, JsonSerializer.Serialize(new { replay = recorded.File }));
     }
+
+    // A recorded check names a link as "$1", "$2"...: the N-th live link of the knowledge in the order of the compass, as the handler of
+    // the check passes them. A "$N" past the end of the list stays as it is, and the parser of the check refuses it as a foreign link.
+    private static string SubstituteLinks(string text, IReadOnlyList<int>? linkIds)
+    {
+        if (linkIds is null || !text.Contains("\"$", StringComparison.Ordinal))
+        {
+            return text;
+        }
+
+        return LinkMark().Replace(text, match =>
+        {
+            int n = int.Parse(match.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture);
+            return n >= 1 && n <= linkIds.Count ? linkIds[n - 1].ToString(System.Globalization.CultureInfo.InvariantCulture) : match.Value;
+        });
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("\"\\$(\\d{1,9})\"")]
+    private static partial System.Text.RegularExpressions.Regex LinkMark();
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Replay answer for {Purpose} '{Key}' from {File}, answer {Number}")]
     private static partial void LogAnswer(ILogger logger, string purpose, string key, string file, int number);
