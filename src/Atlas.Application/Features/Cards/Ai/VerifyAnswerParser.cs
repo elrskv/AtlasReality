@@ -11,10 +11,10 @@ namespace Atlas.Application.Features.Cards.Ai;
 internal static class VerifyAnswerParser
 {
     /// <summary>Most corrections kept; the rest are dropped, they are only for the reader.</summary>
-    public const int MaxCorrections = 20;
+    public const int MaxCorrections = VerifyCorrections.Max;
 
     /// <summary>Longest correction kept; a longer one is cut.</summary>
-    public const int MaxCorrection = 300;
+    public const int MaxCorrection = VerifyCorrections.MaxLength;
 
     /// <summary>Reads the answer.</summary>
     /// <param name="text">What the model wrote; may carry a code fence or words around the JSON object.</param>
@@ -26,6 +26,12 @@ internal static class VerifyAnswerParser
         if (start < 0 || end <= start)
         {
             throw new BadVerifyAnswerException("the answer has no JSON object");
+        }
+
+        // A code fence or a sentence around the object is forgiven; an array that holds the object is not: the root must be the object.
+        if (StartsWithArray(text))
+        {
+            throw new BadVerifyAnswerException("the answer is a JSON array, not an object");
         }
 
         string json = text[start..(end + 1)];
@@ -46,6 +52,19 @@ internal static class VerifyAnswerParser
             List<VerifyLinkChange> links = ReadLinks(Array(root, "links"), linkIds);
             return new VerifyAnswer(fixes, links, ReadCorrections(Array(root, "corrections")), json);
         }
+    }
+
+    // True when the text, after a code fence marker line is taken off, begins with "[".
+    private static bool StartsWithArray(string text)
+    {
+        string body = text.TrimStart();
+        if (body.StartsWith("```", StringComparison.Ordinal))
+        {
+            int lineEnd = body.IndexOf('\n', StringComparison.Ordinal);
+            body = lineEnd < 0 ? "" : body[(lineEnd + 1)..].TrimStart();
+        }
+
+        return body.StartsWith('[');
     }
 
     private static JsonElement Array(JsonElement root, string name)
@@ -119,7 +138,7 @@ internal static class VerifyAnswerParser
     // they never fail a check that is otherwise good.
     private static List<string> ReadCorrections(JsonElement array)
     {
-        var corrections = new List<string>();
+        var strings = new List<string>();
         foreach (JsonElement item in array.EnumerateArray())
         {
             if (item.ValueKind != JsonValueKind.String)
@@ -127,14 +146,10 @@ internal static class VerifyAnswerParser
                 throw new BadVerifyAnswerException("a correction is not a string");
             }
 
-            string correction = item.GetString()!.Trim();
-            if (correction.Length > 0 && corrections.Count < MaxCorrections)
-            {
-                corrections.Add(correction.Length > MaxCorrection ? correction[..MaxCorrection] : correction);
-            }
+            strings.Add(item.GetString()!);
         }
 
-        return corrections;
+        return VerifyCorrections.Normalise(strings);
     }
 
     private static string? String(JsonElement element, string property)

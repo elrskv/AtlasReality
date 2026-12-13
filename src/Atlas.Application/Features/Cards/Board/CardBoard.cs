@@ -17,6 +17,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     private readonly Dictionary<int, Entry> _entries = [];
     private readonly Dictionary<int, (int KnowledgeId, CardCheck State)> _checks = [];
     private readonly HashSet<int> _slots = [];
+    private readonly Dictionary<int, QueuedCard> _handoffs = [];
     private readonly LinkedList<QueuedCard> _queue = new();
     private readonly Dictionary<int, LinkedListNode<QueuedCard>> _queued = [];
     private readonly SemaphoreSlim _signal = new(0, int.MaxValue);
@@ -156,7 +157,8 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
-            bool room = attemptsToday + _slots.Count < cap;
+            // A newer version of the knowledge takes over the place and the queue entry of an older one that was not taken yet.
+            bool room = TakeOver(knowledgeId, descriptionId) || attemptsToday + _slots.Count < cap;
             if (room)
             {
                 _slots.Add(descriptionId);
@@ -177,7 +179,35 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
             {
                 _version++;
             }
+
+            bool handedOver = _handoffs.Remove(descriptionId, out QueuedCard older);
+            if (handedOver && IsPending(older.DescriptionId) && !_queued.ContainsKey(older.KnowledgeId))
+            {
+                _slots.Add(older.DescriptionId);
+                _queued[older.KnowledgeId] = _queue.AddFirst(older);
+                _signal.Release();
+                _version++;
+            }
         }
+    }
+
+    // Under the lock of the board. The older version leaves the queue and gives its place; Withdraw gives both back.
+    private bool TakeOver(int knowledgeId, int descriptionId)
+    {
+        if (!_queued.TryGetValue(knowledgeId, out LinkedListNode<QueuedCard>? node))
+        {
+            return false;
+        }
+
+        QueuedCard older = node.Value;
+        if (older.DescriptionId == descriptionId || !IsPending(older.DescriptionId) || !_slots.Remove(older.DescriptionId))
+        {
+            return false;
+        }
+
+        Dequeue(knowledgeId);
+        _handoffs[descriptionId] = older;
+        return true;
     }
 
     /// <inheritdoc />
@@ -185,6 +215,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
+            _handoffs.Remove(descriptionId);
             ForgetOlder(knowledgeId, descriptionId);
             if (IsPending(descriptionId))
             {
@@ -202,8 +233,11 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
-            bool flying = _inFlight?.KnowledgeId == knowledgeId;
-            if (flying || IsPending(descriptionId) || _queued.ContainsKey(knowledgeId))
+            // Only the requested version counts: an older one in flight or in the queue does not stand for it.
+            bool flying = _inFlight?.DescriptionId == descriptionId && IsPending(descriptionId);
+            bool queued = _queued.TryGetValue(knowledgeId, out LinkedListNode<QueuedCard>? node)
+                && node.Value.DescriptionId == descriptionId;
+            if (flying || IsPending(descriptionId) || queued)
             {
                 return RequestOutcome.AlreadyQueued;
             }

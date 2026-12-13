@@ -46,6 +46,20 @@ public sealed class KnowledgeReaderTests(
     }
 
     [Fact]
+    public async Task A_last_snapshot_that_may_not_see_a_finished_write_still_reports_the_card_as_being_written()
+    {
+        int light = await IdOfAsync("Свет");
+        await AddServiceCardAsync(light);
+        // Every snapshot is surrounded by a counter that moved: before it the card is being written, after it the write is done
+        var marks = new FinishingWriteMarks();
+
+        KnowledgeView? view = await ReadAsync(marks, light);
+
+        Assert.Equal(6, marks.Reads);
+        Assert.True(view?.CardWriting);
+    }
+
+    [Fact]
     public async Task A_quiet_reading_takes_one_snapshot_and_shows_the_eight_seconds_before_enough_cards_are_written()
     {
         int light = await IdOfAsync("Свет");
@@ -77,6 +91,18 @@ public sealed class KnowledgeReaderTests(
             INSERT INTO atlas.description (knowledge_id, generation_id, body) SELECT {knowledgeId}, id, 'test card' FROM g RETURNING id
             """, connection);
         return (int)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    // Odd reads (before a snapshot) say "being written", even reads (after it) say "done"; the counter moves with every read.
+    private sealed class FinishingWriteMarks : ICardMarks
+    {
+        public int Reads { get; private set; }
+
+        public CardMarksSnapshot Read(int id)
+        {
+            Reads++;
+            return new CardMarksSnapshot(Reads, Reads % 2 == 1, new Dictionary<int, CardCheck>(), false);
+        }
     }
 
     // Marks of the real board that change the board while being read: the numbered reads (from 1) leave a new state behind.

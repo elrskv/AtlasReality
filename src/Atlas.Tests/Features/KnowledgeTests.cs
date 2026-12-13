@@ -163,6 +163,24 @@ public sealed class KnowledgeTests(
     }
 
     [Fact]
+    public async Task The_corrections_are_cleaned_as_the_parser_cleans_them()
+    {
+        int light = await IdOfAsync("Свет");
+        await AddCardAsync(light, 1);
+        string many = string.Join(", ", Enumerable.Range(1, 25).Select(i => $"\"Правка {i}.\""));
+        string reply = $$"""{"fixes": [], "links": [], "corrections": ["  Первая.  ", "", "{{new string('я', 400)}}", {{many}}]}""";
+        await SetPromptVersionAsync(light, "product-verify-1", "verify", reply);
+
+        KnowledgeView view = await GetAsync(light);
+
+        IReadOnlyList<string> corrections = view.Card!.Corrections;
+        Assert.Equal(20, corrections.Count);
+        Assert.Equal("Первая.", corrections[0]);
+        Assert.Equal(new string('я', 300), corrections[1]);
+        Assert.Equal("Правка 18.", corrections[^1]);
+    }
+
+    [Fact]
     public async Task A_star_without_a_card_shows_twelve_ways_by_the_rule()
     {
         KnowledgeView light = await GetAsync(await IdOfAsync("Свет"));

@@ -86,8 +86,9 @@ internal sealed class CardReader : ICardReader
                 return [];
             }
 
-            // GetString is not null for a string element
-            return [.. array.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!)];
+            // GetString is not null for a string element; the cleaning is the one the parser applied when the answer was read
+            return VerifyCorrections.Normalise(
+                array.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.String).Select(e => e.GetString()!));
         }
         catch (JsonException)
         {

@@ -103,6 +103,54 @@ public sealed class CardBoardChecksTests
     }
 
     [Fact]
+    public async Task A_newer_version_takes_over_the_place_and_the_queue_entry_of_an_untaken_older_one()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+
+        bool room = board.Reserve(1, 102, 0, 1);
+        board.Confirm(1, 102);
+
+        Assert.True(room);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+        Assert.False(board.Reserve(2, 201, 0, 1));
+    }
+
+    [Fact]
+    public async Task A_withdrawn_newer_version_gives_the_place_and_the_queue_entry_back_to_the_older_one()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        board.Reserve(1, 102, 0, 1);
+
+        board.Withdraw(102);
+
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+        Assert.Null(StateOf(board, 1, 102));
+        Assert.False(board.Reserve(2, 201, 0, 1));
+        Assert.Equal(new VerificationTicket(1, 101), await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task The_older_version_that_is_in_flight_keeps_its_place_and_the_newer_one_is_deferred()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        await TakeNow(board);
+
+        bool room = board.Reserve(1, 102, 0, 1);
+
+        Assert.False(room);
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 102));
+    }
+
+    [Fact]
     public async Task The_queue_goes_by_knowledge_in_the_order_of_confirming()
     {
         CardBoard board = NewBoard();
@@ -132,6 +180,34 @@ public sealed class CardBoardChecksTests
         board.Settle(101, CardCheck.Failed);
 
         Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 5));
+    }
+
+    [Fact]
+    public async Task A_manual_retry_after_a_failed_check_is_queued_even_before_the_flight_is_over()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+        await TakeNow(board);
+        board.Settle(101, CardCheck.Failed);
+
+        Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 5));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+    }
+
+    [Fact]
+    public async Task A_request_for_a_newer_version_is_queued_while_the_older_one_is_checked()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 2);
+        board.Confirm(1, 101);
+        await TakeNow(board);
+        Assert.False(board.Reserve(1, 102, 0, 1));
+        board.Confirm(1, 102);
+
+        Assert.Equal(RequestOutcome.Queued, board.Request(1, 102, 0, 3));
+
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
     }
 
     [Fact]

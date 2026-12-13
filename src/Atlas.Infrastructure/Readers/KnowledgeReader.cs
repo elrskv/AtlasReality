@@ -45,9 +45,15 @@ internal sealed class KnowledgeReader(
             CardMarksSnapshot before = marks.Read(head.Id);
             Snapshot snapshot = await ReadInTransactionAsync(head, ct);
             CardMarksSnapshot after = marks.Read(head.Id);
-            if (after.Version == before.Version || attempt == MaxAttempts)
+            if (after.Version == before.Version)
             {
                 return Assemble(snapshot, after);
+            }
+
+            if (attempt == MaxAttempts)
+            {
+                // The last snapshot may not see a write that finished meanwhile: never report it as finished, the client polls again.
+                return Assemble(snapshot, after with { Writing = before.Writing || after.Writing });
             }
         }
     }
