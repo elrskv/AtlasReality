@@ -1,0 +1,117 @@
+using System.Data.Common;
+using Atlas.Application.Common.Persistence;
+using Atlas.Application.Features.Cards;
+using Atlas.Infrastructure.Persistence;
+using Atlas.Tests.Infrastructure;
+using Atlas.Tests.Infrastructure.Gates;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Npgsql;
+
+namespace Atlas.Tests.Cards;
+
+/// <summary>Reading the outcome of a commit whose confirmation was lost (plan B003, "CommitOutcome"), on the test copy.</summary>
+public sealed class CommitOutcomeTests(TestDatabase database)
+{
+    private readonly ManualTimeProvider _clock = new();
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task A_description_that_is_there_is_found_and_one_that_is_not_is_not()
+    {
+        await using ServiceProvider services = Services(new Faults());
+        CommitOutcome outcome = Outcome(services);
+
+        Assert.True(await outcome.DescriptionExistsAsync(await AnyDescriptionAsync(), Ct));
+        Assert.False(await outcome.DescriptionExistsAsync(int.MaxValue, Ct));
+    }
+
+    [Fact]
+    public async Task A_fault_of_the_connection_is_waited_out_and_the_read_is_repeated_every_second()
+    {
+        var faults = new Faults(new NpgsqlException("the connection was lost"), new IOException("the network is down"));
+        await using ServiceProvider services = Services(faults);
+        int id = await AnyDescriptionAsync();
+
+        Task<bool> asked = Outcome(services).DescriptionExistsAsync(id, Ct);
+        await WaitForTimerAsync(1);
+        Assert.False(asked.IsCompleted);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+        await WaitForTimerAsync(2);
+        Assert.False(asked.IsCompleted);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.True(await asked);
+        Assert.Equal(3, faults.Reads);
+    }
+
+    [Fact]
+    public async Task A_failure_that_is_not_the_connection_ends_the_waiting_with_the_exception()
+    {
+        await using ServiceProvider services = Services(new Faults(new InvalidOperationException("not the connection")));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Outcome(services).DescriptionExistsAsync(1, Ct));
+    }
+
+    [Fact]
+    public async Task A_service_that_stops_ends_the_waiting()
+    {
+        await using ServiceProvider services = Services(new Faults(new NpgsqlException("down"), new NpgsqlException("down")));
+        using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+
+        Task<bool> asked = Outcome(services).DescriptionExistsAsync(1, stopping.Token);
+        await WaitForTimerAsync(1);
+        await stopping.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+    }
+
+    private CommitOutcome Outcome(ServiceProvider services) =>
+        new CommitOutcome(services.GetRequiredService<IServiceScopeFactory>(), _clock, NullLogger<CommitOutcome>.Instance);
+
+    // The database the service reads is the copy; a hook of the test makes the first reads fail the way a lost connection does.
+    private ServiceProvider Services(Faults faults)
+    {
+        var services = new ServiceCollection();
+        services.AddDbContext<AtlasDbContext>(o => o.UseAtlas(database.ConnectionString).AddInterceptors(faults));
+        services.AddScoped<IAtlasDb>(sp => sp.GetRequiredService<AtlasDbContext>());
+        return services.BuildServiceProvider();
+    }
+
+    private async Task<int> AnyDescriptionAsync()
+    {
+        await using NpgsqlConnection connection = await database.OpenAsync(Ct);
+        await using var command = new NpgsqlCommand("SELECT min(id) FROM atlas.description", connection);
+        return (int)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    // The wait of the outcome makes one timer on the clock of the test each time it waits.
+    private async Task WaitForTimerAsync(int created)
+    {
+        for (int i = 0; i < 500 && _clock.CreatedTimers < created; i++)
+        {
+            await Task.Delay(10, Ct);
+        }
+
+        Assert.True(_clock.CreatedTimers >= created, "the outcome did not wait");
+    }
+
+    private sealed class Faults(params Exception[] failures) : DbCommandInterceptor
+    {
+        private int _reads;
+
+        public int Reads => Volatile.Read(ref _reads);
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            int read = Interlocked.Increment(ref _reads);
+            return read <= failures.Length ? throw failures[read - 1] : ValueTask.FromResult(result);
+        }
+    }
+}

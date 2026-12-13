@@ -1,8 +1,6 @@
 using Atlas.Application.Common.Errors;
-using System.Data.Common;
 using Atlas.Application.Common.Persistence;
 using MediatR;
-using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -165,15 +163,7 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     }
 
     // A fault of the database or of the connection to it: the driver's, the network's, a timeout, or the retries of EF Core given up.
-    private static bool IsTransient(Exception exception)
-    {
-        if (exception is DbException or IOException or TimeoutException or RetryLimitExceededException)
-        {
-            return true;
-        }
-
-        return exception.InnerException is { } inner && IsTransient(inner);
-    }
+    private static bool IsTransient(Exception exception) => TransientFault.Is(exception);
 
     private async Task<SubmittedQuestion?> ReadInNewScopeAsync(Guid id, CancellationToken ct)
     {

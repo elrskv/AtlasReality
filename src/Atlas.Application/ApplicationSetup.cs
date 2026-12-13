@@ -49,6 +49,8 @@ public static class ApplicationSetup
         services.AddScoped<ICardRows, CardRows>();
         // The limit, the merge and the lock around the write of a card and of a "more".
         services.AddScoped<ICardTurn, CardTurn>();
+        // Reads the primary database in a scope of its own when the confirmation of a commit is lost.
+        services.AddScoped<ICommitOutcome, CommitOutcome>();
         // A singleton: it holds the numbers of submission that requests of this process are handling now (ADR 0010; one instance only).
         services.AddSingleton<ISubmissionLock, SubmissionLock>();
         // A singleton under several interfaces: the lock, the states, the queue and the marks of the cards of this process are one

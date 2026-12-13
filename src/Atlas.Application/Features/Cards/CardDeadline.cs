@@ -8,4 +8,7 @@ internal static class CardDeadline
     /// reconciliation and the write. The sky waits longer than this, so the answer comes before it gives up (the same as a question).
     /// </summary>
     public static readonly TimeSpan Total = TimeSpan.FromSeconds(190);
+
+    /// <summary>The pause between two reads of the database while the outcome of a commit is unknown.</summary>
+    public static readonly TimeSpan Reread = TimeSpan.FromSeconds(1);
 }
