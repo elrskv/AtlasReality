@@ -42,14 +42,18 @@ internal static class VerifyAnswerParser
         using (document)
         {
             JsonElement root = document.RootElement;
-            return new VerifyAnswer(ReadFixes(Array(root, "fixes")), ReadLinks(Array(root, "links"), linkIds), ReadCorrections(Array(root, "corrections")), json);
+            List<TextFix> fixes = ReadFixes(Array(root, "fixes"));
+            List<VerifyLinkChange> links = ReadLinks(Array(root, "links"), linkIds);
+            return new VerifyAnswer(fixes, links, ReadCorrections(Array(root, "corrections")), json);
         }
     }
 
-    private static JsonElement Array(JsonElement root, string name) =>
-        root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Array
+    private static JsonElement Array(JsonElement root, string name)
+    {
+        return root.TryGetProperty(name, out JsonElement value) && value.ValueKind == JsonValueKind.Array
             ? value
             : throw new BadVerifyAnswerException($"the answer has no array \"{name}\"");
+    }
 
     private static List<TextFix> ReadFixes(JsonElement array)
     {
@@ -133,18 +137,23 @@ internal static class VerifyAnswerParser
         return corrections;
     }
 
-    private static string? String(JsonElement element, string property) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out JsonElement value)
+    private static string? String(JsonElement element, string property)
+    {
+        return element.ValueKind == JsonValueKind.Object && element.TryGetProperty(property, out JsonElement value)
             && value.ValueKind == JsonValueKind.String
             ? value.GetString()
             : null;
+    }
 
-    private static EpistemicStatus? Status(string? text) => text?.Trim().ToLowerInvariant() switch
+    private static EpistemicStatus? Status(string? text)
     {
-        "established" => EpistemicStatus.Established,
-        "theory" => EpistemicStatus.Theory,
-        "hypothesis" => EpistemicStatus.Hypothesis,
-        "interpretation" => EpistemicStatus.Interpretation,
-        _ => null,
-    };
+        return text?.Trim().ToLowerInvariant() switch
+        {
+            "established" => EpistemicStatus.Established,
+            "theory" => EpistemicStatus.Theory,
+            "hypothesis" => EpistemicStatus.Hypothesis,
+            "interpretation" => EpistemicStatus.Interpretation,
+            _ => null,
+        };
+    }
 }

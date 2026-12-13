@@ -19,7 +19,7 @@ internal static class CardPrompt
     /// <summary>The scenario of the recorded answers: the card, not "more".</summary>
     public const string Variant = "card";
 
-    /// <summary>The start of the version of every card and "more" this service writes: how the pace and the origin are recognised.</summary>
+    /// <summary>The start of the version of every card and "more" this service writes: how pace and origin are known.</summary>
     public const string VersionPrefix = "product-card-";
 
     /// <summary>The common start of the system part of the three requests of the card: the reader, the language, the form.</summary>

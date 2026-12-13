@@ -91,13 +91,18 @@ internal static partial class AnswerReader
             string? family = Text(item, "family", MaxName) is { } code
                 ? familyCodes.FirstOrDefault(c => string.Equals(c, code, StringComparison.OrdinalIgnoreCase))
                 : null;
-            string? kind = Text(item, "kind", MaxName) is { } rawKind && LinkKindLabel.Clean(rawKind) is { Length: > 0 and <= MaxKind } cleaned
+            string? kind = Text(item, "kind", MaxName) is { } rawKind
+                && LinkKindLabel.Clean(rawKind) is { Length: > 0 and <= MaxKind } cleaned
                 ? cleaned
                 : null;
             string? claim = Text(item, "claim", MaxClaim) is { } rawClaim && LinkKindLabel.Clean(rawClaim) is { Length: > 0 } one
                 ? one
                 : null;
-            string? why = to is null ? "no target" : family is null ? "unknown family" : kind is null ? "no usable kind" : claim is null ? "no usable claim" : null;
+            string? why = to is null ? "no target"
+                : family is null ? "unknown family"
+                : kind is null ? "no usable kind"
+                : claim is null ? "no usable claim"
+                : null;
             if (why is not null)
             {
                 dropped.Add($"link {number}{(to is null ? "" : " to " + to)}: {why}");
@@ -112,14 +117,17 @@ internal static partial class AnswerReader
         return links;
     }
 
-    private static EpistemicStatus? Status(string? text) => text?.ToLowerInvariant() switch
+    private static EpistemicStatus? Status(string? text)
     {
-        "established" => EpistemicStatus.Established,
-        "theory" => EpistemicStatus.Theory,
-        "hypothesis" => EpistemicStatus.Hypothesis,
-        "interpretation" => EpistemicStatus.Interpretation,
-        _ => null,
-    };
+        return text?.ToLowerInvariant() switch
+        {
+            "established" => EpistemicStatus.Established,
+            "theory" => EpistemicStatus.Theory,
+            "hypothesis" => EpistemicStatus.Hypothesis,
+            "interpretation" => EpistemicStatus.Interpretation,
+            _ => null,
+        };
+    }
 
     [GeneratedRegex(@"\s*[\r\n]+\s*")]
     private static partial Regex LineBreaks();

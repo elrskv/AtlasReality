@@ -2,7 +2,7 @@ using Atlas.Application.Features.Stars;
 
 namespace Atlas.Application.Features.Cards.Ai;
 
-/// <summary>Applies the edits of a check to the text it checked (spec B003, "Второй проход проверки", point 2: when an answer is valid).</summary>
+/// <summary>Applies the edits of a check to the text it checked (spec B003, "Второй проход проверки", point 2).</summary>
 internal static class VerifyFixes
 {
     /// <summary>
@@ -16,7 +16,9 @@ internal static class VerifyFixes
     /// Where the searched part begins: 0 for the whole card; for the part added by "more", the place after the earlier text and the blank
     /// line. What stands before it is kept as it is, and nothing before it is searched.
     /// </param>
-    /// <exception cref="BadVerifyAnswerException">An edit finds nothing or finds more than one place, two overlap, or the result is not usable.</exception>
+    /// <exception cref="BadVerifyAnswerException">
+    /// An edit finds nothing or finds more than one place, two overlap, or the result is not usable.
+    /// </exception>
     public static string Apply(string text, IReadOnlyList<TextFix> fixes, int scopeStart = 0)
     {
         var places = new List<(int Start, int Length, string Replace)>();

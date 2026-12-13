@@ -21,7 +21,8 @@ internal static class LinkKindLockKeys
         [.. kinds.Select(k => KeyOf(k.FamilyId, k.Label)).Distinct().Order()];
 
     /// <summary>
-    /// The first four bytes of the SHA-256 of the UTF-8 text <c>"{family}:{wording}"</c>, the wording cleaned and in lower case, as a signed
+    /// The first four bytes of the SHA-256 of the UTF-8 text <c>"{family}:{wording}"</c>, the wording cleaned and in lower case, as a
+    /// signed
     /// 32-bit number (big-endian).
     /// </summary>
     /// <param name="familyId">The family of the kind.</param>

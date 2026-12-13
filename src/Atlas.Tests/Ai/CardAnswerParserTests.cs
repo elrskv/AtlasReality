@@ -13,18 +13,24 @@ public sealed class CardAnswerParserTests
     private static string Answer(string description, string links) => $$"""{"description": {{description}}, "links": {{links}}}""";
 
     private const string GoodLink =
-        """{"to": "Оптика", "family": "context", "kind": "  раздел   физики ", "claim": "Свет изучает оптика.", "status": "established", "source": "list"}""";
+        """
+        {"to": "Оптика", "family": "context", "kind": "  раздел   физики ", "claim": "Свет изучает оптика.", "status": "established",
+         "source": "list"}
+        """;
 
     [Fact]
     public void A_well_formed_answer_is_read()
     {
-        const string text = $$"""{"description": "Свет — [[Электромагнитное излучение|излучение]].", "links": [{{GoodLink}}], "extra": 1}""";
+        const string text = $$"""
+            {"description": "Свет — [[Электромагнитное излучение|излучение]].", "links": [{{GoodLink}}], "extra": 1}
+            """;
 
         CardAnswer answer = CardAnswerParser.Parse(text, Families);
 
         Assert.Equal("Свет — [[Электромагнитное излучение|излучение]].", answer.Description);
         CardAnswerLink link = Assert.Single(answer.Links);
-        Assert.Equal(new CardAnswerLink("Оптика", "context", "раздел физики", "Свет изучает оптика.", EpistemicStatus.Established, true), link);
+        Assert.Equal(
+            new CardAnswerLink("Оптика", "context", "раздел физики", "Свет изучает оптика.", EpistemicStatus.Established, true), link);
         Assert.Empty(answer.Dropped);
         // raw_output is jsonb: the accepted object, from the first brace to the last
         Assert.Equal(text, answer.Json);
@@ -41,10 +47,12 @@ public sealed class CardAnswerParserTests
     }
 
     [Fact]
-    public void Line_breaks_in_the_description_make_it_one_paragraph() =>
-        Assert.Equal(
-            "Первое. Второе.",
-            CardAnswerParser.Parse(Answer("\"  Первое.  \\n\\n  Второе. \"", $"[{GoodLink}]"), Families).Description);
+    public void Line_breaks_in_the_description_make_it_one_paragraph()
+    {
+        CardAnswer answer = CardAnswerParser.Parse(Answer("\"  Первое.  \\n\\n  Второе. \"", $"[{GoodLink}]"), Families);
+
+        Assert.Equal("Первое. Второе.", answer.Description);
+    }
 
     [Theory]
     [InlineData("\"\"")]
@@ -60,10 +68,13 @@ public sealed class CardAnswerParserTests
     }
 
     [Fact]
-    public void A_missing_description_is_card_no_description() =>
-        Assert.Equal(
-            MessageKey.AiCardNoDescription.With().Key,
-            Assert.Throws<AiBadAnswerException>(() => CardAnswerParser.Parse($$"""{"links": [{{GoodLink}}]}""", Families)).Detail.Key);
+    public void A_missing_description_is_card_no_description()
+    {
+        AiBadAnswerException error = Assert.Throws<AiBadAnswerException>(
+            () => CardAnswerParser.Parse($$"""{"links": [{{GoodLink}}]}""", Families));
+
+        Assert.Equal(MessageKey.AiCardNoDescription.With().Key, error.Detail.Key);
+    }
 
     [Theory]
     [InlineData("\"Незакрытая [[Оптика.\"")]
