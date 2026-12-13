@@ -19,7 +19,7 @@ internal sealed class ScriptedAi(GateHooks hooks) : IAiGateway
         }
 
         string text = hooks.Answer?.Invoke(request) ?? hooks.Answers.GetValueOrDefault(request.ReplayKey, Default);
-        return new AiReply("test", text, 1, "{}");
+        return new AiReply("test", text, hooks.Duration?.Invoke(request) ?? 1, "{}");
     }
 }
 

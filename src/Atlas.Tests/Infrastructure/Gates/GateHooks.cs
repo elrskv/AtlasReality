@@ -45,6 +45,9 @@ public sealed class GateHooks
     /// <summary>How many times the AI was asked for each purpose (<c>route</c>, <c>card</c>, <c>verify</c>).</summary>
     public int CallsOf(string purpose) => _byPurpose.GetValueOrDefault(purpose);
 
+    /// <summary>The time in milliseconds the AI is said to have taken for a call (it is one millisecond when null).</summary>
+    public Func<AiRequest, int>? Duration { get; set; }
+
     /// <summary>Runs in each call to the AI before it answers: a test makes the AI slow, or stops it, or makes it fail.</summary>
     public Func<AiRequest, CancellationToken, Task>? AiBefore { get; set; }
 
@@ -111,6 +114,7 @@ public sealed class GateHooks
         Answers.Clear();
         Answer = null;
         AiBefore = null;
+        Duration = null;
         AfterFind = null;
         BeforeBegin = null;
         BeforeCommit = null;
