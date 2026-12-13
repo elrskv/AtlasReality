@@ -56,6 +56,23 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/questions/by-submission/{submissionId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Returns the question that was asked with this number of submission, with its answer, route and next questions. Never cached: the 404 means only that nothing is written yet, and the same address answers 200 a moment later. */
+    get: operations['GetQuestionBySubmission'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/sky': {
     parameters: {
       query?: never;
@@ -400,7 +417,10 @@ export interface operations {
         /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
         dry?: boolean;
       };
-      header?: never;
+      header?: {
+        /** @description The number of this submission, a UUID the sky makes for each send. With it a retry gets the written question instead of a second one, and the answer can be found by it after the connection dropped. Optional: without it every request is a new question. */
+        'Idempotency-Key'?: string;
+      };
       path: {
         /** @description The question the suggestion came with. */
         id: number;
@@ -484,6 +504,24 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
+      /** @description question-in-progress: the same submission is being answered now; ask again later. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description submission-mismatch: the number belongs to another question. */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
       /** @description The AI could not be reached or answered in a wrong form. */
       502: {
         headers: {
@@ -553,7 +591,10 @@ export interface operations {
         /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
         dry?: boolean;
       };
-      header?: never;
+      header?: {
+        /** @description The number of this submission, a UUID the sky makes for each send. With it a retry gets the written question instead of a second one, and the answer can be found by it after the connection dropped. Optional: without it every request is a new question. */
+        'Idempotency-Key'?: string;
+      };
       path?: never;
       cookie?: never;
     };
@@ -625,6 +666,24 @@ export interface operations {
       };
       /** @description forbidden-origin: the request came from a foreign site. */
       403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description question-in-progress: the same submission is being answered now; ask again later. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description submission-mismatch: the number belongs to another question. */
+      422: {
         headers: {
           [name: string]: unknown;
         };
@@ -712,6 +771,93 @@ export interface operations {
       };
       /** @description There is no such asked question. */
       404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  GetQuestionBySubmission: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /** @description The number of the submission, the `Idempotency-Key` the question was sent with: a UUID in its usual form, in any letter case. */
+        submissionId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The question with its answer, route and next questions. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": 7,
+           *       "question": "Почему небо голубое?",
+           *       "answer": "Воздух сильнее рассеивает короткие волны света, поэтому синий приходит к нам со всего неба.",
+           *       "verification": "ai_created",
+           *       "route": [
+           *         {
+           *           "knowledgeId": 12034,
+           *           "name": "Свет",
+           *           "said": "Свет",
+           *           "why": "Солнечный свет состоит из волн разной длины.",
+           *           "outcome": "found"
+           *         },
+           *         {
+           *           "knowledgeId": 48211,
+           *           "name": "Рассеяние света",
+           *           "said": "Рэлеевское рассеяние",
+           *           "why": "Короткие волны рассеиваются сильнее длинных.",
+           *           "outcome": "synonym"
+           *         },
+           *         {
+           *           "knowledgeId": 9102,
+           *           "name": "Атмосфера Земли",
+           *           "said": "Атмосфера",
+           *           "why": "Рассеивают свет молекулы её газов.",
+           *           "outcome": "found"
+           *         }
+           *       ],
+           *       "next": [
+           *         "Почему закат красный?",
+           *         "Из чего состоит атмосфера Земли?",
+           *         "Почему космос чёрный?"
+           *       ],
+           *       "askedAt": "2026-12-09T10:15:30.123456+00:00"
+           *     }
+           */
+          'application/json': components['schemas']['QuestionView'];
+        };
+      };
+      /** @description invalid-input: the number is not a UUID. */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description not-found: no question has this number; it may be on its way, look again. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description question-in-progress: the question is being answered now; look again later. */
+      409: {
         headers: {
           [name: string]: unknown;
         };

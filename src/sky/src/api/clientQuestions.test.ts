@@ -1,32 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { TEST_TEXTS } from './testing';
+import { stubFetch, TEST_TEXTS } from './testing';
 import { StubService } from '../../dev/stubService';
 import { Asking } from '../game/asking';
-import { MemoryPending } from '../game/askingTesting';
-import { findAnswer } from '../game/pending';
+import { MemoryPending, SequenceEntropy } from '../game/askingTesting';
 import type { AtlasApi } from '../game/ports';
 import type { Result } from '../game/result';
 import { InstantClock } from '../game/testing';
 import { createAtlasApi } from './client';
-
-/** `fetch` served by the stand-in in memory; `lose` drops the response of a request after it was served. */
-function stubFetch(service: StubService, lose: (method: string, path: string) => boolean = () => false) {
-  const served: typeof fetch = (input, init) => {
-    const url = new URL(
-      typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
-      'http://sky',
-    );
-    const raw = typeof init?.body === 'string' ? init.body : '{}';
-    const parsed: unknown = JSON.parse(raw);
-    const body =
-      typeof parsed === 'object' && parsed !== null ? Object.fromEntries(Object.entries(parsed)) : {};
-    const method = init?.method ?? 'GET';
-    const reply = service.dispatch(method, url, body);
-    if (lose(method, url.pathname)) return Promise.reject(new TypeError('connection lost'));
-    return Promise.resolve(new Response(JSON.stringify(reply.body), { status: reply.status }));
-  };
-  return served;
-}
 
 const apiOver = (service: StubService, lose?: (method: string, path: string) => boolean): AtlasApi =>
   createAtlasApi({ texts: TEST_TEXTS, dryRun: false, fetch: stubFetch(service, lose) });
@@ -38,6 +18,8 @@ function value<T>(result: Result<T>): T {
 
 const listing = (service: StubService, query: string) =>
   service.dispatch('GET', new URL(`http://sky/api/questions${query}`), {});
+
+const SEND = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
 describe('the stand-in list of questions, as B001 ListQuestions', () => {
   it('gives the first page of 50 when no parameters are given', () => {
@@ -66,28 +48,30 @@ describe('the stand-in list of questions, as B001 ListQuestions', () => {
 
 describe('continuations on the stand-in, as B001', () => {
   it('writes the first continuation into the suggested row, with the time of the answer', async () => {
-    const api = apiOver(new StubService());
-    const first = value(await api.ask('Почему светит Солнце?'));
-    const newer = value(await api.ask('Другой вопрос'));
-    const listed = value(await api.questions(1, 50)).map((q) => q.id);
-    const continued = value(await api.askNext(first.id, 1));
+    const service = new StubService();
+    const api = apiOver(service);
+    const first = value(await api.ask('Почему светит Солнце?', SEND(1)));
+    const newer = value(await api.ask('Другой вопрос', SEND(2)));
+    const listedBefore = JSON.stringify(listing(service, '?size=200').body);
+    const continued = value(await api.askNext(first.id, 1, SEND(3)));
     // The row of the suggestion is older than both questions, yet the answer is the newest in the list.
     expect(continued.id).toBeGreaterThan(first.id);
-    expect(listed).not.toContain(continued.id);
+    expect(listedBefore).not.toContain(`"id":${String(continued.id)},`);
     expect(continued.askedAt).toBeGreaterThan(newer.askedAt);
-    expect(value(await api.questions(1, 50))[0]?.id).toBe(continued.id);
-    // The second time it is a new row.
-    const again = value(await api.askNext(first.id, 1));
+    const listed = listing(service, '').body;
+    expect(Array.isArray(listed) && listed[0]).toMatchObject({ id: continued.id });
+    // The second time, with a send of its own, it is a new row.
+    const again = value(await api.askNext(first.id, 1, SEND(4)));
     expect(again.id).not.toBe(continued.id);
     expect(again.question).toBe(continued.question);
   });
 
   it('has suggestions with a double space, kept as they are', async () => {
     const api = apiOver(new StubService());
-    const first = value(await api.ask('Вопрос'));
+    const first = value(await api.ask('Вопрос', SEND(1)));
     expect(first.next.some((text) => text.includes('  '))).toBe(true);
     const spaced = first.next.findIndex((text) => text.includes('  '));
-    const continued = value(await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3));
+    const continued = value(await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3, SEND(2)));
     expect(continued.question).toBe(first.next[spaced]);
   });
 
@@ -99,70 +83,59 @@ describe('continuations on the stand-in, as B001', () => {
 });
 
 describe('finding the answer after a lost connection, on the stand-in', () => {
-  it('finds an own question with extra spaces, answered while the connection was lost', async () => {
+  const lostAfterServing = (method: string, path: string): boolean =>
+    method === 'POST' && path.startsWith('/api/questions');
+
+  it('finds an own question with extra spaces by the number, not the old question of the same text', async () => {
     const service = new StubService();
-    const api = apiOver(service, (method, path) => method === 'POST' && path === '/api/questions');
-    value(await apiOver(service).ask('Старый  вопрос'));
-    const since = value(await api.questions(1, 1))[0]?.askedAt ?? null;
-    const lost = await api.ask('  Старый   вопрос  ');
+    value(await apiOver(service).ask('Старый  вопрос', SEND(1)));
+    const api = apiOver(service, lostAfterServing);
+    const lost = await api.ask('  Старый   вопрос  ', SEND(2));
     expect(lost.ok).toBe(false);
-    const found = await findAnswer(api, new InstantClock(), {
-      kind: 'own',
-      text: '  Старый   вопрос  ',
-      since,
-    });
-    const answer = found === null ? null : value(found);
-    // Not the old question of the same text: the new one.
-    expect(answer?.askedAt).toBeGreaterThan(since ?? 0);
-    expect(answer?.question).toBe('Старый вопрос');
+    const found = value(await api.bySubmission(SEND(2)));
+    expect(found.question).toBe('Старый вопрос');
+    expect(value(await api.bySubmission(SEND(1))).id).not.toBe(found.id);
   });
 
   it('finds a continuation written into an older row after a newer question', async () => {
     const service = new StubService();
     const plain = apiOver(service);
-    const first = value(await plain.ask('Вопрос о свете'));
-    value(await plain.ask('Вопрос о воде'));
-    const api = apiOver(service, (method, path) => method === 'POST' && path.includes('/next/'));
-    const since = value(await api.questions(1, 1))[0]?.askedAt ?? null;
+    const first = value(await plain.ask('Вопрос о свете', SEND(1)));
+    value(await plain.ask('Вопрос о воде', SEND(2)));
+    const api = apiOver(service, lostAfterServing);
     const spaced = first.next.findIndex((text) => text.includes('  '));
-    const sent = spaced === 0 ? 1 : spaced === 1 ? 2 : 3;
-    expect((await api.askNext(first.id, sent)).ok).toBe(false);
-    const text = first.next[spaced] ?? '';
-    const found = await findAnswer(api, new InstantClock(), { kind: 'next', text, since });
-    expect(found === null ? null : value(found).question).toBe(text);
-  });
-
-  it('finds the first question on an empty sky: no mark to be newer than', async () => {
-    // The stand-in always has questions; an empty list is the case of no mark.
-    const service = new StubService();
-    const api = apiOver(service, (method) => method === 'POST');
-    expect((await api.ask('Самый первый')).ok).toBe(false);
-    const found = await findAnswer(api, new InstantClock(), {
-      kind: 'own',
-      text: 'Самый первый',
-      since: null,
-    });
-    expect(found === null ? null : value(found).question).toBe('Самый первый');
+    expect((await api.askNext(first.id, spaced === 0 ? 1 : spaced === 1 ? 2 : 3, SEND(3))).ok).toBe(false);
+    expect(value(await api.bySubmission(SEND(3))).question).toBe(first.next[spaced]);
   });
 
   it('is what Asking does after the connection drops: the answer comes, the route is laid', async () => {
     const service = new StubService();
-    const api = apiOver(service, (method, path) => method === 'POST' && path === '/api/questions');
+    const api = apiOver(service, lostAfterServing);
     const laid: number[] = [];
-    const asking = new Asking(api, new InstantClock(), new MemoryPending(), {
-      layRoute: (_sky, id) => {
-        laid.push(id);
+    const asking = new Asking(
+      api,
+      new InstantClock(),
+      new MemoryPending(),
+      {
+        layRoute: (_sky, id) => {
+          laid.push(id);
+        },
       },
-    });
+      new SequenceEntropy(),
+    );
     await asking.ask('Что дальше?');
     expect(asking.answer.value?.question).toBe('Что дальше?');
     expect(laid).toHaveLength(1);
   });
 
   it('shows the service text when the AI fails, through the real client', async () => {
-    const asking = new Asking(apiOver(new StubService()), new InstantClock(), new MemoryPending(), {
-      layRoute: () => undefined,
-    });
+    const asking = new Asking(
+      apiOver(new StubService()),
+      new InstantClock(),
+      new MemoryPending(),
+      { layRoute: () => undefined },
+      new SequenceEntropy(),
+    );
     await asking.ask('здесь ошибка');
     expect(asking.failure.value).toEqual({
       reason: 'service',

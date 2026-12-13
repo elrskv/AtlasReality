@@ -22,11 +22,12 @@ import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
 import { drawnSize } from './canvasSize';
 import { FrameChain } from './frame';
-import { canTimeGpu, releaseGpu } from './gpu';
+import { releaseGpu } from './gpu';
 import { HeroStar } from './heroStar';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
 import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, SPACE_COLOUR, TIER_LOOK } from './look';
-import { FrameClock, frameCost, gpuWaiter } from './meter';
+import type { FenceSource } from './glWait';
+import { FrameClock, frameCost, gpuWaiter, type GpuWait } from './meter';
 import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
 import { RevealBook } from './reveal';
@@ -70,10 +71,15 @@ export interface EngineOptions {
   readonly renderer: Renderer;
   /** The WebGPU device the client got itself (gpu.ts); the `simple` tier has none. */
   readonly device: GPUDevice | null;
-  /** The renderer was made with timestamp queries: the meter's measurement waits for the video card with them. */
+  /**
+   * The renderer was made with timestamp queries (WebGPU's, or WebGL 2's where the context has them): the
+   * meter's measurement waits for the video card with them.
+   */
   readonly timeGpu: boolean;
   /** The frame chain the renderer was made for (`webGlRenderer`); `hdr` for `full`. */
   readonly chain: FrameChainKind;
+  /** The simple tier's WebGL 2 context: without time queries the meter waits on a fence in it (T51). */
+  readonly gl: FenceSource | null;
 }
 
 export class Engine {
@@ -103,7 +109,6 @@ export class Engine {
   /** The simple tier's WebGL context was lost: nothing is drawn again on this page. */
   private deviceLost = false;
   private lightOn = true;
-  private starCount = 0;
   private readonly onPixelRatioChange = (): void => {
     this.resize();
   };
@@ -114,7 +119,8 @@ export class Engine {
     private readonly hooks: EngineHooks,
     /** The tier drawn: `full` on WebGPU, `simple` on WebGL 2. */
     readonly tier: QualityTier,
-    private readonly timeGpu: boolean,
+    /** How the meter waits for the video card; `null` where it cannot. */
+    private readonly gpuWait: GpuWait | null,
     /** The device the client asked for itself; three.js does not destroy a device handed to it. */
     private readonly device: GPUDevice | null,
     /** The frame chain: `hdr`, or `rgba8` on a WebGL 2 context without float colour targets. */
@@ -161,9 +167,9 @@ export class Engine {
    */
   static create(canvas: HTMLCanvasElement, options: EngineOptions, hooks: EngineHooks): Engine {
     const { tier, renderer, device, chain } = options;
-    const timeGpu = device !== null && options.timeGpu && canTimeGpu(device);
+    const gpuWait = gpuWaiter(renderer, options);
     try {
-      return new Engine(canvas, renderer, hooks, tier, timeGpu, device, chain);
+      return new Engine(canvas, renderer, hooks, tier, gpuWait, device, chain);
     } catch (error: unknown) {
       releaseGpu(renderer, device);
       throw error;
@@ -178,8 +184,7 @@ export class Engine {
     await this.nebula.prepare(this.renderer, this.tier === 'full');
     await this.renderer.compileAsync(this.scene, this.camera);
     this.chain.render();
-    // The ring was kept at one nothing-instance so that its shader was built above; now it draws what is written.
-    this.writings.ring.release();
+    this.writings.ring.release(); // its shader was built above on one empty instance
   }
 
   /** Draw `world` from now on. */
@@ -222,13 +227,13 @@ export class Engine {
   /**
    * Draw `frames` frames back to back with the animation loop paused, each through the same step as the
    * game loop (the game's update and the draw), until the video card has finished it; return the median,
-   * ms. It stays true in a hidden tab, where the loop barely runs. The wait is reading back the frame's
-   * timestamp queries, or, where the device has none (an iPhone), the queue's own «work done»; `null` on
-   * the dev-only simple tier, which has no device.
+   * ms. It stays true in a hidden tab, where the loop barely runs. The wait is `gpuWaiter`'s: the frame's
+   * timestamp queries, the WebGPU queue's «work done», or on WebGL 2 without time queries a fence (rough);
+   * `null` where there is none.
    */
   async measureFrame(frames: number): Promise<FrameCost | null> {
-    const wait = gpuWaiter(this.renderer, this.timeGpu, this.device);
-    if (wait === null) return null;
+    const gpuWait = this.gpuWait;
+    if (gpuWait === null) return null;
     void this.renderer.setAnimationLoop(null);
     const nebula = this.nebula;
     try {
@@ -239,7 +244,8 @@ export class Engine {
         force: (on: boolean) => (nebula.forceRelight = on),
         active: () => nebula.relightable,
       };
-      return await frameCost(frames, draw, wait, relight);
+      const times = await frameCost(frames, draw, gpuWait.wait, relight);
+      return times === null ? null : { ...times, precision: gpuWait.precision };
     } finally {
       if (!this.disposed && !this.deviceLost) this.start();
     }
@@ -249,7 +255,7 @@ export class Engine {
   get drawn(): Drawn {
     const look = TIER_LOOK[this.tier];
     return {
-      stars: this.starCount,
+      stars: this.targets.length,
       rayMarchSteps: look.nebulaSteps,
       nebulaVoxels: look.nebulaVoxels,
       lightVoxels: this.nebula.lightVoxels,
@@ -268,14 +274,17 @@ export class Engine {
     });
   }
 
+  /** The context is gone: all is freed, the renderer too, whose own loop outlives `setAnimationLoop(null)`. */
   private loseDevice(): void {
     if (this.deviceLost) return;
     this.deviceLost = true;
-    void this.renderer.setAnimationLoop(null);
+    this.dispose();
     this.hooks.lost();
   }
 
   dispose(): void {
+    // Once: a lost context frees the engine itself, and a start failing after it frees it again.
+    if (this.disposed) return;
     this.disposed = true;
     void this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
@@ -333,7 +342,14 @@ export class Engine {
     const standing = world.standing();
     const star = standing === null ? null : (world.stars.get(standing) ?? null);
     this.hero.update(seconds, star, world.eye, this.camera.aspect, this.targets);
-    this.drawStars(world);
+    const revision = world.stars.revision.peek();
+    if (revision !== this.drawnRevision) {
+      this.drawnRevision = revision;
+      const stars = world.stars.all();
+      this.stars.show(stars);
+      this.writings.rewritten();
+      this.targets = stars.map((each) => ({ star: each, radius: starRadius(each.generality) }));
+    }
     this.writings.update(world, Date.now(), this.stars, this.hero); // the game's clock: presses survive a reload
     this.shine(this.lightOn ? this.hero.lightStrength : 0);
     this.traveller.update(
@@ -345,18 +361,6 @@ export class Engine {
     );
     this.ribbons.show(world.links());
     this.ribbons.update(seconds, world.glow);
-  }
-
-  /** Take the stars from the world when the sky changed. */
-  private drawStars(world: World): void {
-    const revision = world.stars.revision.peek();
-    if (revision === this.drawnRevision) return;
-    this.drawnRevision = revision;
-    const stars = world.stars.all();
-    this.stars.show(stars);
-    this.writings.rewritten();
-    this.starCount = stars.length;
-    this.targets = stars.map((star) => ({ star, radius: starRadius(star.generality) }));
   }
 
   private resize(): void {

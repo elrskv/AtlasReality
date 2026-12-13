@@ -1,5 +1,5 @@
 import preact from '@preact/preset-vite';
-import type { ProxyOptions } from 'vite';
+import type { PluginOption, ProxyOptions } from 'vite';
 import { defineConfig } from 'vitest/config';
 import { observeThreePlugin } from './dev/observePlugin.ts';
 import { stubApiPlugin } from './dev/stubPlugin.ts';
@@ -7,10 +7,17 @@ import { fillPage } from './src/ui/locales/page.ts';
 import { ru } from './src/ui/locales/ru.ts';
 
 /** The page's title and the canvas's label from the locale, in the dev server and the build (criterion 12). */
-const localePage = {
+export const localePage = {
   name: 'atlas-locale-page',
-  transformIndexHtml: (html: string) => fillPage(html, ru.page),
+  transformIndexHtml: (html: string): string => fillPage(html, ru.page),
 };
+
+/** The plugins of the build (`stub` false) and of the dev server over the made-up universe; tested. */
+export function skyPlugins(stub: boolean): PluginOption[] {
+  return stub
+    ? [preact(), localePage, observeThreePlugin(), stubApiPlugin()]
+    : [preact(), localePage, observeThreePlugin()];
+}
 
 /**
  * The product service the dev server forwards `/api` to: by default 5091, over the test copy of the base,
@@ -46,9 +53,7 @@ export default defineConfig(({ mode }) => {
   const stub = mode === 'stub';
   const proxy: Record<string, ProxyOptions> = stub ? {} : { '/api': apiProxy() };
   return {
-    plugins: stub
-      ? [preact(), localePage, observeThreePlugin(), stubApiPlugin()]
-      : [preact(), localePage, observeThreePlugin()],
+    plugins: skyPlugins(stub),
     server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy },
     build: {
       outDir: 'dist',

@@ -6,7 +6,7 @@ import { createAtlasApi } from './api/client';
 import { sessionPending } from './api/pending';
 import { Asking } from './game/asking';
 import { CanvasInput } from './engine/canvasInput';
-import { browserClock, browserHaptics } from './engine/device';
+import { browserClock, browserEntropy, browserHaptics } from './engine/device';
 import { exposeLinks } from './engine/debugLinks';
 import { exposeMemory } from './engine/debugMemory';
 import { Engine } from './engine/engine';
@@ -61,15 +61,20 @@ async function startEngine(
   const canvas = element('sky', HTMLCanvasElement);
   // The full tier draws `hdr`; the simple tier's chain is chosen from the context it was given.
   let chain: FrameChainKind = 'hdr';
+  // The simple tier's context: the meter waits on a fence in it where it has no time queries (T51).
+  let gl: WebGL2RenderingContext | null = null;
+  let timed = timeGpu;
   const launched = await launchRenderer<GPUDevice, Renderer, WebGL2RenderingContext>(tier, {
     gpu: () => ('gpu' in navigator ? navigator.gpu : undefined),
     webGl: () => requestWebGl<WebGL2RenderingContext>(canvas),
     fullRenderer: (device) => webGpuRenderer(canvas, device, timeGpu),
-    // No time queries on WebGL 2 until the meter reads them (T51): unread, they would only fill the pool.
+    // Time queries only with the meter open: unread, they would only fill the pool.
     simpleRenderer: (grant) => {
       chain = chainFor(grant, { requested: requestedChain, development: !import.meta.env.PROD });
       console.info(`The simple tier draws the ${chain} frame chain`);
-      return webGlRenderer(canvas, grant, { chain, timeGpu: false });
+      gl = grant.context;
+      timed = timeGpu && grant.timer;
+      return webGlRenderer(canvas, grant, { chain, timeGpu });
     },
   });
   if (!launched.ok) return launched.phase;
@@ -77,7 +82,7 @@ async function startEngine(
   try {
     engine = Engine.create(
       canvas,
-      { tier, renderer: launched.renderer, device: launched.device, timeGpu, chain },
+      { tier, renderer: launched.renderer, device: launched.device, timeGpu: timed, chain, gl },
       {
         update,
         frameStarted: (at) => {
@@ -126,7 +131,13 @@ function makeGame(api: AtlasApi): {
   );
   exposeLinks(links, window.location.search);
   const labels = new SkyLabels(journey, stars);
-  const asking = new Asking(api, browserClock, sessionPending(window.sessionStorage), journey);
+  const asking = new Asking(
+    api,
+    browserClock,
+    sessionPending(window.sessionStorage),
+    journey,
+    browserEntropy,
+  );
   return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links };
 }
 

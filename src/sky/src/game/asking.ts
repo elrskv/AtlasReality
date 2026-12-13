@@ -1,22 +1,29 @@
 // Asking (task T22; use cases 1 and 2; spec F001, «Поведение»). One question at a time: while the AI
 // answers, the field is busy but the sky stays alive. The answer lays a constellation on the sky and the
-// camera comes to it. When the connection is lost or the page reloaded before the answer came, the answer
-// is looked for in the list of asked questions (`findAnswer`, task T23). The same question asked twice is
-// two constellations: the service makes two (B001, clarification 6).
+// camera comes to it. Every send has a number of its own (spec F001, clarification 18). When the connection
+// is lost or the page reloaded before the answer came, the answer is looked for by that number
+// (`findAnswer`); not found in time, «Повторить» sends the same number again. The same question asked twice
+// is two constellations: the service makes two (B001, clarification 6), and each has its own number.
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
-import { findAnswer, type PendingQuestion, type PendingStore } from './pending';
-import type { AtlasApi, Clock } from './ports';
-import { isAiFailure, isRefusal, type Failure, type Result } from './result';
+import { findAnswer, type PendingQuestion, type PendingStore, type Sent } from './pending';
+import type { AtlasApi, Clock, Entropy } from './ports';
+import type { Failure } from './result';
+import { uuidV4 } from './submission';
+
+/** The service is still writing this very send: look for it by its number. */
+const IN_PROGRESS = 'question-in-progress';
+/** The AI did not answer in time: nothing was written, the same send may go again. */
+const AI_TIMEOUT = 'ai-timeout';
+/** Bytes of a UUID. */
+const UUID_BYTES = 16;
 
 /** Why there is no answer, in the game's words: the UI turns it into text for the author. */
 export type AskFailure =
   /** The service answered with an error (the AI did not answer, the question was refused): its own text. */
   | { readonly reason: 'service'; readonly message: string }
-  /** The question did not leave: there is no connection to the atlas. */
-  | { readonly reason: 'not-sent' }
-  /** The question left, but no answer was found in four minutes. */
+  /** The question left, but no answer was found in time: «ответ не найден». */
   | { readonly reason: 'lost' };
 
 /** What asking needs from the sky: to put an answered route on it. */
@@ -30,8 +37,11 @@ export class Asking {
   private readonly reply = signal<AnsweredQuestion | null>(null);
   private readonly trouble = signal<AskFailure | null>(null);
   private readonly typed = signal('');
+  private readonly again = signal(false);
   /** The answer that was read when a suggested question of it was asked: it comes back if that fails. */
   private readBefore: AnsweredQuestion | null = null;
+  /** The send that has no outcome yet, with its number: «Повторить» sends it again. */
+  private held: PendingQuestion | null = null;
 
   /** The field of the question is on the screen. */
   readonly fieldOpen: ReadonlySignal<boolean> = this.open;
@@ -42,23 +52,27 @@ export class Asking {
   readonly failure: ReadonlySignal<AskFailure | null> = this.trouble;
   /** What the author has typed and not yet sent; it survives a failed question. */
   readonly draft: ReadonlySignal<string> = this.typed;
+  /** The failure shown can be answered with «Повторить»: the same send goes again with the same number. */
+  readonly canRepeat: ReadonlySignal<boolean> = this.again;
 
   constructor(
     private readonly api: AtlasApi,
     private readonly clock: Clock,
     private readonly pending: PendingStore,
     private readonly sky: Constellations,
+    private readonly entropy: Entropy,
   ) {}
 
   /**
    * The sky is on the screen. On an empty sky the field is open at once (clarification 6); a question the
-   * page was reloaded on is looked for.
+   * page was reloaded on is looked for by its number.
    */
   async start(sky: SkySnapshot): Promise<void> {
     if (sky.constellations.length === 0) this.open.value = true;
     const waiting = this.pending.load();
     if (waiting === null) return;
     this.begin(null);
+    this.held = waiting;
     await this.recover(waiting);
   }
 
@@ -90,51 +104,77 @@ export class Asking {
   async ask(text: string): Promise<void> {
     const question = text.trim();
     if (question === '' || this.working.value) return;
-    await this.send('own', question, () => this.api.ask(question));
+    await this.send({ kind: 'own', text: question }, null);
   }
 
   /** Ask suggested question `n` of the answer being read. */
   async askNext(n: 1 | 2 | 3): Promise<void> {
     const from = this.reply.value;
-    const suggestion = from?.next[n - 1];
-    if (from === null || suggestion === undefined || this.working.value) return;
-    await this.send('next', suggestion, () => this.api.askNext(from.id, n));
+    if (from === null || from.next[n - 1] === undefined || this.working.value) return;
+    await this.send({ kind: 'next', from: from.id, n }, from);
+  }
+
+  /**
+   * «Повторить»: the same send goes again with the same number, and the search for it gets a new window.
+   * If the service has it written it gives it back without the AI; if it is still being written, the sky
+   * looks for it by the number.
+   */
+  async repeat(): Promise<void> {
+    const held = this.held;
+    if (held === null || !this.again.value || this.working.value) return;
+    this.begin(held.sent.kind === 'next' ? this.reply.value : null);
+    await this.post({ ...held, sentAt: this.clock.now() });
   }
 
   /** A question is on its way; `read` — the answer it was suggested by, to come back if it fails. */
   private begin(read: AnsweredQuestion | null): void {
     this.readBefore = read;
     this.working.value = true;
+    this.again.value = false;
     this.trouble.value = null;
     this.reply.value = null;
   }
 
-  private async send(
-    kind: PendingQuestion['kind'],
-    text: string,
-    call: () => Promise<Result<AnsweredQuestion>>,
-  ): Promise<void> {
-    this.begin(kind === 'next' ? this.reply.value : null);
-    // The newest question before this one, by the service's clock: the answer is the first newer.
-    const newest = await this.api.questions(1, 1);
-    if (!newest.ok) {
-      this.fail(newest.error, 'not-sent');
-      return;
-    }
-    const waiting: PendingQuestion = { kind, text, since: newest.value[0]?.askedAt ?? null };
+  /** A new send: always a new number, even for the text just asked. */
+  private async send(sent: Sent, read: AnsweredQuestion | null): Promise<void> {
+    this.begin(read);
+    const number = uuidV4(this.entropy.bytes(UUID_BYTES));
+    await this.post({ number, sent, sentAt: this.clock.now() });
+  }
+
+  private async post(waiting: PendingQuestion): Promise<void> {
+    this.held = waiting;
     this.pending.save(waiting);
-    const result = await call();
+    const { sent, number } = waiting;
+    const result =
+      sent.kind === 'own'
+        ? await this.api.ask(sent.text, number)
+        : await this.api.askNext(sent.from, sent.n, number);
     if (result.ok) await this.finish(result.value);
-    // Only a refusal or a failure of the AI is final: nothing was written. An answer that could not be
-    // read, or a crash of the service, may come after the question was written: it is looked for.
-    else if (isRefusal(result.error) || isAiFailure(result.error)) this.fail(result.error, 'not-sent');
-    else await this.recover(waiting);
+    else await this.answeredWithError(waiting, result.error);
+  }
+
+  /**
+   * What an error of the call means. No connection, or a reply that could not be read: the question may have
+   * been written, it is looked for by its number; so when the service says it is writing this very send. The
+   * AI that did not answer in time may be asked again with the same number. Any other error is final, and so
+   * is the number's end: 422 means the number was used for another send, and it is never used again.
+   */
+  private async answeredWithError(waiting: PendingQuestion, error: Failure): Promise<void> {
+    if (error.status === undefined || error.code === IN_PROGRESS) await this.recover(waiting);
+    else this.fail({ reason: 'service', message: error.message }, error.code === AI_TIMEOUT);
   }
 
   private async recover(waiting: PendingQuestion): Promise<void> {
     const found = await findAnswer(this.api, this.clock, waiting);
-    if (found?.ok === true) await this.finish(found.value);
-    else this.fail(null, 'lost');
+    if (found === null) this.fail({ reason: 'lost' }, true);
+    else if (found.ok) await this.finish(found.value);
+    else this.fail({ reason: 'service', message: found.error.message }, false);
+  }
+
+  private forget(): void {
+    this.held = null;
+    this.pending.clear();
   }
 
   private async finish(answer: AnsweredQuestion): Promise<void> {
@@ -143,7 +183,7 @@ export class Asking {
     // sky after the next reload. The note of the question is kept until then: a reload while the sky is
     // read finds the answer again.
     const sky = await this.api.sky();
-    this.pending.clear();
+    this.forget();
     if (sky.ok) this.sky.layRoute(sky.value, answer.id);
     this.typed.value = '';
     this.open.value = false;
@@ -155,12 +195,13 @@ export class Asking {
   /**
    * The question is over without an answer: a failure of the service is told in its own words. A suggested
    * question fails over the answer it came from, which comes back to be read and asked from again; the
-   * author's own question fails in the field, with the text kept.
+   * author's own question fails in the field, with the text kept. `repeatable`: the send keeps its number
+   * and «Повторить» sends it again; otherwise the number is forgotten.
    */
-  private fail(error: Failure | null, otherwise: 'not-sent' | 'lost'): void {
-    this.pending.clear();
-    this.trouble.value =
-      error?.kind === 'service' ? { reason: 'service', message: error.message } : { reason: otherwise };
+  private fail(failure: AskFailure, repeatable: boolean): void {
+    if (!repeatable) this.forget();
+    this.again.value = repeatable;
+    this.trouble.value = failure;
     this.working.value = false;
     this.reply.value = this.readBefore;
     this.open.value = this.readBefore === null;

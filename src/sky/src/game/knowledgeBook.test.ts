@@ -313,16 +313,15 @@ describe('KnowledgeBook pass-through', () => {
       stubApi({
         sky: reply('sky', { constellations: [], stars: [], standingAt: null }),
         trail: reply('trail', { standingAt: null, cameFrom: null }),
-        questions: reply('questions', []),
       }),
     );
     await book.sky();
     await book.trail();
-    await book.questions(1, 10);
-    const unstubbed = await book.ask('why');
-    expect(calls).toEqual(['sky', 'trail', 'questions']);
+    const unstubbed = await book.ask('why', 's1');
+    expect(calls).toEqual(['sky', 'trail']);
     expect(unstubbed.ok).toBe(false);
-    expect((await book.askNext(1, 1)).ok).toBe(false);
+    expect((await book.askNext(1, 1, 's2')).ok).toBe(false);
+    expect((await book.bySubmission('s1')).ok).toBe(false);
     expect((await book.question(1)).ok).toBe(false);
   });
 });

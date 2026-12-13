@@ -3,8 +3,8 @@
 // - a lost connection, a call that took too long, or a gateway with no answer from the service is
 //   `offline`;
 // - an error answer is `service`, with its code (ProblemDetails `type`, spec B001, clarification 4) and the
-//   interface's text for that code; the service's own text only where the interface has none for the code
-//   (spec F001, item 13);
+//   service's own text, the ProblemDetails `detail`, as it is (spec F001, clarification 24); the interface's
+//   text only where the service gave none: the interface's text for the code, else a generic one;
 // - a malformed answer is `service` too, and is logged for the developer.
 // A bug in this code is not an expected failure: it is thrown, not disguised as «offline».
 
@@ -36,6 +36,8 @@ export interface Request<T> {
   readonly path: string;
   readonly decode: Decoder<T, unknown>;
   readonly body?: unknown;
+  /** Headers of the call besides the content type: `Idempotency-Key` of a question. */
+  readonly headers?: Readonly<Record<string, string>>;
   /** Give up after this long, ms: the call is then `offline`. */
   readonly timeoutMs: number;
 }
@@ -65,7 +67,10 @@ const send = async (options: HttpOptions, request: Request<unknown>): Promise<Re
   try {
     return await options.fetch(url, {
       method: request.method,
-      headers: request.body === undefined ? {} : { 'Content-Type': 'application/json' },
+      headers: {
+        ...(request.body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...request.headers,
+      },
       body: request.body === undefined ? null : JSON.stringify(request.body),
       credentials: 'same-origin',
       signal: AbortSignal.timeout(request.timeoutMs),
@@ -86,9 +91,11 @@ const readText = async (response: Response): Promise<string | null> => {
 const failed = <T>(status: number, text: string, texts: ErrorTexts): Result<T> => {
   const problem = readProblem(text);
   if (problem.code === null && GATEWAY_STATUSES.has(status)) return fail('offline', texts.offline);
-  // The locale's text for a known code wins (spec F001, item 13); else the service's own text, else a generic one.
+  // The service's own text, as it is (clarification 24); the locale's text for a known code, else a generic
+  // one, only when the service gave none.
   const known = problem.code === null ? null : texts.forCode(problem.code);
-  const message = known ?? problem.detail ?? texts.serviceError;
+  const own = problem.detail !== null && problem.detail.trim() !== '' ? problem.detail : null;
+  const message = own ?? known ?? texts.serviceError;
   return fail('service', message, problem.code, status);
 };
 

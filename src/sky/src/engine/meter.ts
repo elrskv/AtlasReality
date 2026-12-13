@@ -3,7 +3,9 @@
 // GPU time is not in it. It is not comparable with the GPU timings of probes 021 and 022.
 
 import { TimestampQuery, type Renderer } from 'three/webgpu';
-import type { FrameCost, FrameStats } from '../game/frameStats';
+import type { CostPrecision, FrameStats, FrameTimes } from '../game/frameStats';
+import { fenceWaiter, type FenceSource } from './glWait';
+import { canTimeGpu } from './gpu';
 import { MAX_FRAME_SECONDS, METER_REPORT_MS, METER_SMOOTHING } from './look';
 
 const MS_PER_SECOND = 1_000;
@@ -89,7 +91,7 @@ export async function frameCost(
   draw: () => void,
   wait: () => Promise<boolean>,
   relight: Relight | null,
-): Promise<FrameCost | null> {
+): Promise<FrameTimes | null> {
   const litAtStart = relight?.active() ?? false;
   const seen = { switched: false };
   const switched = (): boolean => seen.switched;
@@ -110,21 +112,39 @@ export async function frameCost(
   return { frameMs, relitMs: switched() || !relight.active() ? null : relitMs };
 }
 
+/** A wait for the frame just drawn, and how close to the card's own finish it ends. */
+export interface GpuWait {
+  readonly wait: () => Promise<boolean>;
+  readonly precision: CostPrecision;
+}
+
+/** What the wait is chosen by: the engine's options. */
+export interface GpuWaitSource {
+  /** The renderer was made with time queries: WebGPU's, or WebGL 2's where its context has them. */
+  readonly timeGpu: boolean;
+  readonly device: GPUDevice | null;
+  readonly gl: FenceSource | null;
+}
+
 /**
  * How to wait until the video card has finished the frame just drawn: by reading back the frame's timestamp
- * queries (`timed`), else by the queue's own «work done» (an iPhone has no timestamp queries); `null` without
- * a device (the dev-only simple tier).
+ * queries (WebGPU's where the device has them, or WebGL 2's `EXT_disjoint_timer_query_webgl2`), else by the
+ * WebGPU queue's own «work done», else, on WebGL 2 (`gl`), by a fence asked by a timer — rough, a few ms
+ * late (task T51); `null` with neither a device nor a context.
  */
-export function gpuWaiter(
-  renderer: Renderer,
-  timed: boolean,
-  device: GPUDevice | null,
-): (() => Promise<boolean>) | null {
-  if (timed) return async () => (await renderer.resolveTimestampsAsync(TimestampQuery.RENDER)) !== undefined;
+export function gpuWaiter(renderer: Renderer, { timeGpu, device, gl }: GpuWaitSource): GpuWait | null {
+  if (timeGpu && (device === null || canTimeGpu(device))) {
+    const wait = async (): Promise<boolean> =>
+      (await renderer.resolveTimestampsAsync(TimestampQuery.RENDER)) !== undefined;
+    return { wait, precision: 'exact' };
+  }
   const queue = device?.queue;
-  if (queue === undefined) return null;
-  return async () => {
-    await queue.onSubmittedWorkDone();
-    return true;
-  };
+  if (queue !== undefined) {
+    const wait = async (): Promise<boolean> => {
+      await queue.onSubmittedWorkDone();
+      return true;
+    };
+    return { wait, precision: 'exact' };
+  }
+  return gl === null ? null : { wait: fenceWaiter(gl), precision: 'rough' };
 }

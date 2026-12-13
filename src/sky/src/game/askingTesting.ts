@@ -1,10 +1,12 @@
 // Shared ground for the tests of asking. Only tests import this module.
 
-import type { AnsweredQuestion, QuestionSummary } from './model';
+import { Asking, type Constellations } from './asking';
+import type { AnsweredQuestion, SkySnapshot } from './model';
 import type { PendingQuestion, PendingStore } from './pending';
-import type { AtlasApi } from './ports';
-import { ok } from './result';
-import { stubApi } from './testing';
+import type { AtlasApi, Entropy } from './ports';
+import { fail, ok, type Result } from './result';
+import { uuidV4 } from './submission';
+import { emptySky, InstantClock, stubApi } from './testing';
 
 /** A pending question kept in memory. */
 export class MemoryPending implements PendingStore {
@@ -25,6 +27,19 @@ export class MemoryPending implements PendingStore {
   }
 }
 
+/** Bytes that differ on every call: the 1st call is all 1s, the 2nd all 2s, and so on. */
+export class SequenceEntropy implements Entropy {
+  private count = 0;
+
+  bytes(size: number): Uint8Array {
+    this.count += 1;
+    return new Uint8Array(size).fill(this.count);
+  }
+}
+
+/** The number of the `n`-th send made with `SequenceEntropy`. */
+export const numberOfSend = (n: number): string => uuidV4(new Uint8Array(16).fill(n));
+
 export const answered = (
   id: number,
   question: string,
@@ -40,29 +55,74 @@ export const answered = (
   askedAt,
 });
 
-/** The list as the service gives it: newest first by the time asked, then by number; read by page. */
-export function listOf(rows: () => readonly AnsweredQuestion[], reads: number[] = []): Partial<AtlasApi> {
-  return {
-    questions: (page, size) => {
-      reads.push(page);
-      const sorted = [...rows()].sort((a, b) => b.askedAt - a.askedAt || b.id - a.id);
-      const slice = sorted.slice((page - 1) * size, page * size);
-      const summaries: QuestionSummary[] = slice.map((r) => ({
-        id: r.id,
-        question: r.question,
-        askedAt: r.askedAt,
-      }));
-      return Promise.resolve(ok(summaries));
-    },
-    question: (id) => {
-      const row = rows().find((r) => r.id === id);
-      return Promise.resolve(
-        row === undefined
-          ? { ok: false as const, error: { kind: 'service' as const, message: 'no', code: 'not-found' } }
-          : ok(row),
-      );
-    },
-  };
+/** An error answer of the service, as the api layer gives it: the status, the code and the service's text. */
+export const refused = (status: number, code: string | null, message: string): Result<never> =>
+  fail('service', message, code, status);
+
+/**
+ * The service, the part of it the sending needs (B001 1.3): questions written by the number of the send. The
+ * same number gets the written question back and the AI is not called again.
+ */
+export class StandIn {
+  /** The questions written, by the number of the send. */
+  readonly written = new Map<string, AnsweredQuestion>();
+  /** The numbers of every `ask` and `askNext` that reached the service, in order. */
+  readonly sent: string[] = [];
+  /** How many times the AI was called. */
+  aiCalls = 0;
+
+  /** The AI answers `text` and the question is written under `number`. */
+  write(number: string, text: string): AnsweredQuestion {
+    this.aiCalls += 1;
+    const row = answered(this.written.size + 1, text, 1_000 + this.written.size);
+    this.written.set(number, row);
+    return row;
+  }
+
+  private answerTo(number: string, text: string): Promise<Result<AnsweredQuestion>> {
+    this.sent.push(number);
+    return Promise.resolve(ok(this.written.get(number) ?? this.write(number, text)));
+  }
+
+  api(overrides: Partial<AtlasApi> = {}): AtlasApi {
+    return stubApi({
+      ask: (text, number) => this.answerTo(number, text),
+      askNext: (id, n, number) => this.answerTo(number, `next ${String(id)}.${String(n)}`),
+      bySubmission: (number) => {
+        const row = this.written.get(number);
+        return Promise.resolve(row === undefined ? refused(404, 'not-found', 'no such question') : ok(row));
+      },
+      ...overrides,
+    });
+  }
 }
 
 export const apiOver = (overrides: Partial<AtlasApi>): AtlasApi => stubApi(overrides);
+
+export interface Setup {
+  readonly asking: Asking;
+  readonly pending: MemoryPending;
+  readonly laid: { sky: SkySnapshot; id: number }[];
+  readonly service: StandIn;
+  readonly clock: InstantClock;
+}
+
+/** An asking over `service`; `overrides` change what the api does. The sky it reads again is empty. */
+export function setup(overrides: Partial<AtlasApi> = {}, service = new StandIn()): Setup {
+  const pending = new MemoryPending();
+  const laid: { sky: SkySnapshot; id: number }[] = [];
+  const clock = new InstantClock();
+  const sky: Constellations = {
+    layRoute: (snapshot, id) => {
+      laid.push({ sky: snapshot, id });
+    },
+  };
+  const api = service.api({ sky: () => Promise.resolve(ok(emptySky)), ...overrides });
+  return {
+    asking: new Asking(api, clock, pending, sky, new SequenceEntropy()),
+    pending,
+    laid,
+    service,
+    clock,
+  };
+}

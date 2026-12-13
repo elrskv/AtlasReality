@@ -265,13 +265,6 @@ export interface AnsweredQuestion {
   readonly askedAt: number;
 }
 
-/** A question in the list of asked questions (to find an answer after a lost connection). */
-export interface QuestionSummary {
-  readonly id: QuestionId;
-  readonly question: string;
-  readonly askedAt: number;
-}
-
 /** Where the author stands and where they came from, for this session (glossary: «след»). */
 export interface Trail {
   readonly standingAt: KnowledgeId | null;

@@ -2,9 +2,9 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Asking } from './asking';
-import { answered, apiOver, listOf, MemoryPending } from './askingTesting';
+import { MemoryPending, SequenceEntropy, StandIn } from './askingTesting';
 import { Bench, land, sky as skyOfTests } from './journeyTesting';
-import type { AnsweredQuestion, SkySnapshot } from './model';
+import type { SkySnapshot } from './model';
 import { ok } from './result';
 import { emptySky, InstantClock, starInfo, stubApi } from './testing';
 import { positionsOf } from './placing';
@@ -17,18 +17,9 @@ beforeEach(() => {
 
 /** The journey and the asking over it, the service answering a question with the route of `skyOfTests`. */
 function entered(sky: SkySnapshot) {
-  const rows: AnsweredQuestion[] = [];
   const journey = bench.make(stubApi());
-  const api = apiOver({
-    ...listOf(() => rows),
-    sky: () => Promise.resolve(ok(skyOfTests)),
-    ask: (text) => {
-      const row = answered(1, text, 1_000);
-      rows.push(row);
-      return Promise.resolve(ok(row));
-    },
-  });
-  const asking = new Asking(api, new InstantClock(), new MemoryPending(), journey);
+  const api = new StandIn().api({ sky: () => Promise.resolve(ok(skyOfTests)) });
+  const asking = new Asking(api, new InstantClock(), new MemoryPending(), journey, new SequenceEntropy());
   journey.enter(sky);
   return { journey, asking };
 }

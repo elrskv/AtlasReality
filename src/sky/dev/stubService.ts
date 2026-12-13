@@ -3,26 +3,16 @@
 // прогон»): the database transaction is rolled back, so no visit and no question is kept, but the trail
 // lives in the session and moves.
 
-import { cleanQuestion } from '../src/game/pending.ts';
-import { DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
-import { WORLD, WORLD_LINKS } from './linkStars.ts';
-import { KNOWLEDGE, QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
+import { cleanQuestion, DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
+import { WORLD } from './linkStars.ts';
+import { QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 import { REAL_CLOCK, StubCards, type Clock } from './stubCards.ts';
-import type { StubWay } from './stubCardBody.ts';
+import { baseDescription, baseLinks, baseView, knowledgeOf } from './stubBase.ts';
 
 export interface StubReply {
   readonly status: number;
   readonly body: unknown;
 }
-
-/** How many ways a star shows before the rest lie in the fog. */
-const FIRST_WAYS = 3;
-/** Ways beyond the known links that the fog pretends to hold, so the counter has something to count. */
-const EXTRA_FOG = 7;
-
-/** The text of a card the universe itself gave a knowledge. */
-const baseDescription = (knowledge: StubKnowledge): string =>
-  `${knowledge.name}: выдуманное описание для разработки неба.`;
 
 /** ProblemDetails with the code in `type`, as B001 plan, «Ошибки». */
 const problem = (status: number, code: string, detail: string): StubReply => ({
@@ -52,9 +42,19 @@ interface StarBody {
   readonly visited: boolean;
 }
 
+/** A send of a question the service has written: the question and what was sent, to spot another send. */
+interface Written {
+  readonly id: number;
+  readonly signature: string;
+}
+
 export class StubService {
   private readonly visited = new Set<number>();
   private readonly book: QuestionBook;
+  /** Questions written, by the number of the send (the `Idempotency-Key`), as B001 1.3 keeps them. */
+  private readonly submissions = new Map<string, Written>();
+  /** Numbers of the sends being answered now: the AI is working on them. */
+  private readonly writing = new Set<string>();
   private standingAt: number | null = null;
   private readonly history: number[] = [];
   private readonly cards: StubCards;
@@ -68,28 +68,62 @@ export class StubService {
   }
 
   /** As `dispatch`, but also the two writing addresses, which take time (the card is written with a delay). */
-  dispatchAsync(method: string, url: URL, body: Readonly<Record<string, unknown>>): Promise<StubReply> {
+  dispatchAsync(
+    method: string,
+    url: URL,
+    body: Readonly<Record<string, unknown>>,
+    submission: string | null = null,
+  ): Promise<StubReply> {
     const key = routeKey(method, url.pathname);
     const more = key === 'POST /knowledge/#/card/more';
-    if (!more && key !== 'POST /knowledge/#/card') return Promise.resolve(this.dispatch(method, url, body));
+    if (!more && key !== 'POST /knowledge/#/card') {
+      return Promise.resolve(this.dispatch(method, url, body, submission));
+    }
     const star = WORLD.find((entry) => entry.id === numberAt(url.pathname.split('/'), 3));
     return this.cards.write({
       star,
       baseCard:
         star !== undefined && WITH_CARD.has(star.id)
-          ? { description: baseDescription(star), links: this.baseLinks(star), mentions: [] }
+          ? { description: baseDescription(star), links: baseLinks(star), mentions: [] }
           : null,
-      base: star === undefined ? {} : this.baseView(star),
+      base: star === undefined ? {} : baseView(star),
       more,
       dry: url.searchParams.get('dry') === 'true',
     });
   }
 
-  /** Answer one request: `url` is the path with the query, `body` the parsed JSON body. */
-  dispatch(method: string, url: URL, body: Readonly<Record<string, unknown>>): StubReply {
+  /**
+   * The AI starts on the send `submission` (`null`: it has no number). Gives the 409 `question-in-progress`
+   * the service answers when the same send is being answered already, else `null` and the send is marked.
+   */
+  startWriting(submission: string | null): StubReply | null {
+    if (submission === null) return null;
+    if (this.writing.has(submission)) return this.inProgress();
+    this.writing.add(submission);
+    return null;
+  }
+
+  /** The AI is done with the send `submission`. */
+  stopWriting(submission: string | null): void {
+    if (submission !== null) this.writing.delete(submission);
+  }
+
+  /**
+   * Answer one request: `url` is the path with the query, `body` the parsed JSON body, `submission` the
+   * `Idempotency-Key` header of a question (`null` when it has none).
+   */
+  dispatch(
+    method: string,
+    url: URL,
+    body: Readonly<Record<string, unknown>>,
+    submission: string | null = null,
+  ): StubReply {
     const dry = url.searchParams.get('dry') === 'true';
     const parts = url.pathname.split('/').filter((part) => part !== '');
     const key = routeKey(method, url.pathname);
+    if (method === 'GET' && parts[1] === 'questions' && parts[2] === 'by-submission') {
+      return this.bySubmission(parts[3] ?? '');
+    }
     switch (key) {
       case 'GET /sky':
         return this.sky();
@@ -100,9 +134,9 @@ export class StubService {
       case 'GET /questions/#':
         return this.question(numberAt(parts, 2));
       case 'POST /questions':
-        return this.ask(typeof body['question'] === 'string' ? body['question'] : '', dry);
+        return this.ask(typeof body['question'] === 'string' ? body['question'] : '', dry, submission);
       case 'POST /questions/#/next/#':
-        return this.askNext(numberAt(parts, 2), numberAt(parts, 4), dry);
+        return this.askNext(numberAt(parts, 2), numberAt(parts, 4), dry, submission);
       case 'GET /trail':
         return this.trail();
       case 'POST /trail/flights':
@@ -120,7 +154,7 @@ export class StubService {
     for (const question of asked) for (const id of question.route) ids.add(id);
     return found({
       constellations: asked.map((q) => ({ questionId: q.id, question: q.question, steps: q.route })),
-      stars: [...ids].map((id) => this.star(this.knowledgeOf(id))),
+      stars: [...ids].map((id) => this.star(knowledgeOf(id))),
       standingAt: this.standingAt,
     });
   }
@@ -156,24 +190,65 @@ export class StubService {
       : found(this.answer(question, this.book.suggestionsOf(id)));
   }
 
-  /** A new question. Its route is drawn from the universe; «ошибка» in the text makes the AI fail. */
-  ask(text: string, dry: boolean): StubReply {
+  /**
+   * A new question. Its route is drawn from the universe; «ошибка» in the text makes the AI fail. The same
+   * number of a send gives the written question back, without the AI (B001 1.3).
+   */
+  ask(text: string, dry: boolean, submission: string | null = null): StubReply {
     const body = cleanQuestion(text);
-    if (body.includes('ошибка')) return aiFailed();
-    return found(this.answer(...this.book.write(body, null, null, dry)));
+    return this.submitted(submission, `own:${body}`, dry, () => {
+      if (body.includes('ошибка')) return aiFailed();
+      return this.book.write(body, null, null, dry);
+    });
   }
 
   /**
    * Suggested question `n` of question `id`. Asked for the first time, the answer goes into the suggestion's
    * own row (its old number); asked again, into a new row (B001, clarification 6).
    */
-  askNext(id: number, n: number, dry: boolean): StubReply {
+  askNext(id: number, n: number, dry: boolean, submission: string | null = null): StubReply {
     if (n < 1 || n > 3) return problem(400, 'invalid-input', 'Следующих вопросов три: номер от 1 до 3.');
     const suggested = this.book.get(id) === undefined ? undefined : this.book.suggestion(id, n);
     if (suggested === undefined) return problem(404, 'not-found', 'такого вопроса нет');
-    if (suggested.question.includes('ошибка')) return aiFailed();
-    const into = suggested.askedAt === null ? suggested : null;
-    return found(this.answer(...this.book.write(suggested.question, id, into, dry)));
+    return this.submitted(submission, `next:${String(id)}:${String(n)}`, dry, () => {
+      if (suggested.question.includes('ошибка')) return aiFailed();
+      const into = suggested.askedAt === null ? suggested : null;
+      return this.book.write(suggested.question, id, into, dry);
+    });
+  }
+
+  /** The question written under a number of a send; 409 while it is being written, 404 when nothing is. */
+  bySubmission(submission: string): StubReply {
+    const written = this.submissions.get(submission);
+    if (written !== undefined) return this.question(written.id);
+    if (this.writing.has(submission)) return this.inProgress();
+    return problem(404, 'not-found', 'вопроса с таким номером отправки нет');
+  }
+
+  /**
+   * A send of a question: a number already written gives that question back (422 when the number is of
+   * another send); else `make` asks the AI, and a written question is kept under the number.
+   */
+  private submitted(
+    submission: string | null,
+    signature: string,
+    dry: boolean,
+    make: () => [Row, string[]] | StubReply,
+  ): StubReply {
+    const written = submission === null ? undefined : this.submissions.get(submission);
+    if (written !== undefined) {
+      return written.signature === signature
+        ? this.question(written.id)
+        : problem(422, 'submission-mismatch', 'Этот номер отправки уже занят другим вопросом.');
+    }
+    const made = make();
+    if ('status' in made) return made;
+    if (submission !== null && !dry) this.submissions.set(submission, { id: made[0].id, signature });
+    return found(this.answer(...made));
+  }
+
+  private inProgress(): StubReply {
+    return problem(409, 'question-in-progress', 'Этот вопрос уже отвечается; спросите чуть позже.');
   }
 
   trail(): StubReply {
@@ -196,19 +271,13 @@ export class StubService {
     this.standingAt = previous;
     return found({
       trail: this.trailBody(),
-      knowledge: this.view(this.knowledgeOf(previous)),
+      knowledge: this.view(knowledgeOf(previous)),
       firstVisit: false,
     });
   }
 
   private trailBody(): unknown {
     return { standingAt: this.standingAt, cameFrom: this.history.at(-1) ?? null };
-  }
-
-  private knowledgeOf(id: number): StubKnowledge {
-    const knowledge = WORLD.find((entry) => entry.id === id);
-    if (knowledge === undefined) throw new Error(`The universe has no knowledge ${String(id)}`);
-    return knowledge;
   }
 
   private star(knowledge: StubKnowledge): StarBody {
@@ -224,62 +293,7 @@ export class StubService {
 
   /** The knowledge as a read gives it, with what the stub wrote into its card. */
   private view(knowledge: StubKnowledge): unknown {
-    return this.cards.read(this.baseView(knowledge), knowledge.id);
-  }
-
-  /** The knowledge as the universe has it, before any card was written. */
-  private baseLinks(knowledge: StubKnowledge): StubWay[] {
-    return WORLD_LINKS.filter((l) => l.from === knowledge.id || l.to === knowledge.id).map((l) => {
-      const other = this.knowledgeOf(l.from === knowledge.id ? l.to : l.from);
-      return {
-        to: other.id,
-        name: other.name,
-        kind: other.kind,
-        family: l.family,
-        label: l.label,
-        claim: null,
-        status: null,
-      };
-    });
-  }
-
-  private baseView(knowledge: StubKnowledge): Record<string, unknown> {
-    const links = this.baseLinks(knowledge);
-    const hasCard = WITH_CARD.has(knowledge.id);
-    const ways = links
-      .slice(0, FIRST_WAYS)
-      .map((way) => (hasCard ? way : { ...way, family: null, label: null, claim: null, status: null }));
-    const areaNodes = KNOWLEDGE.filter(
-      (e) => e.kind === 'concept' && e.largeAreas[0] === knowledge.largeAreas[0],
-    )
-      .filter((e) => e.id !== knowledge.id)
-      .slice(0, 2)
-      .map((e) => ({ id: e.id, name: e.name }));
-    return {
-      id: knowledge.id,
-      name: knowledge.name,
-      origin: knowledge.kind === null ? 'ai' : 'wikipedia',
-      kind: knowledge.kind,
-      generality: knowledge.generality,
-      largeAreas: knowledge.largeAreas,
-      areaNodes,
-      articleStart: knowledge.articleStart,
-      ways,
-      fogCount: Math.max(0, links.length - ways.length) + (knowledge.kind === null ? 0 : EXTRA_FOG),
-      card: hasCard
-        ? {
-            description: baseDescription(knowledge),
-            verification: 'ai_created',
-            check: 'none',
-            extended: false,
-            corrections: [],
-            mentions: [],
-            links,
-          }
-        : null,
-      cardWriting: false,
-      cardWritingP50Seconds: 8,
-    };
+    return this.cards.read(baseView(knowledge), knowledge.id);
   }
 
   private answer(question: Row, next: readonly string[]): unknown {
@@ -290,7 +304,7 @@ export class StubService {
       verification: 'ai_created',
       route: question.route.map((id) => ({
         knowledgeId: id,
-        name: this.knowledgeOf(id).name,
+        name: knowledgeOf(id).name,
         why: 'шаг выдуманного маршрута',
       })),
       next,

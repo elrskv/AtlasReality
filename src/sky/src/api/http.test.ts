@@ -152,4 +152,39 @@ describe('error texts by code', () => {
     expect(await run({ type: 'something-new', detail: 'своё' })).toBe('своё');
     expect(await run({ type: 'something-new' })).toBe(TEST_TEXTS.serviceError);
   });
+
+  it("passes the service's detail as it is, even for a code the locale has a text for", async () => {
+    expect(await run({ type: 'nothing-behind', detail: '  Позади ничего нет.  ' })).toBe(
+      '  Позади ничего нет.  ',
+    );
+  });
+
+  it('falls back to the locale only when the service gave no text: an empty detail, no ProblemDetails', async () => {
+    expect(await run({ type: 'nothing-behind', detail: '' })).toBe('nothing behind text');
+    expect(await run({ type: 'something-new', detail: '  ' })).toBe(TEST_TEXTS.serviceError);
+    const plain = await call(
+      { texts: TEST_TEXTS, dryRun: false, fetch: answering(409, '"just a string"') },
+      get(decodeSky),
+    );
+    expect(plain.ok ? null : plain.error.message).toBe(TEST_TEXTS.serviceError);
+  });
+
+  it('sends the headers of the request, the content type of a body besides', async () => {
+    const sent: Headers[] = [];
+    const fetch: typeof globalThis.fetch = (_input, init) => {
+      sent.push(new Headers(init?.headers));
+      return Promise.resolve(new Response('{}', { status: 500 }));
+    };
+    const post: Request<unknown> = {
+      ...get(decodeSky),
+      method: 'POST',
+      body: { question: 'q' },
+      headers: { 'Idempotency-Key': 'abc' },
+    };
+    await call({ texts: TEST_TEXTS, dryRun: false, fetch }, post);
+    await call({ texts: TEST_TEXTS, dryRun: false, fetch }, get(decodeSky));
+    expect(sent[0]?.get('Idempotency-Key')).toBe('abc');
+    expect(sent[0]?.get('Content-Type')).toBe('application/json');
+    expect(sent[1]?.get('Idempotency-Key')).toBeNull();
+  });
 });

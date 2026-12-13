@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { PendingQuestion } from '../game/pending';
 import { sessionPending, type SessionStorageLike } from './pending';
 
 const memory = (): SessionStorageLike & { readonly items: Map<string, string> } => {
@@ -15,31 +16,43 @@ const memory = (): SessionStorageLike & { readonly items: Map<string, string> } 
   };
 };
 
+const own: PendingQuestion = {
+  number: '3f2c1a9e-5b7d-4c11-8a02-6d9e0b1c2d3e',
+  sent: { kind: 'own', text: 'Что такое свет?' },
+  sentAt: 123,
+};
+const next: PendingQuestion = { number: 'b', sent: { kind: 'next', from: 7, n: 2 }, sentAt: 456 };
+
 describe('sessionPending', () => {
-  it('keeps the question until it is cleared', () => {
+  it('keeps the send with its number until it is cleared', () => {
     const store = sessionPending(memory());
     expect(store.load()).toBeNull();
-    store.save({ kind: 'own', text: 'Что такое свет?', since: 123 });
-    expect(store.load()).toEqual({ kind: 'own', text: 'Что такое свет?', since: 123 });
-    store.save({ kind: 'next', text: 'a  b', since: null });
-    expect(store.load()).toEqual({ kind: 'next', text: 'a  b', since: null });
+    store.save(own);
+    expect(store.load()).toEqual(own);
+    store.save(next);
+    expect(store.load()).toEqual(next);
     store.clear();
     expect(store.load()).toBeNull();
   });
 
-  it('ignores a note that is not a pending question', () => {
+  it('ignores a note that is not a pending send, the old kind of note included', () => {
     const storage = memory();
     const store = sessionPending(storage);
     for (const bad of [
       'nope',
       '[]',
       'null',
-      '{"kind":"own"}',
-      '{"kind":"x","text":"a","since":1}',
-      '{"kind":"own","text":"a","since":"1"}',
+      '{"kind":"own","text":"a","since":1}',
+      '{"number":"a","sent":{"kind":"own"},"sentAt":1}',
+      '{"number":"","sent":{"kind":"own","text":"a"},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":0,"n":1},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":1,"n":4},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"x"},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"own","text":"a"},"sentAt":"1"}',
+      '{"number":"a","sent":{"kind":"own","text":"a"}}',
     ]) {
       storage.setItem('atlas.pending-question', bad);
-      expect(store.load()).toBeNull();
+      expect(store.load(), bad).toBeNull();
     }
   });
 
@@ -56,7 +69,7 @@ describe('sessionPending', () => {
       },
     };
     const store = sessionPending(refusing);
-    store.save({ kind: 'own', text: 'a', since: null });
+    store.save(own);
     store.clear();
     expect(store.load()).toBeNull();
   });

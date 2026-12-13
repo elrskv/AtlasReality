@@ -14,6 +14,33 @@ const ROUTE_SPREAD = 7;
 export const DEFAULT_SIZE = 50;
 export const MAX_SIZE = 200;
 
+/** The service cuts a question to this many characters (B001, `HumanText.Clean`). */
+const MAX_QUESTION = 1_000;
+const BLANK = /[\p{White_Space}\p{Cc}\p{Cf}]/u;
+
+/**
+ * The question as the real service stores it (B001 `HumanText.Clean`): control characters become spaces,
+ * spaces collapse, the ends are trimmed, and the text is cut to 1 000 characters without splitting a pair.
+ */
+export function cleanQuestion(text: string): string {
+  let result = '';
+  let space = false;
+  for (const char of text) {
+    if (BLANK.test(char)) {
+      space = result.length > 0;
+      continue;
+    }
+    if (space) {
+      if (result.length + 1 > MAX_QUESTION) break;
+      result += ' ';
+      space = false;
+    }
+    if (result.length + char.length > MAX_QUESTION) break;
+    result += char;
+  }
+  return result;
+}
+
 export interface Row {
   readonly id: number;
   /** The text as stored: cleaned when the author typed it, as suggested when it was a suggestion. */
