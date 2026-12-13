@@ -13,6 +13,12 @@ internal sealed class WrittenReaderSpy(IWrittenKnowledgeReader inner, GateHooks 
             await before();
         }
 
-        return await inner.ReadAsync(id, exceptGeneration, ct);
+        KnowledgeView read = await inner.ReadAsync(id, exceptGeneration, ct);
+        if (hooks.AfterWrittenRead is { } after)
+        {
+            await after();
+        }
+
+        return read;
     }
 }

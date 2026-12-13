@@ -44,7 +44,7 @@ public sealed class CommitOutcomeTests(TestDatabase database)
     [Fact]
     public async Task A_fault_of_the_connection_is_waited_out_and_the_read_is_repeated_every_second()
     {
-        var faults = new Faults(new NpgsqlException("the connection was lost"), new IOException("the network is down"));
+        var faults = new Faults(Lost("the connection was lost"), new IOException("the network is down"));
         await using ServiceProvider services = Services(faults);
         int id = await AnyDescriptionAsync();
 
@@ -69,9 +69,41 @@ public sealed class CommitOutcomeTests(TestDatabase database)
     }
 
     [Fact]
+    public async Task A_permanent_error_of_the_database_ends_the_waiting_with_the_exception()
+    {
+        var refused = new PostgresException("permission denied", "ERROR", "ERROR", PostgresErrorCodes.InsufficientPrivilege);
+        var faults = new Faults(refused);
+        await using ServiceProvider services = Services(faults);
+
+        PostgresException thrown = await Assert.ThrowsAsync<PostgresException>(() => Outcome(services).DescriptionExistsAsync(1, Ct));
+
+        Assert.Equal("42501", thrown.SqlState);
+        Assert.Equal(1, faults.Reads);
+    }
+
+    [Theory]
+    [InlineData("57P01")]
+    [InlineData("57P03")]
+    [InlineData("08006")]
+    public async Task A_server_that_is_going_away_or_starting_is_waited_out(string sqlState)
+    {
+        var going = new PostgresException("the server is not there", "FATAL", "FATAL", sqlState);
+        var faults = new Faults(going);
+        await using ServiceProvider services = Services(faults);
+        int id = await AnyDescriptionAsync();
+
+        Task<bool> asked = Outcome(services).DescriptionExistsAsync(id, Ct);
+        await WaitForTimerAsync(1);
+        _clock.Advance(TimeSpan.FromSeconds(1));
+
+        Assert.True(await asked);
+        Assert.Equal(2, faults.Reads);
+    }
+
+    [Fact]
     public async Task A_service_that_stops_ends_the_waiting()
     {
-        await using ServiceProvider services = Services(new Faults(new NpgsqlException("down"), new NpgsqlException("down")));
+        await using ServiceProvider services = Services(new Faults(Lost("down"), Lost("down")));
         using var stopping = CancellationTokenSource.CreateLinkedTokenSource(Ct);
 
         Task<bool> asked = Outcome(services).DescriptionExistsAsync(1, stopping.Token);
@@ -80,6 +112,9 @@ public sealed class CommitOutcomeTests(TestDatabase database)
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
     }
+
+    // A lost connection as the driver reports it: its own exception around the fault of the network.
+    private static NpgsqlException Lost(string message) => new(message, new IOException(message));
 
     private CommitOutcome Outcome(ServiceProvider services) =>
         new CommitOutcome(services.GetRequiredService<IServiceScopeFactory>(), _clock, NullLogger<CommitOutcome>.Instance);

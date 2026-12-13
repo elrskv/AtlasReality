@@ -72,6 +72,23 @@ public sealed class CardCommitTests(TestDatabase database, CardChecksFactory fac
     }
 
     [Fact]
+    public async Task The_limit_that_passes_after_a_successful_read_of_the_answer_is_a_504_and_the_place_is_free()
+    {
+        int star = await IdOfAsync("Звезда");
+        AnswerCardWith(GoodCard());
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+        int placeBefore = FirstCapWithAFreePlace();
+        Hooks.AfterWrittenRead = PassTheLimit;
+
+        HttpResponseMessage response = await WriteCardAsync(star);
+
+        Assert.Equal(HttpStatusCode.GatewayTimeout, response.StatusCode);
+        Assert.Equal("ai-timeout", await ProblemTypeAsync(response));
+        AssertNoStateAndNoPlace(star, placeBefore);
+        Assert.Equal(before, await AtlasRowsAsync());
+    }
+
+    [Fact]
     public async Task A_reader_of_the_answer_that_fails_leaves_no_state_and_no_card()
     {
         int star = await IdOfAsync("Вода");

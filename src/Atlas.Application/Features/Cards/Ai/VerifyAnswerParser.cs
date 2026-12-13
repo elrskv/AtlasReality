@@ -22,16 +22,13 @@ internal static class VerifyAnswerParser
     /// <exception cref="BadVerifyAnswerException">The answer has not the required form.</exception>
     public static VerifyAnswer Parse(string text, IReadOnlyCollection<int> linkIds)
     {
-        int start = text.IndexOf('{', StringComparison.Ordinal), end = text.LastIndexOf('}');
+        // The whole JSON value with its outer brackets: from the first opening bracket of either kind to the last closing one of the same
+        // kind. A code fence or a sentence before it is forgiven; an array that holds the object is not, the root must be the object.
+        int start = text.AsSpan().IndexOfAny('{', '[');
+        int end = start < 0 ? -1 : text.LastIndexOf(text[start] == '{' ? '}' : ']');
         if (start < 0 || end <= start)
         {
             throw new BadVerifyAnswerException("the answer has no JSON object");
-        }
-
-        // A code fence or a sentence around the object is forgiven; an array that holds the object is not: the root must be the object.
-        if (StartsWithArray(text))
-        {
-            throw new BadVerifyAnswerException("the answer is a JSON array, not an object");
         }
 
         string json = text[start..(end + 1)];
@@ -48,23 +45,15 @@ internal static class VerifyAnswerParser
         using (document)
         {
             JsonElement root = document.RootElement;
+            if (root.ValueKind != JsonValueKind.Object)
+            {
+                throw new BadVerifyAnswerException("the answer is a JSON array, not an object");
+            }
+
             List<TextFix> fixes = ReadFixes(Array(root, "fixes"));
             List<VerifyLinkChange> links = ReadLinks(Array(root, "links"), linkIds);
             return new VerifyAnswer(fixes, links, ReadCorrections(Array(root, "corrections")), json);
         }
-    }
-
-    // True when the text, after a code fence marker line is taken off, begins with "[".
-    private static bool StartsWithArray(string text)
-    {
-        string body = text.TrimStart();
-        if (body.StartsWith("```", StringComparison.Ordinal))
-        {
-            int lineEnd = body.IndexOf('\n', StringComparison.Ordinal);
-            body = lineEnd < 0 ? "" : body[(lineEnd + 1)..].TrimStart();
-        }
-
-        return body.StartsWith('[');
     }
 
     private static JsonElement Array(JsonElement root, string name)

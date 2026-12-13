@@ -55,6 +55,8 @@ public sealed class VerifyAnswerParserTests
     [InlineData("[1, 2]")]
     [InlineData("""[{"fixes": [], "links": [], "corrections": []}]""")]
     [InlineData("```json\n[{\"fixes\": [], \"links\": [], \"corrections\": []}]\n```")]
+    [InlineData("""Результат: [{"fixes":[],"links":[],"corrections":[]}]""")]
+    [InlineData("Вот результат:\n```json\n[{\"fixes\": [], \"links\": [], \"corrections\": []}]\n```")]
     [InlineData("Всё верно, ничего менять не нужно.")]
     [InlineData("{\"fixes\": [], \"links\": ")]
     public void An_answer_that_is_not_the_three_arrays_is_bad(string text) =>

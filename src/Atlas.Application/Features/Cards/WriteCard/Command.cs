@@ -43,6 +43,9 @@ internal sealed partial class Handler(
     /// <summary>The most ways a card keeps (spec B003, UC-1).</summary>
     private const int MaxLinks = 6;
 
+    /// <summary>The longest chain of merges that is followed (the reading of a knowledge has the same bound).</summary>
+    private const int MaxMergeHops = 8;
+
     /// <summary>Writes the card, or answers with the one that is written already.</summary>
     /// <param name="command">Which knowledge.</param>
     /// <param name="ct">The token of the application stopping (the endpoint passes it, section 60).</param>
@@ -75,7 +78,10 @@ internal sealed partial class Handler(
         string[] mentionNames = [.. CardText.Read(answer.Description).Mentions.Select(m => m.Target).Distinct(StringComparer.Ordinal)];
         IReadOnlyList<Resolution> resolved = await reconciler.ResolveAsync(
             [.. answer.Links.Select(l => l.To), .. mentionNames], [id], ct);
-        List<CardLinkRow> chosen = Choose(id, source, answer, resolved);
+        // A target that was merged is replaced by the knowledge it went into, along the whole chain, before the star itself and the
+        // repeats are dropped: two names of one knowledge are one way.
+        Resolution[] targets = await FinalTargetsAsync([.. resolved.Take(answer.Links.Count)], ct);
+        List<CardLinkRow> chosen = Choose(id, source, answer, targets);
         Resolution[] mentions = [.. resolved.Skip(answer.Links.Count)];
 
         await using IWriteTransaction transaction = await transactions.BeginAsync(ct);
@@ -90,8 +96,6 @@ internal sealed partial class Handler(
 
         int descriptionId = attached.Description.Id;
         WrittenKnowledgeView view = await ReadAnswerAsync(id, attached, ct);
-        // The last point where the limit may still cancel the write; the commit that has begun is never cancelled.
-        ct.ThrowIfCancellationRequested();
         await CommitAsync(transaction, descriptionId, stopping);
         if (!mode.IsDry)
         {
@@ -115,7 +119,11 @@ internal sealed partial class Handler(
 
             KnowledgeView read = await written.ReadAsync(id, mode.IsDry ? attached.Generation.Id : null, ct);
             IReadOnlySet<int> rolledBack = mode.IsDry ? new HashSet<int>(attached.Created.Select(k => k.Id)) : new HashSet<int>();
-            return WrittenKnowledge.From(read, mode.IsDry, rolledBack);
+            WrittenKnowledgeView view = WrittenKnowledge.From(read, mode.IsDry, rolledBack);
+            // The last point where the limit may still cancel the write (inside the guard, so the place is given back);
+            // the commit that has begun is never cancelled.
+            ct.ThrowIfCancellationRequested();
+            return view;
         }
         catch
         {
@@ -153,9 +161,37 @@ internal sealed partial class Handler(
         }
     }
 
+    // The same rule as the reading of a knowledge: a merged knowledge is the one it went into, followed hop by hop up to the bound.
+    private async Task<Resolution[]> FinalTargetsAsync(Resolution[] targets, CancellationToken ct)
+    {
+        int?[] final = [.. targets.Select(t => t.KnowledgeId)];
+        for (int hop = 0; hop < MaxMergeHops; hop++)
+        {
+            int[] heads = [.. final.OfType<int>().Distinct()];
+            Dictionary<int, int> merged = await db.Knowledge
+                .AsNoTracking()
+                .Where(k => heads.Contains(k.Id) && k.MergedIntoId != null)
+                .ToDictionaryAsync(k => k.Id, k => k.MergedIntoId!.Value, ct);
+            if (merged.Count == 0)
+            {
+                break;
+            }
+
+            for (int i = 0; i < final.Length; i++)
+            {
+                if (final[i] is { } head && merged.TryGetValue(head, out int into))
+                {
+                    final[i] = into;
+                }
+            }
+        }
+
+        return [.. targets.Select((t, i) => final[i] == t.KnowledgeId ? t : t with { KnowledgeId = final[i] })];
+    }
+
     // The selection of the links, in this order, with the limit of six last: the star itself goes, a repeated target goes (the first
     // stays), then the first six of what is left. Each one that goes is told in the log with its reason.
-    private List<CardLinkRow> Choose(int id, CardSource source, CardAnswer answer, IReadOnlyList<Resolution> resolved)
+    private List<CardLinkRow> Choose(int id, CardSource source, CardAnswer answer, Resolution[] resolved)
     {
         var chosen = new List<CardLinkRow>();
         var seen = new HashSet<string>(StringComparer.Ordinal);

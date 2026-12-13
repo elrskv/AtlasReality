@@ -11,4 +11,10 @@ internal enum RequestOutcome
 
     /// <summary>A place is taken, the state is <c>pending</c>, the card is in the queue.</summary>
     Queued,
+
+    /// <summary>
+    /// The board already holds a newer version of the knowledge (a "more" was confirmed after the request read its version): nothing is
+    /// taken or queued, the newer version has its own check.
+    /// </summary>
+    Stale,
 }

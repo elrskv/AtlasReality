@@ -16,6 +16,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     private readonly Lock _gate = new();
     private readonly Dictionary<int, Entry> _entries = [];
     private readonly Dictionary<int, (int KnowledgeId, CardCheck State)> _checks = [];
+    private readonly Dictionary<int, int> _newest = [];
     private readonly HashSet<int> _slots = [];
     private readonly Dictionary<int, QueuedCard> _handoffs = [];
     private readonly LinkedList<QueuedCard> _queue = new();
@@ -216,6 +217,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
         lock (_gate)
         {
             _handoffs.Remove(descriptionId);
+            _newest[knowledgeId] = Math.Max(descriptionId, _newest.GetValueOrDefault(knowledgeId));
             ForgetOlder(knowledgeId, descriptionId);
             if (IsPending(descriptionId))
             {
@@ -233,6 +235,12 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
+            // A request that read the version before a newer one was confirmed must not put the old version in the place of the new.
+            if (_newest.TryGetValue(knowledgeId, out int newest) && newest > descriptionId)
+            {
+                return RequestOutcome.Stale;
+            }
+
             // Only the requested version counts: an older one in flight or in the queue does not stand for it.
             bool flying = _inFlight?.DescriptionId == descriptionId && IsPending(descriptionId);
             bool queued = _queued.TryGetValue(knowledgeId, out LinkedListNode<QueuedCard>? node)

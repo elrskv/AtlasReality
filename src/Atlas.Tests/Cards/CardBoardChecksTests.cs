@@ -211,6 +211,35 @@ public sealed class CardBoardChecksTests
     }
 
     [Fact]
+    public async Task A_request_for_a_version_older_than_the_confirmed_one_is_stale_and_keeps_the_newer_ticket()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+        board.Reserve(1, 102, 0, 5);
+        board.Confirm(1, 102);
+
+        Assert.Equal(RequestOutcome.Stale, board.Request(1, 101, 0, 5));
+
+        VerificationTicket? ticket = await TakeNow(board);
+        Assert.Equal(102, ticket!.Value.DescriptionId);
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task A_stale_request_stays_stale_after_the_newer_version_was_settled_to_none()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 102, 0, 5);
+        board.Confirm(1, 102);
+        await TakeNow(board);
+        board.Settle(102, null);
+
+        Assert.Equal(RequestOutcome.Stale, board.Request(1, 101, 0, 5));
+    }
+
+    [Fact]
     public void A_request_without_room_takes_nothing()
     {
         CardBoard board = NewBoard();
