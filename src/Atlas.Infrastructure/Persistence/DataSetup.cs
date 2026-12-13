@@ -1,5 +1,6 @@
 using Atlas.Application.Common.Persistence;
 using Atlas.Application.Common.Pipeline;
+using Atlas.Application.Features.Cards;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Sky;
 using Atlas.Application.Features.Stars;
@@ -39,6 +40,7 @@ public static class DataSetup
         services.AddScoped<IVisitWriter, VisitWriter>();
         services.AddScoped<INameReconciler, NameReconciler>();
         services.AddScoped<ICardReader, CardReader>();
+        services.AddScoped<ICardSourceReader, CardSourceReader>();
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
         services.AddScoped<ISkyReader, SkyReader>();
         return services;
