@@ -1,7 +1,10 @@
+using System.Net;
 using Atlas.Application.Features.Cards;
+using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Stars;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atlas.Tests.Cards;
 
@@ -34,6 +37,49 @@ public sealed class VerificationBudgetRaceTests(TestDatabase database, CardCapOn
         Assert.True(barrier.BothArrived, "the two cards were not held together");
         CardCheck[] checks = [.. new[] { one.Card!.Check, other.Card!.Check }.Order()];
         Assert.Equal([CardCheck.Pending, CardCheck.Deferred], checks);
+    }
+
+    [Fact]
+    public async Task A_card_and_a_request_that_ask_for_the_last_place_together_share_it_once()
+    {
+        int probe = await IdOfAsync("Время");
+        int star = await IdOfAsync("Свет");
+        await WriteCardOfTheProbeAsync(probe);
+        // The board of this class keeps the places of the cards the other test wrote: the race runs on a service of its own.
+        using var own = new CardCapOneFactory();
+        own.Hooks.Reset();
+        own.Hooks.Answer = request => request.Purpose == "card" ? GoodCard() : null;
+        var barrier = new PairBarrier();
+        own.Hooks.BeforeReserve = barrier.ArriveAsync;
+        own.Hooks.BeforeRequest = barrier.ArriveAsync;
+        using HttpClient client = own.CreateClient();
+
+        Task<HttpResponseMessage> write = client.PostAsync($"/api/knowledge/{star}/card", null, Ct);
+        Task<HttpResponseMessage> request = client.PostAsync($"/api/knowledge/{probe}/card/verification", null, Ct);
+        WrittenKnowledgeView card = await ReadAsync<WrittenKnowledgeView>(await write);
+        HttpResponseMessage asked = await request;
+
+        Assert.True(barrier.BothArrived, "the card and the request were not held together");
+        bool cardHasIt = card.Card!.Check == CardCheck.Pending;
+        bool requestHasIt = asked.StatusCode == HttpStatusCode.Accepted;
+        Assert.NotEqual(cardHasIt, requestHasIt);
+        if (requestHasIt)
+        {
+            Assert.Equal(CardCheck.Pending, StateOn(own, probe));
+            Assert.Equal(CardCheck.Deferred, card.Card.Check);
+            return;
+        }
+
+        Assert.Null(StateOn(own, probe));
+        Assert.Equal(HttpStatusCode.Conflict, asked.StatusCode);
+        Assert.Equal("verification-cap", await ProblemTypeAsync(asked));
+    }
+
+    // What the board of the service holds for the knowledge: its only state, or none.
+    private static CardCheck? StateOn(CardCapOneFactory service, int knowledgeId)
+    {
+        CardMarksSnapshot marks = service.Services.GetRequiredService<CardBoard>().Read(knowledgeId);
+        return marks.Checks.Count == 0 ? null : marks.Checks.Values.Single();
     }
 
     private static string CardWithKinds(string kind)

@@ -13,8 +13,6 @@ namespace Atlas.Tests.Cards;
 public sealed class RequestVerificationTests(TestDatabase database, CardWorkerFactory factory)
     : CardScenario(database, factory), IClassFixture<CardWorkerFactory>
 {
-    private const string Probe = "проба 007, смешанный способ";
-
     [Fact]
     public async Task Failed_then_retried()
     {
@@ -130,17 +128,4 @@ public sealed class RequestVerificationTests(TestDatabase database, CardWorkerFa
 
     private Task<HttpResponseMessage> RequestAsync(int id, string query = "") =>
         Client.PostAsync($"/api/knowledge/{id}/card/verification{query}", null, Ct);
-
-    // A card of the probe, as the test copy has them: written by a service that has no room for checks (nothing is queued, nobody is
-    // asked), then the call that wrote it is named as the probe's.
-    private async Task WriteCardOfTheProbeAsync(int knowledgeId)
-    {
-        using var writer = new CardOffFactory();
-        writer.Hooks.Reset();
-        writer.Hooks.Answer = request => request.Purpose == "card" ? GoodCard() : null;
-        using HttpClient client = writer.CreateClient();
-        Assert.True((await client.PostAsync($"/api/knowledge/{knowledgeId}/card", null, Ct)).IsSuccessStatusCode);
-        string generation = $"SELECT generation_id FROM atlas.description WHERE knowledge_id = {knowledgeId} AND is_current";
-        await ScalarAsync<int>($"UPDATE atlas.generation SET prompt_version = '{Probe}' WHERE id = ({generation}) RETURNING id");
-    }
 }

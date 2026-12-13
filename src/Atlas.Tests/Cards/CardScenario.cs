@@ -105,6 +105,22 @@ public abstract class CardScenario(TestDatabase database, GatedFactory factory) 
             .Send(new Atlas.Application.Features.Cards.VerifyCard.Command(knowledgeId, version), Ct);
     }
 
+    /// <summary>
+    /// A card of the probe, as the test copy has them: written by a service that has no room for checks (nothing is queued, nobody is
+    /// asked), then the call that wrote it is named as the probe's. The service of the test does not know the card.
+    /// </summary>
+    protected async Task WriteCardOfTheProbeAsync(int knowledgeId)
+    {
+        using var writer = new CardOffFactory();
+        writer.Hooks.Reset();
+        writer.Hooks.Answer = request => request.Purpose == "card" ? GoodCard() : null;
+        using HttpClient client = writer.CreateClient();
+        Assert.True((await client.PostAsync($"/api/knowledge/{knowledgeId}/card", null, Ct)).IsSuccessStatusCode);
+        string generation = $"SELECT generation_id FROM atlas.description WHERE knowledge_id = {knowledgeId} AND is_current";
+        await ScalarAsync<int>(
+            $"UPDATE atlas.generation SET prompt_version = 'проба 007, смешанный способ' WHERE id = ({generation}) RETURNING id");
+    }
+
     private static GateHooks Cleared(GatedFactory factory)
     {
         factory.Hooks.Reset();

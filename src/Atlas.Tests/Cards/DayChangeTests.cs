@@ -50,6 +50,31 @@ public sealed class DayChangeTests(TestDatabase database, CardWorkerCapTwoFactor
         Assert.Equal(1, await CountAsync("generation", $"purpose = 'verify' AND knowledge_id = {second}"));
     }
 
+    [Fact]
+    public async Task A_request_for_a_card_of_the_probe_that_was_accepted_survives_the_change_of_the_day_and_is_checked()
+    {
+        AnswerCardAndVerify(GoodCard(), _ => VerifyAnswerJson([], []));
+        int probe = await IdOfAsync("Энтропия");
+        await WriteCardOfTheProbeAsync(probe);
+        var held = new Gate();
+        int calls = 0;
+        Hooks.AiBefore = (request, ct) =>
+            request.Purpose == "verify" && Interlocked.Increment(ref calls) == 1 ? held.PassAsync(ct) : Task.CompletedTask;
+        int first = await WriteAsync("Земля");
+        await held.ReachedAsync();
+        HttpResponseMessage asked = await Client.PostAsync($"/api/knowledge/{probe}/card/verification", null, Ct);
+        Assert.Equal(System.Net.HttpStatusCode.Accepted, asked.StatusCode);
+
+        factory.Clock.Advance(TimeSpan.FromHours(24));
+        held.Open();
+
+        await UntilCheckAsync(first, CardCheck.Done);
+        KnowledgeView checkedProbe = await UntilCheckAsync(probe, CardCheck.Done);
+        Assert.Equal(2, Hooks.CallsOf("verify"));
+        Assert.Equal(1, await CountAsync("generation", $"purpose = 'verify' AND knowledge_id = {probe}"));
+        Assert.NotNull(checkedProbe.Card);
+    }
+
     private async Task<int> WriteAsync(string star)
     {
         int id = await IdOfAsync(star);
