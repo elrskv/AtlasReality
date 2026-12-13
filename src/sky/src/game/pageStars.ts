@@ -2,12 +2,15 @@
 // may name a knowledge it made for the answer; that knowledge was rolled back with it, and the service
 // answers 404 for it — also to a flight there, which the sky would take for a refusal and undo. Such a
 // star is flown to on the page only: the game's port is wrapped, and the wrapper answers the flight
-// itself, and «Назад» from that star too — back where the flight began, where the service still has the
-// author, as it wrote nothing. The game itself does not tell such stars apart.
+// itself, and «Назад» from that star too. The game itself does not tell such stars apart.
 //
-// The trail the author sees keeps such a star between the stars the service knows. A flight from it to a
-// known star is written by the service as a flight from the star before it; the wrapper says the author
-// came from the page's star, and «Назад» from there moves the service back and stands on the page's star.
+// From the first flight to such a star the wrapper keeps the trail the author sees as a stack of steps,
+// over the trail as it was then (`base`). Each step says whether it put a step on the service's trail: a
+// flight to such a star does not, nor a flight to the star the service stands at already (B001 adds
+// nothing then). «Назад» takes the top step off, and asks the service to go back only for a step it holds,
+// so its trail stays in step with what the author sees. A write whose answer was lost may or may not have
+// been done: the service's trail is read before the next one, as clarification 10 asks. With the stack
+// empty again, everything goes to the service as it is.
 //
 // A star is known to be one when an answer of this page named it and the service then said 404 for it
 // (the sky asks for every star of an unkept answer it lacks, `unsavedRoutes.ts`).
@@ -15,10 +18,9 @@
 import type { AnsweredQuestion, Arrival, KnowledgeId, KnowledgeView, Trail } from './model';
 import { NOTHING_BEHIND } from './moves';
 import type { AtlasApi } from './ports';
-import { ok, type Result } from './result';
+import { ok, type Failure, type Result } from './result';
 
 const NOT_FOUND = 404;
-const NOTHING_BEHIND_CODE = 'nothing-behind';
 
 /** What is shown at such a star: its name from the answer, and nothing the service would tell. */
 export const pageView = (id: KnowledgeId, name: string): KnowledgeView => ({
@@ -32,29 +34,34 @@ export const pageView = (id: KnowledgeId, name: string): KnowledgeView => ({
   card: null,
 });
 
-/**
- * A step of the trail the service does not see. `page`: a flight to a page's star `at`, begun at `began`.
- * `crossing`: a flight from a page's star (the author stood at `from`, seeing `view`) to `at`, a star the
- * service knows.
- */
-type Step =
-  | { readonly kind: 'page'; readonly at: KnowledgeId; readonly began: Trail }
-  | {
-      readonly kind: 'crossing';
-      readonly at: KnowledgeId;
-      readonly from: Trail;
-      readonly view: KnowledgeView;
-    };
+/** A step the author saw: to `at` (`name`: a star the service does not know); `held`: the service has it. */
+interface Step {
+  readonly at: KnowledgeId;
+  readonly name: string | null;
+  readonly held: boolean;
+}
 
-/** What the wrapper knows: the knowledge answers named, which of them the service lacks, the page's steps. */
+/** A write whose answer was lost: a flight that left the service at `before`, or a «Назад». */
+type Unsure = { readonly kind: 'flight'; readonly before: KnowledgeId | null } | { readonly kind: 'back' };
+
+const failed = (error: Failure): Result<never> => ({ ok: false, error });
+const lost = (result: Result<unknown>): boolean => !result.ok && result.error.status === undefined;
+
+/** What the wrapper knows: the knowledge answers named, which of them the service lacks, the steps seen. */
 class PageStars {
   /** The names of the knowledge the answers of this page named. */
   private readonly named = new Map<KnowledgeId, string>();
   /** Of those, the ones the service does not know. */
   private readonly pageOnly = new Map<KnowledgeId, string>();
-  private readonly steps: Step[] = [];
-  /** Where the author is on the trail they see, as the last arrival or reading of the trail said. */
+  /** Where the author is while there are no steps, as the service last said. */
   private here: Trail = { standingAt: null, cameFrom: null };
+  /** The answer of a write made with no steps was lost: where the author is is not sure. */
+  private doubt = false;
+  private base: Trail = this.here;
+  private readonly steps: Step[] = [];
+  /** Where the service has the author, by the steps it holds. */
+  private serviceAt: KnowledgeId | null = null;
+  private unsure: Unsure | null = null;
 
   constructor(private readonly api: AtlasApi) {}
 
@@ -72,69 +79,124 @@ class PageStars {
 
   readonly trail = async (): Promise<Result<Trail>> => {
     const result = await this.api.trail();
-    // The service's trail is the author's only while the page has no steps of its own.
-    if (result.ok && this.steps.length === 0) this.here = result.value;
-    return result;
+    if (!result.ok) return result;
+    if (this.steps.length === 0) {
+      this.here = result.value;
+      this.doubt = false;
+      return result;
+    }
+    this.resolve(result.value);
+    return ok(this.seen());
   };
 
   readonly fly = async (to: KnowledgeId): Promise<Result<Arrival>> => {
-    const name = this.pageOnly.get(to);
-    if (name !== undefined) {
-      this.steps.push({ kind: 'page', at: to, began: this.here });
-      this.here = { standingAt: to, cameFrom: this.here.standingAt };
-      return this.landed(pageView(to, name));
+    const name = this.pageOnly.get(to) ?? null;
+    if (this.steps.length === 0) {
+      if (name === null) return this.passed(await this.api.fly(to), to);
+      await this.startSteps();
     }
-    const at = this.here.standingAt;
-    const onPage = at === null ? undefined : this.pageOnly.get(at);
+    const unsettled = await this.settle();
+    if (unsettled !== null) return unsettled;
+    if (name !== null) {
+      this.steps.push({ at: to, name, held: false });
+      return this.shown(pageView(to, name));
+    }
+    const before = this.serviceAt;
     const result = await this.api.fly(to);
-    if (result.ok && at !== null && onPage !== undefined) {
-      this.steps.push({ kind: 'crossing', at: to, from: this.here, view: pageView(at, onPage) });
+    // A flight whose answer was lost stays on the screen (the game says it was not written).
+    if (result.ok || lost(result)) this.steps.push({ at: to, name: null, held: before !== to });
+    if (!result.ok) {
+      if (lost(result)) this.unsure = { kind: 'flight', before };
+      return result;
     }
-    return this.arrived(result);
+    this.serviceAt = to;
+    return this.shown(result.value.knowledge, result.value.firstVisit);
   };
 
   readonly back = async (): Promise<Result<Arrival>> => {
-    const last = this.steps.at(-1);
-    if (last === undefined || last.at !== this.here.standingAt) return this.arrived(await this.api.back());
-    return last.kind === 'page' ? this.backFromPage(last) : this.backOverCrossing(last);
-  };
-
-  /** «Назад» from a page's star: to where its flight began, once that star can be shown. */
-  private async backFromPage(step: Step & { kind: 'page' }): Promise<Result<Arrival>> {
-    const to = step.began.standingAt;
-    if (to === null) return NOTHING_BEHIND;
-    const name = this.pageOnly.get(to);
-    const view = name === undefined ? await this.api.knowledge(to) : ok(pageView(to, name));
+    if (this.steps.length === 0) return this.passed(await this.api.back(), null);
+    const unsettled = await this.settle();
+    if (unsettled !== null) return unsettled;
+    const top = this.steps.at(-1);
+    const below = this.steps.at(-2);
+    const to = below?.at ?? this.base.standingAt;
+    if (top === undefined || to === null) return NOTHING_BEHIND;
+    const name = below?.name ?? null;
+    if (top.held) {
+      const result = await this.api.back();
+      if (!result.ok) {
+        if (lost(result)) this.unsure = { kind: 'back' };
+        return result;
+      }
+      this.steps.pop();
+      this.serviceAt = result.value.trail.standingAt;
+      return this.shown(name === null ? result.value.knowledge : pageView(to, name));
+    }
+    const view = name === null ? await this.api.knowledge(to) : ok(pageView(to, name));
     if (!view.ok) return view;
     this.steps.pop();
-    this.here = step.began;
-    return this.landed(view.value);
+    return this.shown(view.value);
+  };
+
+  /** The service's answer while there are no steps: it tells where the author is. */
+  private passed(result: Result<Arrival>, to: KnowledgeId | null): Result<Arrival> {
+    if (result.ok) {
+      this.here = result.value.trail;
+      this.doubt = false;
+    } else if (lost(result)) {
+      this.doubt = true;
+      // The game keeps a flight with a lost answer on the screen.
+      if (to !== null) this.here = { standingAt: to, cameFrom: this.here.standingAt };
+    }
+    return result;
   }
 
-  /** «Назад» to a page's star: the service goes back to the star before it, the author to the page's star. */
-  private async backOverCrossing(step: Step & { kind: 'crossing' }): Promise<Result<Arrival>> {
-    const result = await this.api.back();
-    if (!result.ok && result.error.code !== NOTHING_BEHIND_CODE) return result;
-    this.steps.pop();
-    this.here = step.from;
-    return this.landed(step.view);
+  /** The first step the service does not see: the trail as it is now lies under the steps. */
+  private async startSteps(): Promise<void> {
+    if (this.doubt) {
+      const read = await this.api.trail();
+      if (read.ok) this.here = read.value;
+      this.doubt = !read.ok;
+    }
+    this.base = this.here;
+    this.serviceAt = this.here.standingAt;
   }
 
-  /** The service's arrival as the author sees it: at a crossing's star, the author came from the page's star. */
-  private arrived(result: Result<Arrival>): Result<Arrival> {
-    if (!result.ok) return result;
-    const last = this.steps.at(-1);
-    const at = result.value.trail.standingAt;
-    const trail =
-      last?.kind === 'crossing' && last.at === at
-        ? { standingAt: at, cameFrom: last.from.standingAt }
-        : result.value.trail;
-    this.here = trail;
-    return ok({ ...result.value, trail });
+  /** Before a write: a write whose answer was lost is settled by the service's trail; its failure if unread. */
+  private async settle(): Promise<Result<never> | null> {
+    if (this.unsure === null) return null;
+    const read = await this.api.trail();
+    if (!read.ok) return failed(read.error);
+    this.resolve(read.value);
+    return null;
   }
 
-  private landed(knowledge: KnowledgeView): Result<Arrival> {
-    return ok({ trail: this.here, knowledge, firstVisit: false });
+  private resolve(service: Trail): void {
+    const top = this.steps.at(-1);
+    const unsure = this.unsure;
+    this.unsure = null;
+    this.serviceAt = service.standingAt;
+    if (top === undefined || unsure === null) return;
+    // A flight was written if the service stands at its star and did not before; a «Назад» was done if
+    // the service has left the star (a held step's star always differs from the one before it).
+    const held =
+      unsure.kind === 'flight'
+        ? service.standingAt === top.at && unsure.before !== top.at
+        : service.standingAt === top.at;
+    this.steps[this.steps.length - 1] = { ...top, held };
+  }
+
+  /** The trail the author sees: the top two steps, or what lay under them. */
+  private seen(): Trail {
+    const n = this.steps.length;
+    const top = this.steps.at(-1);
+    if (top === undefined) return this.base;
+    return { standingAt: top.at, cameFrom: n >= 2 ? (this.steps[n - 2]?.at ?? null) : this.base.standingAt };
+  }
+
+  private shown(knowledge: KnowledgeView, firstVisit = false): Result<Arrival> {
+    if (this.steps.length === 0) this.here = this.base;
+    return ok({ trail: this.seen(), knowledge, firstVisit });
   }
 }
 
