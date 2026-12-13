@@ -1,14 +1,205 @@
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Errors;
 using Atlas.Infrastructure.Ai;
+using Atlas.Infrastructure.Settings;
 using Atlas.Tests.Infrastructure;
+using Atlas.Tests.Infrastructure.Gates;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Atlas.Tests.Ai;
 
-public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
+public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<AtlasFactory>, IDisposable
 {
+    private readonly List<string> _folders = [];
+
     private IAiGateway Gateway => factory.Services.GetRequiredService<IAiGateway>();
+
+    public void Dispose()
+    {
+        foreach (string folder in _folders)
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task A_file_for_the_scenario_more_does_not_answer_a_card_and_the_other_way_round()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            ("card-a.json", """{"key": "*", "version": "more", "text": "M"}"""),
+            ("card-b.json", """{"key": "*", "version": "card", "text": "C"}"""));
+
+        Assert.Equal("C", (await gateway.AskAsync(CardRequest("Звезда", "card"), Ct)).Text);
+        Assert.Equal("M", (await gateway.AskAsync(CardRequest("Звезда", "more"), Ct)).Text);
+        // A request that names no scenario is not answered by a file that is for one.
+        await Assert.ThrowsAsync<AiUnavailableException>(() => gateway.AskAsync(CardRequest("Звезда", null), Ct));
+    }
+
+    [Fact]
+    public async Task A_file_without_a_version_answers_both_scenarios()
+    {
+        ReplayGateway gateway = Make(new ManualTimeProvider(), ("card-any.json", """{"key": "*", "text": "A"}"""));
+
+        Assert.Equal("A", (await gateway.AskAsync(CardRequest("Звезда", "card"), Ct)).Text);
+        Assert.Equal("A", (await gateway.AskAsync(CardRequest("Звезда", "more"), Ct)).Text);
+    }
+
+    [Fact]
+    public async Task The_choice_goes_by_key_and_scenario_then_key_then_any_and_scenario_then_any()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            ("card-1.json", """{"key": "*", "text": "any-open"}"""),
+            ("card-2.json", """{"key": "*", "version": "card", "text": "any-card"}"""),
+            ("card-3.json", """{"key": "Звезда", "text": "key-open"}"""),
+            ("card-4.json", """{"key": "Звезда", "version": "card", "text": "key-card"}"""));
+
+        Assert.Equal("key-card", (await gateway.AskAsync(CardRequest("Звезда", "card"), Ct)).Text);
+        Assert.Equal("key-open", (await gateway.AskAsync(CardRequest("Звезда", "more"), Ct)).Text);
+        Assert.Equal("any-card", (await gateway.AskAsync(CardRequest("Другая", "card"), Ct)).Text);
+        Assert.Equal("any-open", (await gateway.AskAsync(CardRequest("Другая", "more"), Ct)).Text);
+    }
+
+    [Fact]
+    public async Task A_new_version_string_of_the_request_does_not_change_the_choice()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            ("card-a.json", """{"key": "*", "version": "card", "text": "C"}"""),
+            ("card-b.json", """{"key": "*", "version": "more", "text": "M"}"""));
+
+        AiReply first = await gateway.AskAsync(CardRequest("Звезда", "card"), Ct);
+        AiReply second = await gateway.AskAsync(CardRequest("Звезда", "card") with { PromptVersion = "product-card-2" }, Ct);
+
+        Assert.Equal("C", first.Text);
+        Assert.Equal(first.Text, second.Text);
+    }
+
+    [Fact]
+    public async Task Answers_come_one_to_a_call_in_order_and_the_last_one_repeats()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            ("card-retry.json", """{"key": "Звезда", "answers": [{"text": "first"}, {"text": {"x": 1}}, {"text": "last"}]}"""));
+
+        string[] texts = new string[5];
+        for (int i = 0; i < texts.Length; i++)
+        {
+            texts[i] = (await gateway.AskAsync(CardRequest("Звезда", "card"), Ct)).Text;
+        }
+
+        Assert.Equal(["first", """{"x": 1}""", "last", "last", "last"], texts);
+    }
+
+    [Fact]
+    public async Task Each_file_counts_its_own_calls()
+    {
+        ReplayGateway gateway = Make(
+            new ManualTimeProvider(),
+            ("card-a.json", """{"key": "А", "answers": [{"text": "a1"}, {"text": "a2"}]}"""),
+            ("card-b.json", """{"key": "Б", "answers": [{"text": "b1"}, {"text": "b2"}]}"""));
+
+        Assert.Equal("a1", (await gateway.AskAsync(CardRequest("А", "card"), Ct)).Text);
+        Assert.Equal("b1", (await gateway.AskAsync(CardRequest("Б", "card"), Ct)).Text);
+        Assert.Equal("a2", (await gateway.AskAsync(CardRequest("А", "card"), Ct)).Text);
+    }
+
+    [Fact]
+    public async Task An_answer_that_takes_longer_than_the_limit_is_a_timeout_at_the_limit()
+    {
+        var clock = new ManualTimeProvider();
+        ReplayGateway gateway = Make(clock, ("card-timeout.json", """{"key": "Звезда", "delayMs": 185000, "text": "late"}"""));
+        Task<AiReply> asked = gateway.AskAsync(CardRequest("Звезда", "card"), Ct);
+        await WaitForTimersAsync(clock, 2);
+
+        clock.Advance(TimeSpan.FromSeconds(179));
+        Assert.False(asked.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        await Assert.ThrowsAsync<AiTimeoutException>(() => asked);
+    }
+
+    [Fact]
+    public async Task An_answer_within_the_limit_comes_when_its_delay_has_passed()
+    {
+        var clock = new ManualTimeProvider();
+        ReplayGateway gateway = Make(clock, ("card-slow.json", """{"key": "Звезда", "delayMs": 20000, "text": "slow"}"""));
+        Task<AiReply> asked = gateway.AskAsync(CardRequest("Звезда", "card"), Ct);
+        await WaitForTimersAsync(clock, 2);
+
+        clock.Advance(TimeSpan.FromSeconds(19));
+        Assert.False(asked.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        AiReply reply = await asked;
+        Assert.Equal("slow", reply.Text);
+        Assert.Equal(20000, reply.DurationMs);
+    }
+
+    [Fact]
+    public async Task A_caller_that_leaves_is_a_cancellation_not_a_timeout()
+    {
+        var clock = new ManualTimeProvider();
+        ReplayGateway gateway = Make(clock, ("card-slow.json", """{"key": "Звезда", "delayMs": 20000, "text": "slow"}"""));
+        using var caller = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        Task<AiReply> asked = gateway.AskAsync(CardRequest("Звезда", "card"), caller.Token);
+        await WaitForTimersAsync(clock, 2);
+
+        await caller.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => asked);
+    }
+
+    [Fact]
+    public async Task A_missing_answer_is_unavailable()
+    {
+        ReplayGateway gateway = Make(new ManualTimeProvider(), ("card-a.json", """{"key": "Другая", "text": "x"}"""));
+
+        await Assert.ThrowsAsync<AiUnavailableException>(() => gateway.AskAsync(CardRequest("Звезда", "card"), Ct));
+    }
+
+    [Fact]
+    public void Every_replay_file_parses()
+    {
+        string[] files = [.. Directory.EnumerateFiles(TestSettings.ReplayDir, "*.json")];
+
+        Assert.NotEmpty(files);
+        Assert.All(files, file => Assert.NotEmpty(Recorded.Read(file).Answers));
+    }
+
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    private static AiRequest CardRequest(string key, string? variant) =>
+        new("card", "product-card-1", "system", "prompt", key, variant);
+
+    // The gateway on a folder of its own with the files the test writes, and the clock the test moves.
+    private ReplayGateway Make(TimeProvider clock, params (string Name, string Content)[] files)
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "atlas-replay-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        _folders.Add(folder);
+        foreach ((string name, string content) in files)
+        {
+            File.WriteAllText(Path.Combine(folder, name), content);
+        }
+
+        var options = new AtlasOptions { Ai = new AiOptions { Mode = AiMode.Replay, ReplayDir = folder } };
+        return new ReplayGateway(Options.Create(options), new FakeHostEnvironment(folder), clock, NullLogger<ReplayGateway>.Instance);
+    }
+
+    // The gateway has made the timers of its wait (the limit and the delay) before the test moves the clock.
+    private static async Task WaitForTimersAsync(ManualTimeProvider clock, int count)
+    {
+        for (int i = 0; i < 500 && clock.CreatedTimers < count; i++)
+        {
+            await Task.Delay(10, Ct);
+        }
+
+        Assert.True(clock.CreatedTimers >= count, "the gateway did not start its wait");
+    }
 
     [Fact]
     public void Tests_never_reach_the_real_ai() => Assert.IsType<ReplayGateway>(Gateway);
