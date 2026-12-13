@@ -156,7 +156,10 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             try
             {
                 await hooks.LateCommit.PassAsync();
-                await inner.CommitAsync(CancellationToken.None);
+                if (!hooks.LateCommitAbandoned)
+                {
+                    await inner.CommitAsync(CancellationToken.None);
+                }
             }
             finally
             {

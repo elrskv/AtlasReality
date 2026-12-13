@@ -66,6 +66,25 @@ public sealed class GateHooks
     /// <summary>With <see cref="CommitMode.CommitLate"/>: the late commit, for the test to await (its failure is not lost).</summary>
     public Task? LateCommitted { get; set; }
 
+    /// <summary>Set by <see cref="AbandonLateCommitAsync"/>: the late transaction is rolled back instead of committed.</summary>
+    public bool LateCommitAbandoned { get; private set; }
+
+    /// <summary>
+    /// Rolls back a late transaction the test never let go (it failed first), and waits until it is closed: run before the rows of the
+    /// test are cleaned, so no open transaction keeps its locks and no row of a failed test is committed later.
+    /// </summary>
+    public async Task AbandonLateCommitAsync()
+    {
+        if (LateCommitted is not { IsCompleted: false } late)
+        {
+            return;
+        }
+
+        LateCommitAbandoned = true;
+        LateCommit.Open();
+        await late.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
     /// <summary>Runs after each look of the service at the status of a transaction: what it found and the count of looks (from
     /// 1).</summary>
     public Func<CommitState, int, Task>? AfterStatus { get; set; }
@@ -110,10 +129,10 @@ public sealed class GateHooks
         BeforeCommit = null;
         AfterSave = null;
         Commit = CommitMode.Real;
-        // A test that failed before it let the late commit go must not leave the transaction open on atlas_test, holding its locks.
-        LateCommit.Open();
+        // A late transaction a failed test left open was rolled back in its cleanup (AbandonLateCommitAsync).
         LateCommit = new Gate();
         LateCommitted = null;
+        LateCommitAbandoned = false;
         AfterStatus = null;
         Interlocked.Exchange(ref _statusLooks, 0);
         BeforeRelease = null;
