@@ -47,8 +47,11 @@ public sealed class WrittenReadSpikeTests(TestDatabase database)
         Assert.True(await read.Candidates.AnyAsync(ct), "the draft is read through the same connection");
         using var board = new CardBoard(TimeProvider.System);
         var reader = new KnowledgeReader(read, new CardReader(), board, Options.Create(new AtlasOptions()));
-        KnowledgeView? view = await reader.ReadAsync(knowledge.Id, ct);
-        Assert.Equal("spike body", view?.Card?.Description);
+        // Not ReadAsync: it opens a transaction of its own, and the context already stands in the writer's one (T26 builds on this)
+        KnowledgeReader.Head? head = await reader.FollowMergesAsync(knowledge.Id, ct);
+        KnowledgeReader.Snapshot snapshot = await reader.ReadCoreAsync(head!, exceptGeneration: null, ct);
+        KnowledgeView view = reader.Assemble(snapshot, board.Read(knowledge.Id));
+        Assert.Equal("spike body", view.Card?.Description);
 
         await using NpgsqlConnection other = await database.OpenAsync(ct);
         await using var count = new NpgsqlCommand("SELECT count(*) FROM atlas.knowledge WHERE title = 'Spike: unwritten card'", other);
