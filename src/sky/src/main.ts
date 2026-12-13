@@ -21,6 +21,7 @@ import { FrameMeter } from './game/frameStats';
 import { Gestures } from './game/input';
 import { Journey } from './game/journey';
 import { KnowledgeBook } from './game/knowledgeBook';
+import { withPageStars } from './game/pageStars';
 import type { SkyLabels } from './game/skyLabels';
 import { linksOff, SkyLinks } from './game/skyLinks';
 import { StarStore } from './game/stars';
@@ -294,7 +295,9 @@ async function main(): Promise<void> {
   });
   const boot = new Boot(api, browserClock);
   const meter = watchedMeter();
-  const book = new KnowledgeBook(api);
+  // Stars an unkept answer made are flown to and left on the page only (BUG-017). One wrapped port for all:
+  // Asking, the journey and the card read and write through the book over it.
+  const book = new KnowledgeBook(withPageStars(api));
   const game = makeGame(book);
   const gestures = new Gestures(
     // A name drawn over the sky is its star's (BUG-016): it is looked for first.

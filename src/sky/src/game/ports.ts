@@ -26,16 +26,10 @@ export interface AtlasApi {
    */
   ask(question: string, submission: string): Promise<Result<AnsweredQuestion>>;
   /**
-   * Ask suggested question `n` (1–3) from the answer to `id`, with the number of this send. Writes.
-   * `suggested` is the question's own text: a dry run asks it as a question of its own where the service
-   * does not keep the answer `id` (BUG-009), also after a reload.
+   * Ask suggested question `n` (1–3) from the answer to `id`, with the number of this send. Writes. Only
+   * for an answer the service keeps: its 404 is final (clarification 18).
    */
-  askNext(
-    id: QuestionId,
-    n: 1 | 2 | 3,
-    submission: string,
-    suggested: string,
-  ): Promise<Result<AnsweredQuestion>>;
+  askNext(id: QuestionId, n: 1 | 2 | 3, submission: string): Promise<Result<AnsweredQuestion>>;
   /**
    * The question asked with this submission number, to find an answer after a lost connection. `timeoutMs`:
    * how long to wait for the reply, at most the usual time.

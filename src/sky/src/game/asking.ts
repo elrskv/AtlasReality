@@ -43,6 +43,8 @@ export class Asking {
   private readBefore: AnsweredQuestion | null = null;
   /** The send that has no outcome yet, with its number: «Повторить» sends it again. */
   private held: PendingQuestion | null = null;
+  /** The last answer shown that is not on the sky yet: the sky could not be read after it. */
+  private unlaid: AnsweredQuestion | null = null;
   /** The answers of this page the service did not keep, drawn from their routes. */
   private readonly unsaved: UnsavedRoutes;
 
@@ -112,12 +114,26 @@ export class Asking {
     await this.send({ kind: 'own', text: question }, null);
   }
 
-  /** Ask suggested question `n` of the answer being read. */
+  /**
+   * Ask suggested question `n` of the answer being read. The service knows no next question of an answer
+   * it did not keep (a dry run, BUG-009): that one goes as a question of its own, and is kept so before it
+   * leaves, so a «Повторить» after a reload sends the same.
+   */
   async askNext(n: 1 | 2 | 3): Promise<void> {
     const from = this.reply.value;
     const text = from?.next[n - 1];
     if (from === null || text === undefined || this.working.value) return;
-    await this.send({ kind: 'next', from: from.id, n, text }, from);
+    // The sky could not be read after this answer, so whether the service kept it is not known yet.
+    if (from === this.unlaid) {
+      this.begin(from);
+      const failed = await this.lay(from);
+      if (failed !== null) {
+        this.fail({ reason: 'service', message: failed.message }, false);
+        return;
+      }
+    }
+    const sent: Sent = this.unsaved.holds(from) ? { kind: 'own', text } : { kind: 'next', from: from.id, n };
+    await this.send(sent, from);
   }
 
   /**
@@ -155,7 +171,7 @@ export class Asking {
     const result =
       sent.kind === 'own'
         ? await this.api.ask(sent.text, number)
-        : await this.api.askNext(sent.from, sent.n, number, sent.text);
+        : await this.api.askNext(sent.from, sent.n, number);
     if (result.ok) await this.finish(result.value);
     else await this.answeredWithError(waiting, result.error);
   }
@@ -173,7 +189,8 @@ export class Asking {
 
   private async recover(waiting: PendingQuestion): Promise<void> {
     const found = await findAnswer(this.api, this.clock, waiting);
-    if (found === null) this.fail({ reason: 'lost' }, true);
+    // A send an older page kept is only looked for: whether it went dry cannot be told.
+    if (found === null) this.fail({ reason: 'lost' }, waiting.seekOnly !== true);
     else if (found.ok) await this.finish(found.value);
     else this.fail({ reason: 'service', message: found.error.message }, false);
   }
@@ -188,15 +205,30 @@ export class Asking {
     // sky decides where each lies. If it cannot be read, the answer is still shown; the route lies on the
     // sky after the next reload. The note of the question is kept until then: a reload while the sky is
     // read finds the answer again.
-    const sky = await this.api.sky();
+    await this.lay(answer);
     this.forget();
-    // An answer the service did not keep (a dry run) is drawn from its own route (BUG-017).
-    if (sky.ok) this.sky.layRoute(await this.unsaved.onto(sky.value, answer), answer.id);
     this.typed.value = '';
     this.open.value = false;
     this.working.value = false;
     this.readBefore = null;
     this.reply.value = answer;
+  }
+
+  /**
+   * Read the sky and lay `answer` on it; an answer the service did not keep (a dry run) is drawn from its
+   * own route (BUG-017). The failure when the sky cannot be read: the answer then waits to be laid, as
+   * whether it was kept decides how its suggested questions are sent.
+   */
+  private async lay(answer: AnsweredQuestion): Promise<Failure | null> {
+    const sky = await this.api.sky();
+    if (!sky.ok) {
+      this.unlaid = answer;
+      return sky.error;
+    }
+    if (this.unlaid === answer) this.unlaid = null;
+    const laid = await this.unsaved.onto(sky.value, answer);
+    this.sky.layRoute(laid.sky, laid.questionId);
+    return null;
   }
 
   /**

@@ -3,7 +3,14 @@
 // прогон»): the database transaction is rolled back, so no visit and no question is kept, but the trail
 // lives in the session and moves.
 
-import { cleanQuestion, DEFAULT_SIZE, MAX_SIZE, QuestionBook, type Row } from './stubQuestions.ts';
+import {
+  cleanQuestion,
+  DEFAULT_SIZE,
+  MAX_SIZE,
+  QuestionBook,
+  submissionText,
+  type Row,
+} from './stubQuestions.ts';
 import { WORLD } from './linkStars.ts';
 import { QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
 import { REAL_CLOCK, StubCards, type Clock } from './stubCards.ts';
@@ -44,6 +51,11 @@ interface StarBody {
   readonly generality: number;
   readonly visited: boolean;
 }
+
+/** What an own question sends, to tell one send from another: its canonical text, never cut. */
+const ownSent = (text: string): string => `own:${submissionText(text)}`;
+/** What a next question sends: the question and the number of the suggestion. */
+const nextSent = (id: number, n: number): string => `next:${String(id)}:${String(n)}`;
 
 /** A send of a question the service has written: the question and what was sent, to spot another send. */
 interface Written {
@@ -109,6 +121,22 @@ export class StubService {
       return null;
     }
     return held === request ? this.inProgress() : mismatch();
+  }
+
+  /**
+   * What a request sends, as a written send is compared (B001 1.3.1): the canonical text of an own question,
+   * the question and the number of a next one. Two sends differing only by spaces are the same request.
+   */
+  sentAs(method: string, url: URL, body: Readonly<Record<string, unknown>>): string {
+    const parts = url.pathname.split('/').filter((part) => part !== '');
+    switch (routeKey(method, url.pathname)) {
+      case 'POST /questions':
+        return ownSent(typeof body['question'] === 'string' ? body['question'] : '');
+      case 'POST /questions/#/next/#':
+        return nextSent(numberAt(parts, 2), numberAt(parts, 4));
+      default:
+        return `${method} ${url.pathname}`;
+    }
   }
 
   /** The AI is done with the send `submission` it held for `request`. */
@@ -204,7 +232,7 @@ export class StubService {
    */
   ask(text: string, dry: boolean, submission: string | null = null): StubReply {
     const body = cleanQuestion(text);
-    return this.submitted(submission, `own:${body}`, dry, () => {
+    return this.submitted(submission, ownSent(text), dry, () => {
       if (body.includes('ошибка')) return aiFailed();
       return this.book.write(body, null, null, dry);
     });
@@ -218,7 +246,7 @@ export class StubService {
     if (n < 1 || n > 3) return problem(400, 'invalid-input', 'Следующих вопросов три: номер от 1 до 3.');
     const suggested = this.book.get(id) === undefined ? undefined : this.book.suggestion(id, n);
     if (suggested === undefined) return problem(404, 'not-found', 'такого вопроса нет');
-    return this.submitted(submission, `next:${String(id)}:${String(n)}`, dry, () => {
+    return this.submitted(submission, nextSent(id, n), dry, () => {
       if (suggested.question.includes('ошибка')) return aiFailed();
       const into = suggested.askedAt === null ? suggested : null;
       return this.book.write(suggested.question, id, into, dry);

@@ -320,7 +320,7 @@ describe('KnowledgeBook pass-through', () => {
     const unstubbed = await book.ask('why', 's1');
     expect(calls).toEqual(['sky', 'trail']);
     expect(unstubbed.ok).toBe(false);
-    expect((await book.askNext(1, 1, 's2', 'why not')).ok).toBe(false);
+    expect((await book.askNext(1, 1, 's2')).ok).toBe(false);
     expect((await book.bySubmission('s1')).ok).toBe(false);
     expect((await book.question(1)).ok).toBe(false);
   });
