@@ -54,7 +54,8 @@ public sealed class DayChangeTests(TestDatabase database, CardWorkerCapTwoFactor
     public async Task A_request_for_a_card_of_the_probe_that_was_accepted_survives_the_change_of_the_day_and_is_checked()
     {
         AnswerCardAndVerify(GoodCard(), _ => VerifyAnswerJson([], []));
-        int probe = await IdOfAsync("Энтропия");
+        // A star without a card: the probe card is written for it here, a card that was in the copy would be put out of date for good
+        int probe = await IdOfAsync("Луна");
         await WriteCardOfTheProbeAsync(probe);
         var held = new Gate();
         int calls = 0;
