@@ -42,6 +42,7 @@ public static class DataSetup
         services.AddScoped<ICardReader, CardReader>();
         services.AddScoped<ICardSourceReader, CardSourceReader>();
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
+        services.AddScoped<IWrittenKnowledgeReader, WrittenKnowledgeReader>();
         services.AddScoped<ISkyReader, SkyReader>();
         return services;
     }
