@@ -21,6 +21,42 @@ namespace Atlas.Application.Features.Cards;
 /// <param name="CardWriting">Always false here: the write that gave this answer is over.</param>
 /// <param name="CardWritingP50Seconds">The median time of writing a card, seconds with one decimal.</param>
 /// <param name="Dry">True for a trial run: nothing of this was saved.</param>
+/// <example>
+/// {
+///   "id": 12034,
+///   "name": "Свет",
+///   "origin": "wikipedia",
+///   "kind": "natural_object",
+///   "largeAreas": ["physics", "space"],
+///   "generality": 18240,
+///   "areaNodes": [ { "id": 3110, "name": "Оптика" } ],
+///   "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+///   "ways": [
+///     {
+///       "to": 3110, "name": "Оптика", "kind": "concept", "family": "application", "label": "изучается в",
+///       "claim": "Свет изучает оптика.", "status": "established"
+///     }
+///   ],
+///   "fogCount": 212,
+///   "card": {
+///     "description": "Свет — излучение, которое видит глаз. Изучает его Оптика.",
+///     "verification": "ai_created",
+///     "links": [
+///       {
+///         "to": 3110, "name": "Оптика", "kind": "concept", "family": "application", "label": "изучается в",
+///         "claim": "Свет изучает оптика.", "status": "established"
+///       }
+///     ],
+///     "check": "pending",
+///     "extended": false,
+///     "corrections": [],
+///     "mentions": [ { "start": 50, "length": 6, "to": 3110 } ]
+///   },
+///   "cardWriting": false,
+///   "cardWritingP50Seconds": 8,
+///   "dry": false
+/// }
+/// </example>
 public sealed record WrittenKnowledgeView(
     int Id,
     string Name,

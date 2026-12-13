@@ -7,7 +7,7 @@ namespace Atlas.Tests.Infrastructure.Gates;
 /// (<see cref="GateHooks.Answer"/>), the clock moves only when the test moves it, and the daily cap of the checks is a parameter. A
 /// test that does not need the checks makes the factory with the cap 0: the card is at once <c>deferred</c> and the service asks no one.
 /// </summary>
-public sealed class CardFactory : GatedFactory
+public class CardFactory : GatedFactory
 {
     private const string CapKey = "Atlas:Verification:DailyCap";
 

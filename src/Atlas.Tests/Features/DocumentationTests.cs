@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Atlas.Application.Features.Cards;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Sky;
 using Atlas.Application.Features.Stars;
@@ -37,6 +38,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         ["GET /api/trail"] = (null, typeof(TrailView)),
         ["POST /api/trail/flights"] = (typeof(FlyRequest), typeof(Arrival)),
         ["POST /api/trail/back"] = (null, typeof(Arrival)),
+        ["POST /api/knowledge/{id}/card"] = (null, typeof(WrittenKnowledgeView)),
     };
 
     [Fact]

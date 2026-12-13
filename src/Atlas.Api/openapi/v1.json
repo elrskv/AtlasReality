@@ -5,6 +5,155 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/knowledge/{id}/card": {
+      "post": {
+        "tags": [
+          "Atlas.Api"
+        ],
+        "summary": "Writes the card of a knowledge: a description and up to six ways onward; a written card is returned as it is.",
+        "operationId": "WriteCard",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The knowledge number.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "dry",
+            "in": "query",
+            "description": "True for a dry run: everything is done and answered, nothing stays in the database.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The knowledge with its card, as the knowledge is read afterwards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenKnowledgeView"
+                },
+                "example": {
+                  "id": 12034,
+                  "name": "Свет",
+                  "origin": "wikipedia",
+                  "kind": "natural_object",
+                  "largeAreas": [
+                    "physics",
+                    "space"
+                  ],
+                  "generality": 18240,
+                  "areaNodes": [
+                    {
+                      "id": 3110,
+                      "name": "Оптика"
+                    }
+                  ],
+                  "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+                  "ways": [
+                    {
+                      "to": 3110,
+                      "name": "Оптика",
+                      "kind": "concept",
+                      "family": "application",
+                      "label": "изучается в",
+                      "claim": "Свет изучает оптика.",
+                      "status": "established"
+                    }
+                  ],
+                  "fogCount": 212,
+                  "card": {
+                    "description": "Свет — излучение, которое видит глаз. Изучает его Оптика.",
+                    "verification": "ai_created",
+                    "links": [
+                      {
+                        "to": 3110,
+                        "name": "Оптика",
+                        "kind": "concept",
+                        "family": "application",
+                        "label": "изучается в",
+                        "claim": "Свет изучает оптика.",
+                        "status": "established"
+                      }
+                    ],
+                    "check": "pending",
+                    "extended": false,
+                    "corrections": [ ],
+                    "mentions": [
+                      {
+                        "start": 50,
+                        "length": 6,
+                        "to": 3110
+                      }
+                    ]
+                  },
+                  "cardWriting": false,
+                  "cardWritingP50Seconds": 8,
+                  "dry": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden-origin: the request came from a foreign site.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such knowledge.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "card-in-progress: the card of this knowledge is being written now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI could not be reached or answered in a wrong form.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The AI did not answer in time.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/questions/{id}/next/{n}": {
       "post": {
         "tags": [
@@ -1582,6 +1731,265 @@
           }
         },
         "description": "A way from a knowledge to another: a link of its card or a candidate from the article."
+      },
+      "WrittenCardView": {
+        "required": [
+          "description",
+          "verification",
+          "links",
+          "check",
+          "extended",
+          "corrections",
+          "mentions"
+        ],
+        "type": "object",
+        "properties": {
+          "description": {
+            "type": "string",
+            "description": "The card text, Russian, without the marks of the mentions."
+          },
+          "verification": {
+            "description": "Verification step of the description.",
+            "$ref": "#/components/schemas/Verification"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WrittenWay"
+            },
+            "description": "The links the AI chose, as ways."
+          },
+          "check": {
+            "description": "Where the second pass stands; `none` in a trial run.",
+            "$ref": "#/components/schemas/CardCheck"
+          },
+          "extended": {
+            "type": "boolean",
+            "description": "The card was extended by \"more\" once."
+          },
+          "corrections": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "What the second pass corrected, in words."
+          },
+          "mentions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WrittenMention"
+            },
+            "description": "The pieces of the description that name another knowledge."
+          }
+        },
+        "description": "The card in the answer of a write: the same as CardView with ways and mentions that may have no number."
+      },
+      "WrittenKnowledgeView": {
+        "required": [
+          "id",
+          "name",
+          "origin",
+          "kind",
+          "largeAreas",
+          "generality",
+          "areaNodes",
+          "articleStart",
+          "ways",
+          "fogCount",
+          "card",
+          "cardWriting",
+          "cardWritingP50Seconds",
+          "dry"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "description": "The knowledge number.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "The title."
+          },
+          "origin": {
+            "description": "Where the knowledge comes from: `wikipedia` or `ai`.",
+            "$ref": "#/components/schemas/KnowledgeOrigin"
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The kind; null when unknown.",
+                "$ref": "#/components/schemas/KnowledgeKind"
+              }
+            ]
+          },
+          "largeAreas": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Codes of the large areas, the main one first; at most two."
+          },
+          "generality": {
+            "type": "integer",
+            "description": "How many articles link to the knowledge.",
+            "format": "int32"
+          },
+          "areaNodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AreaNodeView"
+            },
+            "description": "The knowledge it belongs to as areas; at most four."
+          },
+          "articleStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The start of the article; null for a knowledge without one."
+          },
+          "ways": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WrittenWay"
+            },
+            "description": "The links of the card."
+          },
+          "fogCount": {
+            "type": "integer",
+            "description": "Candidates not among the ways.",
+            "format": "int32"
+          },
+          "card": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The card; null when none was written.",
+                "$ref": "#/components/schemas/WrittenCardView"
+              }
+            ]
+          },
+          "cardWriting": {
+            "type": "boolean",
+            "description": "Always false here: the write that gave this answer is over."
+          },
+          "cardWritingP50Seconds": {
+            "type": "number",
+            "description": "The median time of writing a card, seconds with one decimal.",
+            "format": "double"
+          },
+          "dry": {
+            "type": "boolean",
+            "description": "True for a trial run: nothing of this was saved."
+          }
+        },
+        "description": "The answer of a write (`POST .../card`, `.../card/more`): what KnowledgeView shows, plus `dry`. The type stands apart from KnowledgeView so that `to` may be empty here and nowhere else (plan B003, \"Адреса\")."
+      },
+      "WrittenMention": {
+        "required": [
+          "start",
+          "length",
+          "to"
+        ],
+        "type": "object",
+        "properties": {
+          "start": {
+            "type": "integer",
+            "description": "Where the piece starts in the words of the card, in UTF-16 units.",
+            "format": "int32"
+          },
+          "length": {
+            "type": "integer",
+            "description": "How long the piece is, in the same units.",
+            "format": "int32"
+          },
+          "to": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The knowledge the piece names; null when a trial run made it up and rolled it back.",
+            "format": "int32"
+          }
+        },
+        "description": "A mention in the answer of a write: the same as Mention, but `to` is null for a knowledge that a trial run only pretended to create."
+      },
+      "WrittenWay": {
+        "required": [
+          "to",
+          "name",
+          "kind",
+          "family",
+          "label",
+          "claim",
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "to": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The knowledge the way leads to; null when a trial run made it up and rolled it back.",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string",
+            "description": "Its title."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "Its kind; null when unknown.",
+                "$ref": "#/components/schemas/KnowledgeKind"
+              }
+            ]
+          },
+          "family": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Family of the link; null for a candidate."
+          },
+          "label": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "How the card names the link; null for a candidate."
+          },
+          "claim": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The newest claim of the link; null for a candidate."
+          },
+          "status": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The epistemic status of that claim; null when none.",
+                "$ref": "#/components/schemas/EpistemicStatus"
+              }
+            ]
+          }
+        },
+        "description": "A way in the answer of a write: the same as Way, but `to` is null for a knowledge that a trial run only pretended to create (spec B003, \"Пробный прогон\"). The schema of the readings keeps `to` a number."
       }
     }
   },
