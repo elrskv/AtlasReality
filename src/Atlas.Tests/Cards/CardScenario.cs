@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Atlas.Application.Features.Stars;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
 using MediatR;
@@ -32,12 +33,15 @@ public abstract class CardScenario(TestDatabase database, GatedFactory factory) 
         return JsonSerializer.Serialize(new { description, links = chosen });
     }
 
+    /// <summary>The text of <see cref="GoodCard"/> as the AI wrote it, with its marks.</summary>
+    protected const string GoodDescription =
+        "Свет — это [[Электромагнитное излучение|излучение]], которое видит глаз; его частицы — [[Фотон|фотоны]]. Изучает свет [[Оптика]].";
+
     /// <summary>A good answer for the star: two names in the text, four links to known articles.</summary>
     protected static string GoodCard()
     {
         return CardAnswer(
-            "Свет — это [[Электромагнитное излучение|излучение]], которое видит глаз; " +
-            "его частицы — [[Фотон|фотоны]]. Изучает свет [[Оптика]].",
+            GoodDescription,
             ("Электромагнитное излучение", "structure", "является видом", "Свет — электромагнитное излучение."),
             ("Фотон", "structure", "состоит из", "Свет состоит из фотонов."),
             ("Скорость света", "explanation", "имеет предел", "Скорость света в вакууме постоянна."),
@@ -69,6 +73,20 @@ public abstract class CardScenario(TestDatabase database, GatedFactory factory) 
             "verify" => verify(request.ReplayLinkIds!),
             _ => null,
         };
+    }
+
+    /// <summary>Reads the knowledge until its card has this state of the check (the background service works meanwhile).</summary>
+    protected async Task<KnowledgeView> UntilCheckAsync(int knowledgeId, CardCheck check)
+    {
+        KnowledgeView view = await ReadAsync<KnowledgeView>(await GetAsync(knowledgeId));
+        for (int attempt = 0; attempt < 200 && view.Card?.Check != check; attempt++)
+        {
+            await Task.Delay(50, Ct);
+            view = await ReadAsync<KnowledgeView>(await GetAsync(knowledgeId));
+        }
+
+        Assert.Equal(check, view.Card?.Check);
+        return view;
     }
 
     /// <summary>The current version of the description of the knowledge.</summary>
