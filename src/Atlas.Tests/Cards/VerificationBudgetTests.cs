@@ -87,10 +87,11 @@ public sealed class VerificationBudgetTests(
 
         int queued = await budget.RefillAsync([new QueuedCard(1, 101), new QueuedCard(2, 102), new QueuedCard(3, 103)], Ct);
 
+        // The newest versions get the room, whatever the order of the list.
         Assert.Equal(2, queued);
-        Assert.Equal(CardCheck.Pending, board.Read(1).Checks[101]);
+        Assert.Equal(CardCheck.Deferred, board.Read(1).Checks[101]);
         Assert.Equal(CardCheck.Pending, board.Read(2).Checks[102]);
-        Assert.Equal(CardCheck.Deferred, board.Read(3).Checks[103]);
+        Assert.Equal(CardCheck.Pending, board.Read(3).Checks[103]);
     }
 
     [Fact]

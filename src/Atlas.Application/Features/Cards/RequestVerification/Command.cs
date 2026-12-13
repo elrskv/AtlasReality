@@ -22,9 +22,6 @@ internal sealed class Handler(IAtlasDb db, IVerificationBudget budget, WriteMode
     /// <summary>The longest chain of merges that is followed (the reading of a knowledge has the same bound).</summary>
     private const int MaxMergeHops = 8;
 
-    /// <summary>How many times the current version is read again when a newer one was confirmed before the board was asked.</summary>
-    private const int MaxStaleReads = 4;
-
     /// <summary>Puts the card in the queue of the checks.</summary>
     /// <param name="command">Which knowledge.</param>
     /// <param name="ct">Cancels the reads.</param>
@@ -32,7 +29,6 @@ internal sealed class Handler(IAtlasDb db, IVerificationBudget budget, WriteMode
     /// <exception cref="NotFoundException">There is no such knowledge.</exception>
     /// <exception cref="CardMissingException">The knowledge has no card.</exception>
     /// <exception cref="VerificationCapException">The daily cap of the checks has no room.</exception>
-    /// <exception cref="CardInProgressException">The card was rewritten again and again while the request ran.</exception>
     public async Task<VerificationRequested> Handle(Command command, CancellationToken ct)
     {
         // A dry run would have nothing to put in the queue, and an instance that cannot write has no one to take it.
@@ -42,7 +38,10 @@ internal sealed class Handler(IAtlasDb db, IVerificationBudget budget, WriteMode
         }
 
         int id = await FollowMergesAsync(command.Id, ct);
-        for (int attempt = 0; attempt < MaxStaleReads; attempt++)
+        // Read until the board decides: its answer is the authority. "Stale" means the board knows a committed version newer than the
+        // one read, so the next read sees that version or a later one - the version read only grows, and a version that is checked
+        // ends the loop with 200 before the board is asked.
+        while (true)
         {
             var current = await db.Descriptions
                 .AsNoTracking()
@@ -68,9 +67,6 @@ internal sealed class Handler(IAtlasDb db, IVerificationBudget budget, WriteMode
                 return VerificationRequested.Queued;
             }
         }
-
-        // The card was rewritten again and again while the request ran: nothing was queued, so it is not said to be.
-        throw new CardInProgressException();
     }
 
     private async Task<int> FollowMergesAsync(int id, CancellationToken ct)

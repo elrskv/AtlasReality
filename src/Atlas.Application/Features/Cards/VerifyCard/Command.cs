@@ -171,26 +171,29 @@ internal sealed partial class Handler(
         attempt.Model = reply.Model;
         attempt.DurationMs = reply.DurationMs;
         attempt.RawOutput = answer.Json;
-        db.Descriptions.Add(new Description
+        var verified = new Description
         {
             KnowledgeId = id,
             Generation = attempt,
             Body = body,
             Verification = Verification.AiVerified,
             IsCurrent = true,
-        });
+        };
+        db.Descriptions.Add(verified);
         ApplyToLinks(links, claims, answer, attempt);
         AddMentionRows(attempt, carried, settled.Resolutions, made);
         await db.SaveChangesAsync(ct);
 
-        await CommitAsync(transaction, version, attempt.Id, ct);
+        await CommitAsync(transaction, new VerifiedVersion(id, version, verified.Id), attempt.Id, ct);
     }
 
     // The commit is never cancelled once begun. A lost confirmation is asked about in the primary database, under the same lock: a new
     // version of the description made by this attempt means the check took place. An error before the commit is a rollback that is
-    // known: the caller's catch makes the check failed.
-    private async Task CommitAsync(IWriteTransaction transaction, int version, int attemptId, CancellationToken ct)
+    // known: the caller's catch makes the check failed. A check that took place tells the board the version it wrote, so that a
+    // request that read the checked version is stale.
+    private async Task CommitAsync(IWriteTransaction transaction, VerifiedVersion written, int attemptId, CancellationToken ct)
     {
+        int version = written.Checked;
         try
         {
             await transaction.CommitAsync(CancellationToken.None);
@@ -211,11 +214,17 @@ internal sealed partial class Handler(
                 return;
             }
 
-            board.Settle(version, stored ? null : CardCheck.Failed);
+            if (stored)
+            {
+                board.Verified(written.KnowledgeId, version, written.Written);
+                return;
+            }
+
+            board.Settle(version, CardCheck.Failed);
             return;
         }
 
-        board.Settle(version, null);
+        board.Verified(written.KnowledgeId, version, written.Written);
     }
 
     // The links of the card in the order of the compass: family, then number. The recorded answers count by this order.
@@ -357,4 +366,7 @@ internal sealed partial class Handler(
         Level = LogLevel.Information,
         Message = "Check of knowledge {KnowledgeId}, version {DescriptionId}: a newer version is written, the result is dropped")]
     private static partial void LogDiscarded(ILogger logger, int knowledgeId, int descriptionId);
+
+    // The version that was checked and the version the check wrote.
+    private readonly record struct VerifiedVersion(int KnowledgeId, int Checked, int Written);
 }

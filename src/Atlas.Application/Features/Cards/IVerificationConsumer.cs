@@ -11,7 +11,10 @@ public interface IVerificationConsumer
     /// <param name="ct">Stops the wait (the service stops).</param>
     Task<VerificationTicket?> TakeAsync(TimeSpan wait, CancellationToken ct);
 
-    /// <summary>Gives a taken card back to the head of the queue; its place in the cap and its state stay (the day changed).</summary>
+    /// <summary>
+    /// Gives a taken card back to the head of the queue; its place in the cap and its state stay (the day changed). A card whose version
+    /// is no longer the newest of its knowledge is not queued again: its place goes, to the newest version when that one waits.
+    /// </summary>
     /// <param name="ticket">What <see cref="TakeAsync"/> gave.</param>
     void GiveBack(VerificationTicket ticket);
 

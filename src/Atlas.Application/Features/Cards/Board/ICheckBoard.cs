@@ -5,6 +5,7 @@ namespace Atlas.Application.Features.Cards.Board;
 /// <summary>
 /// The states of the second pass, the places of the daily cap and the queue: every change of state and every enqueue goes through here
 /// (plan B003, "Правила состояний"). A state belongs to a version of the description; an old attempt never touches a newer version.
+/// Only the newest committed version of a knowledge holds a state, a place or a queue entry (the invariant of <c>CardBoard</c>).
 /// </summary>
 internal interface ICheckBoard
 {
@@ -28,7 +29,10 @@ internal interface ICheckBoard
     /// <param name="descriptionId">The version committed.</param>
     void Confirm(int knowledgeId, int descriptionId);
 
-    /// <summary>A manual request, one step: already queued, no room, or a place + <c>pending</c> + the queue.</summary>
+    /// <summary>
+    /// A manual request, one step: stale (a newer version is known), already queued, no room, or a place + <c>pending</c> + the queue.
+    /// The version was read as current, so the board learns it as committed.
+    /// </summary>
     /// <param name="knowledgeId">The knowledge.</param>
     /// <param name="descriptionId">Its current version.</param>
     /// <param name="attemptsToday">Rows of attempts today in the database.</param>
@@ -48,10 +52,20 @@ internal interface ICheckBoard
     void Settle(int descriptionId, CardCheck? state);
 
     /// <summary>
-    /// A rescan, one step: the queue, the places and what is in flight stay; the cards that are not yet <c>pending</c> take the room
-    /// that is left, the first in the list first, and the rest become <c>deferred</c>. Marks the first rescan as done.
+    /// The check of a version is committed: its state and its place go, and the version it wrote (<c>ai_verified</c>) becomes the
+    /// newest the board knows for the knowledge, so that a request that read the checked version is stale.
     /// </summary>
-    /// <param name="newestFirst">The cards of the service, the newest first.</param>
+    /// <param name="knowledgeId">The knowledge.</param>
+    /// <param name="descriptionId">The version that was checked.</param>
+    /// <param name="verifiedId">The version the check wrote.</param>
+    void Verified(int knowledgeId, int descriptionId, int verifiedId);
+
+    /// <summary>
+    /// A rescan, one step: the queue, the places and what is in flight stay. Each card read is first resolved to the newest version the
+    /// board knows for its knowledge; then the cards that are not yet <c>pending</c> take the room that is left, the newest version
+    /// first, and the rest become <c>deferred</c>. Marks the first rescan as done.
+    /// </summary>
+    /// <param name="newestFirst">The cards of the service as the database gave them, the newest first.</param>
     /// <param name="attemptsToday">Rows of attempts today in the database.</param>
     /// <param name="cap">The daily cap.</param>
     /// <returns>How many cards were put in the queue.</returns>

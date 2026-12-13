@@ -211,6 +211,21 @@ public sealed class CardBoardChecksTests
     }
 
     [Fact]
+    public async Task A_request_for_a_newer_version_than_the_queued_one_takes_the_queue_entry_and_its_place()
+    {
+        CardBoard board = NewBoard();
+        // 101 was queued by an earlier request; 102 is committed, the request read it before "more" told the board.
+        board.Request(1, 101, 0, 1);
+
+        RequestOutcome outcome = board.Request(1, 102, 0, 1);
+
+        Assert.Equal(RequestOutcome.Queued, outcome);
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
     public async Task A_request_for_a_version_older_than_the_confirmed_one_is_stale_and_keeps_the_newer_ticket()
     {
         CardBoard board = NewBoard();
@@ -403,15 +418,91 @@ public sealed class CardBoardChecksTests
     }
 
     [Fact]
+    public async Task A_stale_ticket_given_back_at_the_change_of_the_day_frees_its_place_for_the_newest_version()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        VerificationTicket? taken = await TakeNow(board);
+        // "More" wrote 102 while 101 was in flight: the day had no room left, 102 is deferred.
+        Assert.False(board.Reserve(1, 102, 0, 1));
+        board.Confirm(1, 102);
+
+        board.GiveBack(taken!.Value);
+        board.Refill([new(1, 102)], attemptsToday: 0, cap: 1);
+
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+        Assert.False(board.Reserve(2, 201, 0, 1));
+    }
+
+    [Fact]
+    public async Task A_rescan_orders_the_cards_by_the_versions_it_resolved_not_by_the_versions_it_read()
+    {
+        CardBoard board = NewBoard();
+        // The rescan read 201 and 101, newest first; before it ran, "more" wrote 301 for knowledge 1 on a full day (deferred).
+        board.Reserve(9, 901, 0, 1);
+        Assert.False(board.Reserve(1, 301, 0, 1));
+        board.Confirm(1, 301);
+        board.Settle(901, CardCheck.Failed);
+
+        int queued = board.Refill([new(2, 201), new(1, 101)], attemptsToday: 0, cap: 1);
+
+        Assert.Equal(1, queued);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 301));
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 2, 201));
+        Assert.Equal(new VerificationTicket(1, 301), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task The_check_of_a_stale_version_hands_its_place_to_the_newest_version_that_waits()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        await TakeNow(board);
+        Assert.False(board.Reserve(1, 102, 0, 1));
+        board.Confirm(1, 102);
+
+        // The check of 101 finds 102 current and ends before its attempt: its place was never spent.
+        board.Settle(101, null);
+
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.False(board.Reserve(2, 201, 0, 1));
+    }
+
+    [Fact]
+    public async Task A_successful_check_makes_its_version_the_newest_so_a_request_for_the_checked_one_is_stale()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        await TakeNow(board);
+        board.Attempted(101);
+
+        board.Verified(1, 101, 150);
+
+        Assert.Empty(board.Read(1).Checks);
+        Assert.Equal(RequestOutcome.Stale, board.Request(1, 101, attemptsToday: 1, cap: 1));
+        Assert.Equal(0, board.Refill([new(1, 101)], attemptsToday: 0, cap: 5));
+        Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
     public void The_places_taken_before_a_rescan_count_in_it()
     {
         CardBoard board = NewBoard();
         board.Reserve(9, 901, 0, 2);
 
-        int queued = board.Refill([new(1, 101), new(2, 201)], attemptsToday: 0, cap: 2);
+        int queued = board.Refill([new(2, 201), new(1, 101)], attemptsToday: 0, cap: 2);
 
         Assert.Equal(1, queued);
-        Assert.Equal(CardCheck.Deferred, StateOf(board, 2, 201));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 2, 201));
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 101));
     }
 
     [Fact]

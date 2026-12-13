@@ -9,6 +9,17 @@ namespace Atlas.Application.Features.Cards.Board;
 /// the moves "place taken, state set, committed, queued, <c>cardWriting</c> off" never drift apart (plan B003, decision 2). Not a
 /// cache (standard §9): it holds what happens in this process now, nothing that could be read from the database. Its guarantees are
 /// for one instance of the service (ADR 0010, supplement 1, point 6).
+/// <para>
+/// <b>The invariant of the checks.</b> For each knowledge the board knows the newest committed version of its description: the one a
+/// write confirmed, a check wrote, or a request or a rescan read as current. Only that version holds a state, a place of the daily cap
+/// or an entry of the queue. Every operation that meets an older version (<see cref="Reserve"/>, <see cref="Withdraw"/>,
+/// <see cref="Confirm"/>, <see cref="Request"/>, <see cref="TakeAsync"/>, <see cref="GiveBack"/>, <see cref="Attempted"/>,
+/// <see cref="Settle"/>, <see cref="Verified"/>, <see cref="Refill"/>) takes its state away and lets its place go, and never queues
+/// it; a place that goes this way is handed to the newest version when that one waits for room (<c>deferred</c>). Two kinds of places
+/// are not the newest version's by design: the place of a version just written and not yet committed (it is newer than the newest,
+/// and becomes it at <see cref="Confirm"/> or goes at <see cref="Withdraw"/>), and the place of a version in flight, which only its
+/// own check lets go (<see cref="Attempted"/> - the row of the attempt counts from then - or <see cref="Settle"/>).
+/// </para>
 /// </summary>
 /// <param name="time">The clock of the wait for a card in the queue.</param>
 internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVerificationConsumer, ICardMarks, IDisposable
@@ -17,7 +28,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     private readonly Dictionary<int, Entry> _entries = [];
     private readonly Dictionary<int, (int KnowledgeId, CardCheck State)> _checks = [];
     private readonly Dictionary<int, int> _newest = [];
-    private readonly HashSet<int> _slots = [];
+    private readonly Dictionary<int, int> _slots = [];
     private readonly Dictionary<int, QueuedCard> _handoffs = [];
     private readonly LinkedList<QueuedCard> _queue = new();
     private readonly Dictionary<int, LinkedListNode<QueuedCard>> _queued = [];
@@ -158,11 +169,17 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
+            // A version older than the newest known gets nothing (it cannot be just written, but the invariant is kept everywhere).
+            if (IsStale(knowledgeId, descriptionId))
+            {
+                return false;
+            }
+
             // A newer version of the knowledge takes over the place and the queue entry of an older one that was not taken yet.
             bool room = TakeOver(knowledgeId, descriptionId) || attemptsToday + _slots.Count < cap;
             if (room)
             {
-                _slots.Add(descriptionId);
+                _slots[descriptionId] = knowledgeId;
             }
 
             SetCheck(knowledgeId, descriptionId, room ? CardCheck.Pending : CardCheck.Deferred);
@@ -181,10 +198,12 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
                 _version++;
             }
 
+            // The older version gets back what it gave, unless it has stopped being the newest meanwhile.
             bool handedOver = _handoffs.Remove(descriptionId, out QueuedCard older);
-            if (handedOver && IsPending(older.DescriptionId) && !_queued.ContainsKey(older.KnowledgeId))
+            if (handedOver && IsPending(older.DescriptionId) && !IsStale(older.KnowledgeId, older.DescriptionId)
+                && !_queued.ContainsKey(older.KnowledgeId))
             {
-                _slots.Add(older.DescriptionId);
+                _slots[older.DescriptionId] = older.KnowledgeId;
                 _queued[older.KnowledgeId] = _queue.AddFirst(older);
                 _signal.Release();
                 _version++;
@@ -217,8 +236,13 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
         lock (_gate)
         {
             _handoffs.Remove(descriptionId);
-            _newest[knowledgeId] = Math.Max(descriptionId, _newest.GetValueOrDefault(knowledgeId));
-            ForgetOlder(knowledgeId, descriptionId);
+            if (IsStale(knowledgeId, descriptionId))
+            {
+                Forget(descriptionId);
+                return;
+            }
+
+            Learn(knowledgeId, descriptionId);
             if (IsPending(descriptionId))
             {
                 Enqueue(new QueuedCard(knowledgeId, descriptionId));
@@ -236,12 +260,15 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
         lock (_gate)
         {
             // A request that read the version before a newer one was confirmed must not put the old version in the place of the new.
-            if (_newest.TryGetValue(knowledgeId, out int newest) && newest > descriptionId)
+            if (IsStale(knowledgeId, descriptionId))
             {
                 return RequestOutcome.Stale;
             }
 
-            // Only the requested version counts: an older one in flight or in the queue does not stand for it.
+            // The request read the version as current, so it is committed: it may be newer than what the board has heard of.
+            Learn(knowledgeId, descriptionId);
+
+            // Only the requested version counts: an older one in flight does not stand for it.
             bool flying = _inFlight?.DescriptionId == descriptionId && IsPending(descriptionId);
             bool queued = _queued.TryGetValue(knowledgeId, out LinkedListNode<QueuedCard>? node)
                 && node.Value.DescriptionId == descriptionId;
@@ -255,7 +282,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
                 return RequestOutcome.NoRoom;
             }
 
-            _slots.Add(descriptionId);
+            _slots[descriptionId] = knowledgeId;
             SetCheck(knowledgeId, descriptionId, CardCheck.Pending);
             Enqueue(new QueuedCard(knowledgeId, descriptionId));
             return RequestOutcome.Queued;
@@ -267,6 +294,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
+            // The row of the attempt counts from now: the place is spent, not handed over.
             _slots.Remove(descriptionId);
         }
     }
@@ -276,21 +304,38 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
-            _slots.Remove(descriptionId);
-            if (!_checks.TryGetValue(descriptionId, out (int KnowledgeId, CardCheck State) check))
-            {
-                return;
-            }
-
-            if (state is { } next)
-            {
-                SetCheck(check.KnowledgeId, descriptionId, next);
-                return;
-            }
-
-            _checks.Remove(descriptionId);
-            _version++;
+            SettleLocked(descriptionId, state);
         }
+    }
+
+    /// <inheritdoc />
+    public void Verified(int knowledgeId, int descriptionId, int verifiedId)
+    {
+        lock (_gate)
+        {
+            SettleLocked(descriptionId, null);
+            Learn(knowledgeId, verifiedId);
+        }
+    }
+
+    // Under the lock of the board. The place goes (to the newest version when this one is stale); a state is set only for a version
+    // that is still the newest and still has one.
+    private void SettleLocked(int descriptionId, CardCheck? state)
+    {
+        FreePlace(descriptionId);
+        if (!_checks.TryGetValue(descriptionId, out (int KnowledgeId, CardCheck State) check))
+        {
+            return;
+        }
+
+        if (state is { } next && !IsStale(check.KnowledgeId, descriptionId))
+        {
+            SetCheck(check.KnowledgeId, descriptionId, next);
+            return;
+        }
+
+        _checks.Remove(descriptionId);
+        _version++;
     }
 
     /// <inheritdoc />
@@ -298,17 +343,23 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
     {
         lock (_gate)
         {
-            int room = cap - attemptsToday - _slots.Count;
-            int queued = 0;
+            // 1. The rescan read the versions some time ago. What it read is committed and is learnt; then each card is the newest
+            // version the board knows, and only if that one waits for a check (deferred or failed): a stale version never takes a place.
+            var cards = new List<QueuedCard>();
             foreach (QueuedCard read in newestFirst)
             {
-                // The rescan read the version some time ago: a newer one may have been confirmed since. The place goes to the newest
-                // version the board knows, and only if it waits for one (deferred or failed); a stale version never takes a place.
-                if (!NewestWaiting(read, out QueuedCard card))
+                Learn(read.KnowledgeId, read.DescriptionId);
+                if (NewestWaiting(read, out QueuedCard card))
                 {
-                    continue;
+                    cards.Add(card);
                 }
+            }
 
+            // 2. The room is counted after the stale places went, and 3. goes to the newest versions first, as they are now.
+            int room = cap - attemptsToday - _slots.Count;
+            int queued = 0;
+            foreach (QueuedCard card in cards.DistinctBy(c => c.KnowledgeId).OrderByDescending(c => c.DescriptionId))
+            {
                 bool busy = _inFlight?.KnowledgeId == card.KnowledgeId || _queued.ContainsKey(card.KnowledgeId);
                 if (busy || IsPending(card.DescriptionId))
                 {
@@ -319,7 +370,7 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
                 {
                     room--;
                     queued++;
-                    _slots.Add(card.DescriptionId);
+                    _slots[card.DescriptionId] = card.KnowledgeId;
                     SetCheck(card.KnowledgeId, card.DescriptionId, CardCheck.Pending);
                     Enqueue(card);
                 }
@@ -387,6 +438,14 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
                 _inFlight = null;
             }
 
+            // A ticket whose version stopped being the newest, or stopped waiting, goes no further: its place goes, to the newest
+            // version when that one waits for room.
+            if (!IsPending(ticket.DescriptionId) || IsStale(ticket.KnowledgeId, ticket.DescriptionId))
+            {
+                FreePlace(ticket.DescriptionId);
+                return;
+            }
+
             if (_queued.ContainsKey(ticket.KnowledgeId))
             {
                 return;
@@ -409,20 +468,24 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
         }
     }
 
-    // The first card of the queue whose version still waits; one that was forgotten meanwhile is passed by.
+    // The first card of the queue whose version is the newest and still waits; one that was forgotten meanwhile is passed by and its
+    // place goes.
     private VerificationTicket? TryTake()
     {
         lock (_gate)
         {
             while (_queue.First is { } node)
             {
+                QueuedCard card = node.Value;
                 _queue.RemoveFirst();
-                _queued.Remove(node.Value.KnowledgeId);
-                if (IsPending(node.Value.DescriptionId))
+                _queued.Remove(card.KnowledgeId);
+                if (IsPending(card.DescriptionId) && !IsStale(card.KnowledgeId, card.DescriptionId))
                 {
-                    _inFlight = new VerificationTicket(node.Value.KnowledgeId, node.Value.DescriptionId);
+                    _inFlight = new VerificationTicket(card.KnowledgeId, card.DescriptionId);
                     return _inFlight;
                 }
+
+                FreePlace(card.DescriptionId);
             }
 
             return null;
@@ -450,22 +513,80 @@ internal sealed class CardBoard(TimeProvider time) : ICardLock, ICheckBoard, IVe
         }
     }
 
-    // The states of the older versions of the knowledge go. Their places go too, except the one of a check in flight: the check
-    // frees it itself (Attempted or Settle).
-    private void ForgetOlder(int knowledgeId, int keep)
+    // Under the lock of the board. The version is committed: when it is newer than the newest known, it becomes the newest, and every
+    // older version of the knowledge loses its state, its queue entry and its place - except the place of a check in flight, which the
+    // check lets go itself. A place that went is handed to the new newest version when it waits for room.
+    private void Learn(int knowledgeId, int descriptionId)
     {
-        List<int> older = [.. _checks.Where(c => c.Value.KnowledgeId == knowledgeId && c.Key != keep).Select(c => c.Key)];
-        foreach (int version in older)
+        if (_newest.TryGetValue(knowledgeId, out int known) && known >= descriptionId)
+        {
+            return;
+        }
+
+        _newest[knowledgeId] = descriptionId;
+        if (_queued.TryGetValue(knowledgeId, out LinkedListNode<QueuedCard>? node) && node.Value.DescriptionId < descriptionId)
+        {
+            Dequeue(knowledgeId);
+        }
+
+        List<int> states = [.. _checks.Where(c => c.Value.KnowledgeId == knowledgeId && c.Key < descriptionId).Select(c => c.Key)];
+        foreach (int version in states)
         {
             _checks.Remove(version);
-            if (_inFlight?.DescriptionId != version)
-            {
-                _slots.Remove(version);
-            }
-
             _version++;
         }
+
+        List<int> places = [.. _slots
+            .Where(s => s.Value == knowledgeId && s.Key < descriptionId && _inFlight?.DescriptionId != s.Key)
+            .Select(s => s.Key)];
+        foreach (int version in places)
+        {
+            _slots.Remove(version);
+        }
+
+        if (places.Count > 0)
+        {
+            HandToNewest(knowledgeId);
+        }
     }
+
+    // Under the lock of the board. A stale version that met an operation: its state and its place go.
+    private void Forget(int descriptionId)
+    {
+        if (_checks.Remove(descriptionId))
+        {
+            _version++;
+        }
+
+        FreePlace(descriptionId);
+    }
+
+    // Under the lock of the board. The place of the version goes; the place of a stale version is handed to the newest one.
+    private void FreePlace(int descriptionId)
+    {
+        if (_slots.Remove(descriptionId, out int knowledgeId) && IsStale(knowledgeId, descriptionId))
+        {
+            HandToNewest(knowledgeId);
+        }
+    }
+
+    // Under the lock of the board. A place that an older version gave up goes to the newest version if it waits for room: it is
+    // pending and queued at once. Otherwise the place is simply free.
+    private void HandToNewest(int knowledgeId)
+    {
+        if (!_newest.TryGetValue(knowledgeId, out int newest) || _slots.ContainsKey(newest) || _inFlight?.DescriptionId == newest
+            || !_checks.TryGetValue(newest, out (int KnowledgeId, CardCheck State) check) || check.State != CardCheck.Deferred)
+        {
+            return;
+        }
+
+        _slots[newest] = knowledgeId;
+        SetCheck(knowledgeId, newest, CardCheck.Pending);
+        Enqueue(new QueuedCard(knowledgeId, newest));
+    }
+
+    private bool IsStale(int knowledgeId, int descriptionId) =>
+        _newest.TryGetValue(knowledgeId, out int newest) && newest > descriptionId;
 
     private bool IsPending(int descriptionId) =>
         _checks.TryGetValue(descriptionId, out (int KnowledgeId, CardCheck State) check) && check.State == CardCheck.Pending;
