@@ -46,5 +46,17 @@ From the frontend's hand-over; criteria 11 and 3. Run on 034547b or later. It re
 | D-22 | «Назад» from that star | Back to the star you came from; no `POST /api/trail/back` |
 | D-23 | Two dry answers whose question ids repeat | Both constellations stay |
 | D-24 | «Следующий вопрос» of a dry answer, then of a kept one | Dry: `POST /api/questions` with the suggestion's text. Kept: `POST /api/questions/{id}/next/{n}`; its 404 is shown as is, no fallback |
-| D-25 | A pending send left by a build before 034547b, then reload | Ignored (key `atlas.pending-question.v2`) |
+| D-25 | A pending send left by a build before 034547b, then reload | Superseded by D-30 |
 | D-26 | Stub: resend while the send is being answered, same `Idempotency-Key`, same text with extra spaces | 409, not 422 |
+
+## The next findings (1dc2f8f)
+
+From the frontend's hand-over. Run on 1dc2f8f or later. D-21 needs the real AI (`qa-ai`): the stub's universe names no created knowledge either.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-27 | Dry run, trail A (known) → P (created, page-only) → B (known); at B read «Пришли из», then «Назад» twice | It names P; first «Назад» goes to P with one `POST /api/trail/back`; the second goes to A with no call |
+| D-28 | At P with the connection down, «Назад»; then restore it and press again | Fails and stays at P; then goes to A |
+| D-29 | `GET /api/sky` fails after a dry answer, then «Следующий вопрос» | The sky is read again first, then the question goes as own text; while the sky still fails nothing is sent and the error shows over the answer |
+| D-30 | A pending note under `atlas.pending-question` or `atlas.pending-question.dry` (matching the page's mode), then reload | Looked up by its number; «Повторить» is never offered |
+| D-31 | Stub: resend differing only by zero-width characters or Unicode normalisation; then two texts sharing their first 1000 characters | 409; then 422 |
