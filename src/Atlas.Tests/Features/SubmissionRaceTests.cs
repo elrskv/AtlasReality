@@ -144,10 +144,28 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         Task<HttpResponseMessage> asking = AskAsync(text, key);
         await looked.ReachedAsync();
         Hooks.Commit = CommitMode.Real;
-        HttpResponseMessage meanwhile = await AskAsync(text, key);
-        HttpResponseMessage lookup = await FindAsync(key);
-        looked.Open();
-        Hooks.LateCommit.Open();
+        HttpResponseMessage meanwhile;
+        HttpResponseMessage lookup;
+        bool released = false;
+        try
+        {
+            meanwhile = await AskAsync(text, key);
+            lookup = await FindAsync(key);
+            Hooks.LateCommit.Open();
+            released = true;
+        }
+        finally
+        {
+            // Whatever failed above, the first request ends here, before the cleanup and before another test reuses the hooks (standard,
+            // section 12; GPT's check 20261215-182619-diff.json): a late commit never let go is rolled back, so the request fails.
+            looked.Open();
+            if (!released)
+            {
+                await Hooks.AbandonLateCommitAsync();
+                await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None));
+            }
+        }
+
         await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         QuestionView written = await OkAsync(await asking);
 

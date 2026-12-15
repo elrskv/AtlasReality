@@ -73,10 +73,9 @@ internal sealed class Handler(
         // knowledge are all or nothing.
         IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
-        // The deadline may run out up to here; once the commit begins nothing may cancel it - an abandoned commit leaves a number whose
-        // outcome nobody knows - so it gets no token.
-        ct.ThrowIfCancellationRequested();
-        await transaction.CommitAsync(CancellationToken.None);
+        // The deadline may run out up to COMMIT; the transaction does not pass the token to COMMIT itself - an abandoned commit leaves a
+        // number whose outcome nobody knows.
+        await transaction.CommitAsync(ct);
         return answering.View(question, answered, steps);
     }
 }

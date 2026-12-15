@@ -26,7 +26,8 @@ public interface IWriteTransaction : IAsyncDisposable
 
     /// <summary>Commits the transaction; does nothing in a dry run, where the dry run rolls it back.</summary>
     /// <param name="ct">
-    /// Cancels the commit; a handler that must not abandon a commit it has started passes <c>CancellationToken.None</c>.
+    /// Cancels the work before COMMIT (the read of the transaction id); COMMIT, once sent, is never cancelled: an abandoned commit has an
+    /// outcome nobody knows.
     /// </param>
     /// <exception cref="CommitOutcomeUnknownException">The commit failed and it is not known whether the rows were stored.</exception>
     Task CommitAsync(CancellationToken ct);

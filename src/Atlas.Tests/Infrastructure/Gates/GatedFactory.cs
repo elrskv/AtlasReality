@@ -45,7 +45,7 @@ public class GatedFactory : AtlasFactory
                     ActivatorUtilities.CreateInstance<WriteTransactions>(sp), sp.GetRequiredService<AtlasDbContext>(), Hooks));
 
             // Composed with the interceptors the product adds itself.
-            services.ConfigureDbContext<Atlas.Infrastructure.Persistence.AtlasDbContext>(o => o.AddInterceptors(new SaveSpy(Hooks)));
+            services.ConfigureDbContext<AtlasDbContext>(o => o.AddInterceptors(new SaveSpy(Hooks), new CommitSpy(Hooks)));
 
             if (Time is { } time)
             {
