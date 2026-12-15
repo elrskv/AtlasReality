@@ -2,7 +2,7 @@
 
 - **Status:** the direction is the author's decision (§97); the structure is the assistant's proposal, in force under §98. Written by Opus instead of Fable (Fable's limit ran out); check under §99 — Opus review on 9 December, 12 findings worked through. Fable's review on 9 December, after the limit reset — 11 findings (TD-12): documents corrected at once, code — after TD-06. **GPT has not checked** — it will check after the daily limit resets. Where the endpoints live, the author decided in §104: addendum 2 (written by Fable on 9 December), the main text corrected to match it.
 - **Date:** 9 December 2026
-- **Basis:** discussion 2, §96–97; technical debt register [`../tech-debt.ru.md`](../tech-debt.ru.md), items TD-01–TD-08
+- **Basis:** discussion 2, §96–97, §101, §104; technical debt register [`../tech-debt.ru.md`](../tech-debt.ru.md), items TD-01–TD-08
 - **Russian version:** [`0008-backend-assemblies-and-style.ru.md`](0008-backend-assemblies-and-style.ru.md)
 - **Replaces:** the assistant's proposals in [ADR 0001](0001-backend-application-shape.en.md) "one runnable project" and "Clean Architecture with four projects — rejected"; in [ADR 0003](0003-data-access-ef-core.en.md) — "the handler takes `DbContext` directly" (now through the interfaces `IAtlasDb` and `IAtlasReadDb`)
 
@@ -130,6 +130,7 @@ The namespace of an endpoint is `Atlas.Api.Features.<Feature>.<Scenario>`; it ta
 **3. Schema names and `operationId`s do not change.**
 - `operationId` is `.WithName(nameof(AskQuestion))`: `nameof` takes the name of the scenario's namespace. In Api the folder is named the same way; the value is the same.
 - The schema name is `ScenarioName.Of(type)` + the type name (`Setup.SchemaReferenceId`). Now `ScenarioName` knows only the root `Atlas.Application.Features.`; `Request` in `Atlas.Api.Features.Questions.AskQuestion` would get the bare name `Request`, and the document would not build. New rule: a scenario is the fifth segment of a namespace of the form `Atlas.<Assembly>.Features.<Feature>.<Scenario>`, in any assembly of the service. `ScenarioName` stays in `Application/Common` (the pipeline log uses it too). Responses lie in the feature's folder, not the scenario's, and their names do not change.
+- **A scenario name is unique across all features** (added on 13 December 2026 after GPT's blind check). The `operationId` and the schema name come from the scenario folder name alone, without the feature: two scenarios of the same name in different features would give one `operationId` and one schema name. The architecture test `Scenario_names_are_unique_across_features` (`Atlas.Tests/Platform/ArchitectureTests.cs`) holds the rule.
 - The order of paths in `v1.json` is by the full name of the endpoint's type; all nine change the same prefix, the order is kept. The tag of operations is set by the group (`ApplicationName`); it does not depend on where the type sits.
 - Descriptions: `XmlDocsOperationTransformer` reads the comments file of the assembly where the endpoint method and the body type lie — now `Atlas.Api.xml`. If Microsoft's generator itself starts to substitute texts for the endpoints of its own assembly, the difference in `description` and `summary` is reviewed by eye and named in the commit message; the structure is checked by the procedure (point 6).
 
@@ -143,7 +144,7 @@ The namespace of an endpoint is `Atlas.Api.Features.<Feature>.<Scenario>`; it ta
 | `IQuestionReader` — a shim with one consumer | now: the LINQ goes to the `GetQuestion` handler, the interface and the class are deleted (standard, §13) |
 | `IQuestionAnswering.Attach(IAtlasDb db, …)` | now: `QuestionAnswering` gets `IAtlasDb` through the constructor, the parameter is removed; the context per request is one, the dry run does not change |
 | `Atlas.Infrastructure` references ASP.NET Core and does not use it | now: the reference is removed; only `Microsoft.Extensions.Options.ConfigurationExtensions` is named explicitly, the rest comes through EF Core |
-| No architecture tests | now, `Atlas.Tests/Platform/ArchitectureTests.cs`: Domain, Application and Infrastructure do not reference `Microsoft.AspNetCore.*`; a request handler does not take `IAtlasDb` and `IWriteTransactions`; a scenario file does not name another feature's scenario folder (another feature — only the types of its folder); each endpoint in Api has a scenario folder in Application with the same path. No library is installed for this: reflection and reading of sources, as in `StyleTests` |
+| No architecture tests | now, `Atlas.Tests/Platform/ArchitectureTests.cs`: Domain, Application and Infrastructure do not reference `Microsoft.AspNetCore.*`; a query handler does not take `IAtlasDb` and `IWriteTransactions`; a scenario file does not name another scenario's folder (from another feature — only the types of its shared folder); each endpoint in Api has a scenario folder in Application with the same path. No library is installed for this: reflection and reading of sources, as in `StyleTests` |
 | The error body has `errors` and `traceId`, and B001 (clarification 4) says "without additional fields" | now, as the last separate commit: this is the only change of behaviour. `v1.json` does not change — the `ProblemDetails` schema has no such fields. The sky does not read them (checked in `src/sky/src`). A separate commit is easy to cancel |
 | `StyleTests` skips a multi-line expression body | waits, together with TD-15: a reliable check is by the syntax tree, and that is a new package in the tests and a separate decision. The two known skips (`QuestionAnswering.View`, `Problems.AddAtlasProblems`) are fixed by hand now — these files are open anyway |
 
@@ -151,7 +152,7 @@ Still waiting as before: TD-11 (long methods), TD-13 (`migrate` behind interface
 
 **6. Order of commits.** Each builds without warnings, passes all tests on a freshly re-created `atlas_test`, and leaves `v1.json` unchanged.
 
-1. A clean-up inside Application: without `IQuestionReader`; `QuestionAnswering` with `IAtlasDb` in the constructor; two expression bodies — as blocks; architecture tests that are already true (the request entry into the database, other features' scenario folders).
+1. A clean-up inside Application: without `IQuestionReader`; `QuestionAnswering` with `IAtlasDb` in the constructor; two expression bodies — as blocks; architecture tests that are already true (the query entrance into the database, other scenarios' folders).
 2. Preparing the contract: `Command` and `Query` — `public`; `ITrailStore` — `public` with `MaxLength`; `TrailView.Of`; `Command.MaxQuestionLength`; `ScenarioName` recognises both assemblies (with a unit test).
 3. Errors — into `Atlas.Api/Platform/Errors`.
 4. The session trail — `Atlas.Api/Features/Travel/SessionTrailStore.cs`.
@@ -160,7 +161,9 @@ Still waiting as before: TD-11 (long methods), TD-13 (`migrate` behind interface
 7. The error body without `errors` and `traceId`; `ProblemBodyTests` expect exactly four fields.
 8. Documents: the debt register, the B001 plan ("Deviations"), the `backend` skill, `CLAUDE.md`, the English versions of this ADR and of the standard.
 
-Check after each: `dotnet build src/Atlas.slnx` — 0 warnings; all tests; `git diff --exit-code src/Atlas.Api/openapi/v1.json` — empty (in commit 5 only a difference in descriptions is allowed, if it appears); `migrate --compare` — no differences. Review — under article 18 and §99.
+Check after each: `dotnet build src/Atlas.slnx` — 0 warnings; all tests; `v1.json` — as below; `migrate --compare` — no differences. Review — under article 18 and §99.
+
+What each check of `v1.json` proves (made precise on 13 December 2026 after GPT's blind check). The build writes `src/Atlas.Api/openapi/v1.json` anew. `ContractTests` compare what the service serves with that file — the output of the same build: the test proves the file in the working tree was rebuilt, not that the contract is unchanged. `git diff --exit-code src/Atlas.Api/openapi/v1.json` compares with the index: once the changed file is staged or committed, it is empty. The real guard is to compare the freshly built `v1.json` with the parent commit's version: before committing, `git diff HEAD -- src/Atlas.Api/openapi/v1.json` (or `git show HEAD:src/Atlas.Api/openapi/v1.json` and a comparison); after, `git diff HEAD~1 -- src/Atlas.Api/openapi/v1.json`. The difference must be empty (in commit 5 only a difference in descriptions is allowed, if it appears), and review looks at it.
 
 **What does not break.** The dry run and `ForceDry`: `WriteMode` and `DryRunBehavior` stay in Application; the endpoint still writes `dry` into `WriteMode` before the command is sent. Endpoints that call the AI still pass `ApplicationStopping` (§60). The order of pipeline steps and the two layers of input validation (addendum 1) are as before: the attributes — on `Request` and the endpoint parameters in Api, the validators — next to the command in Application.
 
@@ -175,7 +178,7 @@ The author (§141): «Command, Query, Validator и их Handler можно пи�
 - ~~Endpoints in `Atlas.Api`, handlers in `Atlas.Application`~~ — rejection lifted: the author chose exactly this (§104, addendum 2).
 - `InternalsVisibleTo("Atlas.Api")` instead of `public` for commands and queries: it would open the handlers, validators and slice services to the host, and the assembly boundary would stop checking anything (addendum 2).
 - The session trail in `Atlas.Infrastructure`: then Infrastructure would pull in ASP.NET Core for one class.
-- Application without EF Core, only its own repositories: a repository per entity for one developer is ceremony. LINQ over a `DbSet` behind a context interface gives the same boundary.
+- Application without EF Core, only its own repositories: a repository per entity for one developer is ceremony. LINQ over a `DbSet` behind a context interface gives the same boundary. The accepted cost (recorded on 13 December 2026 after GPT's blind check): through `IAtlasDb` the handlers depend on EF Core semantics — `DbSet`, change tracking, translation of LINQ into SQL; the store cannot be replaced without touching the handlers. `ISubmissionReader` shows the other way, a port per operation. Reconsider when a second store appears or handlers must be tested without PostgreSQL.
 - Draft entities in Domain: the reloaded layer and the service representation `name_lookup` are not the author's domain.
 - A separate `Atlas.Contracts` assembly for response types: responses belong to slices (code standard, §3), and there is no second .NET client.
 - Keeping the old name `Atlas.Service` in OpenAPI: it already belongs to the probe, and the title and tags are not the contract.

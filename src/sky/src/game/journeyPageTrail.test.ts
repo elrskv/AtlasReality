@@ -1,5 +1,6 @@
-// BUG-017, criterion 6 over stars the service does not know: «Назад» walks the trail the author saw, and
-// the service's trail stays in step with it (the fake service: `pageTrailTesting.ts`).
+// BUG-017, criterion 6 over stars the service does not know: «Назад» walks the trail the author saw. From
+// the first flight to such a star until «Назад» comes back past it, nothing is written to the service: its
+// trail waits where the author left it (the fake service: `pageTrailTesting.ts`).
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Journey } from './journey';
@@ -16,11 +17,24 @@ beforeEach(async () => {
 });
 
 describe('«Назад» over stars the service does not know (BUG-017)', () => {
-  it('back from a star flown to again from the page: the service, standing there already, is not moved', async () => {
+  it('writes nothing to the service from the page’s star until «Назад» comes back past it', async () => {
+    await fly(X, A, P, B, C);
+    expect(service.trail).toEqual([X, A]);
+    expect(journey.cameFrom.value).toBe(B);
+    expect(await back()).toBe(B);
+    expect(await back()).toBe(P);
+    expect(await back()).toBe(A);
+    expect(service.trail).toEqual([X, A]);
+    expect(service.backs).toBe(0);
+    // Past the page's star, «Назад» is the service's again.
+    expect(await back()).toBe(X);
+    expect(service.trail).toEqual([X]);
+  });
+
+  it('back from a star flown to again from the page goes back to the page’s star', async () => {
     await fly(X, A, P, A);
     expect(journey.cameFrom.value).toBe(P);
     expect(await back()).toBe(P);
-    expect(service.trail).toEqual([X, A]);
     expect(await back()).toBe(A);
     expect(await back()).toBe(X);
     expect(service.trail).toEqual([X]);
@@ -30,30 +44,38 @@ describe('«Назад» over stars the service does not know (BUG-017)', () => 
     await fly(A, P, B, C, B);
     expect(journey.cameFrom.value).toBe(C);
     expect(await back()).toBe(C);
-    expect(service.trail).toEqual([A, B, C]);
     expect(await back()).toBe(B);
     expect(await back()).toBe(P);
-    expect(service.trail).toEqual([A]);
     expect(await back()).toBe(A);
+    expect(service.trail).toEqual([A]);
   });
 
-  it('a flight to an old number of the star the service stands at adds nothing there', async () => {
+  it('a flight to an old number lands on the knowledge it was merged into', async () => {
     await fly(X, A, P, OLD_A);
     expect(journey.standingAt.value).toBe(A);
     expect(await back()).toBe(P);
-    expect(service.trail).toEqual([X, A]);
     expect(await back()).toBe(A);
     expect(await back()).toBe(X);
   });
 
-  it('back from the service’s only star returns to the page’s star before it', async () => {
+  it('with nothing before the page’s star, «Назад» comes back to it and no further', async () => {
     await fly(P, B);
-    expect(service.trail).toEqual([B]);
     expect(await back()).toBe(P);
     expect(journey.cameFrom.value).toBeNull();
-    // The service still has the author at B: a flight there from P adds nothing.
-    await fly(B);
+    expect(service.trail).toEqual([]);
+    // There «Назад» goes no further, and the steps end: the next flight is written.
+    await fly(A);
+    expect(service.trail).toEqual([A]);
+  });
+
+  it('from nowhere, with «Назад» pressed at the page’s star, the steps end once «Назад» is back there', async () => {
+    await fly(P);
+    // The game asks the trail nothing: the flight said nothing is behind.
     expect(await back()).toBe(P);
-    expect(service.trail).toEqual([B]);
+    await fly(B);
+    expect(service.trail).toEqual([]);
+    expect(await back()).toBe(P);
+    await fly(A);
+    expect(service.trail).toEqual([A]);
   });
 });

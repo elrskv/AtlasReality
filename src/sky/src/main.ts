@@ -264,6 +264,7 @@ function mountWindows(
     problem: boot.problem,
     notices: game.card.notices,
     question: game.asking,
+    dryRun: query.has('dry'),
     meter: query.has('meter') || query.has('debug') ? meterModel(meter) : null,
     sky: skyWindows(book, game),
     ...labelModel(game),

@@ -124,6 +124,8 @@ public sealed class PipelineTests
     private sealed class NoSubmissionReader : ISubmissionReader
     {
         public Task<SubmittedQuestion?> FindAsync(Guid id, CancellationToken ct) => Task.FromResult<SubmittedQuestion?>(null);
+
+        public Task<CommitState> StatusAsync(long transactionId, CancellationToken ct) => Task.FromResult(CommitState.Unknown);
     }
 
     private sealed class Recorder : IDryRunScope

@@ -1,6 +1,7 @@
 using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Persistence;
 using Atlas.Application.Features.Questions.Submissions;
+using Atlas.Infrastructure.Persistence;
 
 namespace Atlas.Tests.Infrastructure.Gates;
 
@@ -39,6 +40,19 @@ internal sealed class ReaderSpy(ISubmissionReader inner, GateHooks hooks) : ISub
         ct.ThrowIfCancellationRequested();
         return found;
     }
+
+    public async Task<CommitState> StatusAsync(long transactionId, CancellationToken ct)
+    {
+        int look = hooks.CountStatusLook();
+        CommitState state = await inner.StatusAsync(transactionId, ct);
+        if (hooks.AfterStatus is { } after)
+        {
+            await after(state, look);
+        }
+
+        ct.ThrowIfCancellationRequested();
+        return state;
+    }
 }
 
 /// <summary>The lock of the numbers with a hook when a request lets its number go.</summary>
@@ -67,7 +81,7 @@ internal sealed class LockSpy(ISubmissionLock inner, GateHooks hooks) : ISubmiss
 
 /// <summary>The write transactions of the service with a hook before they open, a record of the batches of locks and a commit that a
 /// test may break.</summary>
-internal sealed class TransactionsSpy(IWriteTransactions inner, GateHooks hooks) : IWriteTransactions
+internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext db, GateHooks hooks) : IWriteTransactions
 {
     public async Task<IWriteTransaction> BeginAsync(CancellationToken ct)
     {
@@ -76,11 +90,14 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, GateHooks hooks)
             await before();
         }
 
-        return new TransactionSpy(await inner.BeginAsync(ct), hooks);
+        return new TransactionSpy(await inner.BeginAsync(ct), db, hooks);
     }
 
-    private sealed class TransactionSpy(IWriteTransaction inner, GateHooks hooks) : IWriteTransaction
+    // The write context of the request is the one the transaction runs on, so its id is read on it, as the product reads it.
+    private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks) : IWriteTransaction
     {
+        private Task? _late;
+
         public Task LockAsync(int kind, int key, CancellationToken ct)
         {
             hooks.LockKinds.Enqueue(kind);
@@ -104,17 +121,51 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, GateHooks hooks)
             switch (hooks.Commit)
             {
                 case CommitMode.LoseConfirmation:
+                {
+                    long id = await WriteTransaction.ReadIdAsync(db, ct);
                     await inner.CommitAsync(ct);
-                    throw new CommitOutcomeUnknownException(new IOException("The connection was lost while the commit was confirmed."));
+                    throw new CommitOutcomeUnknownException(
+                        id, new IOException("The connection was lost while the commit was confirmed."));
+                }
                 case CommitMode.FailBeforeCommit:
-                    throw new CommitOutcomeUnknownException(new IOException("The connection was lost before the commit was made."));
+                {
+                    // COMMIT is never sent: disposing rolls the transaction back, and the server says it aborted.
+                    long id = await WriteTransaction.ReadIdAsync(db, ct);
+                    throw new CommitOutcomeUnknownException(id, new IOException("The connection was lost before the commit was made."));
+                }
+                case CommitMode.CommitLate:
+                {
+                    long id = await WriteTransaction.ReadIdAsync(db, ct);
+                    _late = CommitLaterAsync();
+                    hooks.LateCommitted = _late;
+                    throw new CommitOutcomeUnknownException(
+                        id, new IOException("The connection was lost while the commit was still running."));
+                }
                 default:
                     await inner.CommitAsync(ct);
                     break;
             }
         }
 
-        public ValueTask DisposeAsync() => inner.DisposeAsync();
+        // The transaction stays open past the end of the handler, which disposes it right after the failure: the late commit disposes
+        // it once it is made.
+        public ValueTask DisposeAsync() => _late is null ? inner.DisposeAsync() : ValueTask.CompletedTask;
+
+        private async Task CommitLaterAsync()
+        {
+            try
+            {
+                await hooks.LateCommit.PassAsync();
+                if (!hooks.LateCommitAbandoned)
+                {
+                    await inner.CommitAsync(CancellationToken.None);
+                }
+            }
+            finally
+            {
+                await inner.DisposeAsync();
+            }
+        }
     }
 }
 

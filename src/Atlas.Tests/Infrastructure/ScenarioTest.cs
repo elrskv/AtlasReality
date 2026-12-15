@@ -34,10 +34,14 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     public async ValueTask DisposeAsync()
     {
         Client.Dispose();
+        await BeforeCleanupAsync();
         await using NpgsqlConnection connection = await database.OpenAsync(CancellationToken.None);
         await _mark!.RestoreAsync(connection, CancellationToken.None);
         GC.SuppressFinalize(this);
     }
+
+    /// <summary>Runs after the test, before its rows are cleaned: closes what the test may have left open.</summary>
+    protected virtual Task BeforeCleanupAsync() => Task.CompletedTask;
 
     /// <summary>Rows in every table of schema atlas.</summary>
     protected async Task<IReadOnlyDictionary<string, long>> AtlasRowsAsync()

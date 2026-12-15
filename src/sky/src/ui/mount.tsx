@@ -41,6 +41,8 @@ export interface UiModel {
   readonly notices: NoticeModel;
   /** The question: field, waiting, answer. */
   readonly question: QuestionModel;
+  /** The page is a dry run (`?dry`): the answer window says the answer was not kept (F001, item 11). */
+  readonly dryRun: boolean;
   /** The meter panel: `?meter` or `?debug` in the address; `null` without them. */
   readonly meter: MeterModel | null;
   /** The top line, the buttons at the star and the card. */
@@ -107,7 +109,7 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
             />
             <TopBar journey={model.sky.journey} resetView={model.sky.resetView} />
             <Dock model={model} line={!floating} />
-            <QuestionWindow model={model.question} />
+            <QuestionWindow model={model.question} dryRun={model.dryRun} />
           </Layer>
         </>
       )}
