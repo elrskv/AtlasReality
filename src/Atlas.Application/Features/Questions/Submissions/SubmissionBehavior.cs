@@ -68,7 +68,7 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
         while (true)
         {
             // The database first: a number that is written is answered whatever the lock says.
-            if (await reader.FindAsync(id, ct) is { } written)
+            if (await ReadFirstAsync(id, form, wait, ct) is { } written)
             {
                 return Decide(written, form);
             }
@@ -90,10 +90,9 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
             }
 
             SubmissionHold hold = attempt.Hold!;
-            if (hold.Phase == SubmissionPhase.Executing)
+            if (SubmissionHoldVerdict.Of(hold, form) is { } refusal)
             {
-                bool same = SubmissionFingerprint.Matches(hold.Fingerprint, form);
-                throw same ? new QuestionInProgressException() : new SubmissionMismatchException();
+                throw refusal;
             }
 
             // The holder is only checking: a moment, one read of the database. Then decide again; a holder that does not settle in
@@ -103,6 +102,50 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
                 throw new QuestionInProgressException();
             }
         }
+    }
+
+    // The first read of a repeat. When it fails, the lock may still know what the number is doing (spec B001, clarification 31; TD-40):
+    // a number that is executing is answered 409 or 422 as if the database had been read, so a repeat never sees a plain 500 for a
+    // question that is being written. No entry, or an entry freed meanwhile: the original failure goes on. This is the second place that
+    // catches Exception (standard, section 6): it only decides what the failure means and rethrows what it cannot explain. The
+    // cancellation by the token of this request is not a failure of the read.
+    private async Task<SubmittedQuestion?> ReadFirstAsync(Guid id, SubmissionForm form, SubmissionWait wait, CancellationToken ct)
+    {
+        try
+        {
+            return await reader.FindAsync(id, ct);
+        }
+        catch (Exception failure) when (!ct.IsCancellationRequested)
+        {
+            Exception? refusal = await RefusalByLockAsync(id, form, wait);
+            if (refusal is null)
+            {
+                throw;
+            }
+
+            LogFirstReadFailed(logger, id, refusal.GetType().Name, failure);
+            throw refusal;
+        }
+    }
+
+    // Peek, never TryEnter: a number is not taken while the database is down. A holder that is only checking is waited for within the
+    // same five seconds, and the database is not read again.
+    private async Task<Exception?> RefusalByLockAsync(Guid id, SubmissionForm form, SubmissionWait wait)
+    {
+        while (locks.Peek(id) is { } hold)
+        {
+            if (SubmissionHoldVerdict.Of(hold, form) is { } refusal)
+            {
+                return refusal;
+            }
+
+            if (!await wait.SettledAsync(hold.Settled))
+            {
+                return new QuestionInProgressException();
+            }
+        }
+
+        return null;
     }
 
     private async Task<QuestionView> ExecuteAsync(
@@ -200,6 +243,10 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     [LoggerMessage(Level = LogLevel.Warning,
         Message = "The outcome of the commit of submission {SubmissionId} is unknown; reading it again")]
     private static partial void LogOutcomeUnknown(ILogger logger, Guid submissionId, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Reading submission {SubmissionId} failed, but the number is held by another request; answering {Refusal}")]
+    private static partial void LogFirstReadFailed(ILogger logger, Guid submissionId, string refusal, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading submission {SubmissionId} after a lost commit failed; trying again")]
     private static partial void LogRereadFailed(ILogger logger, Guid submissionId, Exception exception);
