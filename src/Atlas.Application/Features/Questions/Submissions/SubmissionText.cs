@@ -4,9 +4,9 @@ using System.Text;
 namespace Atlas.Application.Features.Questions.Submissions;
 
 /// <summary>
-/// The canonical form of a question text for the fingerprint of a submission (spec B001 1.3.1, clarification 17). It is not the cleaning
-/// that goes before the write (<c>HumanText.Clean</c> cuts at the limit): changing that cleaning or the limit must not change a
-/// fingerprint, only a change of this form does, and then the version of the fingerprint changes too.
+/// The canonical form of a question text (spec B001 1.3.1, clarification 17; 1.4, scope item 21). One form serves the fingerprint of a
+/// submission, the text the AI receives and the text written to the table. The limit does not touch it: only a change of this form
+/// changes a fingerprint, and then the version of the fingerprint changes too.
 /// </summary>
 internal static class SubmissionText
 {
