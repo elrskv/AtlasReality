@@ -14,7 +14,8 @@ describe('the search ends', () => {
     await r.writing.write(1);
     await r.clock.advance(2_000);
     expect(r.writing.writingInput(1)).toEqual({ phase: 'failed', kind: 'card', error: TEXTS.notWritten });
-    expect(r.events).toContain(`notice-failed 1 star 1 ${TEXTS.notWritten}`);
+    // The message gives no reason: the locale's words would only repeat it.
+    expect(r.events).toContain('notice-failed 1 star 1 ');
     expect(r.notes.held.size).toBe(0);
   });
 
@@ -58,7 +59,7 @@ describe('the search ends', () => {
     await r.writing.more(1);
     await r.clock.advance(2_000);
     expect(r.writing.writingInput(1)).toEqual({ phase: 'failed', kind: 'more', error: TEXTS.notExtended });
-    expect(r.events).toContain(`notice-more-failed 1 star 1 ${TEXTS.notExtended}`);
+    expect(r.events).toContain('notice-more-failed 1 star 1 ');
   });
 });
 
@@ -217,7 +218,7 @@ describe('a foreign writing', () => {
     r.writing.noticed(view(1, 'plain', true));
     await r.clock.advance(4_000);
     expect(r.writing.writingInput(1)).toEqual({ phase: 'failed', kind: 'more', error: TEXTS.notExtended });
-    expect(r.events).toContain(`notice-more-failed 1 star 1 ${TEXTS.notExtended}`);
+    expect(r.events).toContain('notice-more-failed 1 star 1 ');
   });
 
   it('ignores a view that does not write, one already written here, and an extended card', () => {

@@ -229,14 +229,17 @@ export class CardWriting {
     if (saved) this.deps.onSaved?.(id);
   }
 
-  /** The writing ended with nothing: the text, «Повторить», the message; the note goes when the end is final. */
-  private failed(id: KnowledgeId, run: Run, text: string, final: boolean): void {
+  /**
+   * The writing ended with nothing: the text, «Повторить», the message; the note goes when the end is final.
+   * `reason` is what the message adds after the name: empty when the text only repeats the message's words.
+   */
+  private failed(id: KnowledgeId, run: Run, text: string, final: boolean, reason = text): void {
     if (final) this.erase(id, run);
     this.set(id, { ...run, phase: 'failed', error: text, noted: run.noted && !final });
     this.deps.loaders.failed(id, this.deps.clock.now());
     const name = this.deps.book.peekView(id)?.star.name ?? '';
-    if (run.kind === 'card') this.deps.notices.failed(id, name, text);
-    else this.deps.notices.moreFailed(id, name, text);
+    if (run.kind === 'card') this.deps.notices.failed(id, name, reason);
+    else this.deps.notices.moreFailed(id, name, reason);
   }
 
   /** The press is forgotten without a word: the ring goes out, the button is back. */
@@ -272,7 +275,8 @@ export class CardWriting {
       }
       if (outcome === 'not-written') {
         const text = run.kind === 'card' ? this.deps.texts.notWritten : this.deps.texts.notExtended;
-        this.failed(id, run, text, true);
+        // The service gave no text: the locale's words are the window's; the message says them already.
+        this.failed(id, run, text, true, '');
         return;
       }
       if (outcome === 'forget' || outcome === 'gone') {

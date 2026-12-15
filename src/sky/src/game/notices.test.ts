@@ -101,6 +101,12 @@ describe('Notices', () => {
     expect(s.notices.current.value?.text).toBe('failed: offline');
   });
 
+  it('ends at the name when there is no reason (a search found the writing ended with nothing)', () => {
+    const s = setup();
+    s.notices.moreFailed(7, 'Light', '');
+    expect(s.notices.current.value?.text).toBe('more failed Light');
+  });
+
   it('a new message replaces the old and has its own 8 s', async () => {
     const s = setup();
     s.notices.written(7, 'Light');

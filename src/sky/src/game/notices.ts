@@ -99,6 +99,7 @@ export class Notices implements NoticeSink {
     // No name known (a writing resumed from a note, never read): the quoted name goes, not an empty «».
     const named =
       name === '' ? template.replace(/\s*«\{name\}»/u, '') : template.replace('{name}', () => name);
-    return named.replace('{text}', () => text);
+    // No reason: the message ends at the name, not «…не дописана: карточка не дописана».
+    return text === '' ? named.replace(/:\s*\{text\}/u, '') : named.replace('{text}', () => text);
   }
 }
