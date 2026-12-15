@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 using System.Text.Json;
 
@@ -8,22 +9,26 @@ namespace Atlas.Application.Common.Ai;
 /// brackets of their own. The reader of the check and the replay of recorded checks find the value by the same rule, so a recorded
 /// answer is changed exactly where the reader will read it.
 /// <para>
-/// The rule of one value: a run of the text that starts with a bracket, is complete JSON and is an object, or an array with at least one
-/// element that is an object, an array or a string, is a standalone JSON value; the answer must have exactly one. A complete array of
-/// numbers, literals or nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>) is a reference of the words, and a bracket run that is not
-/// complete JSON (<c>[проверено]</c>, <c>{итог}</c>) is words too.
+/// The rule of one value: a run of the text that starts with a bracket and is complete JSON is a standalone JSON value, and the answer
+/// must have exactly one. Two kinds of bracket runs are words, not values: a run that is not complete JSON (<c>[проверено]</c>,
+/// <c>{итог}</c>), and a reference - an array of numbers only or of nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>) that stands in a
+/// line of words or beside the value. An array of its own, on a line or in a code block, is never a reference, whatever it holds.
 /// </para>
 /// </summary>
 public static class AnswerJson
 {
+    // What may stand beside an array on its line without being company for it: blanks and the marks of a code block.
+    private static readonly SearchValues<char> Blank = SearchValues.Create(" \t\r`");
+
     /// <summary>
-    /// Finds the first standalone JSON value of the answer. A standalone value is a run that starts with a bracket, is complete JSON
-    /// and carries content: an object (any, also <c>{}</c>), or an array with at least one element that is an object, an array or a
-    /// string. Any other complete run - an array of numbers, literals or nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>) - is a reference
-    /// in the words, before or after the value (<c>Ответ [1]: {...} см. [2]</c>). Refused: an answer without a standalone value; a value
-    /// that lies inside a broken outer structure (an opening bracket before it whose JSON reads on past its start and never closes, such
-    /// as <c>{"result":{...},"next":</c>); and an answer with a second standalone value after the first, object or array alike
-    /// (<c>{...} ["Утверждение неверно"]</c>).
+    /// Finds the first standalone JSON value of the answer. A standalone value is a run that starts with a bracket and is complete
+    /// JSON: an object (any, also <c>{}</c>) or an array - except the one kind of array that is a reference of the words: numbers only
+    /// or nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>), on a line it shares with words or with the value
+    /// (<c>Ответ [1]: {...} см. [2]</c>). The same array alone on its line or alone in a code block is a value, and so is an array with
+    /// a boolean or a null in it, wherever it stands. Refused: an answer without a standalone value; a value that lies inside a broken
+    /// outer structure (an opening bracket before it whose JSON reads on past its start and never closes, such as
+    /// <c>{"result":{...},"next":</c>); and an answer with a second standalone value, before or after the first, object or array alike
+    /// (<c>{...} ["Утверждение неверно"]</c>, a block with <c>[false]</c> and a block with the object).
     /// </summary>
     /// <param name="text">What the model wrote.</param>
     /// <returns>Where the value stands, or why there is none.</returns>
@@ -51,7 +56,7 @@ public static class AnswerJson
 
             if (!Standalone(text, start, end))
             {
-                // A reference of the words: complete, and with no bracket inside it.
+                // A reference of the words: complete, numbers only, and with no bracket inside it.
                 continue;
             }
 
@@ -97,7 +102,9 @@ public static class AnswerJson
         return (start + Encoding.UTF8.GetCharCount(bytes, 0, (int)valid), false);
     }
 
-    // A complete run carries content when it is an object, or an array with an element that is an object, an array or a string.
+    // A complete run is a value of its own unless it is a reference of the words: an array of numbers only, or an empty one, that
+    // shares its line with something else. An object, an array with anything but numbers in it (a string, an object, an array, a
+    // boolean, a null) and an array that stands alone on its line or in a code block of its own are values.
     private static bool Standalone(string text, int start, int end)
     {
         if (text[start] == '{')
@@ -106,8 +113,38 @@ public static class AnswerJson
         }
 
         using var document = JsonDocument.Parse(text.AsMemory(start, end - start));
-        return document.RootElement.EnumerateArray()
-            .Any(e => e.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.String);
+        bool numbers = document.RootElement.EnumerateArray().All(e => e.ValueKind == JsonValueKind.Number);
+        return !numbers || !InProse(text, start, end);
+    }
+
+    // The run has company on its line: words, or the value of the answer. The mark of a code block and its language are not company,
+    // so an array that is the whole content of a block, also of a one-line block, stands alone.
+    private static bool InProse(string text, int start, int end)
+    {
+        int lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
+        int lineEnd = text.IndexOf('\n', end);
+        ReadOnlySpan<char> before = WithoutFence(text.AsSpan(lineStart, start - lineStart));
+        ReadOnlySpan<char> after = text.AsSpan(end, (lineEnd < 0 ? text.Length : lineEnd) - end);
+        return before.ContainsAnyExcept(Blank) || after.ContainsAnyExcept(Blank);
+    }
+
+    // The start of a line without the mark that opens a code block and the name of its language.
+    private static ReadOnlySpan<char> WithoutFence(ReadOnlySpan<char> before)
+    {
+        before = before.TrimStart();
+        if (!before.StartsWith("```", StringComparison.Ordinal))
+        {
+            return before;
+        }
+
+        before = before.TrimStart('`');
+        int language = 0;
+        while (language < before.Length && char.IsLetterOrDigit(before[language]))
+        {
+            language++;
+        }
+
+        return before[language..];
     }
 
     private static int NextBracket(string text, int after)

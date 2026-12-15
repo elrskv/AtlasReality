@@ -71,12 +71,30 @@ public sealed class VerifyAnswerParserTests
     public void An_answer_that_is_not_the_three_arrays_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
+    // GPT, seventh check, finding 3: only a numeric reference in a line of words is forgiven. A second block of JSON, before the
+    // object or after it, and an array with a boolean or a null are a second value: the answer is ambiguous and is refused.
+    [Theory]
+    [InlineData("```json\n[false]\n```\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n```json\n[false]\n```")]
+    [InlineData("```json\n[1, 2]\n```\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n```json\n[1]\n```")]
+    [InlineData("```\n[]\n```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("```json [1] ```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("[1, 2]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[3]\n")]
+    [InlineData("""Проверено [true]: {"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} итог [null]""")]
+    [InlineData("""Ответ [1, false]: {"fixes":[],"links":[],"corrections":[]}""")]
+    public void A_second_block_of_JSON_or_an_array_with_a_literal_beside_the_object_is_bad(string text) =>
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+
     [Theory]
     [InlineData("""Результат [проверено]: {"fixes":[],"links":[],"corrections":[]}""")]
     [InlineData("""Вот {итог} проверки: {"fixes":[],"links":[],"corrections":[]} Готово [1].""")]
     [InlineData("Результат [проверено]:\n```json\n{\"fixes\": [], \"links\": [], \"corrections\": [\"Есть [скобки] и }\"]}\n```")]
     [InlineData("""Ответ [1]: {"fixes":[],"links":[],"corrections":[]} см. [2]""")]
     [InlineData("""Источники [1, 2] и []: {"fixes":[],"links":[],"corrections":[]} [3]""")]
+    [InlineData("По источнику [1]:\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nСм. также [2, 3].")]
     public void A_bracket_in_the_words_around_the_object_is_forgiven(string text)
     {
         VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
