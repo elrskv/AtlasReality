@@ -1,5 +1,6 @@
 // Errors of the service in a send of a question, told as the service said them (spec F001, clarifications 18
-// and 24): 422 forgets the number, every other error is final, an unreadable answer is looked for.
+// and 24): 422 forgets the number, every other 4xx is final (a 5xx keeps the number, §163:
+// askingServerFailure.test.ts), an unreadable answer is looked for.
 
 import { describe, expect, it } from 'vitest';
 import { numberOfSend, refused, setup, StandIn } from './askingTesting';

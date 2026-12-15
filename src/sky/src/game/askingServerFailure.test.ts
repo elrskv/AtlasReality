@@ -5,11 +5,15 @@
 
 import { describe, expect, it } from 'vitest';
 import { numberOfSend, refused, setup, StandIn } from './askingTesting';
-import { fail } from './result';
+import { sky } from './journeyTesting';
+import { SEARCH_FOR_MS } from './pending';
+import { fail, ok } from './result';
 
 describe('a 5xx of the send itself', () => {
-  it.each([
+  it.each<[number, string | null]>([
     [500, 'internal'],
+    // A plain-text 500 comes with no code (api/http.ts).
+    [500, null],
     [502, 'ai-bad-answer'],
     [504, 'gateway-timeout'],
   ])('%i keeps the number and offers «Повторить»', async (status, code) => {
@@ -43,6 +47,28 @@ describe('a 5xx of the send itself', () => {
     expect(s.pending.held).toBeNull();
   });
 
+  it('a 500 of a suggested question brings back the answer it came from, with «Повторить»', async () => {
+    const service = new StandIn();
+    let tries = 0;
+    const s = setup(
+      {
+        askNext: (id, n, number) => {
+          tries += 1;
+          return tries === 1
+            ? Promise.resolve(refused(500, 'internal', 'сбой'))
+            : Promise.resolve(ok(service.write(number, `next ${String(id)}.${String(n)}`)));
+        },
+      },
+      service,
+    );
+    await s.asking.ask('вопрос');
+    await s.asking.askNext(2);
+    expect(s.asking.answer.value?.id).toBe(1);
+    expect(s.asking.canRepeat.value).toBe(true);
+    await s.asking.repeat();
+    expect(s.asking.answer.value?.question).toBe('next 1.2');
+  });
+
   it.each([
     [400, 'invalid-input'],
     [403, 'forbidden'],
@@ -69,5 +95,19 @@ describe('a 5xx of the search by number', () => {
     expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'сбой' });
     expect(s.pending.held).toMatchObject({ number: numberOfSend(1) });
     expect(s.asking.canRepeat.value).toBe(true);
+  });
+
+  it('a send an older page kept is only looked for: after a 500 there is no «Повторить»', async () => {
+    const s = setup({ bySubmission: () => Promise.resolve(refused(500, 'internal', 'сбой')) });
+    s.pending.held = {
+      number: numberOfSend(9),
+      sent: { kind: 'own', text: 'вопрос' },
+      sentAt: s.clock.now() - SEARCH_FOR_MS,
+      seekOnly: true,
+    };
+    await s.asking.start(sky);
+    expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'сбой' });
+    expect(s.asking.canRepeat.value).toBe(false);
+    expect(s.pending.held).toBeNull();
   });
 });
