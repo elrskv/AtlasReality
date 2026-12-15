@@ -37,7 +37,7 @@ internal static class VerifyPrompt
     public const string Purpose = "verify";
 
     /// <summary>Stored with the attempt (<c>atlas.generation.prompt_version</c>); change it whenever the text below changes.</summary>
-    public const string Version = "product-verify-1";
+    public const string Version = "product-verify-2";
 
     /// <summary>The heading of what the check must look at after "more".</summary>
     public const string CheckThis = "CHECK THIS";
@@ -130,7 +130,9 @@ internal static class VerifyPrompt
         - fixes: pairs {"find", "replace"}; "find" is an exact piece of the text above, markup included, long enough to occur exactly once.
         - links: only links that change: {"id": 123, "action": "fix", "claim": "...", "status": "..."} or {"id": 123, "action": "drop"}.
           A link you do not list is confirmed.
-        - corrections: one short Russian sentence per change, for the reader. Empty when nothing changed.
+        - corrections: one short Russian sentence per change of meaning, for the reader: a fact, date, number, name or
+          quotation corrected, or a link's claim corrected or dropped. Added [[...]] markup is not a correction and is not
+          listed. Empty when no meaning changed, even if fixes add markup.
         All three keys must be present. When everything is right, reply {"fixes": [], "links": [], "corrections": []}.
         Do not retell the card.
         """;
