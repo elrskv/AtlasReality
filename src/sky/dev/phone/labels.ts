@@ -4,7 +4,7 @@
 import { Vector3, type PerspectiveCamera } from 'three/webgpu';
 import type { KnowledgeId } from '../../src/game/model';
 import type { Vec3 } from '../../src/game/vec';
-import { STARS } from './scene';
+import { CURRENT, starOf, STARS } from './scene';
 
 export interface Point {
   x: number;
@@ -23,8 +23,8 @@ export function screenPoint(
   return { x: ((p.x + 1) / 2) * width, y: ((1 - p.y) / 2) * height };
 }
 
-/** How far in front of the eye a way behind it is cut, world units (twice the near plane). */
-const CUT_DEPTH = 1;
+/** Just past the near plane, as a share of it: the way is cut where it stops being drawn. */
+const CUT_PAST_NEAR = 1.001;
 
 /**
  * Where the way from `from` to `to` ends on screen, for hit-testing: at `to`, or — when `to` is behind the eye
@@ -39,17 +39,40 @@ export function wayEnd(
   height: number,
 ): Point | null {
   const depth = (at: Vec3): number => -new Vector3(...at).applyMatrix4(camera.matrixWorldInverse).z;
+  const cutDepth = camera.near * CUT_PAST_NEAR;
   const near = depth(from);
   const far = depth(to);
-  if (far >= CUT_DEPTH) return screenPoint(camera, to, width, height);
-  if (near < CUT_DEPTH) return null;
-  const t = (near - CUT_DEPTH) / (near - far);
+  if (far >= cutDepth) return screenPoint(camera, to, width, height);
+  if (near < cutDepth) return null;
+  const t = (near - cutDepth) / (near - far);
   const cut: Vec3 = [
     from[0] + (to[0] - from[0]) * t,
     from[1] + (to[1] - from[1]) * t,
     from[2] + (to[2] - from[2]) * t,
   ];
   return screenPoint(camera, cut, width, height);
+}
+
+/** Room kept for a label's text at the screen's edge, CSS pixels. */
+const LABEL_ROOM = { x: 140, y: 20 };
+
+/**
+ * Where the name of the chosen way's star goes when the star is behind the eye: at the way's visible end
+ * (`wayEnd` from the current star), kept on the screen — a chosen way is always named (GPT check, 16.12).
+ */
+export function hotWayPoint(
+  camera: PerspectiveCamera,
+  at: Vec3,
+  width: number,
+  height: number,
+): Point | null {
+  const from = starOf(CURRENT);
+  const end = from === undefined ? null : wayEnd(camera, from.position, at, width, height);
+  if (end === null) return null;
+  return {
+    x: Math.min(Math.max(end.x, 0), Math.max(width - LABEL_ROOM.x, 0)),
+    y: Math.min(Math.max(end.y, LABEL_ROOM.y), Math.max(height - LABEL_ROOM.y, 0)),
+  };
 }
 
 export class Labels {
@@ -81,7 +104,9 @@ export class Labels {
     for (const star of STARS) {
       const node = this.nodes.get(star.id);
       if (node === undefined) continue;
-      const point = screenPoint(camera, star.position, width, height);
+      const point =
+        screenPoint(camera, star.position, width, height) ??
+        (star.id === this.hot ? hotWayPoint(camera, star.position, width, height) : null);
       const visible =
         point !== null && (this.shown === 'all' || this.shown.has(star.id) || star.id === this.hot);
       node.style.display = visible ? 'block' : 'none';
