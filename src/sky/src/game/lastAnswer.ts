@@ -10,6 +10,11 @@ export interface LastAnswer {
   readonly questionId: QuestionId;
   /** The constellation has shown itself to the end: a reload does not show it again. */
   readonly revealed: boolean;
+  /**
+   * The sky has read the route of the answer (state `laid`); without it, and not revealed, the answer is only
+   * `received`. An old record without this field is read as not laid. A reload restarts the reveal in both.
+   */
+  readonly laid?: boolean;
   /** Only on the dry page: the answer itself, which the service does not keep. */
   readonly answer?: AnsweredQuestion;
 }

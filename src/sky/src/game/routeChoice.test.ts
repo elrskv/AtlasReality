@@ -159,6 +159,22 @@ describe('RouteChoice memory across a reload', () => {
     expect(store.kept).toBeNull();
   });
 
+  it('on a dry page, keeps the store when its question is not on the sky yet, and takes it once adopted', () => {
+    const store = memoryStore();
+    store.kept = { questionId: 5, step: 1 };
+    const dry = new RouteChoice(store, true);
+    dry.restore([route(1, [1, 2])]);
+    expect(dry.current).toBeNull();
+    expect(store.kept).toEqual({ questionId: 5, step: 1 });
+    dry.restore([route(1, [1, 2]), route(5, [7, 8])]);
+    expect(dry.current).toEqual({ questionId: 5, step: 1 });
+    store.kept = { questionId: 5, step: 2 };
+    const short = new RouteChoice(store, true);
+    short.restore([route(5, [7, 8])]);
+    expect(short.current).toBeNull();
+    expect(store.kept).toBeNull();
+  });
+
   it('restores nothing without a store or a record', () => {
     const none = new RouteChoice();
     none.restore([route(1, [1])]);

@@ -2,6 +2,9 @@
 // question goes out to the moment the constellation has shown itself: the fog waits, the answer comes, the camera
 // gathers over the route, the fog parts star by star, the camera approaches the first star. It moves by
 // `advance(seconds)` from the game step and knows the sky only through the ports below.
+//
+// The answer comes in two calls: `received` keeps the record at once (before the sky is read), `laid` starts
+// the reveal when the sky has the route (or holds it while a flight or a card is in the way).
 
 import { FOG_DISPERSE_SECONDS, paceFor } from './answerFog';
 import type { AnswerFog } from './answerFog';
@@ -14,6 +17,9 @@ import type { Vec3 } from './vec';
 export type RevealPhase =
   'idle' | 'waiting' | 'held' | 'gather' | 'parting' | 'approach' | 'done' | 'dispersing';
 
+/** The longest the approach waits for a camera that has not come, after its own time is up. */
+export const LANDING_MARGIN_SECONDS = 2;
+
 /** How the carried flight is timed: the reveal sets it, so that the flight ends with the approach. */
 export interface FlightTiming {
   readonly seconds: number;
@@ -23,7 +29,10 @@ export interface FlightTiming {
 export type FlightAnswer = 'ok' | 'refused' | 'unconfirmed';
 
 export interface RevealFlight {
-  /** The camera has come (the visible arrival). */
+  /**
+   * The camera has come (the visible arrival). It always settles: also when the service refuses the flight
+   * and when another flight replaces it. The reveal does not trust that blindly: it ends by its time limit.
+   */
   readonly arrived: Promise<void>;
   /** The service's word on the flight; may come long after the reveal is done. */
   readonly answered: Promise<FlightAnswer>;
@@ -57,8 +66,8 @@ export interface StarVeil {
 export interface RevealRoute {
   /** The knowledge of every step of the route, in order. */
   readonly steps: readonly KnowledgeId[];
-  /** The stars to hide until the fog reaches them (`veiledStars`). */
-  readonly veiled: readonly KnowledgeId[];
+  /** The stars to hide until the fog reaches them (`veiledStars`); asked when the gather starts, not before. */
+  veiled(): readonly KnowledgeId[];
 }
 
 export interface RevealOptions extends TimelineOptions {
@@ -71,21 +80,36 @@ interface Emergence {
   readonly step: number;
 }
 
+/** An answer laid on the sky: shown now, held for the camera, or queued behind the one being shown. */
+interface Run {
+  readonly answer: AnsweredQuestion;
+  readonly route: RevealRoute;
+  readonly finished: Promise<void>;
+  readonly settle: () => void;
+}
+
+function makeRun(answer: AnsweredQuestion, route: RevealRoute): Run {
+  let settle: () => void = () => undefined;
+  const finished = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  return { answer, route, finished, settle };
+}
+
 export class AnswerReveal {
   phase: RevealPhase = 'idle';
 
   private clock = 0;
   private timeline: RevealTimeline = revealTimeline(0);
-  private questionId: QuestionId = 0;
-  private route: RevealRoute = { steps: [], veiled: [] };
-  private pending: AnsweredQuestion | null = null;
+  private run: Run | null = null;
+  private queued: Run | null = null;
+  private incoming: AnsweredQuestion | null = null;
+  private newQuestion = false;
   private schedule: readonly Emergence[] = [];
   private cursor = 0;
   private landed = true;
+  private flight: RevealFlight | null = null;
   private disperseLeft = 0;
-  private run = 0;
-  private finished: Promise<void> = Promise.resolve();
-  private settle: () => void = () => undefined;
 
   constructor(
     private readonly stage: RevealStage,
@@ -95,34 +119,62 @@ export class AnswerReveal {
     private readonly options: RevealOptions = {},
   ) {}
 
-  /** A question went out: the fog stands at `at` and waits. */
+  /** A question went out: the fog stands at `at` and waits (over a held answer too, which the new one replaces). */
   waiting(at: Vec3): void {
+    if (this.phase === 'held') {
+      this.newQuestion = true;
+      this.fog.standAt(at);
+      return;
+    }
     if (this.active) return;
     this.fog.standAt(at);
     this.phase = 'waiting';
   }
 
-  /**
-   * The answer came (also a late one, found by its number): the record is kept as received at once, then the
-   * reveal starts, or is held while a flight or a card is in the way. Fulfilled at `done`.
-   */
-  arrived(answer: AnsweredQuestion, route: RevealRoute): Promise<void> {
-    if (this.active) return this.finished;
-    this.run += 1;
-    this.questionId = answer.id;
-    this.route = route;
-    this.pending = answer;
-    this.finished = new Promise<void>((resolve) => {
-      this.settle = resolve;
-    });
-    this.save(false);
-    this.phase = 'held';
-    this.tryGather();
-    return this.finished;
+  /** The answer came (also a late one, found by its number): the record is kept as received at once. */
+  received(answer: AnsweredQuestion): void {
+    this.incoming = answer;
+    this.save(answer, 'received');
   }
 
-  /** No answer: the fog disperses in a second, no star comes. */
+  /** After a reload: whether the record says this answer was not revealed to the end; then `laid` restarts it. */
+  resume(answer: AnsweredQuestion): boolean {
+    const record = this.store.load();
+    if (record === null || record.revealed || record.questionId !== answer.id) return false;
+    this.incoming = answer;
+    return true;
+  }
+
+  /**
+   * The sky has the route of the answer given to `received` (or `resume`): the reveal starts, or is held while
+   * a flight or a card is in the way. In the hold a newer answer replaces this one; in the gather, the parting
+   * and the approach it waits its turn. Fulfilled at `done` (or when replaced).
+   */
+  laid(route: RevealRoute): Promise<void> {
+    const answer = this.incoming;
+    if (answer === null) return Promise.resolve();
+    this.incoming = null;
+    this.save(answer, 'laid');
+    const next = makeRun(answer, route);
+    if (this.phase === 'held') {
+      this.run?.settle();
+      this.begin(next);
+    } else if (this.phase === 'gather' || this.phase === 'parting' || this.phase === 'approach') {
+      this.queued?.settle();
+      this.queued = next;
+    } else {
+      this.begin(next);
+    }
+    return next.finished;
+  }
+
+  /** No answer: the fog disperses in a second, no star comes (a held answer goes on). */
   failed(): void {
+    if (this.phase === 'held' && this.newQuestion) {
+      this.newQuestion = false;
+      this.fog.disperse();
+      return;
+    }
     if (this.phase !== 'waiting' && this.phase !== 'idle') return;
     this.fog.disperse();
     this.disperseLeft = FOG_DISPERSE_SECONDS;
@@ -155,19 +207,31 @@ export class AnswerReveal {
     return phase === 'held' || phase === 'gather' || phase === 'parting' || phase === 'approach';
   }
 
+  private get route(): RevealRoute {
+    return this.run?.route ?? { steps: [], veiled: () => [] };
+  }
+
   private disperse(seconds: number): void {
     this.disperseLeft -= seconds;
     if (this.disperseLeft <= 0) this.phase = 'idle';
   }
 
+  private begin(run: Run): void {
+    this.run = run;
+    this.newQuestion = false;
+    this.phase = 'held';
+    this.tryGather();
+  }
+
   private tryGather(): void {
-    if (this.stage.flying || this.stage.cardOpen) return;
+    if (this.newQuestion || this.stage.flying || this.stage.cardOpen) return;
     this.startGather();
   }
 
   private startGather(): void {
+    const questionId = this.run?.answer.id ?? 0;
     const standing = this.stage.standingAt;
-    const veiled = this.route.veiled.filter((id) => id !== standing);
+    const veiled = this.route.veiled().filter((id) => id !== standing);
     this.timeline = revealTimeline(this.route.steps.length, this.options);
     this.schedule = veiled
       .map((id) => ({ id, step: Math.max(0, this.route.steps.indexOf(id)) }))
@@ -175,9 +239,10 @@ export class AnswerReveal {
     this.cursor = 0;
     this.clock = 0;
     this.veil.veil(veiled);
-    const places = this.stage.lay(this.questionId);
-    this.fog.flowTo(places, paceFor(this.timeline.gatherSeconds, this.timeline.stepSeconds));
-    this.stage.frameRoute(this.questionId, this.timeline.gatherSeconds);
+    const places = this.stage.lay(questionId);
+    if (places.length === 0) this.fog.disperse();
+    else this.fog.flowTo(places, paceFor(this.timeline.gatherSeconds, this.timeline.stepSeconds));
+    this.stage.frameRoute(questionId, this.timeline.gatherSeconds);
     this.phase = 'gather';
   }
 
@@ -190,7 +255,10 @@ export class AnswerReveal {
       this.unveilUpTo(front);
       if (this.clock >= timeline.gatherSeconds + timeline.spreadSeconds) this.enterApproach();
     }
-    if (this.phase === 'approach' && this.clock >= timeline.totalSeconds && this.landed) this.complete();
+    const timeUp = this.clock >= timeline.totalSeconds + LANDING_MARGIN_SECONDS;
+    if (this.phase === 'approach' && this.clock >= timeline.totalSeconds && (this.landed || timeUp)) {
+      this.complete();
+    }
   }
 
   /** The stars the front has passed come out of the veil; the schedule was made once, when the route was laid. */
@@ -215,27 +283,33 @@ export class AnswerReveal {
       return;
     }
     const flight = this.stage.flyTo(first, { seconds });
-    const run = this.run;
+    this.flight = flight;
     this.landed = false;
     const land = (): void => {
-      if (this.run === run) this.landed = true;
+      if (this.flight === flight) this.landed = true;
     };
     flight.arrived.then(land, land);
     flight.answered.catch(() => undefined);
   }
 
+  /** Done: the record says revealed, unless a newer answer has come and keeps the record; it starts next. */
   private complete(): void {
     this.fog.finish();
-    this.save(true);
+    const run = this.run;
+    const next = this.queued;
+    if (run !== null && next === null && this.incoming === null) this.save(run.answer, 'revealed');
+    this.flight = null;
+    this.run = null;
+    this.queued = null;
     this.phase = 'done';
-    this.settle();
+    run?.settle();
+    if (next !== null) this.begin(next);
   }
 
-  private save(revealed: boolean): void {
-    const record: LastAnswer =
-      this.options.keepAnswer === true && this.pending !== null
-        ? { questionId: this.questionId, revealed, answer: this.pending }
-        : { questionId: this.questionId, revealed };
+  private save(answer: AnsweredQuestion, state: 'received' | 'laid' | 'revealed'): void {
+    const keep = this.options.keepAnswer === true ? { answer } : {};
+    const laid = state === 'laid' ? { laid: true } : {};
+    const record: LastAnswer = { questionId: answer.id, revealed: state === 'revealed', ...laid, ...keep };
     this.store.save(record);
   }
 }

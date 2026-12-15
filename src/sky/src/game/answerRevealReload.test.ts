@@ -23,7 +23,7 @@ const ANSWER: AnsweredQuestion = {
   next: [],
   askedAt: 0,
 };
-const ROUTE: RevealRoute = { steps: [10, 11], veiled: [10, 11] };
+const ROUTE: RevealRoute = { steps: [10, 11], veiled: () => [10, 11] };
 
 class Page implements RevealStage, StarVeil, AnswerStore {
   flying = false;
@@ -92,15 +92,20 @@ async function runFor(director: AnswerReveal, seconds: number, step = 0.25): Pro
 }
 
 describe('AnswerReveal: a reload with a received record', () => {
-  it('restarts the reveal from the record and ends it with a revealed record', async () => {
-    const page = new Page(null, { questionId: 7, revealed: false });
-    expect(page.load()?.revealed).toBe(false);
+  it.each([
+    ['received, not yet laid', { questionId: 7, revealed: false }],
+    ['laid, not revealed', { questionId: 7, revealed: false, laid: true }],
+  ])('restarts the reveal from a record %s and ends it with a revealed record', async (_name, record) => {
+    const page = new Page(null, record);
     const { director } = make(page);
+    expect(director.resume(ANSWER)).toBe(true);
+    expect(director.phase).toBe('idle');
+    expect(page.saves).toBe(0);
     let done = false;
-    void director.arrived(ANSWER, ROUTE).then(() => {
+    void director.laid(ROUTE).then(() => {
       done = true;
     });
-    expect(page.record).toEqual({ questionId: 7, revealed: false });
+    expect(page.record).toEqual({ questionId: 7, revealed: false, laid: true });
     expect(director.phase).toBe('gather');
     expect([...page.hidden]).toEqual([10, 11]);
 
@@ -111,10 +116,29 @@ describe('AnswerReveal: a reload with a received record', () => {
     expect(page.record).toEqual({ questionId: 7, revealed: true });
   });
 
+  it('shows nothing again when the record says revealed, is missing, or is of another question', () => {
+    for (const record of [{ questionId: 7, revealed: true }, { questionId: 6, revealed: false }, null]) {
+      const { director } = make(new Page(null, record));
+      expect(director.resume(ANSWER)).toBe(false);
+      expect(director.phase).toBe('idle');
+    }
+  });
+
+  it('restarts a dry answer from its record, which holds the answer itself', async () => {
+    const page = new Page(null, { questionId: 7, revealed: false, answer: ANSWER });
+    const { director } = make(page, { keepAnswer: true });
+    expect(director.resume(ANSWER)).toBe(true);
+    void director.laid(ROUTE);
+    expect(page.record).toEqual({ questionId: 7, revealed: false, laid: true, answer: ANSWER });
+    await runFor(director, 4);
+    expect(page.record).toEqual({ questionId: 7, revealed: true, answer: ANSWER });
+  });
+
   it('does not send a flight to the star the trail already put the traveller at', async () => {
     const page = new Page(10, { questionId: 7, revealed: false });
     const { director } = make(page);
-    void director.arrived(ANSWER, ROUTE);
+    expect(director.resume(ANSWER)).toBe(true);
+    void director.laid(ROUTE);
     await runFor(director, 4);
     expect(page.flights).toEqual([]);
     expect(director.phase).toBe('done');
@@ -156,7 +180,8 @@ describe('AnswerReveal: reduced motion and slow', () => {
     const page = new Page(null, null);
     const { director } = make(page, { reduced: true });
     let done = false;
-    void director.arrived(ANSWER, ROUTE).then(() => {
+    director.received(ANSWER);
+    void director.laid(ROUTE).then(() => {
       done = true;
     });
     expect(page.frames[0]).toBeCloseTo(0.5 / 3, 5);
@@ -170,7 +195,8 @@ describe('AnswerReveal: reduced motion and slow', () => {
   it('shows the parting for 20 seconds with ?debug, which wins over reduced motion', async () => {
     const { director } = make(new Page(null, null), { slow: true, reduced: true });
     let done = false;
-    void director.arrived(ANSWER, ROUTE).then(() => {
+    director.received(ANSWER);
+    void director.laid(ROUTE).then(() => {
       done = true;
     });
     await runFor(director, 20, 0.5);

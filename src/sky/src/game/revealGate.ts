@@ -1,20 +1,30 @@
 // The one gate of input during the reveal of an answer (spec F001 1.4, clarifications 20 and 27). Gesture and
 // key parsing, the controls and the window actions ask it what an input does: in `gather` and `parting` only
 // a skip acts (a tap on the sky, Space, Enter, Escape) and the rest is absorbed; in `approach` everything is
-// absorbed; otherwise everything passes. A single click is held 320 ms to tell it from a double click: it
-// takes the phase counter when it begins and is dropped when the phase changed meanwhile.
+// absorbed; otherwise everything passes. A skip acts at once: it is never held back for a double-click check.
+//
+// A single click is held 320 ms to tell it from a double click: it takes the counter when it begins and is
+// dropped when the reveal was entered or left meanwhile. The counter moves only on an entry to or an exit
+// from the blocking phases (`gather`, `parting`, `approach`), so a move inside them, or between phases
+// that block nothing (`waiting` to `held`), does not drop it.
+//
+// An input begun in a blocked phase stays absorbed until its release, even when the phase has passed by then
+// (a key held into `done`, a press in `approach` released in `done`): `begin` and `end` keep that latch.
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
-
-export type RevealPhase = 'idle' | 'waiting' | 'held' | 'gather' | 'parting' | 'approach' | 'done';
+import type { RevealPhase } from './answerReveal';
 
 export type InputKind = 'tap' | 'key-skip' | 'key-other' | 'drag' | 'pinch' | 'wheel' | 'button' | 'card';
 
 /** `pass`: act as usual; `skip`: skip the reveal and absorb the input; `block`: absorb the input. */
 export type GateVerdict = 'pass' | 'skip' | 'block';
 
+const blocks = (phase: RevealPhase): boolean =>
+  phase === 'gather' || phase === 'parting' || phase === 'approach';
+
 export class RevealGate {
   private readonly now = signal<RevealPhase>('idle');
+  private readonly absorbed = new Set<InputKind>();
   private count = 0;
 
   /** The phase, for the views. */
@@ -22,19 +32,20 @@ export class RevealGate {
     return this.now;
   }
 
-  /** The number of phase changes so far; a delayed click takes it when it begins. */
+  /** The number of entries to and exits from the blocking phases; a delayed click takes it when it begins. */
   get phaseChanged(): number {
     return this.count;
   }
 
-  /** Enter `phase`; the counter moves only when the phase really changes. */
+  /** Enter `phase`; the counter moves only when a blocking phase is entered or left. */
   set(phase: RevealPhase): void {
-    if (this.now.peek() === phase) return;
-    this.count += 1;
+    const before = this.now.peek();
+    if (before === phase) return;
+    if (blocks(before) !== blocks(phase)) this.count += 1;
     this.now.value = phase;
   }
 
-  /** What an input of this kind does now. */
+  /** What an input of this kind does now (it does not latch: see `begin`). */
   input(kind: InputKind): GateVerdict {
     const phase = this.now.peek();
     if (phase === 'approach') return 'block';
@@ -44,7 +55,23 @@ export class RevealGate {
     return 'pass';
   }
 
-  /** Whether the phase changed since `token` (the counter taken when a delayed click began). */
+  /**
+   * An input of this kind begins (a press, a touch, a key down, also a key repeat). A verdict other than `pass`
+   * latches the kind: it is absorbed (`block`, the skip acting once) until `end`, whatever the phase becomes.
+   */
+  begin(kind: InputKind): GateVerdict {
+    if (this.absorbed.has(kind)) return 'block';
+    const verdict = this.input(kind);
+    if (verdict !== 'pass') this.absorbed.add(kind);
+    return verdict;
+  }
+
+  /** The input of this kind ends (a release, a key up, a cancel): `block` when it was absorbed, else `pass`. */
+  end(kind: InputKind): GateVerdict {
+    return this.absorbed.delete(kind) ? 'block' : 'pass';
+  }
+
+  /** Whether the reveal was entered or left since `token` (the counter taken when a delayed click began). */
   stale(token: number): boolean {
     return token !== this.count;
   }

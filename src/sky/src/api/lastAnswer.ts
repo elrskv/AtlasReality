@@ -69,10 +69,13 @@ function parse(text: string | null, dryRun: boolean): LastAnswer | null {
     if (found === null) return null;
     const questionId = number(found['questionId']);
     const revealed = found['revealed'];
+    const laid = found['laid'];
     if (questionId === null || typeof revealed !== 'boolean') return null;
-    if (!dryRun) return found['answer'] === undefined ? { questionId, revealed } : null;
+    if (laid !== undefined && typeof laid !== 'boolean') return null;
+    const head = laid === undefined ? { questionId, revealed } : { questionId, revealed, laid };
+    if (!dryRun) return found['answer'] === undefined ? head : null;
     const answer = parseAnswer(found['answer']);
-    return answer === null ? null : { questionId, revealed, answer };
+    return answer === null ? null : { ...head, answer };
   } catch {
     return null;
   }

@@ -30,7 +30,11 @@ const stepAfter = ({ route, index }: Place): KnowledgeId | null => route.steps[i
 export class RouteChoice {
   private remembered: RememberedRoute | null = null;
 
-  constructor(private readonly store?: RouteStore) {}
+  /** `dry`: the store is a dry page's, whose questions the sky does not list until the dry answer is adopted. */
+  constructor(
+    private readonly store?: RouteStore,
+    private readonly dry = false,
+  ) {}
 
   /** The remembered route, or `null` before the first choice. */
   get current(): RememberedRoute | null {
@@ -46,6 +50,10 @@ export class RouteChoice {
   /**
    * Take the route kept by the store, after a reload: kept only when the question is among the
    * `constellations` and has that step; otherwise forgotten, in the store too.
+   *
+   * Precondition: call it after the sky is read and after any dry answer is adopted and laid, so that the
+   * list is complete. On a dry page a missing question is not forgotten (its answer may not be adopted yet):
+   * nothing is remembered and the store is left as it is, for a later call.
    */
   restore(constellations: readonly ConstellationInfo[]): void {
     const kept = this.store?.load() ?? null;
@@ -56,6 +64,7 @@ export class RouteChoice {
       return;
     }
     this.remembered = null;
+    if (route === undefined && this.dry) return;
     this.store?.clear();
   }
 
