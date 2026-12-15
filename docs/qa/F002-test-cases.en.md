@@ -91,3 +91,13 @@ The look of the ring, the tense star and the blast against probe 028 variant Г;
 | Criterion 7 (loader page, frame cost), the page-star case | Not run |
 
 Criterion 7 (headless Chrome, `/dev/loader/` on the stub, d55e90b): frame 3.6-3.8 ms and render cost 0.27-0.83 ms over `?tier=simple&answer=10`, `&answer=fail`, `&at=0.5`, `&dim` and the full tier `?answer=10` (0.58 ms). The ring and star draw; the reference `docs/probes/img/028-d-strip.png` is not in main, so the look against it is the author's to judge (screenshots kept by the tester only).
+
+## Run log 3 (stub restarted again, d55e90b; stars reached by asking the suggested questions)
+
+| Check | Result |
+|---|---|
+| Закат: 502, then «Повторить» | PASS: the failure line «Карточка «Закат» не написана…» is gone after a successful retry (the d55e90b fix), the card is shown |
+| Лист: the check corrects and drops a link | PASS: «Дата здесь указана неточно» becomes «…уточнена», «ПРОВЕРКА ИИ ПОПРАВИЛА · Неточная дата в конце текста уточнена. Одна связь не подтвердилась и снята.», mark «проверено им же» |
+| Радуга: «Ещё» 20 s | PASS: «ИИ дописывает карточку… N с · обычно около 8 с» while it is written, then the added paragraph and more ways; no «Ещё» button after |
+
+F002 on the stub: every check in the hand-over has run. Still open: the page-star case (real service, after B003 and F002 are in main).
