@@ -87,3 +87,7 @@ Criterion 7 with the real AI (one run on `qa-ai`, spends the subscription, and i
 | Not tested by QA | B-03, B-10, B-11, B-12, B-13, B-14, B-21 (restart), B-22, B-26 (the cap 409), B-27 (the cap count, restart, stop), B-32 to B-34, B-36 to B-42. The branch's own tests on `atlas_test` cover the cap, restart, day change and queue order (named by its author); QA did not run them |
 
 Notes: the tests are order-dependent on one database: a star is used once (writing «ещё» onto Электричество made its second pass fail, as the recorded edit's text was gone: not a bug). A way's `kind` is the target knowledge's kind and may be null; the link kind is `label`.
+
+## Run log 2
+
+16 Dec 2026, QA at 32f63b4 (B003 merged into main, CardBoard rewritten as a state machine), fresh `atlas_qa`, `qa-write` 5190 and `qa-replay` 5191. [b003-api.test.mjs](b003-api.test.mjs) 7 of 7 and [b003-flow.test.mjs](b003-flow.test.mjs) 11 of 11 (with `QA_LONG=1`) pass; the Энтропия probe card still reads `check` none, `extended` false, no corrections. The cases not tested by QA in run 1 stay not tested.
