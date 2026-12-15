@@ -47,6 +47,9 @@ internal static class MessageKeys
     /// <summary>The <c>title</c> of <c>verification-cap</c>.</summary>
     public static readonly MessageKey0 VerificationCapTitle = new("verification-cap.title");
 
+    /// <summary>The <c>title</c> of <c>dry-run-forbidden</c>.</summary>
+    public static readonly MessageKey0 DryRunForbiddenTitle = new("dry-run-forbidden.title");
+
     /// <summary>The <c>title</c> of <c>forbidden-origin</c>.</summary>
     public static readonly MessageKey0 ForbiddenOriginTitle = new("forbidden-origin.title");
 

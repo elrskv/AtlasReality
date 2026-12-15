@@ -24,6 +24,7 @@ namespace Atlas.Tests.Features;
 public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<AtlasFactory>
 {
     private const string Json = "application/json";
+    private const string ProblemJson = "application/problem+json";
 
     // The request body type (null when there is none) and the type of the 200 answer of each address.
     private static readonly Dictionary<string, (Type? Body, Type Ok)> Types = new()
@@ -80,15 +81,41 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
     [InlineData("POST /api/questions/{id}/next/{n}")]
     [InlineData("POST /api/trail/flights")]
     [InlineData("POST /api/trail/back")]
+    [InlineData("POST /api/knowledge/{id}/card")]
     [InlineData("POST /api/knowledge/{id}/card/verification")]
     [InlineData("POST /api/knowledge/{id}/card/more")]
-    public async Task Every_writing_operation_describes_the_403_of_a_foreign_site(string address)
+    public async Task Every_writing_operation_describes_both_403_codes_with_an_example_of_each(string address)
     {
         JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;
 
         Assert.True(
             operation.GetProperty("responses").TryGetProperty("403", out JsonElement forbidden), $"{address}: no 403 response");
-        Assert.Contains("forbidden-origin", Text(forbidden, "description") ?? "", StringComparison.Ordinal);
+        string description = Text(forbidden, "description") ?? "";
+        Assert.Contains("forbidden-origin", description, StringComparison.Ordinal);
+        Assert.Contains("dry-run-forbidden", description, StringComparison.Ordinal);
+        JsonElement examples = forbidden.GetProperty("content").GetProperty(ProblemJson).GetProperty("examples");
+        AssertExample(examples, "forbidden-origin", "Запрос с чужого сайта", "Запрос с чужого сайта отклонён.");
+        AssertExample(examples, "dry-run-forbidden", "Пробный прогон запрещён", "Пробный прогон разрешён только на копии базы.");
+    }
+
+    [Fact]
+    public async Task The_step_back_describes_its_dry_parameter()
+    {
+        JsonElement operation = (await OperationsAsync()).Single(o => o.Address == "POST /api/trail/back").Operation;
+
+        JsonElement dry = Params(operation).Single(p => p.GetProperty("name").GetString() == "dry");
+
+        Assert.Contains("copy", Text(dry, "description") ?? "", StringComparison.Ordinal);
+    }
+
+    // An example is the body the service sends: the four fields, with the status of the code.
+    private static void AssertExample(JsonElement examples, string name, string title, string detail)
+    {
+        JsonElement value = examples.GetProperty(name).GetProperty("value");
+        Assert.Equal(name, value.GetProperty("type").GetString());
+        Assert.Equal(title, value.GetProperty("title").GetString());
+        Assert.Equal(403, value.GetProperty("status").GetInt32());
+        Assert.Equal(detail, value.GetProperty("detail").GetString());
     }
 
     [Fact]

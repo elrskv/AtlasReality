@@ -6,6 +6,7 @@ using Atlas.Application.Common;
 using Atlas.Api.Features.Questions.AskQuestion;
 using Atlas.Api.Features.Travel;
 using Atlas.Api.Platform.Background;
+using Atlas.Api.Platform.DryRun;
 using Atlas.Api.Platform.Errors;
 using Atlas.Api.Platform.Network;
 using Atlas.Api.Platform.Sky;
@@ -38,6 +39,7 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
+        services.AddAtlasDryRun();
         services.AddAtlasNetwork(builder.Configuration, serves: serves);
         services.AddAtlasSky(builder.Configuration);
         // The second pass of the cards runs in the background of the service that serves (ADR 0011).
@@ -76,6 +78,8 @@ public static class Setup
         {
             o.CreateSchemaReferenceId = SchemaReferenceId;
             o.AddOperationTransformer<XmlDocsOperationTransformer>();
+            // The 403 of an address that takes dry: one example for each of its two codes.
+            o.AddOperationTransformer<ForbiddenExamplesTransformer>();
             // maxLength of the question comes from the setting, the default at build time.
             o.AddSchemaTransformer<MaxLengthSchemaTransformer>();
         });
