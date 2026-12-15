@@ -17,7 +17,18 @@ const source: StarsOnScreen = {
   },
   stars: {
     get: (id: KnowledgeId) => {
-      const at: Record<number, Vec3> = { 1: [120.4, 300.6, 5], 2: [10, 10, -1], 3: [900, 10, 5] };
+      const at: Record<number, Vec3> = {
+        1: [120.4, 300.6, 5],
+        2: [10, 10, -1],
+        3: [900, 10, 5],
+        5: [-3, 10, 5],
+        6: [10, -3, 5],
+        7: [10, 650, 5],
+        8: [799.4, 599.4, 5],
+        9: [799.6, 10, 5],
+        10: [10, 599.5, 5],
+        11: [-0.4, 0, 5],
+      };
       const position = at[id];
       return position === undefined ? undefined : { position };
     },
@@ -34,10 +45,33 @@ describe('atlasStarAt', () => {
   it('gives the star’s point on the screen, or null for an unknown, hidden or off-screen star', () => {
     const page = {};
     const read = exposeStarAt(source, '?dry&debug', page);
-    expect('atlasStarAt' in page).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(page, 'atlasStarAt')?.value).toBe(read);
     expect(read?.(1)).toEqual({ x: 120, y: 301 });
     expect(read?.(2)).toBeNull();
     expect(read?.(3)).toBeNull();
     expect(read?.(4)).toBeNull();
+  });
+
+  it('gives null left of, above and below the screen', () => {
+    const read = exposeStarAt(source, '?debug', {});
+    expect(read?.(5)).toBeNull();
+    expect(read?.(6)).toBeNull();
+    expect(read?.(7)).toBeNull();
+  });
+
+  it('keeps the point on the canvas at its edges: a point that rounds past the last pixel is off it', () => {
+    const read = exposeStarAt(source, '?debug', {});
+    expect(read?.(8)).toEqual({ x: 799, y: 599 });
+    expect(read?.(9)).toBeNull();
+    expect(read?.(10)).toBeNull();
+    expect(read?.(11)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('gives a new object on every call, not the point it works in', () => {
+    const read = exposeStarAt(source, '?debug', {});
+    const first = read?.(1);
+    const second = read?.(8);
+    expect(first).not.toBe(second);
+    expect(first).toEqual({ x: 120, y: 301 });
   });
 });
