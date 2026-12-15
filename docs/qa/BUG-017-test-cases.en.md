@@ -102,3 +102,15 @@ From the frontend's hand-over. From the first flight to an unkept star until «�
 | ID | Action | Expected |
 |---|---|---|
 | D-44 | Criterion 11 on a writing instance (`qa-write`, build with 9b975e8 or later): open `?dry`, ask a question, fly to a new star | The answer window shows «пробный прогон — ответ не сохранён»; every `POST` carries `dry=true`; row counts of the instance's database are the same before and after |
+
+## Run log
+
+15 Dec 2026, QA at 706bdc9 (main), `qa-replay` 5191, headless Chrome, fresh `atlas_qa`.
+
+| Case | Result |
+|---|---|
+| D-01, D-12 | PASS: «пробный прогон» in the answer window, route links grow 35 → 39 (framing not judged) |
+| D-05, D-13 | Not distinguishable: replay gives every question the same route, so the second answer adds no links (39 → 39, nothing doubled) |
+| D-06, D-14 | PASS: after reload the links are back to the baseline; `GET /api/sky` unchanged |
+| D-07 | PASS: both `POST /api/questions` carry `dry=true`; no `POST /api/trail/*` |
+| D-02..D-04, D-09..D-11, D-15..D-44 | Not run: flights and trail cases need a star's screen position, which the debug hooks do not give; D-21 and D-39..D-43 also need the real AI |
