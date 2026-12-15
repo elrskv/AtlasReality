@@ -74,6 +74,23 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
         Assert.Equal(second, (await ReadAsync<TrailView>(await Client.GetAsync("/api/trail", Ct))).StandingAt);
     }
 
+    // The card addresses of B003 take dry too (clarification 29: every address that takes it). The refusal comes before the command, so
+    // a knowledge without a card is refused 403 here, not answered 404 card-missing or, for the check, 409 verification-off.
+    [Theory]
+    [InlineData("card")]
+    [InlineData("card/more")]
+    [InlineData("card/verification")]
+    public async Task A_card_address_with_dry_is_refused_and_nothing_happens(string address)
+    {
+        int knowledge = await UnvisitedAsync();
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+
+        HttpResponseMessage response = await Client.PostAsync($"/api/knowledge/{knowledge}/{address}?dry=true", null, Ct);
+
+        await AssertRefusedAsync(response);
+        await AssertNothingHappenedAsync(before, null);
+    }
+
     [Theory]
     [InlineData("?dry=TRUE")]
     [InlineData("?dry=True")]
@@ -119,6 +136,20 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
     public async Task A_body_of_the_wrong_form_is_a_bad_request_before_the_refusal()
     {
         using var content = new StringContent("{", Encoding.UTF8, "application/json");
+
+        HttpResponseMessage response = await Client.PostAsync("/api/questions?dry=true", content, Ct);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // The checks of the body's attributes ([Required] on the question) are part of reading the request, like the JSON itself (plan 1.4,
+    // answer Q1): a body without a question is a 400 before the refusal.
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"question\":null}")]
+    public async Task A_body_without_a_question_is_a_bad_request_before_the_refusal(string body)
+    {
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
 
         HttpResponseMessage response = await Client.PostAsync("/api/questions?dry=true", content, Ct);
 
