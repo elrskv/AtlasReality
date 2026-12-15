@@ -23,7 +23,7 @@ const own: PendingQuestion = {
 };
 const next: PendingQuestion = {
   number: 'b',
-  sent: { kind: 'next', from: 7, n: 2, text: 'А почему?' },
+  sent: { kind: 'next', from: 7, n: 2 },
   sentAt: 456,
 };
 
@@ -42,6 +42,8 @@ describe('sessionPending', () => {
   it('ignores a note that is not a pending send, the old kind of note included', () => {
     const storage = memory();
     const store = sessionPending(storage);
+    store.save(own);
+    const [key] = [...storage.items.keys()];
     for (const bad of [
       'nope',
       '[]',
@@ -49,16 +51,35 @@ describe('sessionPending', () => {
       '{"kind":"own","text":"a","since":1}',
       '{"number":"a","sent":{"kind":"own"},"sentAt":1}',
       '{"number":"","sent":{"kind":"own","text":"a"},"sentAt":1}',
-      '{"number":"a","sent":{"kind":"next","from":0,"n":1,"text":"a"},"sentAt":1}',
-      '{"number":"a","sent":{"kind":"next","from":1,"n":1},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":0,"n":1},"sentAt":1}',
+      '{"number":"a","sent":{"kind":"next","from":1.5,"n":1},"sentAt":1}',
       '{"number":"a","sent":{"kind":"next","from":1,"n":4},"sentAt":1}',
       '{"number":"a","sent":{"kind":"x"},"sentAt":1}',
       '{"number":"a","sent":{"kind":"own","text":"a"},"sentAt":"1"}',
       '{"number":"a","sent":{"kind":"own","text":"a"}}',
     ]) {
-      storage.setItem('atlas.pending-question', bad);
+      storage.setItem(key ?? '', bad);
       expect(store.load(), bad).toBeNull();
     }
+  });
+
+  it('reads a note an older page kept under the key of its mode to be sought only, never sent again', () => {
+    const storage = memory();
+    storage.setItem('atlas.pending-question', JSON.stringify(own));
+    // A next question of an older page kept its text, and one older still did not: both are read.
+    storage.setItem(
+      'atlas.pending-question.dry',
+      JSON.stringify({ ...next, sent: { ...next.sent, text: 't' } }),
+    );
+    expect(sessionPending(storage).load()).toEqual({ ...own, seekOnly: true });
+    expect(sessionPending(storage, true).load()).toEqual({ ...next, seekOnly: true });
+    // A note of this page goes first; clearing it clears the older one too.
+    const store = sessionPending(storage);
+    store.save(next);
+    expect(store.load()).toEqual(next);
+    store.clear();
+    expect(store.load()).toBeNull();
+    expect(storage.items.has('atlas.pending-question')).toBe(false);
   });
 
   it('keeps a dry page apart: the same tab without ?dry does not see its send, nor the other way round', () => {

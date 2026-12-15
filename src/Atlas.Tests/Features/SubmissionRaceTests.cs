@@ -1,5 +1,6 @@
 using System.Net;
 using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
 
@@ -128,6 +129,43 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
     }
 
+    // ADR 0010, addendum 3, item 1 (GPT's check 20261213-083504-adr.json): the confirmation is lost while COMMIT is still running, so
+    // the first look finds no row. The server says the transaction is in progress; the number stays held until it commits.
+    [Fact]
+    public async Task A_commit_still_running_when_its_confirmation_is_lost_is_waited_for_and_the_AI_is_not_asked_again()
+    {
+        var key = Guid.NewGuid();
+        string text = Fresh();
+        var looked = new Gate();
+        var states = new System.Collections.Concurrent.ConcurrentQueue<CommitState>();
+        Hooks.Commit = CommitMode.CommitLate;
+        Hooks.AfterStatus = Record;
+
+        Task<HttpResponseMessage> asking = AskAsync(text, key);
+        await looked.ReachedAsync();
+        Hooks.Commit = CommitMode.Real;
+        HttpResponseMessage meanwhile = await AskAsync(text, key);
+        HttpResponseMessage lookup = await FindAsync(key);
+        looked.Open();
+        Hooks.LateCommit.Open();
+        await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        QuestionView written = await OkAsync(await asking);
+
+        Assert.Equal(CommitState.InProgress, states.First());
+        Assert.Contains(CommitState.Committed, states);
+        await Expect.AssertAsync(meanwhile, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
+        Assert.Equal(HttpStatusCode.Conflict, lookup.StatusCode);
+        Assert.Equal(1, Hooks.AiCalls);
+        Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
+        Assert.Equal(written.Id, (await ReadAsync<QuestionView>(await FindAsync(key))).Id);
+
+        Task Record(CommitState state, int look)
+        {
+            states.Enqueue(state);
+            return look == 1 ? looked.PassAsync() : Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task A_lost_commit_that_was_not_made_is_a_failure_and_the_repeat_is_in_progress_meanwhile_and_asks_again_afterwards()
     {
@@ -135,12 +173,12 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         string text = Fresh();
         var reading = new Gate();
         Hooks.Commit = CommitMode.FailBeforeCommit;
-        // The looks: two before the write, then the one that learns the outcome of the commit (the third): it is stopped.
-        Hooks.AfterFind = (_, look) => look == 3 ? reading.PassAsync() : Task.CompletedTask;
+        // The look that learns the outcome of the commit (the status of the transaction, which the server reports aborted) is stopped.
+        Hooks.AfterStatus = (_, look) => look == 1 ? reading.PassAsync() : Task.CompletedTask;
 
         Task<HttpResponseMessage> asking = AskAsync(text, key);
         await reading.ReachedAsync();
-        Hooks.AfterFind = null;
+        Hooks.AfterStatus = null;
         Hooks.Commit = CommitMode.Real;
         HttpResponseMessage meanwhile = await AskAsync(text, key);
         HttpResponseMessage lookup = await FindAsync(key);

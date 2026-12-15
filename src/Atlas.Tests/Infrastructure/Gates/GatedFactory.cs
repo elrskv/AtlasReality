@@ -58,7 +58,8 @@ public class GatedFactory : AtlasFactory
 
             services.RemoveAll<IWriteTransactions>();
             services.AddScoped<IWriteTransactions>(
-                sp => new TransactionsSpy(ActivatorUtilities.CreateInstance<WriteTransactions>(sp), Hooks));
+                sp => new TransactionsSpy(
+                    ActivatorUtilities.CreateInstance<WriteTransactions>(sp), sp.GetRequiredService<AtlasDbContext>(), Hooks));
 
             // Composed with the interceptors the product adds itself.
             services.ConfigureDbContext<Atlas.Infrastructure.Persistence.AtlasDbContext>(

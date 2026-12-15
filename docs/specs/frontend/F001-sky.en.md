@@ -1,7 +1,7 @@
 # Spec F001 — the product sky
 
 - **Version:** 1.3.2 (editorial changes to 1.3: §143 — 1.3.1, §145 — 1.3.2; 1.3 approved — §140: «2. утверждаю» ("2. I approve"), 11 December 2026, revision of commit 00fa7f1; 1.2 — §135: «утверждаю. пусть не ждет тогда раз утвердил» ("I approve. Then let it not wait, since you have approved it once"), 11 December 2026, revision of commit 6a74913; 1.1 — §117, 10 December 2026, revision b412855)
-- **Status:** approved, version 1.3.2; 1.3 (the look of the links) accepted by the author (§154); tasks 1.2 T50–T52, T54–T56 (the simple mode on the phone) are still open. The simple mode on WebGL 2 returns for the phone on the web (article 26, §124)
+- **Status:** approved, version 1.3.2; 1.3 (the look of the links) accepted by the author (§154); of the 1.2 tasks (the simple mode on the phone), T50 (the gas, waiting for the author's judgement of the shots) and T56 (the 1.2 check, the author's iPhone) are open. The simple mode on WebGL 2 returns for the phone on the web (article 26, §124)
 - **Date:** 11 December 2026
 - **Russian version:** [F001-sky.ru.md](F001-sky.ru.md)
 

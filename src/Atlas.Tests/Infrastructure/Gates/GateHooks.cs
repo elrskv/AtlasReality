@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Atlas.Application.Common.Ai;
+using Atlas.Application.Features.Questions.Submissions;
 
 namespace Atlas.Tests.Infrastructure.Gates;
 
@@ -15,6 +16,12 @@ public enum CommitMode
 
     /// <summary>The commit is not made at all, and the service learns that the outcome is unknown.</summary>
     FailBeforeCommit,
+
+    /// <summary>
+    /// The service learns that the outcome is unknown while the transaction is still open; it commits later, once
+    /// <see cref="GateHooks.LateCommit"/> is opened: a COMMIT still running when the confirmation is lost.
+    /// </summary>
+    CommitLate,
 }
 
 /// <summary>
@@ -96,6 +103,40 @@ public sealed class GateHooks
     /// <summary>What happens to the next commits.</summary>
     public CommitMode Commit { get; set; } = CommitMode.Real;
 
+    /// <summary>With <see cref="CommitMode.CommitLate"/>: the commit is made once this gate is opened.</summary>
+    public Gate LateCommit { get; set; } = new();
+
+    /// <summary>With <see cref="CommitMode.CommitLate"/>: the late commit, for the test to await (its failure is not lost).</summary>
+    public Task? LateCommitted { get; set; }
+
+    /// <summary>Set by <see cref="AbandonLateCommitAsync"/>: the late transaction is rolled back instead of committed.</summary>
+    public bool LateCommitAbandoned { get; private set; }
+
+    /// <summary>
+    /// Rolls back a late transaction the test never let go (it failed first), and waits until it is closed: run before the rows of the
+    /// test are cleaned, so no open transaction keeps its locks and no row of a failed test is committed later.
+    /// </summary>
+    public async Task AbandonLateCommitAsync()
+    {
+        if (LateCommitted is not { IsCompleted: false } late)
+        {
+            return;
+        }
+
+        LateCommitAbandoned = true;
+        LateCommit.Open();
+        await late.WaitAsync(TimeSpan.FromSeconds(30));
+    }
+
+    /// <summary>Runs after each look of the service at the status of a transaction: what it found and the count of looks (from
+    /// 1).</summary>
+    public Func<CommitState, int, Task>? AfterStatus { get; set; }
+
+    private int _statusLooks;
+
+    /// <summary>Counts a look at the status of a transaction and says which one it is (counted from 1).</summary>
+    public int CountStatusLook() => Interlocked.Increment(ref _statusLooks);
+
     /// <summary>Runs when a request lets go of its number of submission, after its commit and before the number is free.</summary>
     public Func<Task>? BeforeRelease { get; set; }
 
@@ -148,6 +189,12 @@ public sealed class GateHooks
         BeforeCardLock = null;
         BeforeApplying = null;
         Commit = CommitMode.Real;
+        // A late transaction a failed test left open was rolled back in its cleanup (AbandonLateCommitAsync).
+        LateCommit = new Gate();
+        LateCommitted = null;
+        LateCommitAbandoned = false;
+        AfterStatus = null;
+        Interlocked.Exchange(ref _statusLooks, 0);
         BeforeRelease = null;
         LockAlls.Clear();
         LockKinds.Clear();

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>Проба 029 — звёзды и пути на телефоне</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #02030a;
+        color: #cfd6ea;
+        font:
+          15px system-ui,
+          sans-serif;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      #labels {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      #labels div {
+        position: absolute;
+        left: 0;
+        top: 0;
+        white-space: nowrap;
+        color: #dfe6f7;
+        text-shadow:
+          0 0 3px #000,
+          0 0 6px #000;
+      }
+      #labels div.hot {
+        color: #fff;
+        font-weight: 700;
+      }
+      #panel {
+        position: fixed;
+        left: 6px;
+        top: 6px;
+        font-size: 11px;
+        background: rgb(2 3 10 / 0.55);
+        padding: 4px 6px;
+        border-radius: 4px;
+      }
+      #panel pre {
+        margin: 0 0 4px;
+        font: inherit;
+        opacity: 0.85;
+        pointer-events: none;
+      }
+      #panel a {
+        color: #8fb4ff;
+        padding: 3px 6px;
+      }
+      #panel button {
+        font-size: 11px;
+        margin-top: 4px;
+      }
+      /* Scheme 2: the strip of way cards under the thumb. */
+      .strip {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        gap: 8px;
+        padding: 10px 10px calc(10px + env(safe-area-inset-bottom));
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        background: linear-gradient(to top, rgb(2 3 10 / 0.85), rgb(2 3 10 / 0));
+      }
+      .card {
+        flex: 0 0 auto;
+        min-width: 130px;
+        max-width: 190px;
+        text-align: left;
+        color: #dfe6f7;
+        background: rgb(20 26 48 / 0.85);
+        border: 1px solid rgb(120 140 190 / 0.35);
+        border-left: 5px solid;
+        border-radius: 8px;
+        padding: 8px 10px;
+        scroll-snap-align: center;
+        font: inherit;
+      }
+      .card.on {
+        background: rgb(52 66 120 / 0.95);
+        border-color: #fff;
+      }
+      .card-name {
+        font-weight: 600;
+      }
+      .card-kind {
+        font-size: 12px;
+        opacity: 0.7;
+      }
+      /* Scheme 3: the name of the chosen way and a big button, at the bottom edge. */
+      .bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+        background: rgb(2 3 10 / 0.8);
+      }
+      .bar-name {
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .go {
+        font: inherit;
+        font-size: 20px;
+        font-weight: 700;
+        min-width: 150px;
+        min-height: 56px;
+        border: 0;
+        border-radius: 28px;
+        color: #02030a;
+        background: #ffd9a0;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <div id="labels"></div>
+    <div id="ui"></div>
+    <div id="panel"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

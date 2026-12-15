@@ -23,6 +23,9 @@ describe('the page title and the canvas label come from the locale at build time
   it('the project config fills the page in the build and in the dev server, its plugin in both lists', () => {
     expect(skyPlugins(false)).toContain(localePage);
     expect(skyPlugins(true)).toContain(localePage);
+    // Vite calls the hook in the build and the dev server alike only while nothing limits it (`apply`).
+    expect(localePage).not.toHaveProperty('apply');
+    expect(Object.keys(localePage).sort()).toEqual(['name', 'transformIndexHtml']);
     const built = localePage.transformIndexHtml(source);
     expect(built).toContain(`<title>${locale.page.title}</title>`);
     expect(built).toContain(`aria-label="${locale.page.canvasLabel}"`);

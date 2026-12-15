@@ -107,6 +107,10 @@ public abstract class SubmissionScenario(TestDatabase database, GatedFactory fac
         Assert.True(Hooks.AiCalls >= calls, $"the AI was asked {Hooks.AiCalls} times instead of {calls}");
     }
 
+    // A late commit the test never let go (it failed first) is rolled back before the cleanup of the rows: a test after this one
+    // must not run against its open transaction, and its rows must not be committed later (review of Fable, 0f8d9ab).
+    protected override Task BeforeCleanupAsync() => Hooks.AbandonLateCommitAsync();
+
     private static GateHooks Cleared(GatedFactory factory)
     {
         factory.Hooks.Reset();

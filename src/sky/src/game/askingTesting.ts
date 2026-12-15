@@ -6,7 +6,7 @@ import type { PendingQuestion, PendingStore } from './pending';
 import type { AtlasApi, Entropy } from './ports';
 import { fail, ok, type Result } from './result';
 import { uuidV4 } from './submission';
-import { emptySky, InstantClock, stubApi } from './testing';
+import { InstantClock, starInfo, stubApi } from './testing';
 
 /** A pending question kept in memory. */
 export class MemoryPending implements PendingStore {
@@ -79,6 +79,17 @@ export class StandIn {
     return row;
   }
 
+  /** The sky of a writing service: each question written has its constellation. */
+  sky(): SkySnapshot {
+    const rows = [...this.written.values()];
+    const steps = (row: AnsweredQuestion): number[] => row.route.map((step) => step.knowledge);
+    return {
+      constellations: rows.map((row) => ({ questionId: row.id, question: row.question, steps: steps(row) })),
+      stars: [...new Set(rows.flatMap(steps))].map((id) => starInfo(id)),
+      standingAt: null,
+    };
+  }
+
   private answerTo(number: string, text: string): Promise<Result<AnsweredQuestion>> {
     this.sent.push(number);
     return Promise.resolve(ok(this.written.get(number) ?? this.write(number, text)));
@@ -107,7 +118,10 @@ export interface Setup {
   readonly clock: InstantClock;
 }
 
-/** An asking over `service`; `overrides` change what the api does. The sky it reads again is empty. */
+/**
+ * An asking over `service`; `overrides` change what the api does. The sky it reads again has what the
+ * service wrote (an answer given by an override is not on it: the service did not keep it).
+ */
 export function setup(overrides: Partial<AtlasApi> = {}, service = new StandIn()): Setup {
   const pending = new MemoryPending();
   const laid: { sky: SkySnapshot; id: number }[] = [];
@@ -117,7 +131,7 @@ export function setup(overrides: Partial<AtlasApi> = {}, service = new StandIn()
       laid.push({ sky: snapshot, id });
     },
   };
-  const api = service.api({ sky: () => Promise.resolve(ok(emptySky)), ...overrides });
+  const api = service.api({ sky: () => Promise.resolve(ok(service.sky())), ...overrides });
   return {
     asking: new Asking(api, clock, pending, sky, new SequenceEntropy()),
     pending,

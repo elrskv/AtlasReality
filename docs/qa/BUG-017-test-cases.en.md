@@ -35,3 +35,70 @@ From the frontend's hand-over. Run when rendering is allowed, on a deploy at 92d
 | D-18 | `?dry`: send a question, cut the connection, open the same tab without `?dry` | The dry pending send is not resent; the writing instance gets no `POST` |
 | D-19 | `?dry`: next question of a dry answer fails, reload, «Повторить» | Goes as a question of its own; no 404 |
 | D-20 | Cut the connection after sending and leave it off past 200 s | The search stops at its 200 s window, then «Повторить» |
+
+## The follow-up (034547b)
+
+From the frontend's hand-over; criteria 11 and 3. Run on 034547b or later. It replaces D-03 and D-17: a created star opens by its name, with no ways and no notice. D-21 needs the real AI (`qa-ai`) or the stub.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-21 | Dry answer that creates a knowledge: fly to that star (`GET /api/knowledge/{id}` is 404) | Opens by its name; no ways, no flight-refused notice; no `POST /api/trail/flights` for it |
+| D-22 | «Назад» from that star | Back to the star you came from; no `POST /api/trail/back` |
+| D-23 | Two dry answers whose question ids repeat | Both constellations stay |
+| D-24 | «Следующий вопрос» of a dry answer, then of a kept one | Dry: `POST /api/questions` with the suggestion's text. Kept: `POST /api/questions/{id}/next/{n}`; its 404 is shown as is, no fallback |
+| D-25 | A pending send left by a build before 034547b, then reload | Superseded by D-30 |
+| D-26 | Stub: resend while the send is being answered, same `Idempotency-Key`, same text with extra spaces | 409, not 422 |
+
+## The next findings (1dc2f8f)
+
+From the frontend's hand-over. Run on 1dc2f8f or later. D-21 needs the real AI (`qa-ai`): the stub's universe names no created knowledge either.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-27 | Dry run, trail A (known) → P (created, page-only) → B (known); at B read «Пришли из», then «Назад» twice | It names P; first «Назад» goes to P with one `POST /api/trail/back`; the second goes to A with no call |
+| D-28 | At P with the connection down, «Назад»; then restore it and press again | Fails and stays at P; then goes to A |
+| D-29 | `GET /api/sky` fails after a dry answer, then «Следующий вопрос» | The sky is read again first, then the question goes as own text; while the sky still fails nothing is sent and the error shows over the answer |
+| D-30 | A pending note under `atlas.pending-question` or `atlas.pending-question.dry` (matching the page's mode), then reload | Looked up by its number; «Повторить» is never offered |
+| D-31 | Stub: resend differing only by zero-width characters or Unicode normalisation; then two texts sharing their first 1000 characters | 409; then 422 |
+
+## The rewritten page-only trail (d651571)
+
+From the frontend's hand-over, on top of D-27 and D-28. Run on d651571 or later. A, B, C, X are known stars, P is created by a dry answer.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-32 | Trail X → A → P → A, then «Назад» three times | P, A, X; the service's trail ends at [X] |
+| D-33 | Trail A → P → B → C → B, then «Назад» to the start | C, B, P, A |
+| D-34 | «Назад» from B succeeds on the service but its answer is lost; press «Назад» again | P; no second `POST /api/trail/back`; the page reads `GET /api/trail` first |
+
+## f6e43ec
+
+From the frontend's hand-over. The whole list runs on f6e43ec or later.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-35 | Fly to an old merged id of the star the service stands at | Nothing is added to the trail |
+| D-36 | «Назад» from the service's only star | Returns to the page's star before it |
+| D-37 | «Назад» or a flight answered 5xx, or its answer lost | Settled by `GET /api/trail` before the next write |
+| D-38 | A flight that never reached the service | Leaves the trail |
+
+## 5908196: no trail calls past an unkept star
+
+From the frontend's hand-over. From the first flight to an unkept star until «Назад» comes back past it, the sky sends no `POST /api/trail/flights` and no `POST /api/trail/back`. These cases replace D-27, D-28, D-32, D-33, D-34 and D-37. Run on 5908196 or later. P is the unkept star.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-39 | Trail X → A → P → B → C, then «Назад» four times | B, P, A with no trail calls; then X with one `POST /api/trail/back` |
+| D-40 | Trail A → P → A, then «Назад» twice | P, then A |
+| D-41 | Flights inside the stretch, network log | Only `GET /api/knowledge/{id}` |
+| D-42 | Reload inside the stretch | Returns to the star before it (by design) |
+| D-43 | Flight to an unkept star whose knowledge read failed offline | Still lands; the flight's own 404 marks it |
+
+## After 5908196 (F001 1.2, not in the T36 phone build)
+
+- D-01: the «пробный прогон — ответ не сохранён» line under «создано ИИ» exists only from 9b975e8. On 5908196 its absence is known.
+- 1e43d0a, 185865f, fe12a8f and 3a867c8 change the trail's edge cases (lost writes, a first visit flashing past a page star, «Назад» at a first page star with nothing behind). Before running D-39 to D-43 on a build that holds them, rewrite those cases from `journeyPageTrail*.test.ts`.
+
+| ID | Action | Expected |
+|---|---|---|
+| D-44 | Criterion 11 on a writing instance (`qa-write`, build with 9b975e8 or later): open `?dry`, ask a question, fly to a new star | The answer window shows «пробный прогон — ответ не сохранён»; every `POST` carries `dry=true`; row counts of the instance's database are the same before and after |

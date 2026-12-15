@@ -36,7 +36,7 @@ Rules:
 - If you are not sure, say so in the finding instead of inventing certainty.
 - The constitution (if given) outranks ADRs, standards and specs; a contradiction with it is a blocker.
 - You may read other files of the repository to check references; you must not modify anything.
-- Write summary, issue and suggestion in Russian; keep identifiers as they are.
+- Write summary, issue and suggestion in English (plain ASCII where possible); quote Russian text of the documents only where needed; keep identifiers as they are.
 - An empty findings list is a valid answer.
 
 {docs}"""

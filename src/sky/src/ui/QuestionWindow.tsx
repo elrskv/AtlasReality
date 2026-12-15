@@ -182,9 +182,11 @@ function NextQuestions({
 function Answer({
   model,
   answer,
+  dryRun,
 }: {
   readonly model: QuestionModel;
   readonly answer: AnsweredQuestion;
+  readonly dryRun: boolean;
 }): JSX.Element {
   const root = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => {
@@ -211,6 +213,8 @@ function Answer({
         ))}
       </ol>
       <p class="question__mark">{locale.verification[answer.verification]}</p>
+      {/* A dry page: the service answers and keeps nothing (F001, item 11). */}
+      {dryRun ? <p class="question__mark question__dry">{locale.strings.answerDry}</p> : null}
       <FailureLine model={model} />
       <NextQuestions model={model} next={answer.next} />
       <button
@@ -226,10 +230,18 @@ function Answer({
   );
 }
 
-/** The answer being read. */
-export function QuestionWindow({ model }: { readonly model: QuestionModel }): JSX.Element | null {
+/** The answer being read; `dryRun` — the page is a dry run (`?dry`), and the answer says it was not kept. */
+export function QuestionWindow({
+  model,
+  dryRun,
+}: {
+  readonly model: QuestionModel;
+  readonly dryRun: boolean;
+}): JSX.Element | null {
   const answer = model.answer.value;
-  return showing(model) === 'answer' && answer !== null ? <Answer model={model} answer={answer} /> : null;
+  return showing(model) === 'answer' && answer !== null ? (
+    <Answer model={model} answer={answer} dryRun={dryRun} />
+  ) : null;
 }
 
 /** The field to type the question in. */

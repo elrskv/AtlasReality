@@ -18,7 +18,7 @@ export const MAX_QUESTION = 1_000;
 /** What was sent: the author's own question, or suggested question `n` of the answer `from`. */
 export type Sent =
   | { readonly kind: 'own'; readonly text: string }
-  | { readonly kind: 'next'; readonly from: QuestionId; readonly n: 1 | 2 | 3; readonly text: string };
+  | { readonly kind: 'next'; readonly from: QuestionId; readonly n: 1 | 2 | 3 };
 
 /** A question sent and not yet answered, kept in the session until the answer comes. */
 export interface PendingQuestion {
@@ -27,6 +27,11 @@ export interface PendingQuestion {
   readonly sent: Sent;
   /** When the send, or its last «Повторить», started, ms since the epoch: the search runs 200 s from it. */
   readonly sentAt: number;
+  /**
+   * An older page kept it: whether it was sent dry cannot be told, so it is only looked for by its number,
+   * and never sent again («Повторить» is not offered).
+   */
+  readonly seekOnly?: true;
 }
 
 /** Where the pending question waits; in the browser, the session's storage. */

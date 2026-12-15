@@ -47,6 +47,22 @@ describe('finding the answer by the number', () => {
     expect(service.aiCalls).toBe(1);
   });
 
+  it('looks for a send an older page kept by its number, and never offers to send it again', async () => {
+    const s = setup({ bySubmission: () => Promise.resolve(refused(404, 'not-found', 'нет')) });
+    s.pending.held = {
+      number: numberOfSend(9),
+      sent: { kind: 'own', text: 'вопрос' },
+      sentAt: s.clock.now() - SEARCH_FOR_MS,
+      seekOnly: true,
+    };
+    await s.asking.start(skyOfTests);
+    expect(s.asking.failure.value).toEqual({ reason: 'lost' });
+    expect(s.asking.canRepeat.value).toBe(false);
+    expect(s.pending.held).toBeNull();
+    await s.asking.repeat();
+    expect(s.service.aiCalls).toBe(0);
+  });
+
   it('finds, for the same text asked twice, each one by its own number', async () => {
     const service = new StandIn();
     const s = setup({ ask: lostAfterWriting(service) }, service);

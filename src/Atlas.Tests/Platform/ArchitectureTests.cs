@@ -113,6 +113,25 @@ public sealed partial class ArchitectureTests(AtlasFactory factory) : IClassFixt
         Assert.True(found.Count == 0, $"Endpoints without a scenario in Application:{Environment.NewLine}{list}");
     }
 
+    private static readonly string[] FeatureProjects = ["Atlas.Application", "Atlas.Api"];
+
+    // ADR 0008, addendum 2, item 3: the operationId and the schema names of a scenario come from its folder name alone, so two features
+    // with a scenario of the same name would give one id for two endpoints (GPT's check 20261213-083504-adr.json).
+    [Fact]
+    public void Scenario_names_are_unique_across_features()
+    {
+        string[] names = [.. FeatureProjects
+            .SelectMany(project => ScenarioFolders(Path.Combine(SourceRoot(), project, "Features")))
+            .Distinct(StringComparer.Ordinal)];
+        string[] twice = [.. names
+            .GroupBy(name => name[(name.IndexOf('/', StringComparison.Ordinal) + 1)..], StringComparer.Ordinal)
+            .Where(group => group.Count() > 1)
+            .Select(group => string.Join(", ", group))];
+
+        string list = string.Join(Environment.NewLine, twice);
+        Assert.True(twice.Length == 0, $"Scenarios with the same name in different features:{Environment.NewLine}{list}");
+    }
+
     // The guard of the pipeline refuses a request from a foreign site with 403 (spec B002, clarification 7): the description of every
     // address that may change something must say so, or the client never learns the answer exists. Read from the metadata the endpoints
     // were mapped with, the same that builds the OpenAPI document.

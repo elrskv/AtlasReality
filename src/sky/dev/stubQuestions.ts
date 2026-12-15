@@ -19,6 +19,20 @@ const MAX_QUESTION = 1_000;
 const BLANK = /[\p{White_Space}\p{Cc}\p{Cf}]/u;
 
 /**
+ * The text of a send as the real service fingerprints it (B001 1.3.1, clarification 17,
+ * `SubmissionText.Canonical`): a lone surrogate becomes U+FFFD, format characters go, NFC, white space and
+ * control characters become one space, the ends are trimmed; the length is never cut. Not the stored text.
+ */
+export function submissionText(text: string): string {
+  return text
+    .replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '�')
+    .replace(/\p{Cf}/gu, '')
+    .normalize('NFC')
+    .replace(/[\p{White_Space}\p{Cc}]+/gu, ' ')
+    .trim();
+}
+
+/**
  * The question as the real service stores it (B001 `HumanText.Clean`): control characters become spaces,
  * spaces collapse, the ends are trimmed, and the text is cut to 1 000 characters without splitting a pair.
  */
