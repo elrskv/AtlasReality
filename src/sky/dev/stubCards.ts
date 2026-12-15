@@ -27,8 +27,10 @@ import {
   type StubWay,
 } from './stubCardBody.ts';
 import type { StubReply } from './stubService.ts';
-import type { WireCardCheck } from '../src/api/cardWire.interim.ts';
+import type { components } from '../src/api/types.gen.ts';
 import { KNOWLEDGE, type StubKnowledge } from './universe.ts';
+
+type WireCardCheck = components['schemas']['CardCheck'];
 
 /** Time as the stub sees it; tests hand in their own. */
 export interface Clock {

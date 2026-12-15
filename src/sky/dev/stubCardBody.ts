@@ -1,8 +1,10 @@
 // The made-up card of the stand-in service (spec F002, task T09): a description with star words, and links to
 // stars of the made-up universe. Nothing here comes from the author's layer.
 
-import type { WireLinkStatus } from '../src/api/cardWire.interim.ts';
+import type { components } from '../src/api/types.gen.ts';
 import { KNOWLEDGE, type Family, type StubKnowledge } from './universe.ts';
+
+type WireLinkStatus = components['schemas']['EpistemicStatus'];
 
 export interface StubWay {
   readonly to: number | null;

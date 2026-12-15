@@ -32,18 +32,6 @@ import {
   type KnowledgeOrigin,
   type Verification,
 } from '../game/model';
-import type {
-  WireCardCheck,
-  WireCardView,
-  WireKnowledgeView,
-  WireLinkStatus,
-  WireMention,
-  WireWay,
-  WrittenCardView,
-  WrittenKnowledgeView,
-  WrittenMention,
-  WrittenWay,
-} from './cardWire.interim';
 import {
   array,
   bool,
@@ -62,6 +50,17 @@ import {
 import type { components } from './types.gen';
 
 type Wire = components['schemas'];
+// The B003 schemas (spec F002, task T12: generated, the interim hand-written types are gone).
+type WireCardCheck = Wire['CardCheck'];
+type WireLinkStatus = Wire['EpistemicStatus'];
+type WireWay = Wire['Way'];
+type WireMention = Wire['Mention'];
+type WireCardView = Wire['CardView'];
+type WireKnowledgeView = Wire['KnowledgeView'];
+type WrittenWay = Wire['WrittenWay'];
+type WrittenMention = Wire['WrittenMention'];
+type WrittenCardView = Wire['WrittenCardView'];
+type WrittenKnowledgeView = Wire['WrittenKnowledgeView'];
 
 /** `true` only when two sets of codes are the same, both ways. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

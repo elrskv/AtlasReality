@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+  '/api/knowledge/{id}/card/verification': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Puts the card of a knowledge in the queue of the second pass; the check itself runs in the background. */
+    post: operations['RequestVerification'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/knowledge/{id}/card': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Writes the card of a knowledge: a description and up to six ways onward; a written card is returned as it is. */
+    post: operations['WriteCard'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/knowledge/{id}/card/more': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Extends a card with one more paragraph and up to two more ways; a card extended already is returned as it is. */
+    post: operations['WriteMore'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/questions/{id}/next/{n}': {
     parameters: {
       query?: never;
@@ -186,6 +237,11 @@ export interface components {
       /** @description What the author asks. */
       question: string;
     };
+    /**
+     * @description Where the second pass stands for the current description of a card (spec B003, "Опрос из неба"). In JSON: `pending`, `deferred`, `done`, `failed`, `none`.
+     * @enum {unknown}
+     */
+    CardCheck: 'pending' | 'deferred' | 'done' | 'failed' | 'none';
     /** @description The card the AI wrote: the current description and the links it chose. */
     CardView: {
       /** @description The card text, Russian. */
@@ -194,6 +250,14 @@ export interface components {
       verification: components['schemas']['Verification'];
       /** @description The links the AI chose, as ways. */
       links: components['schemas']['Way'][];
+      /** @description Where the second pass stands for this description. */
+      check: components['schemas']['CardCheck'];
+      /** @description The card was extended by "more" once. */
+      extended: boolean;
+      /** @description What the second pass corrected, in words; empty when it corrected nothing. */
+      corrections: string[];
+      /** @description The pieces of the description that name another knowledge. */
+      mentions: components['schemas']['Mention'][];
     };
     /** @description The route of an asked question as a constellation: its knowledge in route order. */
     ConstellationInfo: {
@@ -207,6 +271,8 @@ export interface components {
       /** @description Knowledge numbers in route order. */
       steps: number[];
     };
+    /** @enum {unknown} */
+    EpistemicStatus: 'established' | 'theory' | 'hypothesis' | 'interpretation';
     /** @description Body of `POST /api/trail/flights`. */
     FlyToRequest: {
       /**
@@ -258,7 +324,7 @@ export interface components {
       areaNodes: components['schemas']['AreaNodeView'][];
       /** @description The start of the article; null for a knowledge without one. */
       articleStart: null | string;
-      /** @description The card's links first, then the first candidates (probe 018). */
+      /** @description A star with a card: exactly the live links of its card, no candidates. A star without a card: the first candidates of its article (B001, refinement 20; B003). */
       ways: components['schemas']['Way'][];
       /**
        * Format: int32
@@ -266,6 +332,31 @@ export interface components {
        */
       fogCount: number;
       card: null | components['schemas']['CardView'];
+      /** @description A card or a "more" of this knowledge is being written right now. */
+      cardWriting: boolean;
+      /**
+       * Format: double
+       * @description The median time of writing a card, seconds with one decimal; 8 when there are too few.
+       */
+      cardWritingP50Seconds: number;
+    };
+    /** @description A piece of the card text that names another knowledge (spec B003, criterion 13). */
+    Mention: {
+      /**
+       * Format: int32
+       * @description Where the piece starts in the words of the card, in UTF-16 units (what `String.length` counts).
+       */
+      start: number;
+      /**
+       * Format: int32
+       * @description How long the piece is, in the same units.
+       */
+      length: number;
+      /**
+       * Format: int32
+       * @description The knowledge the piece names.
+       */
+      to: number;
     };
     ProblemDetails: {
       type?: null | string;
@@ -401,6 +492,103 @@ export interface components {
       family: null | string;
       /** @description How the card names the link; null for a candidate. */
       label: null | string;
+      /** @description The newest claim of the link, one sentence; null for a candidate. */
+      claim: null | string;
+      status: null | components['schemas']['EpistemicStatus'];
+    };
+    /** @description The card in the answer of a write: the same as CardView with ways and mentions that may have no number. */
+    WrittenCardView: {
+      /** @description The card text, Russian, without the marks of the mentions. */
+      description: string;
+      /** @description Verification step of the description. */
+      verification: components['schemas']['Verification'];
+      /** @description The links the AI chose, as ways. */
+      links: components['schemas']['WrittenWay'][];
+      /** @description Where the second pass stands; `none` in a trial run. */
+      check: components['schemas']['CardCheck'];
+      /** @description The card was extended by "more" once. */
+      extended: boolean;
+      /** @description What the second pass corrected, in words. */
+      corrections: string[];
+      /** @description The pieces of the description that name another knowledge. */
+      mentions: components['schemas']['WrittenMention'][];
+    };
+    /** @description The answer of a write (`POST .../card`, `.../card/more`): what KnowledgeView shows, plus `dry`. The type stands apart from KnowledgeView so that `to` may be empty here and nowhere else (plan B003, "Адреса"). */
+    WrittenKnowledgeView: {
+      /**
+       * Format: int32
+       * @description The knowledge number.
+       */
+      id: number;
+      /** @description The title. */
+      name: string;
+      /** @description Where the knowledge comes from: `wikipedia` or `ai`. */
+      origin: components['schemas']['KnowledgeOrigin'];
+      kind: null | components['schemas']['KnowledgeKind'];
+      /** @description Codes of the large areas, the main one first; at most two. */
+      largeAreas: string[];
+      /**
+       * Format: int32
+       * @description How many articles link to the knowledge.
+       */
+      generality: number;
+      /** @description The knowledge it belongs to as areas; at most four. */
+      areaNodes: components['schemas']['AreaNodeView'][];
+      /** @description The start of the article; null for a knowledge without one. */
+      articleStart: null | string;
+      /** @description The links of the card. */
+      ways: components['schemas']['WrittenWay'][];
+      /**
+       * Format: int32
+       * @description Candidates not among the ways.
+       */
+      fogCount: number;
+      card: null | components['schemas']['WrittenCardView'];
+      /** @description Always false here: the write that gave this answer is over. */
+      cardWriting: boolean;
+      /**
+       * Format: double
+       * @description The median time of writing a card, seconds with one decimal.
+       */
+      cardWritingP50Seconds: number;
+      /** @description True for a trial run: nothing of this was saved. */
+      dry: boolean;
+    };
+    /** @description A mention in the answer of a write: the same as Mention, but `to` is null for a knowledge that a trial run only pretended to create. */
+    WrittenMention: {
+      /**
+       * Format: int32
+       * @description Where the piece starts in the words of the card, in UTF-16 units.
+       */
+      start: number;
+      /**
+       * Format: int32
+       * @description How long the piece is, in the same units.
+       */
+      length: number;
+      /**
+       * Format: int32
+       * @description The knowledge the piece names; null when a trial run made it up and rolled it back.
+       */
+      to: null | number;
+    };
+    /** @description A way in the answer of a write: the same as Way, but `to` is null for a knowledge that a trial run only pretended to create (spec B003, "Пробный прогон"). The schema of the readings keeps `to` a number. */
+    WrittenWay: {
+      /**
+       * Format: int32
+       * @description The knowledge the way leads to; null when a trial run made it up and rolled it back.
+       */
+      to: null | number;
+      /** @description Its title. */
+      name: string;
+      kind: null | components['schemas']['KnowledgeKind'];
+      /** @description Family of the link; null for a candidate. */
+      family: null | string;
+      /** @description How the card names the link; null for a candidate. */
+      label: null | string;
+      /** @description The newest claim of the link; null for a candidate. */
+      claim: null | string;
+      status: null | components['schemas']['EpistemicStatus'];
     };
   };
   responses: never;
@@ -411,6 +599,326 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  RequestVerification: {
+    parameters: {
+      query?: {
+        /** @description True is refused: the address has no dry run, and answers as an instance that cannot write does. */
+        dry?: boolean;
+      };
+      header?: never;
+      path: {
+        /** @description The knowledge number. */
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The card is already checked by the AI; nothing was done, there is no body. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description The card waits for its check or is being checked; there is no body, read the state by the knowledge. */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description not-found: there is no such knowledge; card-missing: it has no card yet. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description verification-off: the instance cannot write, or dry=true; verification-cap: the daily cap is spent. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  WriteCard: {
+    parameters: {
+      query?: {
+        /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
+        dry?: boolean;
+      };
+      header?: never;
+      path: {
+        /** @description The knowledge number. */
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The knowledge with its card, as the knowledge is read afterwards. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": 12034,
+           *       "name": "Свет",
+           *       "origin": "wikipedia",
+           *       "kind": "natural_object",
+           *       "largeAreas": [
+           *         "physics",
+           *         "space"
+           *       ],
+           *       "generality": 18240,
+           *       "areaNodes": [
+           *         {
+           *           "id": 3110,
+           *           "name": "Оптика"
+           *         }
+           *       ],
+           *       "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+           *       "ways": [
+           *         {
+           *           "to": 3110,
+           *           "name": "Оптика",
+           *           "kind": "concept",
+           *           "family": "application",
+           *           "label": "изучается в",
+           *           "claim": "Свет изучает оптика.",
+           *           "status": "established"
+           *         }
+           *       ],
+           *       "fogCount": 212,
+           *       "card": {
+           *         "description": "Свет — излучение, которое видит глаз. Изучает его Оптика.",
+           *         "verification": "ai_created",
+           *         "links": [
+           *           {
+           *             "to": 3110,
+           *             "name": "Оптика",
+           *             "kind": "concept",
+           *             "family": "application",
+           *             "label": "изучается в",
+           *             "claim": "Свет изучает оптика.",
+           *             "status": "established"
+           *           }
+           *         ],
+           *         "check": "pending",
+           *         "extended": false,
+           *         "corrections": [],
+           *         "mentions": [
+           *           {
+           *             "start": 50,
+           *             "length": 6,
+           *             "to": 3110
+           *           }
+           *         ]
+           *       },
+           *       "cardWriting": false,
+           *       "cardWritingP50Seconds": 8,
+           *       "dry": false
+           *     }
+           */
+          'application/json': components['schemas']['WrittenKnowledgeView'];
+        };
+      };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description There is no such knowledge. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description card-in-progress: the card of this knowledge is being written now. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description The AI could not be reached or answered in a wrong form. */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description The AI did not answer in time. */
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
+  WriteMore: {
+    parameters: {
+      query?: {
+        /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
+        dry?: boolean;
+      };
+      header?: never;
+      path: {
+        /** @description The knowledge number. */
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The knowledge with its extended card, as the knowledge is read afterwards. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": 12034,
+           *       "name": "Свет",
+           *       "origin": "wikipedia",
+           *       "kind": "natural_object",
+           *       "largeAreas": [
+           *         "physics",
+           *         "space"
+           *       ],
+           *       "generality": 18240,
+           *       "areaNodes": [
+           *         {
+           *           "id": 3110,
+           *           "name": "Оптика"
+           *         }
+           *       ],
+           *       "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+           *       "ways": [
+           *         {
+           *           "to": 3110,
+           *           "name": "Оптика",
+           *           "kind": "concept",
+           *           "family": "application",
+           *           "label": "изучается в",
+           *           "claim": "Свет изучает оптика.",
+           *           "status": "established"
+           *         }
+           *       ],
+           *       "fogCount": 212,
+           *       "card": {
+           *         "description": "Свет — излучение, которое видит глаз. Изучает его Оптика.",
+           *         "verification": "ai_created",
+           *         "links": [
+           *           {
+           *             "to": 3110,
+           *             "name": "Оптика",
+           *             "kind": "concept",
+           *             "family": "application",
+           *             "label": "изучается в",
+           *             "claim": "Свет изучает оптика.",
+           *             "status": "established"
+           *           }
+           *         ],
+           *         "check": "pending",
+           *         "extended": false,
+           *         "corrections": [],
+           *         "mentions": [
+           *           {
+           *             "start": 50,
+           *             "length": 6,
+           *             "to": 3110
+           *           }
+           *         ]
+           *       },
+           *       "cardWriting": false,
+           *       "cardWritingP50Seconds": 8,
+           *       "dry": false
+           *     }
+           */
+          'application/json': components['schemas']['WrittenKnowledgeView'];
+        };
+      };
+      /** @description forbidden-origin: the request came from a foreign site. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description not-found: there is no such knowledge; card-missing: it has no card yet. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description card-in-progress: the card of this knowledge is being written now. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description The AI could not be reached or answered in a wrong form. */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description The AI did not answer in time. */
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
   AskNextQuestion: {
     parameters: {
       query?: {
@@ -970,19 +1478,25 @@ export interface operations {
            *           "to": 48211,
            *           "name": "Рассеяние света",
            *           "kind": "concept",
-           *           "family": "explanation",
-           *           "label": "почему небо голубое"
+           *           "family": null,
+           *           "label": null,
+           *           "claim": null,
+           *           "status": null
            *         },
            *         {
            *           "to": 3110,
            *           "name": "Оптика",
            *           "kind": "concept",
            *           "family": null,
-           *           "label": null
+           *           "label": null,
+           *           "claim": null,
+           *           "status": null
            *         }
            *       ],
            *       "fogCount": 212,
-           *       "card": null
+           *       "card": null,
+           *       "cardWriting": false,
+           *       "cardWritingP50Seconds": 8
            *     }
            */
           'application/json': components['schemas']['KnowledgeView'];
@@ -1055,11 +1569,15 @@ export interface operations {
            *             "name": "Рассеяние света",
            *             "kind": "concept",
            *             "family": null,
-           *             "label": null
+           *             "label": null,
+           *             "claim": null,
+           *             "status": null
            *           }
            *         ],
            *         "fogCount": 212,
-           *         "card": null
+           *         "card": null,
+           *         "cardWriting": false,
+           *         "cardWritingP50Seconds": 8
            *       },
            *       "firstVisit": false
            *     }
@@ -1169,11 +1687,15 @@ export interface operations {
            *             "name": "Рассеяние света",
            *             "kind": "concept",
            *             "family": null,
-           *             "label": null
+           *             "label": null,
+           *             "claim": null,
+           *             "status": null
            *           }
            *         ],
            *         "fogCount": 212,
-           *         "card": null
+           *         "card": null,
+           *         "cardWriting": false,
+           *         "cardWritingP50Seconds": 8
            *       },
            *       "firstVisit": false
            *     }
