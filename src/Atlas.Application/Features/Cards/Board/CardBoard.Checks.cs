@@ -57,19 +57,20 @@ internal sealed partial class CardBoard
     {
         lock (_gate)
         {
+            Told(attemptsToday, cap);
             Track track = Open(knowledgeId);
-            bool pending = ReserveLocked(track, descriptionId, attemptsToday, cap);
+            ReserveLocked(track, descriptionId);
             Finish(track);
-            return pending;
+            return track.Draft is { } written && written.Id == descriptionId && track.DraftPending;
         }
     }
 
-    private bool ReserveLocked(Track track, int version, int attemptsToday, int cap)
+    private void ReserveLocked(Track track, int version)
     {
         // A version that is not newer than the newest known cannot be just written: it gets nothing.
         if (track.Newest >= version)
         {
-            return false;
+            return;
         }
 
         if (track.Draft is { } earlier)
@@ -88,10 +89,9 @@ internal sealed partial class CardBoard
         }
 
         // The newest version is queued: this one will take its place over at the commit, and holds it out of the queue until then
-        // (Track.Turn), so no place is taken twice and none is moved before the commit is known.
-        long? place = track.Wait == Wait.Queued ? null : NewPlace(attemptsToday, cap);
-        track.Draft = new Draft(version, place);
-        return track.DraftPending;
+        // (Track.Turn), so no place is taken twice and none is moved before the commit is known. When the newest version waits for
+        // room, the place taken here is its own at once and this version is its heir the same way (Leave).
+        track.Draft = new Draft(version, track.Wait == Wait.Queued ? null : NewPlace());
     }
 
     /// <inheritdoc />
@@ -117,13 +117,14 @@ internal sealed partial class CardBoard
     }
 
     /// <inheritdoc />
-    public void Confirm(int knowledgeId, int descriptionId)
+    public CardCheck? Confirm(int knowledgeId, int descriptionId)
     {
         lock (_gate)
         {
             Track track = Open(knowledgeId);
             Learn(track, descriptionId);
             Finish(track);
+            return track.Newest == descriptionId ? track.Shown : null;
         }
     }
 
@@ -132,14 +133,15 @@ internal sealed partial class CardBoard
     {
         lock (_gate)
         {
+            Told(attemptsToday, cap);
             Track track = Open(knowledgeId);
-            RequestOutcome outcome = RequestLocked(track, descriptionId, attemptsToday, cap, seen);
+            RequestOutcome outcome = RequestLocked(track, descriptionId, seen);
             Finish(track);
             return outcome;
         }
     }
 
-    private RequestOutcome RequestLocked(Track track, int version, int attemptsToday, int cap, long? seen)
+    private RequestOutcome RequestLocked(Track track, int version, long? seen)
     {
         // A request that read the version before a newer one was learnt must not put the old version in the place of the new.
         if (track.Newest > version)
@@ -161,13 +163,23 @@ internal sealed partial class CardBoard
             return RequestOutcome.AlreadyQueued;
         }
 
-        if (NewPlace(attemptsToday, cap) is not { } place)
+        // A version that is being written for the knowledge may hold a place already: the knowledge needs no second one. The version
+        // asked for takes it and the written one is its heir (I5), whatever the room of the day.
+        if (track.Draft is { Place: { } reserved } written)
+        {
+            track.Draft = written with { Place = null };
+            track.Place = reserved;
+        }
+        else if (NewPlace() is { } place)
+        {
+            track.Place = place;
+        }
+        else
         {
             return RequestOutcome.NoRoom;
         }
 
         track.Wait = Wait.Queued;
-        track.Place = place;
         return RequestOutcome.Queued;
     }
 
@@ -190,6 +202,8 @@ internal sealed partial class CardBoard
     {
         lock (_gate)
         {
+            // One more attempt of the day than the board was told.
+            _spent++;
             if (!_tracks.TryGetValue(knowledgeId, out Track? track))
             {
                 return;
@@ -220,6 +234,14 @@ internal sealed partial class CardBoard
     {
         lock (_gate)
         {
+            if (state == CardCheck.Deferred)
+            {
+                // The check counted the attempts of the day itself and found no room for its own. It knows more than the board: the
+                // day is full until the board is told its count again. Without this the place the check gives back would queue the
+                // same card at once (I6), and the background service would turn in a circle.
+                _spent = Math.Max(_spent, _cap);
+            }
+
             if (_tracks.TryGetValue(knowledgeId, out Track? track))
             {
                 End(track, descriptionId, state);
@@ -247,6 +269,7 @@ internal sealed partial class CardBoard
         {
             // 1. The rescan read the versions some time ago. What it read is committed and is learnt; then each card is the newest
             // version the board knows, and only if that one waits for a check: a replaced version never takes a place.
+            Told(attemptsToday, cap);
             var read = new HashSet<Track>();
             var waiting = new HashSet<Track>();
             foreach (QueuedCard card in newestFirst)
@@ -260,13 +283,11 @@ internal sealed partial class CardBoard
                 }
             }
 
-            // 2. The room that is left goes to the newest versions first, as they are now; the rest wait for the next day.
-            int queued = 0;
-            foreach (Track track in waiting.OrderByDescending(t => t.Newest))
+            // 2. They all wait for room now. The room that is left goes to the newest versions first, as they are now, by the rule
+            // of every operation (Leave, Fill) - also to a version that is deferred and was not read; the rest wait on.
+            foreach (Track track in waiting.Where(t => t.Shown != CardCheck.Pending))
             {
-                track.Place = NewPlace(attemptsToday, cap);
-                track.Wait = track.Place is null ? Wait.Deferred : Wait.Queued;
-                queued += track.Place is null ? 0 : 1;
+                track.Wait = Wait.Deferred;
             }
 
             _scanned = true;
@@ -276,7 +297,7 @@ internal sealed partial class CardBoard
             }
 
             Changed();
-            return queued;
+            return waiting.Count(t => t.Wait == Wait.Queued);
         }
     }
 
@@ -465,17 +486,38 @@ internal sealed partial class CardBoard
         };
     }
 
+    // Under the lock of the board, first in an operation that comes with the count of the attempts of today, read under the gate of
+    // the budget: the board knows the day by it until the next one (the summary of the class).
+    private void Told(int attemptsToday, int cap)
+    {
+        _spent = attemptsToday;
+        _cap = cap;
+    }
+
     // Under the lock of the board. The only way a place is taken: the attempts of today and the places taken are below the cap. The
     // number of the place is its turn in the queue.
-    private long? NewPlace(int attemptsToday, int cap)
+    private long? NewPlace()
     {
-        if (attemptsToday + _places >= cap)
+        if (_spent + _places >= _cap)
         {
             return null;
         }
 
         _places++;
         return ++_tail;
+    }
+
+    // Under the lock of the board, at the end of every operation (I6): while the day has room, it goes to the deferred versions, the
+    // newest first. A deferred version next to a reserved one is queued the same way and stays out of the queue until the write
+    // ends (Track.Turn); the reserved one is its heir.
+    private void Fill()
+    {
+        while (_spent + _places < _cap && _tracks.Values.Where(t => t.Wait == Wait.Deferred).MaxBy(t => t.Newest) is { } track)
+        {
+            track.Wait = Wait.Queued;
+            track.Place = NewPlace();
+            Leave(track);
+        }
     }
 
     // Under the lock of the board. The place is spent by the row of an attempt, or nobody needs it.
@@ -529,6 +571,14 @@ internal sealed partial class CardBoard
     // read came before reads again (Request).
     private void Leave(Track track)
     {
+        // I5: a knowledge holds one place that waits. The place of its reserved version goes to the newest version when that one
+        // waits for room, and is free when that one has a place of its own; the reserved version is the heir in both cases.
+        if (track.Draft is { Place: { } reserved } written && track.Wait is Wait.Queued or Wait.Deferred)
+        {
+            track.Draft = written with { Place = null };
+            Release(track, reserved);
+        }
+
         long? turn = track.Turn;
         if (track.Listed != turn)
         {
@@ -559,9 +609,11 @@ internal sealed partial class CardBoard
         }
     }
 
-    // Under the lock of the board, once at the end of every operation: the readers see a change, a debug build checks the invariants.
+    // Under the lock of the board, once at the end of every operation: free room is given out, the readers see a change, a debug
+    // build checks the invariants.
     private void Changed()
     {
+        Fill();
         _version++;
         CheckInvariants();
     }

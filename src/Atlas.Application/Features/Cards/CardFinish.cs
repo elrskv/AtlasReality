@@ -28,12 +28,16 @@ internal sealed class CardFinish(
         int descriptionId = attached.Description.Id;
         WrittenKnowledgeView view = await ReadAnswerAsync(id, attached, ct);
         await CommitAsync(transaction, id, descriptionId, stopping);
-        if (!mode.IsDry)
+        if (mode.IsDry)
         {
-            board.Confirm(id, descriptionId);
+            return view;
         }
 
-        return view;
+        // The answer was read before the commit. The state of the check may have moved since: a check that read the new version
+        // handed it a place, a place was freed, a new day began. The answer tells the state as it is now - the sky stops asking about
+        // a card it was told is deferred.
+        CardCheck? check = board.Confirm(id, descriptionId);
+        return check is { } now && view.Card is { } card && card.Check != now ? view with { Card = card with { Check = now } } : view;
     }
 
     // The answer is what the writing transaction sees, so it is the same projection as GET. From this point, until the commit is known,

@@ -401,10 +401,9 @@ public sealed class CardBoardChecksTests
     {
         CardBoard board = NewBoard();
         // The day was full when "more" wrote version 102 (deferred); the rescan of the new day had read 101 before that.
-        board.Reserve(9, 901, 0, 1);
-        Assert.False(board.Reserve(1, 102, 0, 1));
+        // (Full by its attempts: a place that is freed would go to the deferred version at once, I6.)
+        Assert.False(board.Reserve(1, 102, 1, 1));
         board.Confirm(1, 102);
-        board.Settle(9, 901, CardCheck.Failed);
 
         int queued = board.Refill([new(1, 101)], attemptsToday: 0, cap: 1);
 
@@ -460,10 +459,9 @@ public sealed class CardBoardChecksTests
     {
         CardBoard board = NewBoard();
         // The rescan read 201 and 101, newest first; before it ran, "more" wrote 301 for knowledge 1 on a full day (deferred).
-        board.Reserve(9, 901, 0, 1);
-        Assert.False(board.Reserve(1, 301, 0, 1));
+        // (Full by its attempts: a place that is freed would go to the deferred version at once, I6.)
+        Assert.False(board.Reserve(1, 301, 1, 1));
         board.Confirm(1, 301);
-        board.Settle(9, 901, CardCheck.Failed);
 
         int queued = board.Refill([new(2, 201), new(1, 101)], attemptsToday: 0, cap: 1);
 

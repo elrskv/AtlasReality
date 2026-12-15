@@ -50,6 +50,13 @@ internal sealed partial class CardBoard
             throw new InvalidOperationException(
                 $"The board of the cards is broken: {_places} places counted, {numbers.Count} owned; the queue has {_queue.Count}.");
         }
+
+        // I6: free room is never idle.
+        if (_spent + _places < _cap && _tracks.Values.FirstOrDefault(t => t.Wait == Wait.Deferred) is { } idle)
+        {
+            throw new InvalidOperationException(
+                $"The knowledge {idle.KnowledgeId} is deferred while the day has room: {_spent} attempts, {_places} places, cap {_cap}.");
+        }
     }
 
     // A version that is written and whose commit is not known yet; the place is its own, when it has one.
@@ -115,7 +122,7 @@ internal sealed partial class CardBoard
 
         public bool Flies(int version) => Flight is { } flight && flight.Version == version;
 
-        // What is wrong with the knowledge, if anything (the invariants I2-I5 for one knowledge).
+        // What is wrong with the knowledge, if anything (the invariants I2-I5 for one knowledge; I6 is of the whole board).
         public string? Broken(int key)
         {
             if (key != KnowledgeId || Idle)
@@ -131,6 +138,11 @@ internal sealed partial class CardBoard
             if (Draft is { } written && Newest >= written.Id)
             {
                 return "a reserved version is not newer than the newest committed one";
+            }
+
+            if (Draft is { Place: not null } && Wait is Wait.Queued or Wait.Deferred)
+            {
+                return "a reserved version holds a place while the newest version of its knowledge waits";
             }
 
             if (Flight is { } flight && (Newest is null || flight.Version > Newest || (flight.Version == Newest && Wait != Wait.None)))

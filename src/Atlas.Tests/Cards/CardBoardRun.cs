@@ -26,6 +26,8 @@ internal sealed class CardBoardRun : IDisposable
     private int _attempts;
     private int _nextVersion = 100;
     private DateOnly _day;
+    private DateOnly? _told;
+    private DateOnly? _refilled;
     private bool _rescanDue = true;
     private List<QueuedCard>? _scan;
     private VerificationTicket? _ticket;
@@ -51,6 +53,12 @@ internal sealed class CardBoardRun : IDisposable
         Attempted,
         Settled,
     }
+
+    /// <summary>
+    /// How many times the run confirmed a card that was reserved without a place on a day before the last rescan: the interleaving
+    /// "reserved on a full day, midnight, the rescan, then the commit" (GPT, eighth check, finding 2).
+    /// </summary>
+    public int ConfirmsAfterTheRescanOfTheNextDay { get; private set; }
 
     public void Dispose() => _board.Dispose();
 
@@ -163,6 +171,8 @@ internal sealed class CardBoardRun : IDisposable
 
         star.Draft = ++_nextVersion;
         bool pending = _board.Reserve(star.Id, star.Draft, _attempts, _cap);
+        _told = _day;
+        star.DraftDeferredOn = pending ? null : _day;
         Note($"reserve {star.Id}:{star.Draft}={(pending ? "pending" : "deferred")}");
     }
 
@@ -187,6 +197,11 @@ internal sealed class CardBoardRun : IDisposable
 
         _board.Confirm(star.Id, star.Draft);
         Note($"confirm {star.Id}:{star.Draft}");
+        if (star.DraftDeferredOn < _refilled)
+        {
+            ConfirmsAfterTheRescanOfTheNextDay++;
+        }
+
         star.EndWrite();
     }
 
@@ -234,6 +249,7 @@ internal sealed class CardBoardRun : IDisposable
         star.Read = null;
         int version = read.Version;
         RequestOutcome outcome = _board.Request(star.Id, version, _attempts, _cap, read.Mark);
+        _told = _day;
         Note($"request {star.Id}:{version}={outcome}");
         if (outcome == RequestOutcome.Stale)
         {
@@ -432,6 +448,8 @@ internal sealed class CardBoardRun : IDisposable
         if (_scan is { } read)
         {
             int queued = _board.Refill(read, _attempts, _cap);
+            _told = _day;
+            _refilled = _day;
             Note($"refill [{string.Join(' ', read.Select(c => $"{c.KnowledgeId}:{c.DescriptionId}"))}]={queued}");
             _scan = null;
             return;
@@ -476,6 +494,14 @@ internal sealed class CardBoardRun : IDisposable
             if (unknown != 0)
             {
                 Fail($"a state is kept for {star.Id}:{unknown}, a version that was rolled back");
+            }
+
+            // I6: once the board was told the count of this day, no committed card is deferred while a place of the day is free.
+            // (A card whose commit the board has not heard of is still a reserved one, and is not looked at.)
+            bool room = _told == _day && _board.Places + _attempts < _cap;
+            if (room && star.Current != star.Draft && StateOf(star) == CardCheck.Deferred)
+            {
+                Fail($"the card {star.Id}:{star.Current} is deferred while a place of the day is free");
             }
         }
     }
@@ -530,6 +556,9 @@ internal sealed class CardBoardRun : IDisposable
         }
     }
 
+    private CardCheck? StateOf(Star star) =>
+        _board.Read(star.Id).Checks.TryGetValue(star.Current, out CardCheck state) ? state : null;
+
     private void Fail(string problem) => _problem ??= problem;
 
     private void Note(string step)
@@ -556,6 +585,9 @@ internal sealed class CardBoardRun : IDisposable
 
         public bool DraftCommitted { get; set; }
 
+        // The day the version being written was reserved without a place; null when it got one.
+        public DateOnly? DraftDeferredOn { get; set; }
+
         public (int Version, long Mark)? Read { get; set; }
 
         public void Commit(int version, bool verified)
@@ -569,6 +601,7 @@ internal sealed class CardBoardRun : IDisposable
         {
             Draft = 0;
             DraftCommitted = false;
+            DraftDeferredOn = null;
         }
     }
 

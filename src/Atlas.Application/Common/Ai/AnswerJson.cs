@@ -1,4 +1,3 @@
-using System.Buffers;
 using System.Text;
 using System.Text.Json;
 
@@ -12,14 +11,12 @@ namespace Atlas.Application.Common.Ai;
 /// The rule of one value: a run of the text that starts with a bracket and is complete JSON is a standalone JSON value, and the answer
 /// must have exactly one. Two kinds of bracket runs are words, not values: a run that is not complete JSON (<c>[проверено]</c>,
 /// <c>{итог}</c>), and a reference - an array of numbers only or of nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>) that stands in a
-/// line of words or beside the value. An array of its own, on a line or in a code block, is never a reference, whatever it holds.
+/// line of words or beside the value. An array of its own, on a line or in a code block, is never a reference, whatever it holds;
+/// other arrays of numbers, punctuation and the marks of a code block on its line are not words (<c>[1] [2]</c> are two values).
 /// </para>
 /// </summary>
 public static class AnswerJson
 {
-    // What may stand beside an array on its line without being company for it: blanks and the marks of a code block.
-    private static readonly SearchValues<char> Blank = SearchValues.Create(" \t\r`");
-
     /// <summary>
     /// Finds the first standalone JSON value of the answer. A standalone value is a run that starts with a bracket and is complete
     /// JSON: an object (any, also <c>{}</c>) or an array - except the one kind of array that is a reference of the words: numbers only
@@ -103,7 +100,7 @@ public static class AnswerJson
     }
 
     // A complete run is a value of its own unless it is a reference of the words: an array of numbers only, or an empty one, that
-    // shares its line with something else. An object, an array with anything but numbers in it (a string, an object, an array, a
+    // shares its line with words or with an object. An object, an array with anything but numbers in it (a string, an object, an array, a
     // boolean, a null) and an array that stands alone on its line or in a code block of its own are values.
     private static bool Standalone(string text, int start, int end)
     {
@@ -112,20 +109,43 @@ public static class AnswerJson
             return true;
         }
 
+        return !Numbers(text, start, end) || !InProse(text, start, end);
+    }
+
+    private static bool Numbers(string text, int start, int end)
+    {
         using var document = JsonDocument.Parse(text.AsMemory(start, end - start));
-        bool numbers = document.RootElement.EnumerateArray().All(e => e.ValueKind == JsonValueKind.Number);
-        return !numbers || !InProse(text, start, end);
+        return document.RootElement.EnumerateArray().All(e => e.ValueKind == JsonValueKind.Number);
     }
 
     // The run has company on its line: words, or the value of the answer. The mark of a code block and its language are not company,
-    // so an array that is the whole content of a block, also of a one-line block, stands alone.
+    // so an array that is the whole content of a block, also of a one-line block, stands alone. Nor are other arrays of numbers and
+    // punctuation: "[1] [2]" on a line or in a block of their own are two values, not two references of each other.
     private static bool InProse(string text, int start, int end)
     {
         int lineStart = start == 0 ? 0 : text.LastIndexOf('\n', start - 1) + 1;
         int lineEnd = text.IndexOf('\n', end);
-        ReadOnlySpan<char> before = WithoutFence(text.AsSpan(lineStart, start - lineStart));
-        ReadOnlySpan<char> after = text.AsSpan(end, (lineEnd < 0 ? text.Length : lineEnd) - end);
-        return before.ContainsAnyExcept(Blank) || after.ContainsAnyExcept(Blank);
+        int afterFence = start - WithoutFence(text.AsSpan(lineStart, start - lineStart)).Length;
+        return Company(text, afterFence, start) || Company(text, end, lineEnd < 0 ? text.Length : lineEnd);
+    }
+
+    // A part of a line has a word in it - a letter or a digit outside any array of numbers - or a brace of an object.
+    private static bool Company(string text, int from, int to)
+    {
+        int at = from;
+        while (at < to)
+        {
+            char mark = text[at];
+            if (char.IsLetterOrDigit(mark) || mark is '{' or '}')
+            {
+                return true;
+            }
+
+            (int end, bool complete) = mark == '[' ? ReadFrom(text, at) : (at, false);
+            at = complete && Numbers(text, at, end) ? end : at + 1;
+        }
+
+        return false;
     }
 
     // The start of a line without the mark that opens a code block and the name of its language.

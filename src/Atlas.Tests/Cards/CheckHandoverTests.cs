@@ -36,11 +36,15 @@ public sealed class CheckHandoverTests(TestDatabase database, CardOffFactory fac
         own.Hooks.Commit = CommitMode.LoseConfirmation;
         own.Hooks.BeforeOutcomeRead = Once(() => VerifyOnAsync(own, light, first));
 
-        Assert.True((await client.PostAsync($"/api/knowledge/{light}/card/more", null, Ct)).IsSuccessStatusCode);
+        HttpResponseMessage more = await client.PostAsync($"/api/knowledge/{light}/card/more", null, Ct);
+        Assert.True(more.IsSuccessStatusCode);
         consumer.Complete(taken!.Value);
 
         int second = await CurrentVersionAsync(light);
         Assert.NotEqual(first, second);
+        // The answer was read before the commit as "deferred"; the place came before the confirmation, and the answer says so (GPT,
+        // eighth check, finding 3): the sky stops asking about a deferred card.
+        Assert.Equal(CardCheck.Pending, (await ReadAsync<WrittenKnowledgeView>(more)).Card!.Check);
         CardBoard board = own.Services.GetRequiredService<CardBoard>();
         Assert.Equal(CardCheck.Pending, board.Read(light).Checks[second]);
         Assert.Equal(new VerificationTicket(light, second), await consumer.TakeAsync(TimeSpan.Zero, Ct));

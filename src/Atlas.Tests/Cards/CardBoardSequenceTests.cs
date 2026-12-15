@@ -5,8 +5,9 @@ namespace Atlas.Tests.Cards;
 /// space of short sequences is walked instead). A fixed set of seeds, no database: three or four knowledges whose versions advance, a
 /// daily cap of one to three, a clock that crosses midnight. After every step the invariants hold - the places taken and the attempts
 /// of the day never pass the cap, an accepted request waits or is being checked, no version older than the newest holds a place or a
-/// queue entry, nothing is queued twice or queued and in flight, no place is lost - and at the end the queue is drained: every request
-/// that was accepted has run, or its version was replaced.
+/// queue entry, nothing is queued twice or queued and in flight, no place is lost, no committed card is deferred while a place of the
+/// day is free (GPT, eighth diff check) - and at the end the queue is drained: every request that was accepted has run, or its
+/// version was replaced.
 /// </summary>
 public sealed class CardBoardSequenceTests
 {
@@ -18,6 +19,7 @@ public sealed class CardBoardSequenceTests
     public async Task Random_interleavings_keep_the_invariants_and_every_accepted_request_runs()
     {
         var failed = new List<string>();
+        int confirmsAfterTheRescanOfTheNextDay = 0;
         for (int seed = 1; seed <= Seeds; seed++)
         {
             using var run = new CardBoardRun(seed);
@@ -25,6 +27,8 @@ public sealed class CardBoardSequenceTests
             {
                 failed.Add($"seed {seed}, {problem}");
             }
+
+            confirmsAfterTheRescanOfTheNextDay += run.ConfirmsAfterTheRescanOfTheNextDay;
         }
 
         string kinds = string.Join(" / ", failed
@@ -32,5 +36,7 @@ public sealed class CardBoardSequenceTests
             .GroupBy(k => k)
             .Select(g => $"{g.Count()} x {g.Key}"));
         Assert.True(failed.Count == 0, $"{failed.Count} of {Seeds} seeds failed. {kinds}. The first: {failed.FirstOrDefault()}");
+        // The runs do walk "reserved on a full day, midnight, the rescan, then the commit" (GPT, eighth check, finding 2).
+        Assert.True(confirmsAfterTheRescanOfTheNextDay >= 100, $"Only {confirmsAfterTheRescanOfTheNextDay} such confirmations.");
     }
 }

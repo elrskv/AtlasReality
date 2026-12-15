@@ -88,6 +88,17 @@ public sealed class VerifyAnswerParserTests
     public void A_second_block_of_JSON_or_an_array_with_a_literal_beside_the_object_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
+    // GPT, eighth check, finding 4: arrays of numbers that share a line only with each other, with the marks of a code block or with
+    // punctuation are not references of the words - nothing on the line is a word. Each is a value, so the answer is refused.
+    [Theory]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n```json\n[1] [2]\n```")]
+    [InlineData("```\n[1] [2]\n```\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
+    [InlineData("```json [1] [2] ```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[1], [2, 3]; []\n")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n- [4]\n")]
+    public void Arrays_of_numbers_with_only_each_other_or_a_code_fence_on_their_line_are_bad(string text) =>
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+
     [Theory]
     [InlineData("""Результат [проверено]: {"fixes":[],"links":[],"corrections":[]}""")]
     [InlineData("""Вот {итог} проверки: {"fixes":[],"links":[],"corrections":[]} Готово [1].""")]

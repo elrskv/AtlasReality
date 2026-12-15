@@ -36,7 +36,11 @@ internal interface ICheckBoard
     /// <summary>The commit is known: <c>pending</c> goes to the queue, the older versions of the knowledge are forgotten.</summary>
     /// <param name="knowledgeId">The knowledge.</param>
     /// <param name="descriptionId">The version committed.</param>
-    void Confirm(int knowledgeId, int descriptionId);
+    /// <returns>
+    /// The state the version has now, which may differ from what <see cref="Reserve"/> answered: a place may have come meanwhile (a
+    /// check handed it over, a place was freed, a new day began). Null when the board keeps no state for the version.
+    /// </returns>
+    CardCheck? Confirm(int knowledgeId, int descriptionId);
 
     /// <summary>
     /// How many times the board has forgotten a knowledge whose work was done; a request reads it before it reads the current version.
@@ -90,12 +94,12 @@ internal interface ICheckBoard
 
     /// <summary>
     /// A rescan, one step: the queue, the places and what is in flight stay. Each card read is first resolved to the newest version the
-    /// board knows for its knowledge; then the cards that are not yet <c>pending</c> take the room that is left, the newest version
-    /// first, and the rest become <c>deferred</c>. Marks the first rescan as done.
+    /// board knows for its knowledge; then the cards that are not yet <c>pending</c>, and the deferred ones the board has, take the
+    /// room that is left, the newest version first, and the rest become <c>deferred</c>. Marks the first rescan as done.
     /// </summary>
     /// <param name="newestFirst">The cards of the service as the database gave them, the newest first.</param>
     /// <param name="attemptsToday">Rows of attempts today in the database.</param>
     /// <param name="cap">The daily cap.</param>
-    /// <returns>How many cards were put in the queue.</returns>
+    /// <returns>How many of the cards read were put in the queue.</returns>
     int Refill(IReadOnlyList<QueuedCard> newestFirst, int attemptsToday, int cap);
 }
