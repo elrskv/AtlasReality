@@ -101,3 +101,31 @@ Criterion 7 (headless Chrome, `/dev/loader/` on the stub, d55e90b): frame 3.6-3.
 | Радуга: «Ещё» 20 s | PASS: «ИИ дописывает карточку… N с · обычно около 8 с» while it is written, then the added paragraph and more ways; no «Ещё» button after |
 
 F002 on the stub: every check in the hand-over has run. Still open: the page-star case (real service, after B003 and F002 are in main).
+
+## Run log 4 (real service)
+
+16 Dec 2026, the card frontend's build 027b8f3 (main 32f63b4 with B003, plus T12), served by the card frontend's own `product-test` 5091 (`atlas_test`, ForceDry, replay) and `product-test-write` 5093 (`atlas_try`, replay; swapped to the cap-0 profile and back for 4e). Headless Chrome over CDP, `?debug`, PC 1600x900 and a phone emulation 393x852 with touch, simple tier. The traveller was put at each star of the run sheet by `POST /api/trail/flights` from the page and a reload. The hidden tab was simulated by overriding `document.hidden` / `visibilityState` and firing `visibilitychange`. Scripts are in the QA scratchpad, not committed. Nothing was found that breaks a criterion.
+
+| Check | Result |
+|---|---|
+| 1 (5091) | PASS: «Читать» opens the window of a star without a card (article start, «карточки пока нет», «Написать карточку»); double click at the standing star and at a foreign star open their windows, the foreign one without a flight; the star without an article (Приливное замедление) says «в Википедии нет» and still has the button |
+| 2, 3a, 3b (5093: A Гравитация and J Время written together) | PASS: «пишется…» under the name for both, ring phase then the tense star, card at about 20 s, new ways («Другие пути ещё 2»), the open window of J replaced the wait in place and showed «создано ИИ и проверено им же». The 8 s notice «написана · Читать» was seen on the stub and on K's return; it was not sampled in these two runs |
+| 4a F Электричество | PASS: «создано ИИ · ждёт проверки», about 6 s later «проверено им же», the text changed «в 1900-м» to «в 1752 году», the link to static electricity left the list, «ПРОВЕРКА ИИ ПОПРАВИЛА» listed the two lines, no reload |
+| 4b H Звезда | PASS: «создано ИИ», no suffix, polling stopped |
+| 4c L Океан and M Земля | PASS: a poll about every 5 s with no cutoff (24 reads by 124 s, still reading after 200 s); M kept «ждёт проверки» and became «проверено им же» by itself at about 4 min; with the tab hidden 60 s: 0 reads; on return 1 read |
+| 4d N Приливное замедление | PASS: the hint «путей нет — „Назад“ или „Ещё“ в карточке» and no ways; after «Ещё» the hint is gone |
+| 4e Вулкан with cap 0, then 20 | PASS: «создано ИИ · в очереди на проверку», 0 reads in 60 s (no 5 s poll); after the swap back to cap 20 the open window showed «проверено им же» about 8.5 min later (under the 10 min bound) |
+| 6a, 6b K Луна | PASS: the reload at 36 s showed «пишется…» again and sent no second `POST`; hidden 210 s: 0 requests while hidden; on return 2 reads of the star (one is the search outcome, the other the second-pass poll resuming; the spec says «сначала один GET», so noted, not filed) and the card was there with the notice «Карточка «Луна» написана · Читать» |
+| 7 D Атом | PASS: the service text in the window and in the status line («ИИ ответил не по форме: в нём нет объекта JSON»), «Повторить», the error line left at the press, the retry brought the card |
+| 8a, 8c, 8e (5091) | PASS: «пробный прогон — карточка не сохранена», the link to the invented knowledge is a non-pressable dim row (no `POST` on a press), after a reload there is no card; press then reload at once: the button is back, no message, no stuck «пишется…» |
+| 9a phone (simple tier, touch) | PASS: a long press opens the window, a tap on the button writes a dry card, the smallest text is 12.8 px, no horizontal overflow at 393 px |
+| 9c frame cost | PASS in numbers: full tier, ring and tense star: median 16.7 ms, p99 16.9 ms (901 frames); simple tier on the phone emulation, ring and tense star: median 16.7 ms, p99 17.0 ms. The look of the ring, the tense star and the blast against probe 028 is the author's to judge |
+| 11a P Урбанизация | PASS: «ИИ дописывает карточку… N с · обычно около 10 с», the second paragraph is shorter than the first, new links last, no «Ещё» after |
+| 11b | PASS: a reload during «ещё» shows the search and the paragraph appears afterwards; one `POST /more` |
+| 11c Q Большой Барьерный риф | PASS: the first paragraph stays, «карточка не дописана» with «Повторить» in the window after the reload, «Повторить» sends one `POST /more`. The status-line text «Карточка «…» не дописана» was past its 8 s when sampled |
+| I Литература | PASS: the added paragraph is one sentence cut to size |
+| Вода (185 s timeout, phone, simple tier) | PASS: «пишется…» the whole time, at about 180 s «Карточка «Вода» не написана: Ответ не успел прийти вовремя», the button is back |
+| Page-star case (5091, `?dry`) | PASS: a question whose answer invents a knowledge, a flight to that star (no trail `POST`), the window has no «Написать карточку» and says «знание из пробного ответа — карточку не написать» |
+| Leaks, a hundred flights between neighbouring stars (`atlasMemory()`) | PASS in both tiers: full tier 7 geometries and 17 textures at the start, after the flights and at the end; simple tier 7 and 18 at all three points |
+| Leaks, ten writes in a row | NOT DONE: my script wrote 1 card in the full tier and 0 in the simple tier in 7 minutes (it lost track of where the traveller stood), so the memory numbers above cover the flights and one write only. To be rerun |
+| Not run | 5092 (real AI, the author's word through the product owner), the author's iPhone, 9b (screen off), 9d (context loss), 4e restart on the loader page, S-41..S-48 beyond the criteria except S-48's hidden-tab polling |
