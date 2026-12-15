@@ -9,6 +9,7 @@ export const run = async (name, qs, plan, body, opts = {}) => {
   await p.sleep(1500);
   const src = `(()=>{window.__plan=${JSON.stringify(plan)};window.__log=[];const f=window.fetch;window.fetch=async(input,init={})=>{const url=String(input&&input.url||input);const method=(init.method||(input&&input.method)||'GET').toUpperCase();const h=init.headers||{};const key=h['Idempotency-Key']||h['idempotency-key']||(h.get&&h.get('Idempotency-Key'))||'-';const path=url.replace(location.origin,'');if(/\\/api\\/(questions|trail)/.test(path)&&method!=='GET'||/by-submission/.test(path)){const hit=window.__plan.find(x=>x.times>0&&x.m===method&&new RegExp(x.re).test(path));window.__log.push((new Date()).toISOString().slice(17,23)+' '+method+' '+path+' key='+String(key).slice(0,8)+(hit?' <INJECTED '+(hit.reply==='abort'?'abort':hit.reply.status):''));if(hit){hit.times--;if(hit.reply.after){await f(input,init)}if(hit.reply==='abort')throw new TypeError('Failed to fetch');return new Response(hit.reply.body??'',{status:hit.reply.status,headers:{'Content-Type':hit.reply.ct||'application/problem+json'}})}}return f(input,init)}})()`;
   await p.send('Page.addScriptToEvaluateOnNewDocument', { source: src });
+  if (opts.init) await p.send('Page.addScriptToEvaluateOnNewDocument', { source: opts.init });
   await p.send('Page.navigate', { url: `${base}/${qs}` });
   await p.sleep(10000);
   p.text = async () => (await p.ev(`document.body.innerText`)).replace(/\s+/g, ' ');
