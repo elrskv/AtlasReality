@@ -11,15 +11,23 @@ export class Hint {
   private readonly area = signal<LargeArea | null>(null);
   private readonly areas: AreaMemory;
 
+  private readonly byTouch = signal(false);
+
   readonly star: ReadonlySignal<KnowledgeId | null> = this.named;
   readonly largeArea: ReadonlySignal<LargeArea | null> = this.area;
+  /** The star is named by a touch (a chosen way, F001 1.4), not by a cursor over it. */
+  readonly chosen: ReadonlySignal<boolean> = this.byTouch;
 
   constructor(api: AtlasApi) {
     this.areas = new AreaMemory(api);
   }
 
-  /** Name `id` (`null` — nothing); `view` is the current star, whose ways tell which are from the fog. */
-  name(id: KnowledgeId | null, view: KnowledgeView | null): void {
+  /**
+   * Name `id` (`null` — nothing); `view` is the current star, whose ways tell which are from the fog;
+   * `touched` — the name comes from a touch (the way is chosen, not just under a cursor).
+   */
+  name(id: KnowledgeId | null, view: KnowledgeView | null, touched = false): void {
+    this.byTouch.value = id !== null && touched;
     if (id === this.named.value) return;
     this.named.value = id;
     this.area.value = null;

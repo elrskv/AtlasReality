@@ -1,0 +1,76 @@
+// The route the author is walking (spec F001, clarification 20): the sky remembers it in the browser as
+// the number of a question and a step. It is chosen when the author opens an answer, flies along a route
+// step, or is carried to a new answer; a flight to the side does not reset it. «Дальше по маршруту» asks
+// this memory first and falls back to the route the author came along, then to the last route going on.
+
+import type { ConstellationInfo, KnowledgeId, QuestionId } from './model';
+
+/** The remembered route: a question and the step of its route the author stands at (from 0). */
+export interface RememberedRoute {
+  readonly questionId: QuestionId;
+  readonly step: number;
+}
+
+/** Where a star stands on a route. */
+interface Place {
+  readonly route: ConstellationInfo;
+  readonly index: number;
+}
+
+const continues = ({ route, index }: Place): boolean => index + 1 < route.steps.length;
+const stepAfter = ({ route, index }: Place): KnowledgeId | null => route.steps[index + 1] ?? null;
+
+export class RouteChoice {
+  private remembered: RememberedRoute | null = null;
+
+  /** The remembered route, or `null` before the first choice. */
+  get current(): RememberedRoute | null {
+    return this.remembered;
+  }
+
+  /** Remember the route of question `questionId`, the author standing at its step `step`. */
+  choose(questionId: QuestionId, step: number): void {
+    this.remembered = { questionId, step };
+  }
+
+  /**
+   * The next step on the route the author walks from `at`, `cameFrom` being the star before (or `null`).
+   * `null` on the last step of the route chosen, or off routes. The route is, in order: the remembered
+   * one when `at` stands on it; the route the author came along (`cameFrom` is the step before `at`) —
+   * of several, the last given among those going on from here; the last given of the routes going on.
+   */
+  next(
+    constellations: readonly ConstellationInfo[],
+    at: KnowledgeId,
+    cameFrom: KnowledgeId | null,
+  ): KnowledgeId | null {
+    const places = constellations.flatMap((route) =>
+      route.steps.flatMap((id, index) => (id === at ? [{ route, index }] : [])),
+    );
+    const held = this.heldPlace(places);
+    if (held !== undefined) return stepAfter(held);
+    // Even when it ends here, a route the author came along decides: no button, not another route's step.
+    const followed =
+      cameFrom === null ? [] : places.filter(({ route, index }) => route.steps[index - 1] === cameFrom);
+    if (followed.length > 0) {
+      const going = followed.filter(continues).at(-1);
+      return going === undefined ? null : stepAfter(going);
+    }
+    const last = places.filter(continues).at(-1);
+    return last === undefined ? null : stepAfter(last);
+  }
+
+  /** The place of the star on the remembered route; the one nearest the remembered step if it repeats. */
+  private heldPlace(places: readonly Place[]): Place | undefined {
+    const route = this.remembered;
+    if (route === null) return undefined;
+    const own = places.filter((place) => place.route.questionId === route.questionId);
+    return own.reduce<Place | undefined>(
+      (best, place) =>
+        best === undefined || Math.abs(place.index - route.step) < Math.abs(best.index - route.step)
+          ? place
+          : best,
+      undefined,
+    );
+  }
+}

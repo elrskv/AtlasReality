@@ -30,6 +30,11 @@ export interface Star extends KnowledgeBasics {
    * again.
    */
   readonly awaiting?: number;
+  /**
+   * The veil was lifted from this star while an answer showed itself (`StarStore.unveil`): the engine lets it
+   * come out of the fog from that moment (spec F001, clarification 27). A star never veiled does not carry it.
+   */
+  readonly emerged?: true;
 }
 
 /** Whether `star` is drawn burning: the author has been there and no flight to it waits for its answer. */
@@ -63,6 +68,8 @@ export type BatchId = string;
 export class StarStore {
   private readonly batches = new Map<BatchId, Batch>();
   private readonly stars = new Map<KnowledgeId, Star>();
+  /** Stars hidden until the fog of an answer reaches them; may name a star the sky does not show yet. */
+  private readonly veiled = new Set<KnowledgeId>();
   private readonly counter = signal(0);
 
   /** Moves whenever what the sky shows changes. */
@@ -83,9 +90,32 @@ export class StarStore {
     this.counter.value += 1;
   }
 
-  /** The star of knowledge `id`, if the sky shows it. */
+  /** The star of knowledge `id`, if the sky shows it; a veiled star too (the camera needs its place). */
   get(id: KnowledgeId): Star | undefined {
     return this.stars.get(id);
+  }
+
+  /**
+   * Hide the stars `ids` (and the threads that end at them) from `all()` and `threads()` until `unveil`.
+   * The stars may be put on the sky after this. Who is hidden is `veiledStars`' business, not the store's.
+   */
+  veil(ids: readonly KnowledgeId[]): void {
+    const before = this.veiled.size;
+    for (const id of ids) this.veiled.add(id);
+    if (this.veiled.size !== before) this.counter.value += 1;
+  }
+
+  /** The fog reached `id`: the star and its threads show, and the star is marked `emerged`. */
+  unveil(id: KnowledgeId): void {
+    if (!this.veiled.delete(id)) return;
+    const star = this.stars.get(id);
+    if (star !== undefined) this.stars.set(id, { ...star, emerged: true });
+    this.counter.value += 1;
+  }
+
+  /** Whether the star of `id` is hidden by the veil. */
+  isVeiled(id: KnowledgeId): boolean {
+    return this.veiled.has(id);
   }
 
   /** Whether batch `batch` shows knowledge `id`. */
@@ -93,19 +123,19 @@ export class StarStore {
     return this.batches.get(batch)?.stars.some((star) => star.id === id) ?? false;
   }
 
-  /** Every star on the sky, once each. */
+  /** Every star on the sky, once each; the veiled ones are left out. */
   all(): readonly Star[] {
-    return [...this.stars.values()];
+    return [...this.stars.values()].filter((star) => !this.veiled.has(star.id));
   }
 
-  /** Every thread on the sky whose both ends are shown, once each. */
+  /** Every thread on the sky whose both ends are shown and not veiled, once each. */
   threads(): readonly StarThread[] {
     const seen = new Set<string>();
     const result: StarThread[] = [];
     for (const batch of this.batches.values()) {
       for (const thread of batch.threads) {
         const key = `${String(thread.from)}>${String(thread.to)}`;
-        if (seen.has(key) || !this.stars.has(thread.from) || !this.stars.has(thread.to)) continue;
+        if (seen.has(key) || !this.isDrawn(thread.from) || !this.isDrawn(thread.to)) continue;
         seen.add(key);
         result.push(thread);
       }
@@ -167,10 +197,15 @@ export class StarStore {
             position: known.position,
             visited: known.visited || star.visited,
             ...(known.kindled === true ? { kindled: true } : {}),
+            ...(known.emerged === true ? { emerged: true } : {}),
             ...(known.awaiting === undefined ? {} : { awaiting: known.awaiting }),
           };
     this.stars.set(star.id, merged);
     return merged;
+  }
+
+  private isDrawn(id: KnowledgeId): boolean {
+    return this.stars.has(id) && !this.veiled.has(id);
   }
 
   private forgetUnshown(): void {
