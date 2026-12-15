@@ -183,3 +183,77 @@ describe('a star the service does not know (BUG-017)', () => {
     expect(flights).toEqual([77]);
   });
 });
+
+// F001 1.3.3, criterion 6 (§161): on a dry page a reload after a flight through a star the service does not
+// know comes back to the last star the service knows before it — or to the start of the sky, where it knows
+// none. A reload is a new page: the page's memory of its stars is gone, the sky reads the service's trail.
+describe('a reload after flights through stars the service does not know (§161)', () => {
+  /** A dry answer that made two stars, 77 and 78, both rolled back with it. */
+  const twice: AnsweredQuestion = {
+    ...dry,
+    route: [...dry.route, { knowledge: 78, name: 'Приливный захват', why: 'made and rolled back' }],
+  };
+  const unknown = new Set<KnowledgeId>([77, 78]);
+  /** Where the service has the author: only flights it was asked for move it. */
+  let served: { standingAt: KnowledgeId | null; cameFrom: KnowledgeId | null };
+  let service: AtlasApi;
+
+  beforeEach(() => {
+    served = { standingAt: null, cameFrom: null };
+    service = stubApi({
+      ask: () => Promise.resolve(ok(twice)),
+      trail: () => Promise.resolve(ok(served)),
+      fly: (to) => {
+        if (unknown.has(to)) return Promise.resolve(fail('service', 'нет', 'not-found', 404));
+        served = { standingAt: to, cameFrom: served.standingAt };
+        return flyOk(to);
+      },
+      knowledge: (id) =>
+        Promise.resolve(
+          unknown.has(id) ? fail<never>('service', 'нет', 'not-found', 404) : ok(knowledgeView(id)),
+        ),
+    });
+  });
+
+  /** The page of the dry answer: its stars are laid, and the author flies `path`. */
+  async function flown(path: readonly KnowledgeId[]): Promise<void> {
+    const page = withPageStars(service);
+    await page.ask('Отчего бывают приливы?', 'send');
+    await page.knowledge(77);
+    await page.knowledge(78);
+    const journey = bench.make(page);
+    journey.enter({ ...laid, stars: [...laid.stars, { ...starInfo(78, 0), name: 'Приливный захват' }] });
+    for (const id of path) {
+      await journey.flyTo(id);
+      land(journey);
+    }
+  }
+
+  /** The new page after the reload: it stands where the service's trail says. */
+  function reloaded(): KnowledgeId | null {
+    const journey = new Bench().make(withPageStars(service));
+    journey.enter({ ...sky, standingAt: served.standingAt });
+    return journey.standingAt.value;
+  }
+
+  it('comes back to the star flown from, after one unknown star', async () => {
+    await flown([1, 77]);
+    expect(reloaded()).toBe(1);
+  });
+
+  it('comes back to the same star after several unknown stars in a row', async () => {
+    await flown([1, 77, 78]);
+    expect(reloaded()).toBe(1);
+  });
+
+  it('comes back to the same star when a known star was reached through an unknown one', async () => {
+    await flown([1, 77, 2]);
+    expect(reloaded()).toBe(1);
+  });
+
+  it('comes back to the start of the sky when the first flight was to an unknown star', async () => {
+    await flown([77, 2]);
+    expect(served.standingAt).toBeNull();
+    expect(reloaded()).toBeNull();
+  });
+});
