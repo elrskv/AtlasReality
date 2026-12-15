@@ -89,3 +89,5 @@ The look of the ring, the tense star and the blast against probe 028 variant Г;
 | Закат retry (stale failure line, fixed in d55e90b) | Not verified: the stub gave the question another route on later asks (Закат was not in it), and no other path reached the star |
 | Лист, Радуга | Not run: Лист and Радуга were not reachable (their stars were not on screen by any path I could drive); the stub's state also carried my earlier writes |
 | Criterion 7 (loader page, frame cost), the page-star case | Not run |
+
+Criterion 7 (headless Chrome, `/dev/loader/` on the stub, d55e90b): frame 3.6-3.8 ms and render cost 0.27-0.83 ms over `?tier=simple&answer=10`, `&answer=fail`, `&at=0.5`, `&dim` and the full tier `?answer=10` (0.58 ms). The ring and star draw; the reference `docs/probes/img/028-d-strip.png` is not in main, so the look against it is the author's to judge (screenshots kept by the tester only).
