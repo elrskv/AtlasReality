@@ -61,3 +61,19 @@ Tester's cases for spec F002 1.0.1 (branch `claude/card-frontend-2aca7d`). **Wri
 ## For the author
 
 The look of the ring, the tense star and the blast against probe 028 variant Г; vibration; the real iPhone.
+
+## Run log 1 (stub)
+
+15 Dec 2026, the card frontend's own `sky-stub` on 5173 (branch claude/card-frontend-2aca7d, the build the frontend runs), headless Chrome, 1600x900 and 375x812, `?debug`. Not a QA deploy: the stub's state is in memory and was shared, so a scenario star runs once.
+
+| Check | Result |
+|---|---|
+| 1 ring, counter, label note, new ways | PASS: «Написать карточку» → «ИИ пишет карточку… N с · обычно около 8 с», ring drawn over the star, «пишется…» under its name; «Другие пути» grows |
+| 2 window closed at the end | PASS: «Карточка «Длина волны» написана · Читать» after the 60 s card |
+| 3 failure | PASS: Закат — reason and «Повторить» in the window, then the card; Солнце «Ещё» — «Карточка «Солнце» не дописана: ИИ не написал продолжение.» with the window closed |
+| 4 reload during writing | PASS for the writing found again (Оптика, 20 s: «пишется…» after reload, finished). The failure-after-reload line (no doubled reason) not run |
+| 5 ?dry | PASS: storage 0/0; card `POST …?dry=true`; «пробный прогон — карточка не сохранена»; trial «Ещё» shows «пробный прогон — продолжение не сохранено», no «Ещё» button after |
+| 6 window | PASS: star words underlined, link status marks (теория, гипотеза, толкование), marks «создано ИИ · ждёт проверки» then «создано ИИ и проверено им же»; simple tier and 375x812 draw the card |
+| Watch item (focus on the notice's «Читать») | Not reproduced in two tries, mouse click on «Спросить» with the failure line on screen: the field took the text |
+| Open question | After the successful «Повторить» on Закат the failure line «Карточка «Закат» не написана…» was still on screen 3.5 s later; I did not wait out its end. Needs a stub restart to repeat |
+| Not run | 7 (the loader page and frame cost), the check scenarios Лист, Хлоропласт, Нить знаний, Призма, «Ещё» slow, the page-star case (needs the real service after both streams are in main) |
