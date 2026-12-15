@@ -13,6 +13,51 @@ namespace Atlas.Tests.Features;
 public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory factory)
     : SubmissionScenario(database, factory), IClassFixture<GatedFactory>
 {
+    // The isolation of tests itself: a request a test left running must not write after the test has ended (GPT's check
+    // 20261216-031158-standard.json). The end of the test is played by Retire, which the cleanup calls first.
+    [Fact]
+    public async Task A_request_held_before_its_transaction_across_the_end_of_its_test_never_commits()
+    {
+        var key = Guid.NewGuid();
+        var held = new Gate();
+        Task Hold() => held.PassAsync();
+        Hooks.BeforeBegin = Hold;
+
+        Task<HttpResponseMessage> asking = AskAsync(Fresh(), key);
+        await held.ReachedAsync();
+        Hooks.Retire();
+        held.Open();
+        HttpResponseMessage response = await asking;
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(0, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
+    // Cleanup waits for a commit already under way (GPT's check 20261216-032849-diff.json): held at COMMIT, the request keeps the drain
+    // open; let go after the end of its test, it does not commit.
+    [Fact]
+    public async Task Cleanup_waits_for_a_request_held_at_its_commit_and_the_request_does_not_commit_after_the_end_of_its_test()
+    {
+        var key = Guid.NewGuid();
+        var held = new Gate();
+        Task Hold(CancellationToken ct) => held.PassAsync(ct);
+        Hooks.BeforeCommit = Hold;
+
+        Task<HttpResponseMessage> asking = AskAsync(Fresh(), key);
+        await held.ReachedAsync();
+        Hooks.Retire();
+        Task draining = Hooks.DrainAsync();
+        await Task.Delay(200, Ct);
+        bool drainedEarly = draining.IsCompleted;
+        held.Open();
+        await draining;
+        HttpResponseMessage response = await asking;
+
+        Assert.False(drainedEarly, "cleanup did not wait for the request held at its commit");
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(0, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
     [Fact]
     public async Task A_number_written_between_the_look_and_the_write_with_the_same_command_gives_the_written_question()
     {
@@ -142,17 +187,41 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         Hooks.AfterStatus = Record;
 
         Task<HttpResponseMessage> asking = AskAsync(text, key);
-        await looked.ReachedAsync();
-        Hooks.Commit = CommitMode.Real;
-        HttpResponseMessage meanwhile = await AskAsync(text, key);
-        HttpResponseMessage lookup = await FindAsync(key);
-        looked.Open();
-        Hooks.LateCommit.Open();
+        HttpResponseMessage meanwhile;
+        HttpResponseMessage lookup;
+        bool released = false;
+        try
+        {
+            await looked.ReachedAsync();
+            Hooks.Commit = CommitMode.Real;
+            meanwhile = await AskAsync(text, key);
+            lookup = await FindAsync(key);
+            Hooks.LateCommit.Open();
+            released = true;
+        }
+        finally
+        {
+            // Whatever failed above, the first request ends here, before the cleanup and before another test reuses the hooks (standard,
+            // section 12; GPT's check 20261215-182619-diff.json): a late commit never let go is rolled back, so the request fails.
+            looked.Open();
+            if (!released)
+            {
+                // The commit mode stays CommitLate until the first request has ended: whenever it reaches its commit, the abandoned late
+                // commit rolls it back, so it cannot write after the cleanup (GPT's check 20261215-184603-diff.json). A request still
+                // running after this is reported, not left behind: the test fails with it.
+                await Hooks.AbandonLateCommitAsync();
+                Task ended = await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None));
+                Assert.True(ended == asking, "the first request did not end after its late commit was rolled back");
+                await Hooks.AbandonLateCommitAsync();
+            }
+        }
+
         await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         QuestionView written = await OkAsync(await asking);
 
+        // The status is asked only while the row is not visible; once the late commit lands, the row settles the wait (it is read first).
+        // "Committed" may still be seen once if the commit lands between the row read and the status query.
         Assert.Equal(CommitState.InProgress, states.First());
-        Assert.Contains(CommitState.Committed, states);
         await Expect.AssertAsync(meanwhile, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
         Assert.Equal(HttpStatusCode.Conflict, lookup.StatusCode);
         Assert.Equal(1, Hooks.AiCalls);

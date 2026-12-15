@@ -108,6 +108,33 @@ describe('finding the answer by the number', () => {
     expect(s.pending.held).toBeNull();
     expect(s.asking.canRepeat.value).toBe(false);
   });
+
+  // A 5xx of the search tells nothing of the send: the number stays (clarification 18, TD-40, TD-43).
+  it('keeps the number after a 5xx of the search, and «Повторить» gets the written question without the AI', async () => {
+    const service = new StandIn();
+    let first = true;
+    const s = setup(
+      {
+        ask: (text, number) => {
+          if (!first) return service.api().ask(text, number);
+          first = false;
+          service.sent.push(number);
+          service.write(number, text);
+          return Promise.resolve(fail('offline', 'нет связи'));
+        },
+        bySubmission: () => Promise.resolve(refused(500, 'internal', 'сбой сервиса')),
+      },
+      service,
+    );
+    await s.asking.ask('вопрос');
+    expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'сбой сервиса' });
+    expect(s.pending.held).toMatchObject({ number: numberOfSend(1) });
+    expect(s.asking.canRepeat.value).toBe(true);
+    await s.asking.repeat();
+    expect(service.sent).toEqual([numberOfSend(1), numberOfSend(1)]);
+    expect(s.asking.answer.value?.id).toBe(1);
+    expect(service.aiCalls).toBe(1);
+  });
 });
 
 describe('«Повторить»', () => {

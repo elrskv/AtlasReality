@@ -62,7 +62,7 @@ Atlas of Knowledge (repository AtlasReality): the author's personal tool for exp
 - **Never click the prototype's sky in working mode** (`/` without `?dry`) when checking: it writes to the author's layer.
 - **AI in the service:** `claude -p`, model Sonnet, by the author's subscription (shared with his job — spend it with care); the service finds the executable inside the Claude app. Without it: replay mode.
 - **Home network:** the PC's address is given by the router (192.168.0.9 on 11 December; check `ipconfig`). The firewall rule for 5090 is Private profile + home subnet only.
-- **Docker** holds only pgAdmin (`atlas-pgadmin`, `http://127.0.0.1:5050`) and the stopped container `atlas-pg-probe` with volume `atlas_pg_probe` (vectors of probe 011, 19 GB) — delete nothing there without the author's word.
+- **Docker** holds only pgAdmin (`atlas-pgadmin`, `http://127.0.0.1:5050`). The probe 011 vectors and the embedding models were deleted on the author's word (§162); delete nothing more there without it.
 - Node.js: `C:\Program Files\nodejs`. After running `dotnet` through Bash with `cd`, return the shell to the repository root: hooks are called by relative path.
 - Plugins (project scope): `oh-my-claudecode@omc`, Microsoft `dotnet`, `dotnet-data`, `dotnet-aspnetcore`, `dotnet11`; `dotnet-test` is installed but off.
 

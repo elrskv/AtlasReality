@@ -2,15 +2,16 @@
 // Run at below-normal priority, one worker:
 //   QA_BASE=http://127.0.0.1:5191 QA_STAR=<id of a star without a card> node --test --test-concurrency=1 docs/qa/b003-api.test.mjs
 // Writing cases also need QA_WRITE_BASE (qa-write, a freshly reset atlas_qa) and QA_WRITE_STAR; QA_SLOW_STAR is
-// the plan's card-slow star. A case whose variable is missing is skipped. Only QA ports are accepted.
+// the plan's card-slow star. A case whose variable is missing is skipped. Only 5191 (QA_BASE) and 5190 (QA_WRITE_BASE) are accepted.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-const QA_PORTS = new Set(['5190', '5191', '5192']);
+// Read-only checks go to qa-replay (5191), writing checks to qa-write (5190). Never 5192: qa-ai uses the real AI (the author's subscription).
+const PORT_OF = { QA_BASE: '5191', QA_WRITE_BASE: '5190' };
 function base(name) {
   const value = process.env[name];
   if (!value) return undefined;
-  assert.ok(QA_PORTS.has(new URL(value).port), `${name}: only QA ports 5190-5192, never the author's instances`);
+  assert.equal(new URL(value).port, PORT_OF[name], `${name}: only port ${PORT_OF[name]}`);
   return value.replace(/\/$/, '');
 }
 const READ = base('QA_BASE');
@@ -42,7 +43,7 @@ function assertCard(body) {
   assert.ok(ways.length >= 1 && ways.length <= 6, `1-6 ways, got ${ways.length}`);
   for (const way of ways) {
     assert.ok(way.family, 'family');
-    assert.ok(way.kind, 'kind');
+    assert.ok(way.label, 'label (the link kind); way.kind is the target knowledge kind and may be null');
     assert.ok(way.claim, 'claim');
     assert.ok([null, '', 'established', 'theory', 'hypothesis', 'interpretation'].includes(way.status ?? null));
   }

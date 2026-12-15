@@ -5,7 +5,9 @@ using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Infrastructure.Persistence;
 using Atlas.Infrastructure.Readers;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -31,6 +33,9 @@ public class GatedFactory : AtlasFactory
         base.ConfigureWebHost(builder);
         builder.ConfigureTestServices(services =>
         {
+            // Every request is marked with the generation of the test it entered under, before anything else runs.
+            services.AddSingleton<IStartupFilter>(new EnterRequestFilter(Hooks));
+
             services.RemoveAll<IAiGateway>();
             services.AddSingleton<IAiGateway>(new ScriptedAi(Hooks));
 
@@ -62,8 +67,8 @@ public class GatedFactory : AtlasFactory
                     ActivatorUtilities.CreateInstance<WriteTransactions>(sp), sp.GetRequiredService<AtlasDbContext>(), Hooks));
 
             // Composed with the interceptors the product adds itself.
-            services.ConfigureDbContext<Atlas.Infrastructure.Persistence.AtlasDbContext>(
-                o => o.AddInterceptors(new SaveSpy(Hooks), new ReadSpy(Hooks)));
+            services.ConfigureDbContext<AtlasDbContext>(
+                o => o.AddInterceptors(new SaveSpy(Hooks), new ReadSpy(Hooks), new CommitSpy(Hooks)));
 
             if (Time is { } time)
             {
@@ -71,6 +76,36 @@ public class GatedFactory : AtlasFactory
                 services.AddSingleton<TimeProvider>(time);
             }
         });
+    }
+}
+
+/// <summary>Puts first in the pipeline a step that marks each request with the generation of the test it entered under.</summary>
+internal sealed class EnterRequestFilter(GateHooks hooks) : IStartupFilter
+{
+    public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
+    {
+        void Build(IApplicationBuilder app)
+        {
+            app.Use(EnterAsync);
+            next(app);
+        }
+
+        return Build;
+    }
+
+    // Set here, the mark flows into everything the request awaits, its late commit included; the count lets cleanup wait for it.
+    private async Task EnterAsync(HttpContext context, RequestDelegate next)
+    {
+        hooks.EnterRequest();
+        hooks.RequestStarted();
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            hooks.RequestEnded();
+        }
     }
 }
 

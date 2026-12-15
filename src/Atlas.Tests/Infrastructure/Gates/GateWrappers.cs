@@ -96,6 +96,15 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
     // The write context of the request is the one the transaction runs on, so its id is read on it, as the product reads it.
     private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks) : IWriteTransaction
     {
+        // Thrown instead of committing: disposing rolls the transaction of a finished test back.
+        private void ThrowIfStale()
+        {
+            if (hooks.IsStale)
+            {
+                throw new InvalidOperationException("The test that started this request has ended: its transaction is rolled back.");
+            }
+        }
+
         private Task? _late;
 
         public Task LockAsync(int kind, int key, CancellationToken ct)
@@ -113,11 +122,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
 
         public async Task CommitAsync(CancellationToken ct)
         {
-            if (hooks.BeforeCommit is { } before)
-            {
-                await before(ct);
-            }
-
+            ThrowIfStale();
             switch (hooks.Commit)
             {
                 case CommitMode.LoseConfirmation:
@@ -156,7 +161,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             try
             {
                 await hooks.LateCommit.PassAsync();
-                if (!hooks.LateCommitAbandoned)
+                if (!hooks.LateCommitAbandoned && !hooks.IsStale)
                 {
                     await inner.CommitAsync(CancellationToken.None);
                 }
@@ -170,6 +175,33 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
 }
 
 /// <summary>Calls <see cref="GateHooks.AfterSave"/> once rows are written by <c>SaveChanges</c>, before anything is committed.</summary>
+/// <summary>
+/// Calls <see cref="GateHooks.BeforeCommit"/> when COMMIT is about to be sent on the connection, with the token it is sent with: the point
+/// where the commit has begun, after everything the service does before it (the read of the transaction id).
+/// </summary>
+internal sealed class CommitSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor
+{
+    public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult> TransactionCommittingAsync(
+        System.Data.Common.DbTransaction transaction,
+        Microsoft.EntityFrameworkCore.Diagnostics.TransactionEventData eventData,
+        Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult result,
+        CancellationToken cancellationToken = default)
+    {
+        if (hooks.BeforeCommit is { } before)
+        {
+            await before(cancellationToken);
+        }
+
+        // A request held here across the end of its test must not commit after the cleanup: COMMIT is not sent, disposing rolls back.
+        if (hooks.IsStale)
+        {
+            throw new InvalidOperationException("The test that started this request has ended: COMMIT is not sent.");
+        }
+
+        return result;
+    }
+}
+
 internal sealed class SaveSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
 {
     public override async ValueTask<int> SavedChangesAsync(

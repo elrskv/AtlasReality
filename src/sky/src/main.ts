@@ -9,6 +9,7 @@ import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserEntropy, browserHaptics } from './engine/device';
 import { exposeLinks } from './engine/debugLinks';
 import { exposeMemory } from './engine/debugMemory';
+import { exposeStarAt } from './engine/debugStars';
 import { Engine } from './engine/engine';
 import { webGpuRenderer } from './engine/gpu';
 import { launchRenderer, type LaunchRefusal } from './engine/launch';
@@ -197,6 +198,7 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
     glow: links.glow,
   });
   placer.attach(engine);
+  exposeStarAt({ projector: engine, stars }, window.location.search);
   engine.onFrame(() => {
     placer.place();
   });

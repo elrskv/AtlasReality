@@ -29,7 +29,8 @@ try {
   await send('Page.enable'); await send('Network.enable');
   await send('Page.navigate', { url: `${base}/?dry&debug` });
   await sleep(12000);
-  const names = () => ev(`[...document.querySelectorAll('.star-label')].map(e=>e.textContent.trim())`);
+  // the sky is a canvas: count the route links the debug hook reports (atlasLinks().routes)
+  const names = () => ev(`(()=>{const r=window.atlasLinks&&window.atlasLinks().routes;return Array.isArray(r)?r.map(x=>JSON.stringify(x)):(r&&typeof r==='object'?Object.keys(r):[])})()`);
   const before = await names();
   if (!(await ev(`!!document.querySelector('textarea, input[type=text]')`))) {
     await ev(`[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Спросить').click()`);
@@ -41,7 +42,7 @@ try {
   await sleep(10000);
   const after = await names();
   check('the answer window says it is a trial', await ev(`document.body.innerText.includes('пробный прогон')`), 'no mark');
-  check('new stars are in the sky', after.filter((n) => !before.includes(n)).length > 0, JSON.stringify({ before, after }));
+  check('new route links are in the sky', after.filter((n) => !before.includes(n)).length > 0, JSON.stringify({ before: before.length, after: after.length }));
   check('every writing call is dry', writes.every((u) => u.includes('dry=true')), writes.join(' '));
   ws.close();
 } finally {

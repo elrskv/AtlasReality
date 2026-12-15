@@ -7,7 +7,7 @@
 import { cssColour, FAMILY_COLOURS } from '../../src/game/palette';
 import type { KnowledgeId, Way } from '../../src/game/model';
 import { wayByDirection, wayUnderTap } from './choose';
-import { screenPoint, type Labels, type Point } from './labels';
+import { screenPoint, wayEnd, type Labels, type Point } from './labels';
 import { arrival, sideView, START } from './orbit';
 import type { Rig } from './rig';
 import { CURRENT, starOf, WAY_LIST } from './scene';
@@ -57,7 +57,7 @@ export class Ways {
   tap(x: number, y: number): void {
     const origin = this.at(CURRENT);
     if (origin === null) return;
-    const ends = WAY_LIST.map((way) => this.at(way.to));
+    const ends = WAY_LIST.map((way) => this.end(way.to));
     if (this.scheme === 1) {
       const hit = wayUnderTap(origin, { x, y }, ends, TAP_REACH);
       const way = WAY_LIST[hit];
@@ -79,6 +79,15 @@ export class Ways {
     const star = starOf(id);
     const { width, height } = this.rig.viewport;
     return star === undefined ? null : screenPoint(this.rig.orbit.camera, star.position, width, height);
+  }
+
+  /** The end of the way to `id` on screen, cut in front of the eye when the star is behind it. */
+  private end(id: KnowledgeId): Point | null {
+    const from = starOf(CURRENT);
+    const star = starOf(id);
+    const { width, height } = this.rig.viewport;
+    if (from === undefined || star === undefined) return null;
+    return wayEnd(this.rig.orbit.camera, from.position, star.position, width, height);
   }
 
   /** Light the way to `id` (or none), name it, and show it where the scheme says. */

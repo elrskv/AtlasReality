@@ -27,25 +27,73 @@ function schemeOf(value: string | null): Scheme | null {
   return value === '1' ? 1 : value === '2' ? 2 : value === '3' ? 3 : null;
 }
 
-/** Drag turns the camera; a short touch with little movement is a tap. */
+/** Pixels of the wheel per e-fold of distance. */
+const WHEEL_PIXELS = 400;
+/** Pixels in a line of the wheel, when the browser counts the wheel in lines (as `canvasInput.ts`). */
+const WHEEL_LINE_PIXELS = 16;
+
+/**
+ * One finger turns the camera, two fingers pinch it nearer or farther, the wheel too; a short touch with
+ * little movement and no second finger is a tap.
+ */
 function bindPointer(canvas: HTMLCanvasElement, rig: Rig, onTap: (x: number, y: number) => void): void {
-  const press = { id: -1, x: 0, y: 0, at: 0, moved: 0 };
+  const points = new Map<number, { x: number; y: number }>();
+  const press = { at: 0, moved: 0, pinched: false };
+  const span = (): number => {
+    const [a, b] = [...points.values()];
+    return a === undefined || b === undefined ? 0 : Math.hypot(a.x - b.x, a.y - b.y);
+  };
   canvas.addEventListener('pointerdown', (event) => {
-    press.id = event.pointerId;
-    Object.assign(press, { x: event.clientX, y: event.clientY, at: event.timeStamp, moved: 0 });
+    points.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (points.size === 1) Object.assign(press, { at: event.timeStamp, moved: 0, pinched: false });
+    else press.pinched = true;
     canvas.setPointerCapture(event.pointerId);
   });
   canvas.addEventListener('pointermove', (event) => {
-    if (event.pointerId !== press.id) return;
-    rig.orbit.drag(event.clientX - press.x, event.clientY - press.y);
-    press.moved += Math.hypot(event.clientX - press.x, event.clientY - press.y);
-    press.x = event.clientX;
-    press.y = event.clientY;
+    const point = points.get(event.pointerId);
+    if (point === undefined) return;
+    const before = span();
+    const dx = event.clientX - point.x;
+    const dy = event.clientY - point.y;
+    point.x = event.clientX;
+    point.y = event.clientY;
+    if (points.size === 1) {
+      rig.orbit.drag(dx, dy);
+      press.moved += Math.hypot(dx, dy);
+      return;
+    }
+    const after = span();
+    if (before > 0 && after > 0) rig.orbit.zoom(before / after);
   });
   canvas.addEventListener('pointerup', (event) => {
-    if (event.pointerId !== press.id) return;
-    press.id = -1;
+    if (!points.delete(event.pointerId) || points.size > 0 || press.pinched) return;
     if (press.moved < TAP_PIXELS && event.timeStamp - press.at < TAP_MS) onTap(event.clientX, event.clientY);
+  });
+  canvas.addEventListener('pointercancel', (event) => {
+    points.delete(event.pointerId);
+  });
+  bindWheel(canvas, rig);
+}
+
+/** The wheel goes nearer or farther; Safari's own pinch (gesture events) would zoom the page instead. */
+function bindWheel(canvas: HTMLCanvasElement, rig: Rig): void {
+  canvas.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault();
+      // Firefox counts the wheel in lines, some devices in pages: both become pixels first.
+      const scale =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? WHEEL_LINE_PIXELS
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? canvas.clientHeight
+            : 1;
+      rig.orbit.zoom(Math.exp((event.deltaY * scale) / WHEEL_PIXELS));
+    },
+    { passive: false },
+  );
+  document.addEventListener('gesturestart', (event) => {
+    event.preventDefault();
   });
 }
 

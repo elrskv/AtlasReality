@@ -17,8 +17,8 @@ One developer, one Windows PC, a home network. Nothing here is a production clus
 ## Containers
 
 - The database is not in Docker since 9 December (ADR 0007): PostgreSQL 19 Windows service on `127.0.0.1:5433`.
-- `atlas-pg-probe` (stopped) - the old PostgreSQL 18 with volume `atlas_pg_probe`; it still holds the probe 011 vectors (pgvector lives inside the container). Do not remove the volume without the author.
-- `atlas-pg-port` (stopped) - the old port proxy; not needed.
+- Removed on 15 December on the author's word (§162): `atlas-pg-probe` with volume `atlas_pg_probe` (probe 011 vectors), `atlas-pg-port`, `atlas-embed`, `atlas-embed-big` with volume `atlas_embed` and their images. Probe 011 can be recomputed if ever needed.
+- Docker's disk `D:\DockerResources\DockerDesktopWSL\disk\docker_data.vhdx` does not shrink by itself: after deleting data, quit Docker Desktop, `wsl --shutdown`, then in an admin window `diskpart`: `select vdisk file="…"`, `attach vdisk readonly`, `compact vdisk`, `detach vdisk`. 292 GB → 2.9 GB on 15 December.
 - `atlas-pgadmin` - `http://127.0.0.1:5050`, this PC only; its server points to `host.docker.internal:5433`.
 - `docker rm` of a container is safe (the volume stays). `docker volume rm` and `docker system prune --volumes` are not.
 - `docker` may be missing from PATH: `%LOCALAPPDATA%\Programs\DockerDesktop\resources\bin\docker.exe`.

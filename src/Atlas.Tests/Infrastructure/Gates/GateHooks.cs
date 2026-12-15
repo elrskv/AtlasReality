@@ -64,7 +64,7 @@ public sealed class GateHooks
     /// <summary>Runs when a write transaction is about to be opened.</summary>
     public Func<Task>? BeforeBegin { get; set; }
 
-    /// <summary>Runs when a commit is asked for, with the token the service gave it, before the commit is made.</summary>
+    /// <summary>Runs when COMMIT is about to be sent on the connection, with the token it is sent with (the commit has begun).</summary>
     public Func<CancellationToken, Task>? BeforeCommit { get; set; }
 
     /// <summary>Runs after rows were written in a transaction that is not yet committed (inside <c>SaveChanges</c>).</summary>
@@ -109,6 +109,55 @@ public sealed class GateHooks
     /// <summary>With <see cref="CommitMode.CommitLate"/>: the late commit, for the test to await (its failure is not lost).</summary>
     public Task? LateCommitted { get; set; }
 
+    private int _generation;
+
+    // The generation a request entered under, set by the middleware at its start and carried along its whole flow (a late commit
+    // included).
+    private readonly AsyncLocal<int?> _requestGeneration = new();
+
+    /// <summary>
+    /// Which test the hooks serve now: <see cref="Retire"/> and <see cref="Reset"/> move it on. A request that entered under an older one
+    /// never commits, so a request a finished test left running cannot write after its cleanup (GPT's checks 20261215-185507-diff.json
+    /// and 20261216-031158-standard.json).
+    /// </summary>
+    public int Generation => Volatile.Read(ref _generation);
+
+    /// <summary>Marks the request that runs this flow with the generation it entered under: called first thing for every request.</summary>
+    public void EnterRequest() => _requestGeneration.Value = Generation;
+
+    /// <summary>True when the request of this flow entered under a test that has ended.</summary>
+    public bool IsStale => _requestGeneration.Value is { } entered && entered != Generation;
+
+    /// <summary>Ends the generation of the test: called before its rows are cleaned, so whatever it left running never commits.</summary>
+    public void Retire() => Interlocked.Increment(ref _generation);
+
+    private int _inFlight;
+
+    /// <summary>Counts a request in: the middleware calls it first, and <see cref="RequestEnded"/> when the request is done.</summary>
+    public void RequestStarted() => Interlocked.Increment(ref _inFlight);
+
+    /// <summary>Counts a request out, whatever its outcome.</summary>
+    public void RequestEnded() => Interlocked.Decrement(ref _inFlight);
+
+    /// <summary>
+    /// Waits until no request of the service is running: run in cleanup after <see cref="Retire"/>, before rows are restored, so a commit
+    /// already admitted finishes first (its rows are then cleaned) and no request outlives its test into the hooks of the next one (GPT's
+    /// check 20261216-032849-diff.json). A request still held after 30 seconds fails the cleanup loudly instead of writing later.
+    /// </summary>
+    public async Task DrainAsync()
+    {
+        DateTime until = DateTime.UtcNow.AddSeconds(30);
+        while (Volatile.Read(ref _inFlight) > 0)
+        {
+            if (DateTime.UtcNow > until)
+            {
+                throw new TimeoutException($"{Volatile.Read(ref _inFlight)} request(s) of the test still run after its end.");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
     /// <summary>Set by <see cref="AbandonLateCommitAsync"/>: the late transaction is rolled back instead of committed.</summary>
     public bool LateCommitAbandoned { get; private set; }
 
@@ -118,13 +167,15 @@ public sealed class GateHooks
     /// </summary>
     public async Task AbandonLateCommitAsync()
     {
+        // Set before anything else: a request that reaches its late commit only after this rolls it back too (GPT's check
+        // 20261215-184603-diff.json).
+        LateCommitAbandoned = true;
+        LateCommit.Open();
         if (LateCommitted is not { IsCompleted: false } late)
         {
             return;
         }
 
-        LateCommitAbandoned = true;
-        LateCommit.Open();
         await late.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
@@ -167,6 +218,8 @@ public sealed class GateHooks
     /// <summary>Takes everything back to the start.</summary>
     public void Reset()
     {
+        // A request left running by a finished test belongs to an older generation: its transaction never commits.
+        Interlocked.Increment(ref _generation);
         Interlocked.Exchange(ref _aiCalls, 0);
         _byPurpose.Clear();
         _looks.Clear();

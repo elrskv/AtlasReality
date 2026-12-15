@@ -302,3 +302,73 @@ internal sealed record SubmissionHold(SubmissionPhase Phase, string? Fingerprint
 - **Ш1 большой** (все места `throw`, три сборки): идёт первым и один; Ш7 и Ш8 начинаются с его коммита.
 
 **Долг после версии:** TD-11 растёт (`SubmissionBehavior` — следить за длиной метода, разбить на шаги сразу); TD-13, TD-14 не трогаются; новый пункт — общий замок номера и сессии до второго экземпляра (условие запуска из ADR 0010); TD-22 — GPT не проверял этот раздел.
+
+## Версия 1.4 — как строим
+
+- **Спека:** версия 1.4, утверждена 16 декабря 2026 (§168, редакция 4694b7d). **Написал:** архитектор (Fable), 16 декабря. GPT не проверял.
+- **Опора:** ADR 0002 (пробный прогон), 0008 (сборки, `public` — контракт между сборками), 0009 (тексты из ресурсов), 0010 с дополнениями 1–3; стандарт сервиса §2, §4, §6, §10, §12; стандарт базы — схема не меняется, миграций нет; TD-40, TD-41, TD-42. Поведение здесь не пересказывается — уточнения 27–40 спеки.
+- Решения автора — только названные спекой (§168). Всё ниже — выбор архитектора по §88, автор может отменить. Новых пакетов, таблиц и адресов нет.
+- **Сверка с конституцией:** статьи 13 и 14 (рабочая база: пробный прогон в неё больше не ходит, номера `IDENTITY` не тратятся), 15 (тексты отказа — в ресурсах), 22 (стек прежний), 24 (лишних вызовов ИИ нет), 25 (тесты — `atlas_test`; базу без метки изображает подмена чтения метки), 27 — расхождений нет.
+- **Другая сторона:** адреса и типы не меняются; в `v1.json` меняются описания и примеры ответа 403 и описание `dry` у «Назад». Небо показывает `detail` любой ошибки (F001) — правок неба не нужно; `?dry` на `product` (5090) теперь даёт 403 — это уже записано в «Открытых вопросах» спеки.
+
+### 1. Устройство
+
+**Метка копии (TD-42).** Решение: читает и помнит метку `Atlas.Infrastructure`, отказывает `Atlas.Api`; `Atlas.Application` о метке не знает.
+
+| Тип | Где | Что |
+|---|---|---|
+| `IDatabaseCopy` (`public`) | `Atlas.Infrastructure/Persistence/` | `Task<bool> IsCopyAsync(CancellationToken)` — единственное, что видит Api |
+| `DatabaseCopy` (одиночка) | там же | Прочитанный ответ («копия» и «не копия») помнит до перезапуска; исключение чтения не запоминает и отдаёт наружу. Замка нет: два одновременных первых запроса могут прочесть дважды — ответ один |
+| `ICopyMarkSource`, `CopyMarkSource` (`internal`, одиночка) | там же | Комментарий базы: своё соединение `NpgsqlConnection` по `DbOptions.ConnectionString` (как `ScratchDatabase`), запрос тот же, что у тестов (`TestDatabase.cs:49`). Не контекст запроса: при запуске области DI нет. Тесты подменяют именно его |
+| `CopyMark` (`internal static`) | там же | Константа и `Is(string? comment)` — `string.Equals(…, Ordinal)`, без `Trim` |
+| `DryRunForbiddenException`, `ProblemCode.DryRunForbidden`, `MessageKey.DryRunForbidden` | `Atlas.Application/Common/Errors/` | Отказ — исключение (стандарт, §6); бросает адрес, как `SubmissionHeader.Parse` бросает `InvalidInputException` |
+| `WriteModeExtensions.RequestAsync(this WriteMode, bool? dry, IDatabaseCopy, CancellationToken)` | `Atlas.Api/Platform/Endpoints/` | Заменяет `Request`: `dry != true` — ничего; иначе `IsCopyAsync` → не копия — `DryRunForbiddenException`, копия — `IsDry = true`. Первая строка адреса, раньше `SubmissionHeader.Parse`; маркер — запроса: до отказа ничего не начато |
+| `ForceDryCheck` (`IHostedLifecycleService`), `DryRunSetup.AddAtlasDryRun` | `Atlas.Api/Platform/DryRun/` (новая папка) | При `ForceDry` в `StartingAsync` — до `StartAsync` любой службы, значит до Kestrel — читает `IsCopyAsync`; не копия или сбой чтения — запись `Critical` с именем базы и причиной и исключение: хост не стартует, как при неверной настройке (`ValidateOnStart`), код выхода ненулевой. При сборке описания не регистрируется — образец `StartupReport.cs:19`. Режимы `migrate` и `home-network remember` хост не запускают, проверка их не касается |
+| `ForbiddenExamplesTransformer` | `Atlas.Api/Platform/Errors/` | У операции с параметром `dry` и ответом 403 — два именованных примера `application/problem+json` (`forbidden-origin`, `dry-run-forbidden`) из `ProblemTable` и ресурсов |
+
+- **403 → ProblemDetails:** строка `ProblemTable.Of(DryRunForbidden)` — 403, `dry-run-forbidden`, `MessageKeys.DryRunForbiddenTitle`; пишет общий `AtlasExceptionHandler`, нового пути нет. Сбой чтения метки — необработанное исключение → 500 `unexpected` тем же обработчиком.
+- **Отвергнуто:** интерфейс в Application — у него не было бы ни одного потребителя в Application (отказ по спеке раньше конвейера); образец «Infrastructure объявляет, Api берёт» уже есть — `IHomeNetworkState` в `HomeNetworkGuard.cs:21`. Чтение в Api — SQL руками живёт в Infrastructure (§2). Шаг конвейера — запрещён уточнением 29. Фильтр адреса — фильтры Minimal API выполняются и при сбое привязки параметров: 403 обогнал бы 400 разбора. Проверка между `Build()` и `RunAsync()` в `Program.cs` — зависит от того, как `WebApplicationFactory` переживает выход из `Main`; служба хоста проверяется обычным тестом.
+- **`WorkingDatabaseGuard` в продукт не переезжает:** охрана тестов не должна зависеть от кода, от которого охраняет. Три места с текстом метки (`New-Copy.ps1`, `CopyMark`, `WorkingDatabaseGuard.CopyMark`) связывает тест.
+
+**Текст вопроса (TD-41).** `AskQuestion/Command.cs`: обработчик берёт `SubmissionText.Canonical(command.Question)`; валидатор проверяет пустоту по нему же; проверка длины — прежняя, по исходной строке. `AskNextQuestion` не меняется (текст — из базы, форма отпечатка `next:<id>:<n>`). `HumanText` остаётся без потребителей и удаляется.
+
+**Сбой первого чтения (TD-40).** `SubmissionBehavior.HandleAsync`: первое `reader.FindAsync` цикла — в `try`; `catch` любого исключения, кроме отмены по маркеру (срок и остановка идут как шли): `locks.Peek(id)` (не `TryEnter` — при недоступной базе номер не берём) → нет записи — `throw;`; «выполняю» — 409 или 422 по отпечатку; «проверяю» — `wait.SettledAsync` из того же бюджета 5 с и снова `Peek`, без повторного чтения базы: «выполняю» — как выше, свободно — `throw;`, бюджет вышел — 409. Замена ошибки на 409 и 422 пишется в журнал (`LoggerMessage`, `Warning`, с исключением). Решение «по записи замка» — отдельный тип `Submissions/SubmissionHoldVerdict.cs`, им же пользуется нынешняя ветка `TryEnter` (TD-11: метод не растёт). Второе чтение, под своей записью «проверяю», не трогается: это не повтор.
+
+### 2. Пакеты
+
+Шаг 0 и шаг И — сессия бэкенда; А, Б, В — разным исполнителям одновременно, **общих файлов нет**. Новые тесты — в новых файлах.
+
+| Пакет | Что | Файлы | Тесты (критерии) |
+|---|---|---|---|
+| 0 | Сессия бэкенда коммитит свои незакоммиченные правки: `Atlas.Tests/Features/SubmissionRaceTests.cs`, `SubmissionScenario.cs`, `Infrastructure/Gates/GateHooks.cs`, `GatedFactory.cs`, `openapi/v1.json`, документы | — | — |
+| А | Метка копии и отказ (TD-42) | **Новые:** `Atlas.Infrastructure/Persistence/` — `IDatabaseCopy.cs`, `DatabaseCopy.cs`, `ICopyMarkSource.cs`, `CopyMarkSource.cs`, `CopyMark.cs`; `Atlas.Application/Common/Errors/DryRunForbiddenException.cs`; `Atlas.Api/Platform/DryRun/ForceDryCheck.cs`, `DryRunSetup.cs`; `Atlas.Api/Platform/Errors/ForbiddenExamplesTransformer.cs`. **Правка:** `Common/Errors/ProblemCode.cs`, `MessageKey.cs`; `Infrastructure/Persistence/DataSetup.cs`; `Api/Platform/Setup.cs`, `Platform/Endpoints/WriteModeExtensions.cs`, `Platform/Errors/ProblemTable.cs`, `Platform/Localization/MessageKeys.cs`, `Messages.resx`; четыре `Endpoint.cs` (`AskQuestion`, `AskNextQuestion`, `FlyTo`, `GoBack` — вызов, `<response code="403">` с обоими кодами, у «Назад» ещё `<param name="dry">`); `openapi/v1.json` (пересобирается сборкой); `Atlas.Api.http` — если нужен | Новые `Platform/CopyMarkTests.cs` (точное сравнение; три текста метки равны; память и «сбой не запоминается» со счётчиком чтений — 21), `Features/DryRunForbiddenTests.cs` (18, и 500-затем-решение из 21), `Features/ForceDryStartTests.cs` (17), новые фабрики `Infrastructure/CopyMarkFactories.cs` (наследники `AtlasFactory`, `GatedFactory`, `ForceDryFactory` с подменой `ICopyMarkSource`). Правка `Features/DocumentationTests.cs` (оба кода и оба примера — 21), при нужде `ErrorCodesTests.cs`. `DryRunTests`, `ForceDryTests` должны пройти без правок (14) |
+| Б | Каноническая форма текста (TD-41) | **Правка:** `Features/Questions/AskQuestion/Command.cs`, `Submissions/SubmissionText.cs` (только комментарий). **Удаление:** `Common/Input/HumanText.cs` | Новый `Features/QuestionTextTests.cs` на `GatedFactory` (что получил ИИ — `Hooks.AiBefore`; 19). Правка `Features/ValidatorTests.cs`, `QuestionTests.cs`, `QuestionLimitTests.cs` — только там, где ждут прежнюю очистку |
+| В | Повтор при сбое чтения (TD-40) | **Правка:** `Submissions/SubmissionBehavior.cs`. **Новый:** `Submissions/SubmissionHoldVerdict.cs`. Заслонки `Atlas.Tests/Infrastructure/Gates/*` правит только этот пакет и только если не хватит исключения из `Hooks.AfterFind` (`GateWrappers.cs:30`) | Правка `Features/SubmissionBehaviorTests.cs` (`MemoryReader` с отказом; все ветки, 5 с на ручных часах). Новый `Features/SubmissionReadFailureTests.cs` на `SubmissionScenario`: потерянная фиксация и сбой чтения — 409 и 422, «проверяю», нет записи — 500, ИИ один раз (20) |
+| И | Сведение | Документы: стандарт §2, §4, §6 (второе названное `catch (Exception)`), §10, §12; ADR 0002 — дополнение «только на копии»; ADR 0008 и стандарт — `HumanText` убран; реестр долга (TD-40 сторона сервиса, TD-41, TD-42 закрыты); словарь («метка копии»); английские версии | Полный `dotnet test`; `v1.json` без чужих правок; запуск `product-test` (5091) и `product-test-write` (5093, `dry=true` работает); `spec-reviewer`; тестировщик (16) |
+
+### 3. Порядок и риски
+
+- **Порядок:** 0 → А, Б, В одновременно → И. Между А, Б и В порядка нет. Тест пишется первым и сначала падает (§12).
+- **Сборка и тесты — по очереди.** Каталоги `bin` и `obj` общие, а `TestDatabase` берёт замок прогона: второй одновременный `dotnet test` падает с «Another test run is going on». Исполнитель в своём рабочем дереве собирает свободно; прогон тестов с базой — по одному, очередь держит сессия бэкенда.
+- **`v1.json` меняет только пакет А.** Если сборка Б или В показала в нём разницу — она чужая, в коммит не идёт.
+- **Проверочные экземпляры.** Все конфигурации с `ForceDry` в `.claude/launch.json` смотрят в `atlas_test` или `atlas_qa` — копии; экземпляр на копии без метки (сделанной не `New-Copy.ps1`) после А не запустится — так и задумано. `product` (`appsettings.json`: `ForceDry: false`) при запуске метку не читает.
+- **Не проверено — проверить в начале пакета:** исключение из `StartingAsync` под `WebApplicationFactory` доходит до теста и ни один запрос не обслужен (А); именованные примеры ответа у `Microsoft.AspNetCore.OpenApi` 11 и их вид в `v1.json` (А); `CancellationToken` у адресов вопроса не меняет описание (А); ключ записанного ответа ИИ (`ReplayGateway`) теперь — каноническая форма: файлы `replay` тестов с точным ключом перечитать (Б).
+- **Длина после NFC (Б):** каноническая форма изредка длиннее исходной строки (знаки, которые NFC раскладывает); предел проверяется по исходной, обрезки нет (уточнение 30) — записанный текст может превысить предел на несколько знаков.
+- **Выход при отказе запуска (А)** — необработанное исключение со стеком в консоли, а не аккуратный код 1: так же сервис ведёт себя при неверной настройке; `Program.cs` не трогается.
+- **Долг после версии:** TD-39 остаётся; TD-11 — следить за `SubmissionBehavior`; GPT не проверял этот раздел (к TD-22).
+
+### 4. Ответы тестировщику (вопросы Q1–Q11 в `docs/qa/B001-1.4-test-cases.en.md`, 16 декабря)
+
+Поведение спеки не меняют; выбор сессии бэкенда (§88).
+
+- **Q1, порядок у адреса:** привязка тела (форма JSON) → отказ `dry` → разбор `Idempotency-Key` → конвейер. На базе без метки ключ не UUID при `dry=true` — 403; тело не той формы — 400.
+- **Q2, что такое `dry`:** `bool?` из строки запроса: `true` в любом регистре — пробный; `false`, голый `?dry`, `dry=` — обычный; `dry=1` и прочее — 400 привязки, раньше отказа.
+- **Q3:** текст только из знаков нулевой ширины — 400 `invalid-input` (пустота — по канонической форме, длина — по исходной).
+- **Q4:** одиночный суррогат в JSON отвергает разбор — 400; замена на U+FFFD по HTTP недостижима.
+- **Q5:** ключ записанного ответа ИИ — текст, который отправил сервис (каноническая форма); «что получил ИИ» — автотест.
+- **Q6:** следующие вопросы не меняются: текст — подсказка из базы, отпечаток `next:<id>:<n>` от текста не зависит (раздел 1).
+- **Q7:** удаление Cf ломает эмодзи с ZWJ и знаки направления письма — принято: содержимое атласа только русское (статья 15).
+- **Q8:** копия копии — копия; база без метки для проверок — `atlas_nomark` (пустая, миграции продукта, своя иная пометка; экземпляр `qa-nomark`, 5193; решение сессии управления).
+- **Q9:** действует уточнение 31: чтение уже не удалось — запись освободилась — исходная 500 без второго чтения; повтор неба тем же номером (§163) получает 200.
+- **Q10:** запущенный экземпляр с `ForceDry` работает до перезапуска, даже если пометку сняли.
+- **Q11:** адреса `GET` не принимают `dry`: `dry=true` у них не учитывается, отказа нет.
