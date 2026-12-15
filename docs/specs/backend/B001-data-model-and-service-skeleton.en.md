@@ -1,8 +1,8 @@
 # Spec B001 — data model and service skeleton
 
-- **Version:** 1.3.3
-- **Status:** accepted
-- **Date:** 11 December 2026
+- **Version:** 1.4 (draft; 1.3.3 is in force, accepted 11 December 2026)
+- **Status:** draft of version 1.4
+- **Date:** 15 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
 
 Basis — the author's words: «PoC доказал себя кажется. мне нравится» (“the PoC seems to have proven itself, I like it”) (discussion 2, §62), «пора готовиться к первой спеке» (“it's time to get ready for the first spec”) (§63), «Пиши спеку» (“Write the spec”) (§71), «давай писать сервис с нуля. наш прототип не пригоден» (“let's write the service from scratch, our prototype is not fit”) (§74). The author set the boundaries of the spec in §74: API only, the probe moves to its own copy of the database, the «вопрос» scenario (“question”) is here.
@@ -37,7 +37,7 @@ The spec relies on them and does not retell them.
 | 22. Service stack | The stack named by the author, per ADR 0001–0005 |
 | 23. SOLID as needed, no anti-patterns | Per the code standard, sections 1 and 13 |
 | 24. One developer, AI on subscription, Sonnet | The AI is the `claude -p` command on the author's subscription, model Sonnet |
-| 25. Tests on a copy of the reference database | There is no reference yet: the tests run on a copy of the current database and never touch the working one (the assistant's reading, in the constitution) |
+| 25. Tests on a copy of the reference database | There is no reference yet: the tests run on a copy of the current database and never touch the working one (the assistant's reading, in the constitution). Version 1.4: a dry run is also only on a copy, by the copy marker (clarifications 27–29) |
 | 27. The prototype is for ideas, the product is from scratch | The code of probe 017 is not carried into `src/`: neither the page, nor the AI requests, nor the SQL. The reconciliation rule is written in this spec in words. The probe moves to a copy of the database; the author's working layer belongs only to the product |
 
 Articles 2, 4, 5, 7, 9 concern the game and the content; the spec does not change their behaviour. There are no divergences from the articles.
@@ -73,6 +73,12 @@ Version 1.3 adds (clarifications 17–25):
 18. **The spec text brought in line with what was built** (TD-18): the database in a Windows service (ADR 0007), the content check at migration, the reconciliation rule for two edge cases, the dry-run criteria separated.
 19. **Races and deadlines** (clarifications 17, 24, 25): the submission lock with the states «проверяю» (“checking”) and «выполняю» (“executing”); an end-to-end question deadline of 190 seconds that does not cut off the commit; `Cache-Control: no-store` on the lookup by submission id; a new name in two questions at once — one knowledge item; flights of one session — one at a time; the host filter answers 400 without a body (changes B002, section «Изменения в B002», “Changes to B002”).
 
+Version 1.4 adds (clarifications 27–33; debts TD-42, TD-41, TD-40). The `atlas` schema does not change in it:
+
+20. **A dry run only on a copy of the database** (TD-42; article 25, ADR 0002): a dry run — both `Atlas:ForceDry=true` and `dry=true` — is allowed only when the connected database carries the copy marker, the database comment set by `New-Copy.ps1` (the same one the tests check, criterion 3). An instance with `ForceDry` on a database without the marker does not start; a request with `dry=true` to such a database is refused before anything runs.
+21. **Format characters in the question text** (TD-41): zero-width and other format characters (Cf) are removed, not replaced with a blank — in the question sent to the AI and stored, as already in the submission fingerprint. The same fingerprint means the same question for the AI.
+22. **A repeat during a database failure while a commit's outcome is being settled** (TD-40): when a repeat's first database read fails, the submission lock decides — "executing" with the same fingerprint — 409, another — 422; no entry in the lock — an error, as now.
+
 ## What is intentionally not included
 
 - **The screen.** The new sky on the ADR 0006 stack is a separate spec; the author will start it in a parallel session (§74). The product does not serve the probe's page.
@@ -82,6 +88,8 @@ Version 1.3 adds (clarifications 17–25):
 - **Model changes beyond the tenth kind:** areas, place and time in the author's layer, filling `atlas.knowledge.kind`, sources, merging knowledge items.
 - **Search by name** (scenario 10) and **the list of questions as a screen** (11).
 - **Phone, reference database, Redis, a real replica, CI.**
+
+- **Version 1.4 does not take** TD-39 (the lookup by submission number checks only the number — it closes only together with the sky's contract, in a separate version with F001), the sky's part of TD-40 (what the sky does with a 500 from the lookup by number) and TD-36 (needs a probe on a separate PostgreSQL instance). Clarification 33.
 
 ## Behaviour
 
@@ -135,6 +143,46 @@ Version 1.3 adds (clarifications 17–25):
 
 Before the probe moves and before every migration — a copy of the author's layer, verified by restoring; the migration is first applied to the restored copy. The probe's copy `atlas_proto` is not changed by product migrations.
 
+## Use cases (version 1.4)
+
+The §146 sections describe the changes of version 1.4 in this version; the behaviour before 1.4 is in the "Behaviour" section (clarification 32).
+
+### UC-1. A dry run on the working database
+
+- **Who and where:** the author or a check, on the PC or the phone — the sky with `?dry` or an `.http` request with `dry=true` — on an instance connected to a database without the copy marker (`product`, 5090, `atlas_probe`).
+- **Start:** asks a question, flies to a star or presses "Back".
+- **Main flow:** the service answers 403 `dry-run-forbidden` before any work: the AI is not called, the submission number is not remembered, the trail does not move. The sky shows the error's `detail`, as for any error (F001).
+- **Other flows:** the same request without `dry` works as usual and writes. On a copy (`atlas_test`, `atlas_try`, `atlas_qa`) `dry=true` works as before (criterion 14). The marker cannot be read — 500 `unexpected`, the next request reads again.
+- **Outcome:** nothing changed in the database, the `IDENTITY` numbers are untouched.
+
+### UC-2. A check instance started on the wrong database
+
+- **Who and where:** a session or the author starts an instance with `Atlas:ForceDry=true` (`product-test` and the like), and the connection string leads to a database without the copy marker.
+- **Start:** startup.
+- **Main flow:** the service reads the marker before accepting the first request; no marker — it logs the database name and the reason and exits with a non-zero code.
+- **Other flows:** the marker cannot be read (the database is unavailable) — it does not start either.
+- **Outcome:** the instance does not run, the database is untouched.
+
+### UC-3. A repeated question while the database is unavailable
+
+- **Who and where:** the author's sky repeats a question `POST` with the same submission number after a disconnect (F001, clarification 18); the original request lost its commit acknowledgement and waits for the outcome (clarification 17), and the primary database is unavailable at that moment.
+- **Start:** the repeat arrives.
+- **Main flow:** the repeat's database read fails — the service looks at the submission lock: the same fingerprint — 409 `question-in-progress`; the sky waits and asks again, as on any 409.
+- **Other flows:** another text with the same number — 422 `submission-mismatch`; no entry in the lock — 500 `unexpected`, as now.
+- **Outcome:** the AI is not called a second time; the number is not lost to a 500.
+
+## Change of synchronous behaviour (version 1.4)
+
+- `dry=true` on a writing endpoint on a database without the copy marker: was — runs and rolls back; now — 403 `dry-run-forbidden`, `title` «Пробный прогон запрещён», `detail` «Пробный прогон разрешён только на копии базы.»; nothing runs.
+- Startup with `Atlas:ForceDry=true` on a database without the copy marker: was — starts; now — does not start, the reason is in the log.
+- A question with a zero-width character inside a word («а\u200Bб»): was — the AI receives and the database stores «а б»; now — «аб», as in the fingerprint.
+- A repeat of a question while a commit's outcome is being settled and the first database read fails: was — 500 `unexpected`; now — 409 or 422 from the lock.
+- No new endpoints; the OpenAPI description gains the 403 `dry-run-forbidden` response on the writing endpoints.
+
+## Change of asynchronous behaviour (version 1.4)
+
+None (there is no event model yet).
+
 ## Acceptance criteria
 
 Build and tests:
@@ -185,6 +233,13 @@ Version 1.3 (tests on a copy of the database, the AI from recorded answers; the 
 Check:
 
 16. The report of the `spec-reviewer` agent is attached: no divergences from the criteria, the standards, ADR 0001–0005 (from version 1.3 — 0001–0010) and the constitution, or each one is named. From version 1.3 — one more pass by the tester (§119): there are no open `blocker` or `major` bugs.
+
+Version 1.4 (tests on a copy of the database, the AI from recorded answers; a database without the marker is played by substituting the marker read — the tests never go to an unmarked database, criterion 3):
+
+17. An instance with `Atlas:ForceDry=true` whose database has no copy marker does not start: the log names the database and the reason, no request is served.
+18. An ordinary instance, a database without the marker: every endpoint that takes `dry` (`POST /api/questions`, `POST /api/questions/{id}/next/{n}`, `POST /api/trail/flights`, `POST /api/trail/back`) with `dry=true` — 403 `dry-run-forbidden`; the AI is not called, no rows are added, the trail does not move, `GET` by submission number — 404. The same request without `dry` passes. On a database with the marker criterion 14 holds as before.
+19. The question «а\u200Bб» (a zero-width character inside a word): the AI received «аб», the text «аб» is stored; a repeat of «аб» with the same submission number — 200, the same question, the AI called once.
+20. A commit acknowledgement is lost, the outcome is being settled, and meanwhile a repeat's first database read fails (a gate): a repeat with the same text — 409 `question-in-progress`, with another — 422 `submission-mismatch`; the AI called once.
 
 ## Clarifications
 
@@ -264,6 +319,17 @@ The clarity check was passed on 9 December 2026 for version 0.2; after §74 the 
    - Which code a question gets if it does not fit in the end-to-end deadline after the AI's answer (the reconciliation or the write dragged on): the same 504 `ai-timeout` — the sky acts the same way («ответ не пришёл, можно повторить тем же номером» — “the answer did not come, you can repeat with the same id”); the `detail` from the resources is common: «Ответ не успел прийти вовремя.» ("The answer did not arrive in time.").
    - The size: the spec has more than ten criteria, but this is the skeleton of the whole service, its boundaries and size were decided by the author (§74); version 1.3 adds criteria 15а–15ж to the earlier ones, and they are not split into a new spec.
 
+**Version 1.4** (15 December 2026; the assistant's choice, §41 and §88, the author may cancel):
+
+27. **What a copy is.** The copy marker is the database comment exactly «copy of atlas_seed made by New-Copy.ps1», with no `Trim` and no case change, as in the tests (`WorkingDatabaseGuard.CheckMark`). The service does not check the database name: there are several copies (`atlas_test`, `atlas_try`, `atlas_qa`). Only `New-Copy.ps1` sets the marker; the working database `atlas_probe`, `atlas_seed` and the prototype's copy `atlas_proto` do not have it (checked on 15 December). The check lives in the service, not only in the test assembly.
+28. **When it is checked.** An instance with `ForceDry` reads the marker at startup, before accepting requests. An ordinary instance reads it on the first request with `dry=true` and keeps the answer until restart; a failed read is not kept — that request gets 500 `unexpected`, the next one reads again. A marker set or removed while running is seen after a restart.
+29. **The refusal is 403 `dry-run-forbidden`** before any work of the command: before input validation, the submission lock and the AI — in the dry-run pipeline step (code standard, §10). Every endpoint that takes `dry` is refused, "Back" too, which writes only the trail: one rule is simpler than an exception. The texts come from resources (ADR 0009).
+30. **TD-41.** Format characters are removed in `HumanText.Clean` — both in the text for the AI and in the stored question. The fingerprint rule does not change, the version stays `v1`: earlier questions keep their fingerprint. Control (Cc) and white-space characters still become a blank.
+31. **TD-40, the service's side only.** A failed first database read on a repeat — the lock decides; no entry in the lock — 500, as now. What the sky does on a 500 from the lookup by number (today it drops the number, F001, clarification 18) is a question for the sky's spec; passed on through «Управление разработкой».
+32. **The §146 sections** (use cases, synchronous, asynchronous) describe only the changes of 1.4 in this version; the earlier behaviour is in "Behaviour". Rewriting an accepted text to the template for three changes is a needless risk.
+33. **Not in 1.4.** TD-39: the lookup by number checks only the number, and a client that reused a number with another text or lost a 422 answer can get another question's answer; it closes only together with the sky's contract (a lookup that checks the fingerprint, or a repeated `POST`) — in a separate version with F001. TD-36 needs a probe on a separate PostgreSQL instance.
+34. **The clarity check of version 1.4** (15 December; Opus; the blind GPT check — after the daily cap resets, as «Управление разработкой» asked). Found and settled here: what counts as a copy (27), when the marker is read and what happens on a failure (28), the refusal code and its place in the pipeline (29), whether the fingerprint version changes (30), where the service's side of TD-40 ends (31), how the §146 template fits an accepted spec (32). Criteria 17–20 are tests on a copy, each one action and one expected result. No rule-level questions; one place the author may cancel — "Open questions".
+
 ## Changes to B002
 
 Version 1.3 changes two places of the approved B002 (the history line in B002 — when B001 1.3 is approved):
@@ -272,6 +338,8 @@ Version 1.3 changes two places of the approved B002 (the history line in B002 �
 - clarification 8: the host filter answers 400 without a body instead of the framework's standard English text (clarification 18 here).
 
 ## Open questions
+
+**Version 1.4 — no questions for the author.** One place he may cancel: `?dry` on the working instance (`product`, 5090) is now refused with 403. ADR 0002 and F001 criterion 11 require it (a dry run — "on an instance that writes to a copy of the database"); looking at the working sky without writing is another mode (for example, a read-only instance) and another spec.
 
 **There are no questions for the author.** He decided the boundaries and size in §74. Version 1.3 raises no questions of the rule level: everything in it is the assistant's and the architect's choice (ADR 0010) under §88, or the execution of the author's decisions (§114).
 
@@ -302,3 +370,4 @@ Version 1.3 changes two places of the approved B002 (the history line in B002 �
 | 1.3.2 | 11.12.2026 | Wording only (at the sky session's request): `GET /api/sky` on a layer without questions — 200 with empty lists and `standingAt: null`, never 404; the service already works this way, behaviour unchanged | approved |
 | 1.3.3 | 11.12.2026 | Editorial, after Fable's review of wave 2: format characters are removed before NFC (otherwise «е» + a zero-width character + U+0308 would not match «ё»); the id in `GET /api/questions/by-submission/{submissionId}` is parsed like the `Idempotency-Key` header: not a UUID in «D» form — 400 `invalid-input`. The assistant's choice before the first fingerprint is written in the working database, the author may cancel; nothing changes for the author | approved |
 | 1.3.3 | 11.12.2026 | Accepted by the author: «принмаю» (§144) — on the tester's pass (T29–T37 with no bugs), the `spec-reviewer` report and the migration of the working database between two verified backups. Code review by Fable and `spec-reviewer`; not checked by GPT (cap), re-check in TD-22 | accepted |
+| 1.4 | 15.12.2026 | Draft: a dry run only on a copy of the database (TD-42), format characters removed in the text for the AI too (TD-41), a repeat during a database failure while a commit's outcome is being settled is decided by the lock (TD-40); §146 sections for the changes of 1.4; clarity check — clarification 34; not checked by GPT (cap) | draft |
