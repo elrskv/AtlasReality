@@ -25,7 +25,7 @@ One developer, one Windows PC, a home network. Nothing here is a production clus
 
 ## Running services
 
-- Dev servers are started through `.claude/launch.json` configurations, not through Bash.
+- Servers are configured in `.claude/launch.json`. `product` 5090 and anything on the working database start only through `preview_start` (the author approves at the PC). Test servers on database copies (5091–5097, 5173–5175, 5190–5193, `qa-*`) may also start in the background from the shell with exactly the entry's settings (§172); whoever starts one stops it.
 - To check anything that writes, use an instance that cannot write: `service-test` (5081, AI from `replay` files), `service-test-ai` (5082, the real AI), `service-next` (5083, a fresh build next to the working service). Testing agents get only these.
 - The working service (`service`, port 5080) writes to the author's layer: never use it for checks.
 - The AI is `claude -p` on the author's subscription, shared with the author's work: do not run generation in loops or in bulk without saying how many calls it will take.
