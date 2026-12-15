@@ -77,3 +77,15 @@ The look of the ring, the tense star and the blast against probe 028 variant Г;
 | Watch item (focus on the notice's «Читать») | Not reproduced in two tries, mouse click on «Спросить» with the failure line on screen: the field took the text |
 | Open question | After the successful «Повторить» on Закат the failure line «Карточка «Закат» не написана…» was still on screen 3.5 s later; I did not wait out its end. Needs a stub restart to repeat |
 | Not run | 7 (the loader page and frame cost), the check scenarios Лист, Хлоропласт, Нить знаний, Призма, «Ещё» slow, the page-star case (needs the real service after both streams are in main) |
+
+## Run log 2 (stub restarted, d55e90b)
+
+| Check | Result |
+|---|---|
+| Нить знаний: the check drops every link | PASS: «ПРОВЕРКА ИИ ПОПРАВИЛА · Ни одна связь не подтвердилась, все сняты.», no «СВЯЗИ», mark «создано ИИ и проверено им же» |
+| Призма: deferred | PASS: «создано ИИ · в очереди на проверку» |
+| Хлоропласт: the check fails | PASS: the mark stays «создано ИИ» (no «проверено»), ways stay |
+| Солнце: «Ещё» failed, reload during it | PASS: after the reload the line reads «Карточка «Солнце» не дописана» once, no doubled reason, gone after about 10 s |
+| Закат retry (stale failure line, fixed in d55e90b) | Not verified: the stub gave the question another route on later asks (Закат was not in it), and no other path reached the star |
+| Лист, Радуга | Not run: Лист and Радуга were not reachable (their stars were not on screen by any path I could drive); the stub's state also carried my earlier writes |
+| Criterion 7 (loader page, frame cost), the page-star case | Not run |
