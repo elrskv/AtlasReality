@@ -20,6 +20,9 @@ const AI_TIMEOUT = 'ai-timeout';
 /** Bytes of a UUID. */
 const UUID_BYTES = 16;
 
+/** The service, or a gateway before it, failed (5xx): what became of the request is not known. */
+const serverFailed = (error: Failure): boolean => error.status !== undefined && error.status >= 500;
+
 /** Why there is no answer, in the game's words: the UI turns it into text for the author. */
 export type AskFailure =
   /** The service answered with an error (the AI did not answer, the question was refused): its own text. */
@@ -190,9 +193,13 @@ export class Asking {
   private async recover(waiting: PendingQuestion): Promise<void> {
     const found = await findAnswer(this.api, this.clock, waiting);
     // A send an older page kept is only looked for: whether it went dry cannot be told.
-    if (found === null) this.fail({ reason: 'lost' }, waiting.seekOnly !== true);
+    const resendable = waiting.seekOnly !== true;
+    if (found === null) this.fail({ reason: 'lost' }, resendable);
     else if (found.ok) await this.finish(found.value);
-    else this.fail({ reason: 'service', message: found.error.message }, false);
+    // A failure of the service itself (5xx) tells nothing of whether the send was written: the number stays
+    // for «Повторить» (clarification 18, TD-40). Any other error of the search is about the number: final.
+    else
+      this.fail({ reason: 'service', message: found.error.message }, resendable && serverFailed(found.error));
   }
 
   private forget(): void {
