@@ -53,8 +53,25 @@ export function wayEnd(
   return screenPoint(camera, cut, width, height);
 }
 
-/** Room kept for a label's text at the screen's edge, CSS pixels. */
-const LABEL_ROOM = { x: 140, y: 20 };
+/** A label stands this far right of and above its point, CSS pixels. */
+const LABEL_OFFSET = { x: 12, y: 8 };
+
+/**
+ * Where a label of `size` goes for its point: right of it, or left of it when it would run off the right
+ * edge; kept inside the screen (GPT check, 16.12: long names were cut at the edge).
+ */
+export function labelPlace(
+  point: Point,
+  size: { width: number; height: number },
+  screen: { width: number; height: number },
+): Point {
+  const right = point.x + LABEL_OFFSET.x;
+  const x = right + size.width <= screen.width ? right : point.x - LABEL_OFFSET.x - size.width;
+  return {
+    x: Math.min(Math.max(x, 0), Math.max(screen.width - size.width, 0)),
+    y: Math.min(Math.max(point.y - LABEL_OFFSET.y, 0), Math.max(screen.height - size.height, 0)),
+  };
+}
 
 export interface Box {
   x0: number;
@@ -101,12 +118,7 @@ export function hotWayPoint(
   width: number,
   height: number,
 ): Point | null {
-  const room: Box = {
-    x0: 0,
-    y0: LABEL_ROOM.y,
-    x1: Math.max(width - LABEL_ROOM.x, 0),
-    y1: Math.max(height - LABEL_ROOM.y, 0),
-  };
+  const room: Box = { x0: 0, y0: 0, x1: width, y1: height };
   const star = screenPoint(camera, at, width, height);
   if (star !== null && lastInside(star, star, room) !== null) return star;
   const from = starOf(CURRENT);
@@ -153,7 +165,12 @@ export class Labels {
         point !== null && (this.shown === 'all' || this.shown.has(star.id) || star.id === this.hot);
       node.style.display = visible ? 'block' : 'none';
       node.classList.toggle('hot', star.id === this.hot);
-      if (visible) node.style.transform = `translate(${String(point.x + 12)}px, ${String(point.y - 8)}px)`;
+      if (!visible) continue;
+      const at =
+        star.id === this.hot
+          ? labelPlace(point, { width: node.offsetWidth, height: node.offsetHeight }, { width, height })
+          : { x: point.x + LABEL_OFFSET.x, y: point.y - LABEL_OFFSET.y };
+      node.style.transform = `translate(${String(at.x)}px, ${String(at.y)}px)`;
     }
   }
 }

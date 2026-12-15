@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../src/game/vec';
-import { hotWayPoint, lastInside, screenPoint, wayEnd } from './labels';
+import { hotWayPoint, labelPlace, lastInside, screenPoint, wayEnd } from './labels';
 import { CURRENT, starOf } from './scene';
 
 /** An eye at the origin looking down −z, on an 800 by 600 screen. */
@@ -49,17 +49,41 @@ describe('probe 029: where a way ends on screen for a tap (GPT check, 16.12)', (
     expect(screenPoint(camera, behind, 800, 600)).toBeNull();
     const point = hotWayPoint(camera, behind, 800, 600);
     expect(point?.x).toBeGreaterThanOrEqual(0);
-    expect(point?.x).toBeLessThanOrEqual(800 - 140);
-    expect(point?.y).toBeGreaterThanOrEqual(20);
-    expect(point?.y).toBeLessThanOrEqual(600 - 20);
+    expect(point?.x).toBeLessThanOrEqual(800);
+    expect(point?.y).toBeGreaterThanOrEqual(0);
+    expect(point?.y).toBeLessThanOrEqual(600);
   });
 
-  it('finds where a diagonal way leaves the room, on the way itself', () => {
-    const box = { x0: 0, y0: 20, x1: 660, y1: 580 };
-    // From (300, 300) up and to the right, out through the top edge at x = 300 + 280·(200/600).
+  it('names a way that lies wholly near the right edge, with the current star off-centre', () => {
+    const at = starOf(CURRENT)?.position ?? [0, 0, 0];
+    const camera = new PerspectiveCamera(60, 390 / 844, 0.5, 10_000);
+    // The eye looks past the current star, so it stands to the right of the screen's middle.
+    camera.position.set(at[0] - 40, at[1], at[2] + 200);
+    camera.lookAt(at[0] - 40, at[1], at[2]);
+    camera.updateMatrixWorld();
+    const near: Vec3 = [at[0] + 5, at[1] + 10, at[2]];
+    const star = screenPoint(camera, near, 390, 844);
+    expect(star?.x).toBeGreaterThan(250);
+    expect(star?.x).toBeLessThan(390);
+    expect(hotWayPoint(camera, near, 390, 844)).toEqual(star);
+  });
+
+  it('puts a long name left of its point at the right edge, inside the screen', () => {
+    const size = { width: 230, height: 20 };
+    expect(labelPlace({ x: 300, y: 400 }, size, { width: 390, height: 844 })).toEqual({ x: 58, y: 392 });
+    expect(labelPlace({ x: 100, y: 400 }, size, { width: 390, height: 844 })).toEqual({ x: 112, y: 392 });
+    expect(labelPlace({ x: 380, y: 2 }, { width: 400, height: 20 }, { width: 390, height: 844 })).toEqual({
+      x: 0,
+      y: 0,
+    });
+  });
+
+  it('finds where a diagonal way leaves the screen, on the way itself', () => {
+    const box = { x0: 0, y0: 0, x1: 800, y1: 600 };
+    // From (300, 300) up and to the right, out through the top edge at x = 300 + 300·(200/600).
     const point = lastInside({ x: 300, y: 300 }, { x: 500, y: -300 }, box);
-    expect(point?.y).toBeCloseTo(20);
-    expect(point?.x).toBeCloseTo(300 + (280 * 200) / 600);
+    expect(point?.y).toBeCloseTo(0);
+    expect(point?.x).toBeCloseTo(300 + (300 * 200) / 600);
     expect(lastInside({ x: 300, y: 300 }, { x: 400, y: 350 }, box)).toEqual({ x: 400, y: 350 });
     expect(lastInside({ x: -50, y: 700 }, { x: -10, y: 900 }, box)).toBeNull();
   });
@@ -75,7 +99,7 @@ describe('probe 029: where a way ends on screen for a tap (GPT check, 16.12)', (
     expect(star?.x).toBeGreaterThan(800);
     const point = hotWayPoint(camera, aside, 800, 600);
     const origin = screenPoint(camera, at, 800, 600);
-    expect(point?.x).toBeCloseTo(800 - 140);
+    expect(point?.x).toBeCloseTo(800);
     // On the line from the current star towards the star: the same slope.
     const slope = ((star?.y ?? 0) - (origin?.y ?? 0)) / ((star?.x ?? 1) - (origin?.x ?? 0));
     expect(((point?.y ?? 0) - (origin?.y ?? 0)) / ((point?.x ?? 1) - (origin?.x ?? 0))).toBeCloseTo(slope);
