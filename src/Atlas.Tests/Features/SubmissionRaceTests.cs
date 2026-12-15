@@ -13,6 +13,26 @@ namespace Atlas.Tests.Features;
 public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory factory)
     : SubmissionScenario(database, factory), IClassFixture<GatedFactory>
 {
+    // The isolation of tests itself: a request a test left running must not write after the test has ended (GPT's check
+    // 20261216-031158-standard.json). The end of the test is played by Retire, which the cleanup calls first.
+    [Fact]
+    public async Task A_request_held_before_its_transaction_across_the_end_of_its_test_never_commits()
+    {
+        var key = Guid.NewGuid();
+        var held = new Gate();
+        Task Hold() => held.PassAsync();
+        Hooks.BeforeBegin = Hold;
+
+        Task<HttpResponseMessage> asking = AskAsync(Fresh(), key);
+        await held.ReachedAsync();
+        Hooks.Retire();
+        held.Open();
+        HttpResponseMessage response = await asking;
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(0, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
     [Fact]
     public async Task A_number_written_between_the_look_and_the_write_with_the_same_command_gives_the_written_question()
     {

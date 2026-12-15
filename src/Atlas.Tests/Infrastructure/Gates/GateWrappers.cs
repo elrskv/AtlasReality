@@ -90,18 +90,18 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             await before();
         }
 
-        return new TransactionSpy(await inner.BeginAsync(ct), db, hooks, hooks.Generation);
+        return new TransactionSpy(await inner.BeginAsync(ct), db, hooks);
     }
 
     // The write context of the request is the one the transaction runs on, so its id is read on it, as the product reads it.
-    private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks, int generation) : IWriteTransaction
+    private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks) : IWriteTransaction
     {
         // Thrown instead of committing: disposing rolls the transaction of a finished test back.
         private void ThrowIfStale()
         {
-            if (hooks.Generation != generation)
+            if (hooks.IsStale)
             {
-                throw new InvalidOperationException("The test that opened this transaction has ended: it is rolled back.");
+                throw new InvalidOperationException("The test that started this request has ended: its transaction is rolled back.");
             }
         }
 
@@ -161,7 +161,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             try
             {
                 await hooks.LateCommit.PassAsync();
-                if (!hooks.LateCommitAbandoned && hooks.Generation == generation)
+                if (!hooks.LateCommitAbandoned && !hooks.IsStale)
                 {
                     await inner.CommitAsync(CancellationToken.None);
                 }
@@ -190,6 +190,12 @@ internal sealed class CommitSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore
         if (hooks.BeforeCommit is { } before)
         {
             await before(cancellationToken);
+        }
+
+        // A request held here across the end of its test must not commit after the cleanup: COMMIT is not sent, disposing rolls back.
+        if (hooks.IsStale)
+        {
+            throw new InvalidOperationException("The test that started this request has ended: COMMIT is not sent.");
         }
 
         return result;

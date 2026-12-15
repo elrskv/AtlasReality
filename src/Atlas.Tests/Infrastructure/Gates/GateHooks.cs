@@ -68,11 +68,25 @@ public sealed class GateHooks
 
     private int _generation;
 
+    // The generation a request entered under, set by the middleware at its start and carried along its whole flow (a late commit
+    // included).
+    private readonly AsyncLocal<int?> _requestGeneration = new();
+
     /// <summary>
-    /// Which test the hooks serve now: <see cref="Reset"/> moves it on. A transaction opened under an older one is rolled back instead
-    /// of committed, so a request a finished test left running cannot write after its cleanup (GPT's check 20261215-185507-diff.json).
+    /// Which test the hooks serve now: <see cref="Retire"/> and <see cref="Reset"/> move it on. A request that entered under an older one
+    /// never commits, so a request a finished test left running cannot write after its cleanup (GPT's checks 20261215-185507-diff.json
+    /// and 20261216-031158-standard.json).
     /// </summary>
     public int Generation => Volatile.Read(ref _generation);
+
+    /// <summary>Marks the request that runs this flow with the generation it entered under: called first thing for every request.</summary>
+    public void EnterRequest() => _requestGeneration.Value = Generation;
+
+    /// <summary>True when the request of this flow entered under a test that has ended.</summary>
+    public bool IsStale => _requestGeneration.Value is { } entered && entered != Generation;
+
+    /// <summary>Ends the generation of the test: called before its rows are cleaned, so whatever it left running never commits.</summary>
+    public void Retire() => Interlocked.Increment(ref _generation);
 
     /// <summary>Set by <see cref="AbandonLateCommitAsync"/>: the late transaction is rolled back instead of committed.</summary>
     public bool LateCommitAbandoned { get; private set; }
