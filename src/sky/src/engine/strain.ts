@@ -14,15 +14,16 @@ import {
   strainCore,
   type LoaderPose,
 } from '../game/loaderPose';
+import { STRAIN } from './look';
 import { FLASH_HALO } from './reveal';
 
-/** The halo's glow shivers by this share of itself at full strain. */
-const HALO_JITTER = 0.12;
-/** The rays' and the halo's flicker: unrelated frequencies (rad/s) so that it never settles into a beat. */
-const FLICKER_FAST = 23.1;
-const FLICKER_SLOW = 9.1;
-const JITTER_FAST = 31.7;
-const JITTER_SLOW = 7.3;
+const {
+  haloJitter: HALO_JITTER,
+  flickerFast: FLICKER_FAST,
+  flickerSlow: FLICKER_SLOW,
+  jitterFast: JITTER_FAST,
+  jitterSlow: JITTER_SLOW,
+} = STRAIN;
 const TURN = 2 * Math.PI;
 /** The strain's level at which the flicker is full: the core's extra brightness at the start of the strain. */
 const FLICKER_FULL = STRAIN_CORE_START / STRAIN_CORE_END;

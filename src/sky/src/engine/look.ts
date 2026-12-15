@@ -298,3 +298,47 @@ export const LINK = {
     beadFalloff: 2.5,
   },
 } as const;
+
+/**
+ * The ring round a star whose card is being written (F002, clarification 12; probe 028, variant G). Sizes are in
+ * star radii; gains are HDR light added to the frame (the bloom lifts it).
+ */
+export const WRITING_RING = {
+  /** The sprite spans this many star radii from the star's centre to an edge: the ring starts at 3 and its glow needs room. */
+  halfRadii: 3.8,
+  /** The arc's body: thickness (star radii, the Gaussian's width), the soft glow round it and its share. */
+  arcWidth: 0.03,
+  arcGlowWidth: 0.12,
+  arcGlow: 0.4,
+  /** The arc's head (its leading end) tapers over this share of the circle, down to this share of the width. */
+  arcTaper: 0.14,
+  arcHeadWidth: 0.25,
+  /** How bright, in HDR (the bloom lifts it): the arc, the shock ring, the sparks, the white glow. */
+  arcGain: 1.9,
+  shockGain: 2.2,
+  sparkGain: 3.2,
+  popGain: 0.9,
+  /** The shock ring's width (star radii) at its start and how much wider it gets; the glow's falloff. */
+  shockWidth: 0.05,
+  shockSpread: 1.2,
+  popFalloff: 3,
+  /** A spark's size (star radii), how far each flies (star radii: nearest and the spread of the others), its jitter in its cell. */
+  sparkSize: 0.075,
+  sparkReachFrom: 2.2,
+  sparkReachSpread: 0.9,
+  sparkJitter: 0.5,
+  /** The arc's colour (glows), and the white of the burst. */
+  arcColour: [1.0, 0.72, 0.36] satisfies Rgb,
+  flashWhite: [1.0, 0.93, 0.82] satisfies Rgb,
+} as const;
+
+/** The strain of a star whose card is being written (F002, clarification 12, 19; probe 028, variant G). */
+export const STRAIN = {
+  /** The halo's glow shivers by this share of itself at full strain. */
+  haloJitter: 0.12,
+  /** The rays' and the halo's flicker: unrelated frequencies (rad/s) so that it never settles into a beat. */
+  flickerFast: 23.1,
+  flickerSlow: 9.1,
+  jitterFast: 31.7,
+  jitterSlow: 7.3,
+} as const;

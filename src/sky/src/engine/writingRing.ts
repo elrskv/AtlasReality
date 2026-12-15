@@ -39,34 +39,32 @@ import {
   type CardLoaders,
 } from '../game/loaderPose';
 import type { KnowledgeId } from '../game/model';
+import { WRITING_RING } from './look';
+
+const {
+  halfRadii: HALF_RADII,
+  arcWidth: ARC_WIDTH,
+  arcGlowWidth: ARC_GLOW_WIDTH,
+  arcGlow: ARC_GLOW,
+  arcTaper: ARC_TAPER,
+  arcHeadWidth: ARC_HEAD_WIDTH,
+  arcGain: ARC_GAIN,
+  shockGain: SHOCK_GAIN,
+  sparkGain: SPARK_GAIN,
+  popGain: POP_GAIN,
+  shockWidth: SHOCK_WIDTH,
+  shockSpread: SHOCK_SPREAD,
+  popFalloff: POP_FALLOFF,
+  sparkSize: SPARK_SIZE,
+  sparkReachFrom: SPARK_REACH_FROM,
+  sparkReachSpread: SPARK_REACH_SPREAD,
+  sparkJitter: SPARK_JITTER,
+  arcColour: ARC_COLOUR,
+  flashWhite: FLASH_WHITE,
+} = WRITING_RING;
 
 /** Room for this many writings before the buffers first grow. */
 export const RING_FIRST_CAPACITY = 8;
-/** The sprite spans this many star radii from the star's centre to an edge: the ring starts at 3 and its glow needs room. */
-const HALF_RADII = 3.8;
-/** The arc's body: thickness (star radii, the Gaussian's width), the soft glow round it and its share. */
-const ARC_WIDTH = 0.03;
-const ARC_GLOW_WIDTH = 0.12;
-const ARC_GLOW = 0.4;
-/** The arc's head (its leading end) tapers over this share of the circle, down to this share of the width. */
-const ARC_TAPER = 0.14;
-const ARC_HEAD_WIDTH = 0.25;
-/** How bright, in HDR (the bloom lifts it): the arc, the shock ring, the sparks, the white glow. */
-const ARC_GAIN = 1.9;
-const SHOCK_GAIN = 2.2;
-const SPARK_GAIN = 3.2;
-const POP_GAIN = 0.9;
-/** The shock ring's width (star radii) at its start and how much wider it gets; the glow's falloff. */
-const SHOCK_WIDTH = 0.05;
-const SHOCK_SPREAD = 1.2;
-const POP_FALLOFF = 3;
-/** A spark's size (star radii), how far each flies (star radii: nearest and the spread of the others), its jitter in its cell. */
-const SPARK_SIZE = 0.075;
-const SPARK_REACH_FROM = 2.2;
-const SPARK_REACH_SPREAD = 0.9;
-const SPARK_JITTER = 0.5;
-const ARC_COLOUR = [1.0, 0.72, 0.36] as const;
-const FLASH_WHITE = [1.0, 0.93, 0.82] as const;
 const RING_ORDER = 2;
 const TURN = 2 * Math.PI;
 
