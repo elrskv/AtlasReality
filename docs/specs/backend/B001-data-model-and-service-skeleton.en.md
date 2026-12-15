@@ -1,8 +1,8 @@
 # Spec B001 — data model and service skeleton
 
-- **Version:** 1.4 (draft; 1.3.3 is in force, accepted 11 December 2026)
-- **Status:** draft of version 1.4
-- **Date:** 15 December 2026
+- **Version:** 1.4 (1.3.3 accepted 11 December 2026)
+- **Status:** approved (1.4; §168)
+- **Date:** 16 December 2026
 - **Russian version:** [`B001-data-model-and-service-skeleton.ru.md`](B001-data-model-and-service-skeleton.ru.md) — the author reads and approves the Russian one
 
 Basis — the author's words: «PoC доказал себя кажется. мне нравится» (“the PoC seems to have proven itself, I like it”) (discussion 2, §62), «пора готовиться к первой спеке» (“it's time to get ready for the first spec”) (§63), «Пиши спеку» (“Write the spec”) (§71), «давай писать сервис с нуля. наш прототип не пригоден» (“let's write the service from scratch, our prototype is not fit”) (§74). The author set the boundaries of the spec in §74: API only, the probe moves to its own copy of the database, the «вопрос» scenario (“question”) is here.
@@ -379,3 +379,4 @@ Version 1.3 changes two places of the approved B002 (the history line in B002 �
 | 1.3.3 | 11.12.2026 | Accepted by the author: «принмаю» (§144) — on the tester's pass (T29–T37 with no bugs), the `spec-reviewer` report and the migration of the working database between two verified backups. Code review by Fable and `spec-reviewer`; not checked by GPT (cap), re-check in TD-22 | accepted |
 | 1.4 | 15.12.2026 | Draft: a dry run only on a copy of the database (TD-42), format characters removed in the text for the AI too (TD-41), a repeat during a database failure while a commit's outcome is being settled is decided by the lock (TD-40); §146 sections for the changes of 1.4; clarity check — clarification 34; not checked by GPT (cap) | draft |
 | 1.4 | 16.12.2026 | Draft after the blind GPT check `20261216-031157-spec.json` (10 findings, all accepted, clarification 40): the dry-run refusal before the pipeline (29); the question text in the fingerprint's canonical form with NFC (30); a failed read for every lock state (31); the text on a lost commit and the final answer brought in line with ADR 0010 and §163 (36); wording of `GET /api/sky`, the tests' marker, reads on a copy (37–39); criterion 21 | draft |
+| 1.4 | 16.12.2026 | Approved by the author: «Да» (§168), edition 4694b7d; nothing else changed | approved |
