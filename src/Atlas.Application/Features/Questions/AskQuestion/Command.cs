@@ -1,5 +1,4 @@
 using Atlas.Application.Common.Errors;
-using Atlas.Application.Common.Input;
 using Atlas.Application.Common.Messaging;
 using Atlas.Application.Common.Persistence;
 using Atlas.Application.Common.Pipeline;
@@ -11,7 +10,8 @@ using Microsoft.Extensions.Options;
 namespace Atlas.Application.Features.Questions.AskQuestion;
 
 /// <summary>Scenarios 1 and 2: the author asks; the answer, the route and three next questions come back and are written.</summary>
-/// <param name="Question">The question as typed; the validator checks its length against the setting, the handler cleans it.</param>
+/// <param name="Question">The question as typed; the validator checks its length against the setting, the handler makes it
+/// canonical.</param>
 /// <param name="SubmissionId">The number of the submission from <c>Idempotency-Key</c>; null when the request had none.</param>
 public sealed record Command(string Question, Guid? SubmissionId = null) : ISubmittedCommand
 {
@@ -20,7 +20,8 @@ public sealed record Command(string Question, Guid? SubmissionId = null) : ISubm
 }
 
 /// <summary>
-/// The question must not be longer than the setting allows, and must not be empty once the control characters and spaces are cleaned off.
+/// The question must not be longer than the setting allows, and must not be empty in its canonical form (control and format characters
+/// and spaces gone).
 /// </summary>
 internal sealed class Validator : AbstractValidator<Command>
 {
@@ -29,14 +30,15 @@ internal sealed class Validator : AbstractValidator<Command>
     public Validator(IOptions<QuestionOptions> options)
     {
         int max = options.Value.MaxLength;
-        // The length is checked on the text as it came, before the cleaning: 2000 spaces are "too long", not "empty" (spec B001, 9a).
+        // The length is checked on the text as it came, before the canonical form: 2000 spaces are "too long", not "empty" (spec B001, 9a).
         // A length from a setting is checked here and not by an attribute: attributes cannot read settings (backend standard, section 6).
-        // Cleaning can empty a text that only looks full (control characters, spaces); the attributes of Request cannot see that (TD-09).
+        // The canonical form can empty a text that only looks full (control, zero-width characters, spaces); the attributes of Request
+        // cannot see that (TD-09).
         RuleFor(c => c.Question)
             .Cascade(CascadeMode.Stop)
             .NotNull().WithMessageKey(MessageKey.QuestionEmpty.With())
             .Must(text => text.Length <= max).WithMessageKey(MessageKey.QuestionTooLong.With(max))
-            .Must(text => HumanText.Clean(text, max).Length > 0).WithMessageKey(MessageKey.QuestionEmpty.With());
+            .Must(text => SubmissionText.Canonical(text).Length > 0).WithMessageKey(MessageKey.QuestionEmpty.With());
     }
 }
 
@@ -44,8 +46,7 @@ internal sealed class Validator : AbstractValidator<Command>
 /// Handler of <see cref="Command"/>: one AI call, reconciliation of the route names, then one short transaction that writes everything
 /// (spec B001, scenarios 1 and 2; backend standard, section 7).
 /// </summary>
-internal sealed class Handler(
-    IQuestionAnswering answering, IAtlasDb db, IWriteTransactions transactions, TimeProvider time, IOptions<QuestionOptions> options)
+internal sealed class Handler(IQuestionAnswering answering, IAtlasDb db, IWriteTransactions transactions, TimeProvider time)
     : ICommandHandler<Command, QuestionView>
 {
     /// <summary>Asks the AI, reconciles the names it gave and writes the question with its answer, route and next questions.</summary>
@@ -53,8 +54,9 @@ internal sealed class Handler(
     /// <param name="ct">Cancels the work; the endpoint passes the application-stopping token (section 60).</param>
     public async Task<QuestionView> Handle(Command command, CancellationToken ct)
     {
-        // The validator has already refused a question that is too long or empty after cleaning, so the cleaning cuts nothing.
-        string text = HumanText.Clean(command.Question, options.Value.MaxLength);
+        // The validator has already refused a question that is too long or empty in its canonical form; the AI and the table get that
+        // form, the same one the fingerprint is made of, and nothing is cut (spec B001 1.4, scope item 21).
+        string text = SubmissionText.Canonical(command.Question);
 
         // No transaction yet: the AI takes seconds and nothing may be held open meanwhile (backend standard, section 7).
         Answered answered = await answering.AnswerAsync(text, ct);
