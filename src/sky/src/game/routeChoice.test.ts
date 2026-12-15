@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { RouteChoice } from './routeChoice';
+import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
 
 const route = (questionId: number, steps: number[]) => ({
   questionId,
@@ -88,6 +88,84 @@ describe('RouteChoice fallbacks', () => {
     expect(choice.next(routes, 3, 2)).toBeNull();
     expect(choice.next(routes, 42, null)).toBeNull();
     expect(choice.next([], 1, null)).toBeNull();
+  });
+});
+
+describe('RouteChoice memory across a reload', () => {
+  const memoryStore = (): RouteStore & { kept: RememberedRoute | null } => ({
+    kept: null,
+    load() {
+      return this.kept;
+    },
+    save(value) {
+      this.kept = value;
+    },
+    clear() {
+      this.kept = null;
+    },
+  });
+
+  it('saves on choose and restores into a new choice', () => {
+    const store = memoryStore();
+    new RouteChoice(store).choose(1, 1);
+    expect(store.kept).toEqual({ questionId: 1, step: 1 });
+    const after = new RouteChoice(store);
+    expect(after.current).toBeNull();
+    after.restore([route(1, [1, 2, 3])]);
+    expect(after.current).toEqual({ questionId: 1, step: 1 });
+  });
+
+  it('after a side flight and a reload, the route goes on', () => {
+    const routes = [route(1, [1, 2, 3]), route(2, [9, 2, 4])];
+    const store = memoryStore();
+    const before = new RouteChoice(store);
+    before.choose(1, 1);
+    expect(before.next(routes, 50, 2)).toBeNull();
+    const after = new RouteChoice(store);
+    after.restore(routes);
+    expect(after.next(routes, 2, 50)).toBe(3);
+  });
+
+  it('after a reload, a shared step still follows the remembered route', () => {
+    const abc = route(1, [10, 11, 12]);
+    const abd = route(2, [10, 11, 13]);
+    const store = memoryStore();
+    new RouteChoice(store).choose(1, 1);
+    const after = new RouteChoice(store);
+    after.restore([abc, abd]);
+    expect(after.next([abc, abd], 11, 10)).toBe(12);
+  });
+
+  it('after a reload, a route ending at a shared star has no step, though another goes on', () => {
+    const routes = [route(1, [1, 2]), route(2, [3, 2, 4])];
+    const store = memoryStore();
+    new RouteChoice(store).choose(1, 1);
+    const after = new RouteChoice(store);
+    after.restore(routes);
+    expect(after.next(routes, 2, 3)).toBeNull();
+  });
+
+  it('forgets a route whose question or step is gone, in the store too', () => {
+    const store = memoryStore();
+    store.kept = { questionId: 5, step: 0 };
+    const gone = new RouteChoice(store);
+    gone.restore([route(1, [1, 2])]);
+    expect(gone.current).toBeNull();
+    expect(store.kept).toBeNull();
+    store.kept = { questionId: 1, step: 2 };
+    const short = new RouteChoice(store);
+    short.restore([route(1, [1, 2])]);
+    expect(short.current).toBeNull();
+    expect(store.kept).toBeNull();
+  });
+
+  it('restores nothing without a store or a record', () => {
+    const none = new RouteChoice();
+    none.restore([route(1, [1])]);
+    expect(none.current).toBeNull();
+    const empty = new RouteChoice(memoryStore());
+    empty.restore([route(1, [1])]);
+    expect(empty.current).toBeNull();
   });
 });
 

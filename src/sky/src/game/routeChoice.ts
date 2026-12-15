@@ -11,6 +11,13 @@ export interface RememberedRoute {
   readonly step: number;
 }
 
+/** Where the remembered route is kept between page loads (`api/routeChoice.ts`). */
+export interface RouteStore {
+  load(): RememberedRoute | null;
+  save(route: RememberedRoute): void;
+  clear(): void;
+}
+
 /** Where a star stands on a route. */
 interface Place {
   readonly route: ConstellationInfo;
@@ -23,6 +30,8 @@ const stepAfter = ({ route, index }: Place): KnowledgeId | null => route.steps[i
 export class RouteChoice {
   private remembered: RememberedRoute | null = null;
 
+  constructor(private readonly store?: RouteStore) {}
+
   /** The remembered route, or `null` before the first choice. */
   get current(): RememberedRoute | null {
     return this.remembered;
@@ -31,6 +40,23 @@ export class RouteChoice {
   /** Remember the route of question `questionId`, the author standing at its step `step`. */
   choose(questionId: QuestionId, step: number): void {
     this.remembered = { questionId, step };
+    this.store?.save(this.remembered);
+  }
+
+  /**
+   * Take the route kept by the store, after a reload: kept only when the question is among the
+   * `constellations` and has that step; otherwise forgotten, in the store too.
+   */
+  restore(constellations: readonly ConstellationInfo[]): void {
+    const kept = this.store?.load() ?? null;
+    if (kept === null) return;
+    const route = constellations.find(({ questionId }) => questionId === kept.questionId);
+    if (route !== undefined && kept.step < route.steps.length) {
+      this.remembered = kept;
+      return;
+    }
+    this.remembered = null;
+    this.store?.clear();
   }
 
   /**
