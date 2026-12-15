@@ -226,6 +226,8 @@ describe('a reload after flights through stars the service does not know (§161)
     for (const id of path) {
       await journey.flyTo(id);
       land(journey);
+      // Each flight arrived: a flight that stopped short would leave the service where it was all the same.
+      expect(journey.standingAt.value).toBe(id);
     }
   }
 
