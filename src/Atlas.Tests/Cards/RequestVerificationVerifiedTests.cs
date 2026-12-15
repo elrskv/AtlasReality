@@ -120,7 +120,7 @@ public sealed class RequestVerificationVerifiedTests(TestDatabase database, Card
         public Task<CardCheck> ReserveAsync(int knowledgeId, int descriptionId, CancellationToken ct) =>
             throw new NotSupportedException();
 
-        public Task<bool> AttemptAsync(Atlas.Domain.Generation attempt, int descriptionId, CancellationToken ct) =>
+        public Task<bool> AttemptAsync(Atlas.Domain.Generation attempt, int knowledgeId, int descriptionId, CancellationToken ct) =>
             throw new NotSupportedException();
 
         public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct) => throw new NotSupportedException();

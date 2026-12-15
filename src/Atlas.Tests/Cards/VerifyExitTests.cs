@@ -95,7 +95,7 @@ public sealed class VerifyExitTests(TestDatabase database, CardChecksFactory fac
         {
             if (Board.Reserve(-1, -1, 0, cap))
             {
-                Board.Withdraw(-1);
+                Board.Withdraw(-1, -1);
                 return cap;
             }
         }

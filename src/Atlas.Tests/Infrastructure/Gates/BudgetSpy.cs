@@ -30,14 +30,14 @@ internal sealed class BudgetSpy(IVerificationBudget inner, GateHooks hooks) : IV
         return await inner.RequestAsync(knowledgeId, descriptionId, seen, ct);
     }
 
-    public async Task<bool> AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct)
+    public async Task<bool> AttemptAsync(Generation attempt, int knowledgeId, int descriptionId, CancellationToken ct)
     {
         if (hooks.BeforeAttempt is { } before)
         {
             await before();
         }
 
-        bool taken = await inner.AttemptAsync(attempt, descriptionId, ct);
+        bool taken = await inner.AttemptAsync(attempt, knowledgeId, descriptionId, ct);
         if (taken && hooks.AfterAttempt is { } after)
         {
             await after();

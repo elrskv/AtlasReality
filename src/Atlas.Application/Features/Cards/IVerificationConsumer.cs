@@ -18,7 +18,10 @@ public interface IVerificationConsumer
     /// <param name="ticket">What <see cref="TakeAsync"/> gave.</param>
     void GiveBack(VerificationTicket ticket);
 
-    /// <summary>Tells that the taken card is processed: nothing is in flight any more.</summary>
+    /// <summary>
+    /// Tells that the taken card is processed: nothing is in flight any more. A card whose check recorded no outcome (the service
+    /// stops, or the check could not start) counts as failed, so that it is not left waiting with nobody to check it.
+    /// </summary>
     /// <param name="ticket">What <see cref="TakeAsync"/> gave.</param>
     void Complete(VerificationTicket ticket);
 }

@@ -27,7 +27,7 @@ internal sealed class CardFinish(
     {
         int descriptionId = attached.Description.Id;
         WrittenKnowledgeView view = await ReadAnswerAsync(id, attached, ct);
-        await CommitAsync(transaction, descriptionId, stopping);
+        await CommitAsync(transaction, id, descriptionId, stopping);
         if (!mode.IsDry)
         {
             board.Confirm(id, descriptionId);
@@ -58,37 +58,35 @@ internal sealed class CardFinish(
         }
         catch
         {
-            board.Withdraw(descriptionId);
+            board.Withdraw(id, descriptionId);
             throw;
         }
     }
 
     // A lost confirmation is not a failure: the primary database is asked, and a card that it has is a stored card. When it has not,
     // or cannot say, the state goes and the request fails.
-    private async Task CommitAsync(IWriteTransaction transaction, int descriptionId, CancellationToken stopping)
+    // Every way out without a known commit ends the reservation of the version, also a commit that was never sent (the number of the
+    // transaction could not be read): a version left reserved would hold the checks of its knowledge out of the queue.
+    private async Task CommitAsync(IWriteTransaction transaction, int id, int descriptionId, CancellationToken stopping)
     {
         try
         {
-            await transaction.CommitAsync(CancellationToken.None);
-        }
-        catch (CommitOutcomeUnknownException)
-        {
-            bool stored;
             try
             {
-                stored = await outcome.DescriptionExistsAsync(descriptionId, stopping);
+                await transaction.CommitAsync(CancellationToken.None);
             }
-            catch
+            catch (CommitOutcomeUnknownException)
             {
-                board.Withdraw(descriptionId);
-                throw;
+                if (!await outcome.DescriptionExistsAsync(descriptionId, stopping))
+                {
+                    throw;
+                }
             }
-
-            if (!stored)
-            {
-                board.Withdraw(descriptionId);
-                throw;
-            }
+        }
+        catch
+        {
+            board.Withdraw(id, descriptionId);
+            throw;
         }
     }
 }

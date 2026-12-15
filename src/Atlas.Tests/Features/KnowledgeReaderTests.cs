@@ -27,7 +27,7 @@ public sealed class KnowledgeReaderTests(
         // Read 1 and 2 around the first snapshot (the change lands in 2); 3 and 4 around the second, which sees the new state
         Assert.Equal(4, marks.Reads);
         Assert.Equal(CardCheck.Pending, view?.Card?.Check);
-        board.Withdraw(version);
+        board.Withdraw(light, version);
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public sealed class KnowledgeReaderTests(
 
         Assert.Equal(6, marks.Reads);
         Assert.NotNull(view?.Card);
-        board.Withdraw(version);
+        board.Withdraw(light, version);
     }
 
     [Fact]

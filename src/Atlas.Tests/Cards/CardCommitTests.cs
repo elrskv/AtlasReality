@@ -55,6 +55,23 @@ public sealed class CardCommitTests(TestDatabase database, CardChecksFactory fac
     }
 
     [Fact]
+    public async Task A_commit_that_could_not_even_be_sent_is_a_500_and_the_reserved_version_is_withdrawn()
+    {
+        int star = await IdOfAsync("Фотон");
+        AnswerCardWith(GoodCard());
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+        int placeBefore = FirstCapWithAFreePlace();
+        // An ordinary failure before COMMIT is sent, not "the outcome is unknown": the write is rolled back for certain.
+        Hooks.BeforeCommit = _ => throw new InvalidOperationException("The number of the transaction could not be read.");
+
+        HttpResponseMessage failed = await WriteCardAsync(star);
+
+        Assert.Equal(HttpStatusCode.InternalServerError, failed.StatusCode);
+        AssertNoStateAndNoPlace(star, placeBefore);
+        Assert.Equal(before, await AtlasRowsAsync());
+    }
+
+    [Fact]
     public async Task The_limit_that_passes_after_the_rows_are_saved_and_before_the_commit_is_a_504_and_no_state()
     {
         int star = await IdOfAsync("Луна");
@@ -154,7 +171,7 @@ public sealed class CardCommitTests(TestDatabase database, CardChecksFactory fac
         {
             if (Board.Reserve(-1, -1, 0, cap))
             {
-                Board.Withdraw(-1);
+                Board.Withdraw(-1, -1);
                 return cap;
             }
         }

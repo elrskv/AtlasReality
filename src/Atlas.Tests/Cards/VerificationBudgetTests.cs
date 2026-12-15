@@ -47,7 +47,7 @@ public sealed class VerificationBudgetTests(
         Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(1, 101, Ct));
         Assert.Equal(CardCheck.Deferred, await budget.ReserveAsync(2, 102, Ct));
 
-        await budget.AttemptAsync(Attempt(PromptVersions.Verify + "1", GenerationPurpose.Verify, Now), 101, Ct);
+        await budget.AttemptAsync(Attempt(PromptVersions.Verify + "1", GenerationPurpose.Verify, Now), 1, 101, Ct);
 
         // The place is gone and the row counts instead: the cap of 1 is still full.
         Assert.Equal(CardCheck.Deferred, await budget.ReserveAsync(3, 103, Ct));

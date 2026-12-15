@@ -44,7 +44,7 @@ public sealed class CardBoardChecksTests
         CardBoard board = NewBoard();
         board.Reserve(1, 101, 0, 1);
 
-        board.Withdraw(101);
+        board.Withdraw(1, 101);
 
         Assert.Null(StateOf(board, 1, 101));
         Assert.True(board.Reserve(2, 201, 0, 1));
@@ -128,7 +128,7 @@ public sealed class CardBoardChecksTests
         board.Confirm(1, 101);
         board.Reserve(1, 102, 0, 1);
 
-        board.Withdraw(102);
+        board.Withdraw(1, 102);
 
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
         Assert.Null(StateOf(board, 1, 102));
@@ -177,7 +177,7 @@ public sealed class CardBoardChecksTests
         VerificationTicket? ticket = await TakeNow(board);
         Assert.Equal(RequestOutcome.AlreadyQueued, board.Request(1, 101, 0, 5));
         board.Complete(ticket!.Value);
-        board.Settle(101, CardCheck.Failed);
+        board.Settle(1, 101, CardCheck.Failed);
 
         Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 5));
     }
@@ -189,7 +189,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 101, 0, 5);
         board.Confirm(1, 101);
         await TakeNow(board);
-        board.Settle(101, CardCheck.Failed);
+        board.Settle(1, 101, CardCheck.Failed);
 
         Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 5));
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
@@ -249,7 +249,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 102, 0, 5);
         board.Confirm(1, 102);
         await TakeNow(board);
-        board.Settle(102, null);
+        board.Settle(1, 102, null);
 
         Assert.Equal(RequestOutcome.Stale, board.Request(1, 101, 0, 5));
     }
@@ -270,7 +270,7 @@ public sealed class CardBoardChecksTests
         CardBoard board = NewBoard();
         board.Reserve(1, 101, 0, 1);
 
-        board.Attempted(101);
+        board.Attempted(1, 101);
 
         Assert.True(board.Reserve(2, 201, attemptsToday: 0, cap: 1));
         Assert.False(board.Reserve(3, 301, attemptsToday: 1, cap: 1));
@@ -282,7 +282,7 @@ public sealed class CardBoardChecksTests
         CardBoard board = NewBoard();
         board.Reserve(1, 101, 0, 1);
 
-        board.Settle(101, CardCheck.Failed);
+        board.Settle(1, 101, CardCheck.Failed);
 
         Assert.Equal(CardCheck.Failed, StateOf(board, 1, 101));
         Assert.True(board.Reserve(2, 201, 0, 1));
@@ -294,7 +294,7 @@ public sealed class CardBoardChecksTests
         CardBoard board = NewBoard();
         board.Reserve(1, 101, 0, 1);
 
-        board.Settle(101, null);
+        board.Settle(1, 101, null);
 
         Assert.Null(StateOf(board, 1, 101));
     }
@@ -306,7 +306,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 102, 0, 5);
         board.Confirm(1, 102);
 
-        board.Settle(101, CardCheck.Failed);
+        board.Settle(1, 101, CardCheck.Failed);
 
         Assert.Null(StateOf(board, 1, 101));
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
@@ -322,7 +322,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 102, 0, 5);
         board.Confirm(1, 102);
 
-        board.Settle(101, CardCheck.Failed);
+        board.Settle(1, 101, CardCheck.Failed);
         board.Complete(ticket!.Value);
 
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
@@ -369,7 +369,7 @@ public sealed class CardBoardChecksTests
         VerificationTicket? flying = await TakeNow(board);
         board.Request(2, 201, 0, 9);
         board.Reserve(3, 301, 0, 9);
-        board.Settle(301, CardCheck.Failed);
+        board.Settle(3, 301, CardCheck.Failed);
         QueuedCard[] cards = [new(1, 101), new(2, 201), new(3, 301)];
 
         int queued = board.Refill(cards, attemptsToday: 0, cap: 9);
@@ -377,8 +377,23 @@ public sealed class CardBoardChecksTests
         Assert.Equal(1, queued);
         Assert.Equal(CardCheck.Pending, StateOf(board, 3, 301));
         Assert.Equal(new VerificationTicket(2, 201), await TakeNow(board));
-        board.Complete(flying!.Value);
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+    }
+
+    [Fact]
+    public async Task A_ticket_completed_without_an_outcome_is_a_failed_check_and_its_place_is_free()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        VerificationTicket? flying = await TakeNow(board);
+
+        // The service stops, or the check could not start: no outcome was recorded for the version.
+        board.Complete(flying!.Value);
+
+        Assert.Equal(CardCheck.Failed, StateOf(board, 1, 101));
+        Assert.Null(await TakeNow(board));
+        Assert.Equal(RequestOutcome.Queued, board.Request(1, 101, 0, 1));
     }
 
     [Fact]
@@ -389,7 +404,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(9, 901, 0, 1);
         Assert.False(board.Reserve(1, 102, 0, 1));
         board.Confirm(1, 102);
-        board.Settle(901, CardCheck.Failed);
+        board.Settle(9, 901, CardCheck.Failed);
 
         int queued = board.Refill([new(1, 101)], attemptsToday: 0, cap: 1);
 
@@ -407,7 +422,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 102, 0, 5);
         board.Confirm(1, 102);
         VerificationTicket? ticket = await TakeNow(board);
-        board.Settle(102, null);
+        board.Settle(1, 102, null);
 
         // While the check of 102 is still in flight the board knows 102; once its work is done the board forgets the knowledge (ADR
         // 0011, point 2), and a rescan read that old would be discarded by the check itself, at its first read.
@@ -448,7 +463,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(9, 901, 0, 1);
         Assert.False(board.Reserve(1, 301, 0, 1));
         board.Confirm(1, 301);
-        board.Settle(901, CardCheck.Failed);
+        board.Settle(9, 901, CardCheck.Failed);
 
         int queued = board.Refill([new(2, 201), new(1, 101)], attemptsToday: 0, cap: 1);
 
@@ -465,12 +480,13 @@ public sealed class CardBoardChecksTests
         CardBoard board = NewBoard();
         board.Reserve(1, 101, 0, 1);
         board.Confirm(1, 101);
-        await TakeNow(board);
+        VerificationTicket? taken = await TakeNow(board);
         Assert.False(board.Reserve(1, 102, 0, 1));
         board.Confirm(1, 102);
 
         // The check of 101 finds 102 current and ends before its attempt: its place was never spent.
-        board.Settle(101, null);
+        board.Settle(1, 101, null);
+        board.Complete(taken!.Value);
 
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
         Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
@@ -484,7 +500,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 101, 0, 1);
         board.Confirm(1, 101);
         await TakeNow(board);
-        board.Attempted(101);
+        board.Attempted(1, 101);
 
         board.Verified(1, 101, 150);
 
@@ -502,7 +518,7 @@ public sealed class CardBoardChecksTests
         board.Reserve(1, 101, 0, 5);
         board.Confirm(1, 101);
         VerificationTicket? ticket = await TakeNow(board);
-        board.Attempted(101);
+        board.Attempted(1, 101);
         board.Verified(1, 101, 150);
         Assert.True(board.Knows(1));
         board.Complete(ticket!.Value);
@@ -548,7 +564,7 @@ public sealed class CardBoardChecksTests
 
         // The commit of 101 was made, its confirmation lost; a request read 101 as current.
         RequestOutcome outcome = board.Request(1, 101, 0, 5);
-        board.Withdraw(101);
+        board.Withdraw(1, 101);
 
         Assert.NotEqual(RequestOutcome.NoRoom, outcome);
         Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
@@ -563,7 +579,7 @@ public sealed class CardBoardChecksTests
         board.Confirm(1, 101);
         long seen = board.Forgets;
         VerificationTicket? ticket = await TakeNow(board);
-        board.Attempted(101);
+        board.Attempted(1, 101);
         board.Verified(1, 101, 150);
         board.Complete(ticket!.Value);
 

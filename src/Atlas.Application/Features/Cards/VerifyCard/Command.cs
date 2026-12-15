@@ -63,7 +63,7 @@ internal sealed partial class Handler(
         {
             // A check that broke before its outcome was recorded is failed; one whose outcome is recorded keeps it. Either way the
             // exception goes on to the loop of the background service, the one handler of the errors of the background (standard §4).
-            board.Settle(command.DescriptionId, CardCheck.Failed);
+            board.Settle(command.KnowledgeId, command.DescriptionId, CardCheck.Failed);
             throw;
         }
 
@@ -88,7 +88,7 @@ internal sealed partial class Handler(
 
         if (current is null || current.Id != version || current.Verification == Verification.AiVerified)
         {
-            board.Settle(version, null);
+            board.Settle(id, version,null);
             return;
         }
 
@@ -102,9 +102,9 @@ internal sealed partial class Handler(
             KnowledgeId = id,
             Model = "",
         };
-        if (!await budget.AttemptAsync(attempt, version, ct))
+        if (!await budget.AttemptAsync(attempt, id, version, ct))
         {
-            board.Settle(version, CardCheck.Deferred);
+            board.Settle(id, version,CardCheck.Deferred);
             return;
         }
 
@@ -126,7 +126,7 @@ internal sealed partial class Handler(
         catch (Exception exception) when (exception is AiTimeoutException or AiUnavailableException)
         {
             LogNotAnswered(logger, id, version, exception.GetType().Name);
-            board.Settle(version, CardCheck.Failed);
+            board.Settle(id, version,CardCheck.Failed);
             return;
         }
 
@@ -143,7 +143,7 @@ internal sealed partial class Handler(
         catch (BadVerifyAnswerException exception)
         {
             LogBadAnswer(logger, id, version, exception.Message);
-            board.Settle(version, CardCheck.Failed);
+            board.Settle(id, version,CardCheck.Failed);
             return;
         }
 
@@ -166,7 +166,7 @@ internal sealed partial class Handler(
             }
             else
             {
-                board.Settle(version, null);
+                board.Settle(id, version,null);
             }
 
             return;
@@ -213,6 +213,7 @@ internal sealed partial class Handler(
     // request that read the checked version is stale.
     private async Task CommitAsync(IWriteTransaction transaction, VerifiedVersion written, int attemptId, CancellationToken ct)
     {
+        int id = written.KnowledgeId;
         int version = written.Checked;
         try
         {
@@ -233,22 +234,22 @@ internal sealed partial class Handler(
                 if (stored is null)
                 {
                     LogOutcomeUnknown(logger, version);
-                    board.Settle(version, null);
+                    board.Settle(id, version,null);
                     _settled = true;
                 }
             }
 
             if (stored.Value)
             {
-                board.Verified(written.KnowledgeId, version, written.Written);
+                board.Verified(id, version, written.Written);
                 return;
             }
 
-            board.Settle(version, CardCheck.Failed);
+            board.Settle(id, version,CardCheck.Failed);
             return;
         }
 
-        board.Verified(written.KnowledgeId, version, written.Written);
+        board.Verified(id, version, written.Written);
     }
 
     // The links of the card in the order of the compass: family, then number. The recorded answers count by this order.

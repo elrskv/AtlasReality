@@ -36,13 +36,14 @@ internal interface IVerificationBudget
     /// the count before the place goes, so that the cap is never passed (at worst the place is counted twice for an instant).
     /// </summary>
     /// <param name="attempt">The row of the attempt, not yet saved.</param>
+    /// <param name="knowledgeId">The knowledge whose card is checked.</param>
     /// <param name="descriptionId">The version the attempt is for.</param>
     /// <param name="ct">Cancels the save.</param>
     /// <returns>
     /// True when the row is saved. False when the attempts of the day have already reached the cap (a safety net, the place is normally
     /// taken when the card is queued): nothing is saved and the place stays for the caller to settle.
     /// </returns>
-    Task<bool> AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct);
+    Task<bool> AttemptAsync(Generation attempt, int knowledgeId, int descriptionId, CancellationToken ct);
 
     /// <summary>The scan: the cards that are not yet <c>pending</c> take the room that is left, the newest first, the rest wait.</summary>
     /// <param name="newestFirst">The cards of the service, the newest first.</param>

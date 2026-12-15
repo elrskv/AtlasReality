@@ -24,8 +24,8 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         UnderGateAsync(() => RequestInGateAsync(knowledgeId, descriptionId, seen, ct), ct);
 
     /// <inheritdoc />
-    public Task<bool> AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
-        UnderGateAsync(() => AttemptInGateAsync(attempt, descriptionId, ct), ct);
+    public Task<bool> AttemptAsync(Generation attempt, int knowledgeId, int descriptionId, CancellationToken ct) =>
+        UnderGateAsync(() => AttemptInGateAsync(attempt, knowledgeId, descriptionId, ct), ct);
 
     /// <inheritdoc />
     public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct) =>
@@ -45,7 +45,7 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
     }
 
     // The row is saved first and the place goes second: for an instant both count, which only makes the cap stricter, never looser.
-    private async Task<bool> AttemptInGateAsync(Generation attempt, int descriptionId, CancellationToken ct)
+    private async Task<bool> AttemptInGateAsync(Generation attempt, int knowledgeId, int descriptionId, CancellationToken ct)
     {
         // One reading of the clock inside the gate dates the row and bounds the day the cap is counted for: a move of the clock past
         // midnight while the attempt waited for the gate cannot put the row in one day and count the cap of another.
@@ -61,7 +61,7 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         attempt.StartedAt = new DateTimeOffset(now.Ticks - (now.Ticks % 10), now.Offset);
         db.Generations.Add(attempt);
         await db.SaveChangesAsync(ct);
-        board.Attempted(descriptionId);
+        board.Attempted(knowledgeId, descriptionId);
         return true;
     }
 
