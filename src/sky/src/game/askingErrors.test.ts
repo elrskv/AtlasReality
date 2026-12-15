@@ -36,14 +36,13 @@ describe('errors of the service, told as they are', () => {
     expect(s.pending.saved.map((p) => p.number)).toEqual([numberOfSend(1), numberOfSend(2)]);
   });
 
-  it('takes every other error as final: the text as is, no button, no number, no search', async () => {
+  // A 5xx keeps the number for «Повторить»: askingServerFailure.test.ts.
+  it('takes every other 4xx as final: the text as is, no button, no number, no search', async () => {
     const cases: [number, string | null][] = [
       [400, 'invalid-input'],
       [403, 'forbidden-origin'],
       [404, 'not-found'],
       [409, 'http-409'],
-      [502, 'ai-bad-answer'],
-      [500, null],
     ];
     for (const [status, code] of cases) {
       let looked = false;

@@ -109,9 +109,7 @@ describe('finding the answer by the number', () => {
     expect(s.asking.canRepeat.value).toBe(false);
   });
 
-  // Clarification 18: the number is forgotten only on an answer, a new question or 422. A 5xx of the
-  // search tells nothing of whether the send was written: the number stays, and «Повторить» sends the same
-  // send with it, so the service gives the question it wrote without calling the AI again (TD-40).
+  // A 5xx of the search tells nothing of the send: the number stays (clarification 18, TD-40, TD-43).
   it('keeps the number after a 5xx of the search, and «Повторить» gets the written question without the AI', async () => {
     const service = new StandIn();
     let first = true;
