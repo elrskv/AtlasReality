@@ -22,6 +22,18 @@ public interface IAtlasDb
     /// <summary>Links the AI chose (<c>atlas.link</c>).</summary>
     DbSet<Link> Links { get; }
 
+    /// <summary>Descriptions of knowledge, the cards (<c>atlas.description</c>).</summary>
+    DbSet<Description> Descriptions { get; }
+
+    /// <summary>Kinds of links, the dictionary the AI's wording is matched against (<c>atlas.link_kind</c>).</summary>
+    DbSet<LinkKind> LinkKinds { get; }
+
+    /// <summary>Families of links (<c>atlas.link_family</c>).</summary>
+    DbSet<LinkFamily> LinkFamilies { get; }
+
+    /// <summary>Claims about links and descriptions (<c>atlas.claim</c>).</summary>
+    DbSet<Claim> Claims { get; }
+
     /// <summary>Names the AI wrote and what they resolved to (<c>atlas.reconciliation</c>).</summary>
     DbSet<Reconciliation> Reconciliations { get; }
 

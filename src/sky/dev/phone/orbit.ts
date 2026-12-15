@@ -20,6 +20,13 @@ const MAX_PITCH = 1.3;
 /** How fast a glide converges, 1 per second. */
 const GLIDE = 5;
 const TURN = Math.PI * 2;
+/**
+ * How near and how far a pinch or the wheel takes the eye, world units. No nearer than the arrival's 90 —
+ * the distance the probe's ways were judged at; a way whose star falls behind the eye is still tapped where
+ * it shows (`wayEnd`).
+ */
+const MIN_DISTANCE = 90;
+const MAX_DISTANCE = 1200;
 
 export const START: Pose = { x: 15, y: 0, z: -35, distance: 330, yaw: 0.5, pitch: 0.25 };
 
@@ -42,6 +49,12 @@ export class OrbitCamera {
   drag(dx: number, dy: number): void {
     this.pose.yaw -= dx * TURN_PER_PIXEL;
     this.pose.pitch = MathUtils.clamp(this.pose.pitch + dy * TURN_PER_PIXEL, -MAX_PITCH, MAX_PITCH);
+    this.goal = { ...this.pose };
+  }
+
+  /** Nearer (`factor` below 1) or farther at once, within the probe's range; drop any glide. */
+  zoom(factor: number): void {
+    this.pose.distance = MathUtils.clamp(this.pose.distance * factor, MIN_DISTANCE, MAX_DISTANCE);
     this.goal = { ...this.pose };
   }
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using Atlas.Api.Platform.Background;
 using Atlas.Application.Features.Questions;
 using Atlas.Infrastructure.Settings;
 using Microsoft.AspNetCore.Hosting;
@@ -43,13 +44,26 @@ public class AtlasFactory : WebApplicationFactory<Program>
     /// </summary>
     protected virtual bool OpensHomeAddress => false;
 
+    /// <summary>
+    /// True when the background service of the checks runs in this service, as it does in the product. Only the card factories that
+    /// test the checks ask for it: elsewhere the first scan of the cards would change the states a test reads.
+    /// </summary>
+    protected virtual bool RunsWorker => false;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Test");
         // In memory, never on the product port 5090 from appsettings.json
         builder.UseTestServer();
         // The test server has no connection: say which address it was reached on (127.0.0.1 unless a test asks otherwise).
-        builder.ConfigureTestServices(services => services.AddTransient<IStartupFilter, LocalAddressStartupFilter>());
+        builder.ConfigureTestServices(services =>
+        {
+            services.AddTransient<IStartupFilter, LocalAddressStartupFilter>();
+            if (!RunsWorker)
+            {
+                services.Remove(services.Single(d => d.ImplementationType == typeof(VerificationWorker)));
+            }
+        });
         builder.ConfigureAppConfiguration(config => config
             .AddInMemoryCollection(TestSettings.Overrides)
             // The test server reports the address from appsettings.json without listening on it; keep the log quiet

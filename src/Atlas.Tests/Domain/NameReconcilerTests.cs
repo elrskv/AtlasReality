@@ -36,6 +36,33 @@ public sealed class NameReconcilerTests(AtlasFactory factory) : IClassFixture<At
         Assert.Equal((ReconciliationOutcome.Synonym, "Аменхотеп II"), await ResolveAsync("Аакхеперура", "Тутмос III"));
 
     [Fact]
+    public async Task A_star_given_as_the_neighbour_settles_the_name_as_if_the_text_had_named_it()
+    {
+        AtlasReadDbContext db = _scope.ServiceProvider.GetRequiredService<AtlasReadDbContext>();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        int star = await db.Knowledge.Where(k => k.Title == "Тутмос III").Select(k => k.Id).SingleAsync(ct);
+
+        IReadOnlyList<Resolution> resolutions = await Reconciler.ResolveAsync(["Аакхеперура"], [star], ct);
+
+        Assert.Equal(ReconciliationOutcome.Synonym, resolutions[0].Outcome);
+        string title = await db.Knowledge
+            .Where(k => k.Id == resolutions[0].KnowledgeId)
+            .Select(k => k.Title)
+            .SingleAsync(TestContext.Current.CancellationToken);
+        Assert.Equal("Аменхотеп II", title);
+    }
+
+    [Fact]
+    public async Task The_old_overload_has_no_neighbours()
+    {
+        IReadOnlyList<Resolution> alone = await Reconciler.ResolveAsync(["Аакхеперура"], TestContext.Current.CancellationToken);
+        IReadOnlyList<Resolution> none = await Reconciler.ResolveAsync(["Аакхеперура"], [], TestContext.Current.CancellationToken);
+
+        Assert.Equal(ReconciliationOutcome.Created, alone[0].Outcome);
+        Assert.Equal(alone[0].Outcome, none[0].Outcome);
+    }
+
+    [Fact]
     public async Task A_wikidata_alias_without_such_a_neighbour_is_created()
     {
         Resolution resolution = (await ResolveAllAsync("Аакхеперура", "Свет"))[0];

@@ -61,3 +61,43 @@ Tester's cases for spec F002 1.0.1 (branch `claude/card-frontend-2aca7d`). **Wri
 ## For the author
 
 The look of the ring, the tense star and the blast against probe 028 variant Г; vibration; the real iPhone.
+
+## Run log 1 (stub)
+
+15 Dec 2026, the card frontend's own `sky-stub` on 5173 (branch claude/card-frontend-2aca7d, the build the frontend runs), headless Chrome, 1600x900 and 375x812, `?debug`. Not a QA deploy: the stub's state is in memory and was shared, so a scenario star runs once.
+
+| Check | Result |
+|---|---|
+| 1 ring, counter, label note, new ways | PASS: «Написать карточку» → «ИИ пишет карточку… N с · обычно около 8 с», ring drawn over the star, «пишется…» under its name; «Другие пути» grows |
+| 2 window closed at the end | PASS: «Карточка «Длина волны» написана · Читать» after the 60 s card |
+| 3 failure | PASS: Закат — reason and «Повторить» in the window, then the card; Солнце «Ещё» — «Карточка «Солнце» не дописана: ИИ не написал продолжение.» with the window closed |
+| 4 reload during writing | PASS for the writing found again (Оптика, 20 s: «пишется…» after reload, finished). The failure-after-reload line (no doubled reason) not run |
+| 5 ?dry | PASS: storage 0/0; card `POST …?dry=true`; «пробный прогон — карточка не сохранена»; trial «Ещё» shows «пробный прогон — продолжение не сохранено», no «Ещё» button after |
+| 6 window | PASS: star words underlined, link status marks (теория, гипотеза, толкование), marks «создано ИИ · ждёт проверки» then «создано ИИ и проверено им же»; simple tier and 375x812 draw the card |
+| Watch item (focus on the notice's «Читать») | Not reproduced in two tries, mouse click on «Спросить» with the failure line on screen: the field took the text |
+| Open question | After the successful «Повторить» on Закат the failure line «Карточка «Закат» не написана…» was still on screen 3.5 s later; I did not wait out its end. Needs a stub restart to repeat |
+| Not run | 7 (the loader page and frame cost), the check scenarios Лист, Хлоропласт, Нить знаний, Призма, «Ещё» slow, the page-star case (needs the real service after both streams are in main) |
+
+## Run log 2 (stub restarted, d55e90b)
+
+| Check | Result |
+|---|---|
+| Нить знаний: the check drops every link | PASS: «ПРОВЕРКА ИИ ПОПРАВИЛА · Ни одна связь не подтвердилась, все сняты.», no «СВЯЗИ», mark «создано ИИ и проверено им же» |
+| Призма: deferred | PASS: «создано ИИ · в очереди на проверку» |
+| Хлоропласт: the check fails | PASS: the mark stays «создано ИИ» (no «проверено»), ways stay |
+| Солнце: «Ещё» failed, reload during it | PASS: after the reload the line reads «Карточка «Солнце» не дописана» once, no doubled reason, gone after about 10 s |
+| Закат retry (stale failure line, fixed in d55e90b) | Not verified: the stub gave the question another route on later asks (Закат was not in it), and no other path reached the star |
+| Лист, Радуга | Not run: Лист and Радуга were not reachable (their stars were not on screen by any path I could drive); the stub's state also carried my earlier writes |
+| Criterion 7 (loader page, frame cost), the page-star case | Not run |
+
+Criterion 7 (headless Chrome, `/dev/loader/` on the stub, d55e90b): frame 3.6-3.8 ms and render cost 0.27-0.83 ms over `?tier=simple&answer=10`, `&answer=fail`, `&at=0.5`, `&dim` and the full tier `?answer=10` (0.58 ms). The ring and star draw; the reference `docs/probes/img/028-d-strip.png` is not in main, so the look against it is the author's to judge (screenshots kept by the tester only).
+
+## Run log 3 (stub restarted again, d55e90b; stars reached by asking the suggested questions)
+
+| Check | Result |
+|---|---|
+| Закат: 502, then «Повторить» | PASS: the failure line «Карточка «Закат» не написана…» is gone after a successful retry (the d55e90b fix), the card is shown |
+| Лист: the check corrects and drops a link | PASS: «Дата здесь указана неточно» becomes «…уточнена», «ПРОВЕРКА ИИ ПОПРАВИЛА · Неточная дата в конце текста уточнена. Одна связь не подтвердилась и снята.», mark «проверено им же» |
+| Радуга: «Ещё» 20 s | PASS: «ИИ дописывает карточку… N с · обычно около 8 с» while it is written, then the added paragraph and more ways; no «Ещё» button after |
+
+F002 on the stub: every check in the hand-over has run. Still open: the page-star case (real service, after B003 and F002 are in main).

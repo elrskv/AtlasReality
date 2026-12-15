@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <title>Проба 030 — как строится созвездие ответа</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #02030a;
+        color: #cfd6ea;
+        font:
+          15px system-ui,
+          sans-serif;
+        overflow: hidden;
+        overscroll-behavior: none;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+      }
+      #labels {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+      }
+      .name {
+        position: absolute;
+        left: 0;
+        top: 0;
+        white-space: nowrap;
+        color: #fff;
+        font-weight: 600;
+        text-shadow:
+          0 0 3px #000,
+          0 0 6px #000;
+      }
+      #panel {
+        position: fixed;
+        left: 6px;
+        top: 6px;
+        font-size: 11px;
+        background: rgb(2 3 10 / 0.55);
+        padding: 4px 6px;
+        border-radius: 4px;
+      }
+      #panel pre {
+        margin: 0 0 4px;
+        font: inherit;
+        opacity: 0.85;
+        pointer-events: none;
+      }
+      #panel a {
+        color: #8fb4ff;
+        padding: 3px 6px;
+      }
+      #panel button {
+        font-size: 11px;
+        margin-top: 4px;
+      }
+      .again,
+      .answer {
+        position: fixed;
+        bottom: calc(18px + env(safe-area-inset-bottom));
+        font: inherit;
+        font-size: 18px;
+        font-weight: 700;
+        min-height: 52px;
+        border: 0;
+        border-radius: 26px;
+        padding: 0 24px;
+      }
+      .again {
+        left: 14px;
+        color: #dfe6f7;
+        background: rgb(20 26 48 / 0.85);
+        border: 1px solid rgb(120 140 190 / 0.35);
+      }
+      .answer {
+        right: 14px;
+        min-width: 130px;
+        color: #02030a;
+        background: #ffd9a0;
+      }
+      .window {
+        position: fixed;
+        inset: 12% 8% auto;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 16px 18px;
+        border-radius: 12px;
+        background: rgb(12 16 32 / 0.94);
+        border: 1px solid rgb(120 140 190 / 0.4);
+      }
+      .window[hidden],
+      .answer[hidden] {
+        display: none;
+      }
+      .title {
+        margin: 0 0 8px;
+      }
+      .close {
+        font: inherit;
+        padding: 8px 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="sky"></canvas>
+    <div id="labels"></div>
+    <div id="ui"></div>
+    <div id="panel"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

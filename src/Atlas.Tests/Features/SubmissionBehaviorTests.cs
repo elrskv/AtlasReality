@@ -418,7 +418,7 @@ public sealed class SubmissionBehaviorTests
     }
 
     [Fact]
-    public async Task An_aborted_commit_fails_and_frees_the_number_without_reading_the_question()
+    public async Task An_aborted_commit_fails_and_frees_the_number_after_one_look_at_the_question()
     {
         var h = new Harness();
         h.Reader.Status = _ => CommitState.Aborted;
@@ -430,7 +430,25 @@ public sealed class SubmissionBehaviorTests
             throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
         }));
 
-        Assert.Equal(before, h.Reader.Finds);
+        Assert.Equal(before + 1, h.Reader.Finds);
+        Assert.Null(h.Locks.Peek(Id));
+    }
+
+    // A visible row settles the wait even when the status query never works (GPT's check 20261215-185506-adr.json).
+    [Fact]
+    public async Task A_visible_question_settles_a_lost_commit_even_when_the_status_query_keeps_failing()
+    {
+        var h = new Harness();
+        h.Reader.Status = _ => throw new InvalidOperationException("pg_xact_status is not answering");
+
+        QuestionView view = await h.RunAsync(new Ask("why", Id), _ =>
+        {
+            h.Reader.Store(Id, "why", Harness.ViewOf(7));
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
+        });
+
+        Assert.Equal(7, view.Id);
+        Assert.Equal(0, h.Reader.Statuses);
         Assert.Null(h.Locks.Peek(Id));
     }
 

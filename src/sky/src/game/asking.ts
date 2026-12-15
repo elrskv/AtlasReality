@@ -15,10 +15,11 @@ import { UnsavedRoutes } from './unsavedRoutes';
 
 /** The service is still writing this very send: look for it by its number. */
 const IN_PROGRESS = 'question-in-progress';
-/** The AI did not answer in time: nothing was written, the same send may go again. */
-const AI_TIMEOUT = 'ai-timeout';
 /** Bytes of a UUID. */
 const UUID_BYTES = 16;
+
+/** The service, or a gateway before it, failed (5xx): what became of the request is not known. */
+const serverFailed = (error: Failure): boolean => error.status !== undefined && error.status >= 500;
 
 /** Why there is no answer, in the game's words: the UI turns it into text for the author. */
 export type AskFailure =
@@ -178,21 +179,26 @@ export class Asking {
 
   /**
    * What an error of the call means. No connection, or a reply that could not be read: the question may have
-   * been written, it is looked for by its number; so when the service says it is writing this very send. The
-   * AI that did not answer in time may be asked again with the same number. Any other error is final, and so
-   * is the number's end: 422 means the number was used for another send, and it is never used again.
+   * been written, it is looked for by its number; so when the service says it is writing this very send. A
+   * failure of the service (5xx, `ai-timeout` among them) may have come after the question was written:
+   * «Повторить» sends it again with the same number (clarification 18, §163). A 4xx is final, and so is the
+   * number's end: 422 means the number was used for another send, and it is never used again.
    */
   private async answeredWithError(waiting: PendingQuestion, error: Failure): Promise<void> {
     if (error.status === undefined || error.code === IN_PROGRESS) await this.recover(waiting);
-    else this.fail({ reason: 'service', message: error.message }, error.code === AI_TIMEOUT);
+    else this.fail({ reason: 'service', message: error.message }, serverFailed(error));
   }
 
   private async recover(waiting: PendingQuestion): Promise<void> {
     const found = await findAnswer(this.api, this.clock, waiting);
     // A send an older page kept is only looked for: whether it went dry cannot be told.
-    if (found === null) this.fail({ reason: 'lost' }, waiting.seekOnly !== true);
+    const resendable = waiting.seekOnly !== true;
+    if (found === null) this.fail({ reason: 'lost' }, resendable);
     else if (found.ok) await this.finish(found.value);
-    else this.fail({ reason: 'service', message: found.error.message }, false);
+    // A failure of the service itself (5xx) tells nothing of whether the send was written: the number stays
+    // for «Повторить» (clarification 18, TD-40). Any other error of the search is about the number: final.
+    else
+      this.fail({ reason: 'service', message: found.error.message }, resendable && serverFailed(found.error));
   }
 
   private forget(): void {

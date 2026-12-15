@@ -14,9 +14,14 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="Generality">How many articles link to the knowledge.</param>
 /// <param name="AreaNodes">The knowledge it belongs to as areas, the strongest first; at most four.</param>
 /// <param name="ArticleStart">The start of the article; null for a knowledge without one.</param>
-/// <param name="Ways">The card's links first, then the first candidates (probe 018).</param>
+/// <param name="Ways">
+/// A star with a card: exactly the live links of its card, no candidates. A star without a card: the first candidates of its article
+/// (B001, refinement 20; B003).
+/// </param>
 /// <param name="FogCount">Candidates not among the ways.</param>
-/// <param name="Card">The card the AI wrote; null until one is written (writing a card is a later spec).</param>
+/// <param name="Card">The card the AI wrote; null until one is written.</param>
+/// <param name="CardWriting">A card or a "more" of this knowledge is being written right now.</param>
+/// <param name="CardWritingP50Seconds">The median time of writing a card, seconds with one decimal; 8 when there are too few.</param>
 /// <example>
 /// {
 ///   "id": 12034,
@@ -28,11 +33,13 @@ namespace Atlas.Application.Features.Stars;
 ///   "areaNodes": [ { "id": 3110, "name": "Оптика" } ],
 ///   "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
 ///   "ways": [
-///     { "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": "explanation", "label": "почему небо голубое" },
-///     { "to": 3110, "name": "Оптика", "kind": "concept", "family": null, "label": null }
+///     { "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": null, "label": null, "claim": null, "status": null },
+///     { "to": 3110, "name": "Оптика", "kind": "concept", "family": null, "label": null, "claim": null, "status": null }
 ///   ],
 ///   "fogCount": 212,
-///   "card": null
+///   "card": null,
+///   "cardWriting": false,
+///   "cardWritingP50Seconds": 8
 /// }
 /// </example>
 public sealed record KnowledgeView(
@@ -46,4 +53,6 @@ public sealed record KnowledgeView(
     string? ArticleStart,
     IReadOnlyList<Way> Ways,
     int FogCount,
-    CardView? Card);
+    CardView? Card,
+    bool CardWriting,
+    double CardWritingP50Seconds);

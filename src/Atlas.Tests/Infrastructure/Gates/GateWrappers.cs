@@ -13,14 +13,14 @@ internal sealed class ScriptedAi(GateHooks hooks) : IAiGateway
 
     public async Task<AiReply> AskAsync(AiRequest request, CancellationToken ct)
     {
-        hooks.CountAi();
+        hooks.CountAi(request);
         if (hooks.AiBefore is { } before)
         {
             await before(request, ct);
         }
 
-        string text = hooks.Answers.GetValueOrDefault(request.ReplayKey, Default);
-        return new AiReply("test", text, 1, "{}");
+        string text = hooks.Answer?.Invoke(request) ?? hooks.Answers.GetValueOrDefault(request.ReplayKey, Default);
+        return new AiReply("test", text, hooks.Duration?.Invoke(request) ?? 1, "{}");
     }
 }
 
@@ -96,6 +96,15 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
     // The write context of the request is the one the transaction runs on, so its id is read on it, as the product reads it.
     private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks) : IWriteTransaction
     {
+        // Thrown instead of committing: disposing rolls the transaction of a finished test back.
+        private void ThrowIfStale()
+        {
+            if (hooks.IsStale)
+            {
+                throw new InvalidOperationException("The test that started this request has ended: its transaction is rolled back.");
+            }
+        }
+
         private Task? _late;
 
         public Task LockAsync(int kind, int key, CancellationToken ct)
@@ -113,6 +122,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
 
         public async Task CommitAsync(CancellationToken ct)
         {
+            ThrowIfStale();
             switch (hooks.Commit)
             {
                 case CommitMode.LoseConfirmation:
@@ -151,7 +161,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             try
             {
                 await hooks.LateCommit.PassAsync();
-                if (!hooks.LateCommitAbandoned)
+                if (!hooks.LateCommitAbandoned && !hooks.IsStale)
                 {
                     await inner.CommitAsync(CancellationToken.None);
                 }
@@ -180,6 +190,12 @@ internal sealed class CommitSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore
         if (hooks.BeforeCommit is { } before)
         {
             await before(cancellationToken);
+        }
+
+        // A request held here across the end of its test must not commit after the cleanup: COMMIT is not sent, disposing rolls back.
+        if (hooks.IsStale)
+        {
+            throw new InvalidOperationException("The test that started this request has ended: COMMIT is not sent.");
         }
 
         return result;

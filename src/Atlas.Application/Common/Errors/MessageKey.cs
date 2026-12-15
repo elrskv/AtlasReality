@@ -41,6 +41,18 @@ public static class MessageKey
     /// <summary>The submission number is taken by another question.</summary>
     public static readonly MessageKey0 SubmissionMismatch = new("submission-mismatch.detail");
 
+    /// <summary>The card of the knowledge is still being written.</summary>
+    public static readonly MessageKey0 CardInProgress = new("card-in-progress.detail");
+
+    /// <summary>The knowledge has no card yet.</summary>
+    public static readonly MessageKey0 CardMissing = new("card-missing.detail");
+
+    /// <summary>Checking cards is off on this instance.</summary>
+    public static readonly MessageKey0 VerificationOff = new("verification-off.detail");
+
+    /// <summary>The daily cap of checks is spent.</summary>
+    public static readonly MessageKey0 VerificationCap = new("verification-cap.detail");
+
     /// <summary>The AI did not answer in time (one text for every cause of a missed term).</summary>
     public static readonly MessageKey0 AiTimeout = new("ai-timeout.detail");
 
@@ -67,6 +79,21 @@ public static class MessageKey
 
     /// <summary>The follow-up questions are not exactly three non-empty ones.</summary>
     public static readonly MessageKey0 AiNextCount = new("ai-bad-answer.detail.next-count");
+
+    /// <summary>The AI wrote no description for the card.</summary>
+    public static readonly MessageKey0 AiCardNoDescription = new("ai-bad-answer.detail.card-no-description");
+
+    /// <summary>The description of the card has a mention bracket that is not closed, or one nested in another.</summary>
+    public static readonly MessageKey0 AiCardBrackets = new("ai-bad-answer.detail.card-brackets");
+
+    /// <summary>No link of the card answer is usable.</summary>
+    public static readonly MessageKey0 AiCardNoLinks = new("ai-bad-answer.detail.card-no-links");
+
+    /// <summary>The AI wrote no paragraph for "more".</summary>
+    public static readonly MessageKey0 AiMoreNoParagraph = new("ai-bad-answer.detail.more-no-paragraph");
+
+    /// <summary>The paragraph of "more" is longer than the card and not even its first sentence fits.</summary>
+    public static readonly MessageKey0 AiMoreTooLong = new("ai-bad-answer.detail.more-too-long");
 
     /// <summary>The <c>claude</c> command is not found.</summary>
     public static readonly MessageKey0 AiCommandMissing = new("ai-unavailable.detail.command-missing");

@@ -13,4 +13,14 @@ public interface INameReconciler
     /// <param name="ct">Cancels the reads.</param>
     /// <returns>One resolution per name, in the order given. The same name twice resolves the same way.</returns>
     Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, CancellationToken ct);
+
+    /// <summary>
+    /// The same, with neighbours known beforehand: the knowledge a name is judged against from the start, as if the text had named it
+    /// (the star of a card). The other names of the list stay neighbours of each other.
+    /// </summary>
+    /// <param name="names">The names in text order.</param>
+    /// <param name="neighbours">Numbers of knowledge that count as neighbours of every name; empty is the same as no neighbours.</param>
+    /// <param name="ct">Cancels the reads.</param>
+    /// <returns>One resolution per name, in the order given.</returns>
+    Task<IReadOnlyList<Resolution>> ResolveAsync(IReadOnlyList<string> names, IReadOnlyList<int> neighbours, CancellationToken ct);
 }

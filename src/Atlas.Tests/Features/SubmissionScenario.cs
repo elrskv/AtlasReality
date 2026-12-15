@@ -109,7 +109,13 @@ public abstract class SubmissionScenario(TestDatabase database, GatedFactory fac
 
     // A late commit the test never let go (it failed first) is rolled back before the cleanup of the rows: a test after this one
     // must not run against its open transaction, and its rows must not be committed later (review of Fable, 0f8d9ab).
-    protected override Task BeforeCleanupAsync() => Hooks.AbandonLateCommitAsync();
+    protected override async Task BeforeCleanupAsync()
+    {
+        // First: from here on nothing a request of this test left running can commit; then every request ends before rows are restored.
+        Hooks.Retire();
+        await Hooks.AbandonLateCommitAsync();
+        await Hooks.DrainAsync();
+    }
 
     private static GateHooks Cleared(GatedFactory factory)
     {

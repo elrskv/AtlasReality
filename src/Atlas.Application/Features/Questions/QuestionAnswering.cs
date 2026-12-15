@@ -11,7 +11,8 @@ namespace Atlas.Application.Features.Questions;
 /// What asking a question and asking a next question share (plan B001, "Вопрос"): one AI call and reconciliation outside any
 /// transaction, then rows added to the write context for one <c>SaveChanges</c> (backend standard, sections 7-8).
 /// </summary>
-internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconciler, IAtlasReadDb read, IAtlasDb db) : IQuestionAnswering
+internal sealed class QuestionAnswering(
+    IAiGateway ai, INameReconciler reconciler, INameSettling settling, IAtlasReadDb read, IAtlasDb db) : IQuestionAnswering
 {
     /// <inheritdoc />
     public async Task<Answered> AnswerAsync(string question, CancellationToken ct)
@@ -32,50 +33,19 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
     /// <inheritdoc />
     public async Task<Answered> LockNewNamesAsync(IWriteTransaction transaction, Answered answered, CancellationToken ct)
     {
-        // The normal forms of the names this question is about to create, once each.
-        string[] norms = [.. answered.Resolutions
-            .Where(r => r.Outcome == ReconciliationOutcome.Created)
-            .Select(r => r.Norm!)
-            .Distinct(StringComparer.Ordinal)];
-        if (norms.Length == 0)
+        NamesSettled settled = await settling.LockNewAsync(transaction, answered.Resolutions, ct);
+        if (ReferenceEquals(settled.Resolutions, answered.Resolutions))
         {
             return answered;
         }
 
-        // All at once and in ascending order: questions with the names "A, B" and "B, A" then never wait for each other in a circle.
-        await transaction.LockAllAsync(NameLockKeys.Kind, NameLockKeys.Of(norms), ct);
-
-        // Under the locks, on the same connection: whatever another question has committed with these names is visible now. When
-        // several knowledge rows have the name the smaller number wins, as in the reconciliation rule (clarification 22).
-        Dictionary<string, int> made = await db.Names
-            .AsNoTracking()
-            .Where(n => norms.Contains(n.Norm))
-            .GroupBy(n => n.Norm)
-            .Select(g => new { Norm = g.Key, KnowledgeId = g.Min(n => n.Knowledge!.MergedIntoId ?? n.KnowledgeId) })
-            .ToDictionaryAsync(n => n.Norm, n => n.KnowledgeId, StringComparer.Ordinal, ct);
-        if (made.Count == 0)
-        {
-            return answered;
-        }
-
-        int[] ids = [.. made.Values.Distinct()];
-        Dictionary<int, string> titles = await db.Knowledge
-            .AsNoTracking()
-            .Where(k => ids.Contains(k.Id))
-            .ToDictionaryAsync(k => k.Id, k => k.Title, ct);
-        Resolution[] resolutions =
-        [
-            .. answered.Resolutions.Select(r => r is { Outcome: ReconciliationOutcome.Created } && made.TryGetValue(r.Norm!, out int id)
-                ? r with { Outcome = ReconciliationOutcome.Found, KnowledgeId = id, Norm = null }
-                : r),
-        ];
         var allTitles = new Dictionary<int, string>(answered.Titles);
-        foreach ((int id, string title) in titles)
+        foreach ((int id, string title) in settled.Titles)
         {
             allTitles[id] = title;
         }
 
-        return answered with { Resolutions = resolutions, Titles = allTitles };
+        return answered with { Resolutions = settled.Resolutions, Titles = allTitles };
     }
 
     /// <inheritdoc />
@@ -97,24 +67,14 @@ internal sealed class QuestionAnswering(IAiGateway ai, INameReconciler reconcile
         // PostgreSQL keeps microseconds: the answer shows the moment as it is stored.
         question.AskedAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
 
-        // The same unknown name twice in one route is one new knowledge, not two - and two spellings that differ only in case or
-        // punctuation are the same name: they are grouped by the normal form, not by the way they are written (clarification 24).
-        var created = new Dictionary<string, Knowledge>(StringComparer.Ordinal);
+        // The same unknown name twice in one route is one new knowledge, not two (INameSettling.Materialize).
+        IReadOnlyList<Knowledge?> made = settling.Materialize(answered.Resolutions);
         var steps = new List<(RouteStep, Reconciliation)>();
         for (int i = 0; i < answered.Resolutions.Count; i++)
         {
             Resolution resolution = answered.Resolutions[i];
             // fresh stays null for an existing knowledge: the step then holds only its id.
-            Knowledge? fresh = null;
-            if (resolution.Outcome == ReconciliationOutcome.Created && !created.TryGetValue(resolution.Norm!, out fresh))
-            {
-                // Outside the registry: no article, no kind (section 28).
-                fresh = new Knowledge { Title = resolution.Name, Origin = KnowledgeOrigin.Ai };
-                db.Knowledge.Add(fresh);
-                db.Names.Add(
-                    new KnowledgeName { Knowledge = fresh, Name = resolution.Name, Norm = resolution.Norm!, Source = NameSource.Ai });
-                created[resolution.Norm!] = fresh;
-            }
+            Knowledge? fresh = made[i];
 
             var reconciliation = new Reconciliation
             {
