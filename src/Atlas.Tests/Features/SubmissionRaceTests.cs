@@ -33,6 +33,31 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         Assert.Equal(0, await CountAsync("question", $"submission_id = '{key}'"));
     }
 
+    // Cleanup waits for a commit already under way (GPT's check 20261216-032849-diff.json): held at COMMIT, the request keeps the drain
+    // open; let go after the end of its test, it does not commit.
+    [Fact]
+    public async Task Cleanup_waits_for_a_request_held_at_its_commit_and_the_request_does_not_commit_after_the_end_of_its_test()
+    {
+        var key = Guid.NewGuid();
+        var held = new Gate();
+        Task Hold(CancellationToken ct) => held.PassAsync(ct);
+        Hooks.BeforeCommit = Hold;
+
+        Task<HttpResponseMessage> asking = AskAsync(Fresh(), key);
+        await held.ReachedAsync();
+        Hooks.Retire();
+        Task draining = Hooks.DrainAsync();
+        await Task.Delay(200, Ct);
+        bool drainedEarly = draining.IsCompleted;
+        held.Open();
+        await draining;
+        HttpResponseMessage response = await asking;
+
+        Assert.False(drainedEarly, "cleanup did not wait for the request held at its commit");
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.Equal(0, await CountAsync("question", $"submission_id = '{key}'"));
+    }
+
     [Fact]
     public async Task A_number_written_between_the_look_and_the_write_with_the_same_command_gives_the_written_question()
     {

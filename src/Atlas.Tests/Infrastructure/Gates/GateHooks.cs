@@ -88,6 +88,33 @@ public sealed class GateHooks
     /// <summary>Ends the generation of the test: called before its rows are cleaned, so whatever it left running never commits.</summary>
     public void Retire() => Interlocked.Increment(ref _generation);
 
+    private int _inFlight;
+
+    /// <summary>Counts a request in: the middleware calls it first, and <see cref="RequestEnded"/> when the request is done.</summary>
+    public void RequestStarted() => Interlocked.Increment(ref _inFlight);
+
+    /// <summary>Counts a request out, whatever its outcome.</summary>
+    public void RequestEnded() => Interlocked.Decrement(ref _inFlight);
+
+    /// <summary>
+    /// Waits until no request of the service is running: run in cleanup after <see cref="Retire"/>, before rows are restored, so a commit
+    /// already admitted finishes first (its rows are then cleaned) and no request outlives its test into the hooks of the next one (GPT's
+    /// check 20261216-032849-diff.json). A request still held after 30 seconds fails the cleanup loudly instead of writing later.
+    /// </summary>
+    public async Task DrainAsync()
+    {
+        DateTime until = DateTime.UtcNow.AddSeconds(30);
+        while (Volatile.Read(ref _inFlight) > 0)
+        {
+            if (DateTime.UtcNow > until)
+            {
+                throw new TimeoutException($"{Volatile.Read(ref _inFlight)} request(s) of the test still run after its end.");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
     /// <summary>Set by <see cref="AbandonLateCommitAsync"/>: the late transaction is rolled back instead of committed.</summary>
     public bool LateCommitAbandoned { get; private set; }
 

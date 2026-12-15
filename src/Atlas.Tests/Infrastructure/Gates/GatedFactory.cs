@@ -75,11 +75,19 @@ internal sealed class EnterRequestFilter(GateHooks hooks) : IStartupFilter
         return Build;
     }
 
-    // Set here, the mark flows into everything the request awaits, its late commit included.
-    private Task EnterAsync(HttpContext context, RequestDelegate next)
+    // Set here, the mark flows into everything the request awaits, its late commit included; the count lets cleanup wait for it.
+    private async Task EnterAsync(HttpContext context, RequestDelegate next)
     {
         hooks.EnterRequest();
-        return next(context);
+        hooks.RequestStarted();
+        try
+        {
+            await next(context);
+        }
+        finally
+        {
+            hooks.RequestEnded();
+        }
     }
 }
 
