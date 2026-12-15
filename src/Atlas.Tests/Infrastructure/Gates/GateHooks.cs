@@ -75,13 +75,15 @@ public sealed class GateHooks
     /// </summary>
     public async Task AbandonLateCommitAsync()
     {
+        // Set before anything else: a request that reaches its late commit only after this rolls it back too (GPT's check
+        // 20261215-184603-diff.json).
+        LateCommitAbandoned = true;
+        LateCommit.Open();
         if (LateCommitted is not { IsCompleted: false } late)
         {
             return;
         }
 
-        LateCommitAbandoned = true;
-        LateCommit.Open();
         await late.WaitAsync(TimeSpan.FromSeconds(30));
     }
 

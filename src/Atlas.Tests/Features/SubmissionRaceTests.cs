@@ -161,12 +161,13 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
             looked.Open();
             if (!released)
             {
-                Hooks.Commit = CommitMode.Real;
+                // The commit mode stays CommitLate until the first request has ended: whenever it reaches its commit, the abandoned late
+                // commit rolls it back, so it cannot write after the cleanup (GPT's check 20261215-184603-diff.json). A request still
+                // running after this is reported, not left behind: the test fails with it.
                 await Hooks.AbandonLateCommitAsync();
-                // A request still running after this is reported, not left behind: the test fails with it (GPT's check
-                // 20261215-183934-diff.json).
                 Task ended = await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None));
                 Assert.True(ended == asking, "the first request did not end after its late commit was rolled back");
+                await Hooks.AbandonLateCommitAsync();
             }
         }
 
