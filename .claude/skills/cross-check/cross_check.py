@@ -97,7 +97,8 @@ def run_check(a):
         sys.exit("codex CLI not found")
     cmd = [codex, "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
            "-C", str(ROOT), "--json", "--output-schema", str(SCHEMA), "-o", str(answer),
-           "-c", f"model_reasoning_effort={a.effort}"]
+           "-c", f"model_reasoning_effort={a.effort}",
+           "-c", "approval_policy=\"never\""]  # sandbox stays read-only; never pause for an approval nobody can give
     if a.model:
         cmd += ["-m", a.model]
     cmd.append("-")
