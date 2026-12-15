@@ -58,8 +58,11 @@ function parseAnswer(value: unknown): AnsweredQuestion | null {
   return { id, question, answer: text, verification: checked, route, next, askedAt };
 }
 
-/** The record as read back: anything that is not exactly a last answer is ignored. */
-function parse(text: string | null): LastAnswer | null {
+/**
+ * The record as read back: anything that is not exactly a last answer of this page is ignored. A dry page's
+ * record carries the whole answer, a real page's never does (the service keeps the text).
+ */
+function parse(text: string | null, dryRun: boolean): LastAnswer | null {
   if (text === null) return null;
   try {
     const found = record(JSON.parse(text));
@@ -67,7 +70,7 @@ function parse(text: string | null): LastAnswer | null {
     const questionId = number(found['questionId']);
     const revealed = found['revealed'];
     if (questionId === null || typeof revealed !== 'boolean') return null;
-    if (found['answer'] === undefined) return { questionId, revealed };
+    if (!dryRun) return found['answer'] === undefined ? { questionId, revealed } : null;
     const answer = parseAnswer(found['answer']);
     return answer === null ? null : { questionId, revealed, answer };
   } catch {
@@ -84,7 +87,7 @@ export function sessionLastAnswer(storage: SessionStorageLike, dryRun = false): 
   return {
     load: () => {
       try {
-        return parse(storage.getItem(key));
+        return parse(storage.getItem(key), dryRun);
       } catch {
         return null;
       }
@@ -93,7 +96,13 @@ export function sessionLastAnswer(storage: SessionStorageLike, dryRun = false): 
       try {
         storage.setItem(key, JSON.stringify(last));
       } catch {
-        // Not kept: a reload then shows no «Ответ» button, nothing worse.
+        // Not kept (a full storage leaves the old record in place): drop the old one, so that a reload never
+        // brings back an answer older than this one; it then shows no «Ответ» button, nothing worse.
+        try {
+          storage.removeItem(key);
+        } catch {
+          // Nothing to remove from a storage that cannot be reached.
+        }
       }
     },
     clear: () => {

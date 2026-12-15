@@ -7,7 +7,9 @@ import {
   FOG_RADIUS,
   FOG_SOFT_EDGE,
   falloff,
+  paceFor,
 } from './answerFog';
+import { frontAt, revealTimeline } from './revealTimeline';
 import type { Vec3 } from './vec';
 
 const ROUTE: readonly Vec3[] = [
@@ -241,5 +243,32 @@ describe('AnswerFog memory', () => {
     expect(fog.view.radii).toBe(arrays[1]);
     expect(fog.view.densities).toBe(arrays[2]);
     expect(fog.view.centres.length).toBe(FOG_PARTS * 3);
+  });
+
+  it('is gone by the end of a reduced-motion reveal (0.5 s in all)', () => {
+    const fog = new AnswerFog();
+    fog.standAt([0, 0, 0]);
+    levelAll(fog, 2);
+    const timeline = revealTimeline(ROUTE.length, { reduced: true });
+    fog.flowTo(ROUTE, paceFor(timeline.gatherSeconds, timeline.stepSeconds));
+    const tick = 0.01;
+    for (let t = tick; t <= timeline.totalSeconds + 1e-9; t += tick) {
+      fog.part(frontAt(timeline, t));
+      fog.advance(tick);
+    }
+    expect(density(fog)).toBe(0);
+    expect(fog.state).toBe('done');
+  });
+
+  it('ends at once on finish (a skip)', () => {
+    const fog = new AnswerFog();
+    fog.standAt([0, 0, 0]);
+    levelAll(fog, 2);
+    fog.flowTo(ROUTE);
+    fog.advance(0.1);
+    fog.finish();
+    expect(density(fog)).toBe(0);
+    expect(fog.shown).toBe(false);
+    expect(fog.state).toBe('done');
   });
 });

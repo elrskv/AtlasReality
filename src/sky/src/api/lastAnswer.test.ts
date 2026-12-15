@@ -66,11 +66,34 @@ describe('sessionLastAnswer', () => {
     expect(store.load()).toEqual(old);
   });
 
+  it('reads no answer on the real page and needs one on the dry page', () => {
+    const storage = memory();
+    storage.items.set('atlas.last-answer.v1', JSON.stringify(dry));
+    storage.items.set('atlas.last-answer.v1.dry', JSON.stringify(kept));
+    expect(sessionLastAnswer(storage).load()).toBeNull();
+    expect(sessionLastAnswer(storage, true).load()).toBeNull();
+  });
+
+  it('drops the old record when a new one does not fit', () => {
+    const storage = memory();
+    const store = sessionLastAnswer(storage, true);
+    store.save(dry);
+    const full: SessionStorageLike = {
+      getItem: storage.getItem,
+      setItem: () => {
+        throw new Error('full');
+      },
+      removeItem: storage.removeItem,
+    };
+    sessionLastAnswer(full, true).save({ ...dry, questionId: 9 });
+    expect(store.load()).toBeNull();
+  });
+
   it('does not read what is not a record of the last answer', () => {
     const storage = memory();
-    const store = sessionLastAnswer(storage);
+    const store = sessionLastAnswer(storage, true);
     const put = (text: string): void => {
-      storage.items.set('atlas.last-answer.v1', text);
+      storage.items.set('atlas.last-answer.v1.dry', text);
     };
     const withAnswer = (change: object): string =>
       JSON.stringify({ questionId: 7, revealed: true, answer: { ...answer, ...change } });

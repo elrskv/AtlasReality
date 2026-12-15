@@ -26,6 +26,27 @@ export const FOG_CLEAR_SECONDS = 0.5;
 
 export type FogState = 'none' | 'waiting' | 'revealing' | 'done';
 
+/**
+ * How fast the fog moves during one reveal. The reveal's timeline sets it, so the fog is gone by the end
+ * whatever the pace (reduced motion: 0.5 s for everything, clarification 27).
+ */
+export interface FogPace {
+  /** Seconds to flow to the route (and to come up, if the fog was not shown). */
+  readonly flowSeconds: number;
+  /** Seconds a part takes to clear once the front has passed it. */
+  readonly clearSeconds: number;
+}
+
+export const NORMAL_PACE: FogPace = { flowSeconds: FOG_FLOW_SECONDS, clearSeconds: FOG_CLEAR_SECONDS };
+
+/** The pace that fits a reveal's gather and steps: never slower than normal, never longer than a step. */
+export function paceFor(gatherSeconds: number, stepSeconds: number): FogPace {
+  return {
+    flowSeconds: Math.min(FOG_FLOW_SECONDS, gatherSeconds),
+    clearSeconds: Math.min(FOG_CLEAR_SECONDS, stepSeconds > 0 ? stepSeconds : gatherSeconds),
+  };
+}
+
 /** What the engine reads. The arrays are allocated once and rewritten in place. */
 export interface FogView {
   readonly count: number;
@@ -66,6 +87,7 @@ export class AnswerFog {
   private readonly place = new Float32Array(FOG_PARTS);
   private flowK = 1;
   private dispersing = false;
+  private pace: FogPace = NORMAL_PACE;
 
   constructor() {
     this.view = {
@@ -93,18 +115,20 @@ export class AnswerFog {
       this.toRadii[i] = WAIT_PART_RADIUS;
     }
     this.snapToTarget();
+    this.pace = NORMAL_PACE;
     this.raiseAll();
     this.state = 'waiting';
   }
 
   /**
-   * The answer came: the parts flow in a second to equal shares of the length of the route.
-   * Nothing happens without a point.
+   * The answer came: the parts flow (in `pace.flowSeconds`) to equal shares of the length of the route;
+   * a part clears in `pace.clearSeconds`. Nothing happens without a point.
    */
-  flowTo(positions: readonly Vec3[]): void {
+  flowTo(positions: readonly Vec3[], pace: FogPace = NORMAL_PACE): void {
     const first = positions[0];
     if (first === undefined) return;
     const wasShown = this.shown;
+    this.pace = pace;
     this.fromCentres.set(this.centres);
     this.fromRadii.set(this.radii);
     this.placeAlongRoute(positions);
@@ -113,8 +137,18 @@ export class AnswerFog {
     } else {
       this.snapToTarget();
     }
-    this.raiseAll();
+    this.raiseAll(pace.flowSeconds);
     this.state = 'revealing';
+  }
+
+  /** The reveal ends now (a skip, or its time is up): no fog is left, the state is `done`. */
+  finish(): void {
+    if (this.state !== 'revealing') return;
+    this.snapToTarget();
+    this.level.fill(0);
+    this.goal.fill(0);
+    this.densities.fill(0);
+    this.state = 'done';
   }
 
   /**
@@ -126,7 +160,7 @@ export class AnswerFog {
     for (let i = 0; i < FOG_PARTS; i++) {
       if (this.goal[i] === 1 && front >= (this.place[i] ?? 0) + 0.5) {
         this.goal[i] = 0;
-        this.rate[i] = 1 / FOG_CLEAR_SECONDS;
+        this.rate[i] = 1 / this.pace.clearSeconds;
       }
     }
   }
@@ -143,7 +177,7 @@ export class AnswerFog {
   advance(seconds: number): void {
     if (!(seconds > 0)) return;
     if (this.flowK < 1) {
-      this.flowK = Math.min(1, this.flowK + seconds / FOG_FLOW_SECONDS);
+      this.flowK = Math.min(1, this.flowK + seconds / this.pace.flowSeconds);
       this.placeFlow(smooth(this.flowK));
     }
     let anyLevel = false;
@@ -184,12 +218,12 @@ export class AnswerFog {
     this.dispersing = false;
   }
 
-  /** The parts come up from where they stand: goal 1 for every one, in `FOG_FADE_IN_SECONDS`. */
-  private raiseAll(): void {
+  /** The parts come up from where they stand: goal 1 for every one, in `seconds`. */
+  private raiseAll(seconds = FOG_FADE_IN_SECONDS): void {
     this.dispersing = false;
     for (let i = 0; i < FOG_PARTS; i++) {
       this.goal[i] = 1;
-      this.rate[i] = 1 / FOG_FADE_IN_SECONDS;
+      this.rate[i] = 1 / seconds;
     }
   }
 
