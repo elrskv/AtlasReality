@@ -23,9 +23,9 @@ internal static class VerifyAnswerParser
     /// <exception cref="BadVerifyAnswerException">The answer has not the required form.</exception>
     public static VerifyAnswer Parse(string text, IReadOnlyCollection<int> linkIds)
     {
-        // The one standalone value of the answer (AnswerJson, shared with the replay of recorded checks). A code fence or a sentence
-        // around it is forgiven, also one with a bracket of its own; an object cut out of a broken structure and a second object are
-        // not, and an array that holds the object is not either: the root must be the object.
+        // The one object of the answer (AnswerJson, shared with the replay of recorded checks). One code fence around it and words
+        // before and after it are forgiven, with references of digits such as [1]; a brace or any other bracket in the words, a
+        // second value and an array that holds the object are not: the answer is the object and nothing that could be read as JSON.
         AnswerJsonSpan span = AnswerJson.Find(text);
         if (span.Problem is { } problem)
         {

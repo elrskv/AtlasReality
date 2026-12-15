@@ -80,8 +80,6 @@ public sealed class VerifyAnswerParserTests
     [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n```json\n[1]\n```")]
     [InlineData("```\n[]\n```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
     [InlineData("```json [1] ```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
-    [InlineData("[1, 2]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
-    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[3]\n")]
     [InlineData("""Проверено [true]: {"fixes":[],"links":[],"corrections":[]}""")]
     [InlineData("""{"fixes":[],"links":[],"corrections":[]} итог [null]""")]
     [InlineData("""Ответ [1, false]: {"fixes":[],"links":[],"corrections":[]}""")]
@@ -95,23 +93,64 @@ public sealed class VerifyAnswerParserTests
     [InlineData("```\n[1] [2]\n```\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
     [InlineData("```json [1] [2] ```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
     [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[1], [2, 3]; []\n")]
-    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n- [4]\n")]
-    public void Arrays_of_numbers_with_only_each_other_or_a_code_fence_on_their_line_are_bad(string text) =>
+    public void Arrays_of_numbers_in_a_code_fence_of_their_own_or_an_empty_array_are_bad(string text) =>
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+
+    // GPT, ninth check, finding 3: the shape is strict. The words around the object hold no brace at all and no bracket but a
+    // reference of digits; the fence is one, opened and closed around the object.
+    [Theory]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[1] [2] }")]
+    [InlineData("} [1] [2]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} }""")]
+    [InlineData("""Вот {итог} проверки: {"fixes":[],"links":[],"corrections":[]} Готово [1].""")]
+    [InlineData("""Результат [проверено]: {"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("""Источники [1, 2] и []: {"fixes":[],"links":[],"corrections":[]} [3]""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} см. [ 1 ]""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} см. [1,]""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} см. [-1]""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} см. [1.5]""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} см. [1""")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} см. 1]""")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n```")]
+    [InlineData("```\nпример\n```\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
+    public void A_brace_or_a_bracket_that_is_not_a_reference_or_a_second_fence_around_the_object_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
     [Theory]
-    [InlineData("""Результат [проверено]: {"fixes":[],"links":[],"corrections":[]}""")]
-    [InlineData("""Вот {итог} проверки: {"fixes":[],"links":[],"corrections":[]} Готово [1].""")]
-    [InlineData("Результат [проверено]:\n```json\n{\"fixes\": [], \"links\": [], \"corrections\": [\"Есть [скобки] и }\"]}\n```")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("  \n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```")]
+    [InlineData("```\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n")]
+    [InlineData("```json {\"fixes\":[],\"links\":[],\"corrections\":[]} ```")]
+    [InlineData("""Вот результат проверки: {"fixes":[],"links":[],"corrections":[]} Готово.""")]
+    [InlineData("Результат:\n```json\n{\"fixes\": [], \"links\": [], \"corrections\": [\"Есть [скобки], } и ``` в строке\"]}\n```")]
     [InlineData("""Ответ [1]: {"fixes":[],"links":[],"corrections":[]} см. [2]""")]
-    [InlineData("""Источники [1, 2] и []: {"fixes":[],"links":[],"corrections":[]} [3]""")]
-    [InlineData("По источнику [1]:\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nСм. также [2, 3].")]
-    public void A_bracket_in_the_words_around_the_object_is_forgiven(string text)
+    [InlineData("По источнику [1]:\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nСм. также [2, 3] и [4,5].")]
+    [InlineData("[1, 2]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n- [4]\n")]
+    public void The_object_alone_in_one_fence_or_with_words_and_references_of_digits_around_it_is_read(string text)
     {
         VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
 
         Assert.Empty(answer.Fixes);
         Assert.Empty(answer.Links);
+    }
+
+    // GPT, ninth check, finding 4: the answer is scanned once. Ten thousand references before the object are read at once; the
+    // bound is generous (a slow machine reads them in a few milliseconds), a scan that is not linear takes minutes.
+    [Fact]
+    public void Ten_thousand_references_before_the_object_are_read_in_linear_time()
+    {
+        string text = string.Concat(Enumerable.Repeat("[1] ", 10_000)) + """{"fixes":[],"links":[],"corrections":[]}""";
+        VerifyAnswerParser.Parse("""{"fixes":[],"links":[],"corrections":[]}""", Links);
+        long started = System.Diagnostics.Stopwatch.GetTimestamp();
+
+        VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
+
+        Assert.Empty(answer.Fixes);
+        Assert.True(System.Diagnostics.Stopwatch.GetElapsedTime(started) < TimeSpan.FromMilliseconds(200));
     }
 
     [Theory]

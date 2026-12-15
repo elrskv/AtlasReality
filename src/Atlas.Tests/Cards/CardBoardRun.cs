@@ -18,7 +18,9 @@ internal sealed class CardBoardRun : IDisposable
 
     private readonly Random _random;
     private readonly ManualTimeProvider _clock = new();
-    private readonly CardBoard _board = new(TimeProvider.System);
+    private readonly CardBoard _board;
+    private readonly Dictionary<int, (int Version, CardCheck? State)> _seen = [];
+    private readonly HashSet<int> _acting = [];
     private readonly int _cap;
     private readonly Star[] _stars;
     private readonly List<Promise> _promises = [];
@@ -26,8 +28,8 @@ internal sealed class CardBoardRun : IDisposable
     private int _attempts;
     private int _nextVersion = 100;
     private DateOnly _day;
-    private DateOnly? _told;
     private DateOnly? _refilled;
+    private bool _doubt;
     private bool _rescanDue = true;
     private List<QueuedCard>? _scan;
     private VerificationTicket? _ticket;
@@ -38,6 +40,7 @@ internal sealed class CardBoardRun : IDisposable
     {
         _random = new Random(seed);
         _cap = 1 + (seed % 3);
+        _board = new CardBoard(_clock);
         _stars = [.. Enumerable.Range(1, 3 + (seed % 2)).Select(id => new Star(id))];
         _day = Today();
         foreach (Star star in _stars.Where(_ => _random.Next(10) < 6))
@@ -59,6 +62,12 @@ internal sealed class CardBoardRun : IDisposable
     /// "reserved on a full day, midnight, the rescan, then the commit" (GPT, eighth check, finding 2).
     /// </summary>
     public int ConfirmsAfterTheRescanOfTheNextDay { get; private set; }
+
+    /// <summary>How many attempts of the run had a save that broke (GPT, ninth check, finding 1).</summary>
+    public int AttemptsNotKnown { get; private set; }
+
+    /// <summary>How many steps the run made between a midnight and the rescan of the new day (GPT, ninth check, finding 2).</summary>
+    public int StepsBeforeTheRescan { get; private set; }
 
     public void Dispose() => _board.Dispose();
 
@@ -105,6 +114,8 @@ internal sealed class CardBoardRun : IDisposable
     private async Task StepAsync()
     {
         Star star = _stars[_random.Next(_stars.Length)];
+        Acting(star.Id);
+        StepsBeforeTheRescan += _refilled is not null && _refilled != _day ? 1 : 0;
         int roll = _random.Next(100);
         if (roll < 36)
         {
@@ -171,7 +182,7 @@ internal sealed class CardBoardRun : IDisposable
 
         star.Draft = ++_nextVersion;
         bool pending = _board.Reserve(star.Id, star.Draft, _attempts, _cap);
-        _told = _day;
+        _doubt = false;
         star.DraftDeferredOn = pending ? null : _day;
         Note($"reserve {star.Id}:{star.Draft}={(pending ? "pending" : "deferred")}");
     }
@@ -249,7 +260,7 @@ internal sealed class CardBoardRun : IDisposable
         star.Read = null;
         int version = read.Version;
         RequestOutcome outcome = _board.Request(star.Id, version, _attempts, _cap, read.Mark);
-        _told = _day;
+        _doubt = false;
         Note($"request {star.Id}:{version}={outcome}");
         if (outcome == RequestOutcome.Stale)
         {
@@ -370,14 +381,29 @@ internal sealed class CardBoardRun : IDisposable
             return;
         }
 
-        _attempts++;
-        _board.Attempted(star.Id, version);
-        Note($"attempt {star.Id}:{version}");
+        // One attempt in twelve: the save of its row breaks. The row is there or not (the answer of the database was lost), the board
+        // is told only that it is not known, and the check fails by the exception.
+        bool broken = _random.Next(12) == 0;
+        bool written = !broken || _random.Next(2) == 0;
+        _attempts += written ? 1 : 0;
         foreach (Promise promise in _promises.Where(p => p.Star == star && p.Version == version))
         {
             promise.Ran = true;
         }
 
+        if (broken)
+        {
+            _board.Doubt();
+            _doubt = true;
+            _board.Settle(star.Id, version, CardCheck.Failed);
+            Note($"attempt {star.Id}:{version} not known ({(written ? "written" : "not written")})");
+            AttemptsNotKnown++;
+            _flight = Flight.Settled;
+            return;
+        }
+
+        _board.Attempted(star.Id, version);
+        Note($"attempt {star.Id}:{version}");
         _flight = Flight.Attempted;
     }
 
@@ -448,7 +474,7 @@ internal sealed class CardBoardRun : IDisposable
         if (_scan is { } read)
         {
             int queued = _board.Refill(read, _attempts, _cap);
-            _told = _day;
+            _doubt = false;
             _refilled = _day;
             Note($"refill [{string.Join(' ', read.Select(c => $"{c.KnowledgeId}:{c.DescriptionId}"))}]={queued}");
             _scan = null;
@@ -496,13 +522,27 @@ internal sealed class CardBoardRun : IDisposable
                 Fail($"a state is kept for {star.Id}:{unknown}, a version that was rolled back");
             }
 
-            // I6: once the board was told the count of this day, no committed card is deferred while a place of the day is free.
-            // (A card whose commit the board has not heard of is still a reserved one, and is not looked at.)
-            bool room = _told == _day && _board.Places + _attempts < _cap;
-            if (room && star.Current != star.Draft && StateOf(star) == CardCheck.Deferred)
+            // I6: while the count of the board is sure - the day was rescanned and no attempt since the last count is in doubt - no
+            // committed card is deferred while a place of the day is free. (A card whose commit the board has not heard of is still
+            // a reserved one, and is not looked at.)
+            bool sure = _refilled == _day && !_doubt;
+            CardCheck? state = StateOf(star);
+            if (sure && _board.Places + _attempts < _cap && star.Current != star.Draft && state == CardCheck.Deferred)
             {
                 Fail($"the card {star.Id}:{star.Current} is deferred while a place of the day is free");
             }
+
+            // And while it is not sure, free room is given to nobody: a deferred card becomes pending only by an operation of its
+            // own knowledge (a request with its own count, a place handed over inside the knowledge).
+            bool given = _seen.TryGetValue(star.Id, out (int Version, CardCheck? State) before)
+                && before == (star.Current, CardCheck.Deferred)
+                && state == CardCheck.Pending;
+            if (given && !sure && !_acting.Contains(star.Id))
+            {
+                Fail($"the card {star.Id}:{star.Current} was given room while the count of the day is not sure");
+            }
+
+            _seen[star.Id] = (star.Current, state);
         }
     }
 
@@ -518,8 +558,11 @@ internal sealed class CardBoardRun : IDisposable
             RollBack(star);
         }
 
+        // The end of the writes moved the states of all the knowledges at once: the look at "who was given room" starts anew.
+        _seen.Clear();
         for (int turn = 0; turn < 1000 && _problem is null; turn++)
         {
+            Acting(null);
             if (_ticket is null)
             {
                 // A rescan the service owes takes this turn (TakeAsync); the queue is empty only when a real take gave nothing.
@@ -553,6 +596,16 @@ internal sealed class CardBoardRun : IDisposable
         if (_board.Places != 0 || _board.Request(99, ++_nextVersion, _cap - 1, _cap) != RequestOutcome.Queued)
         {
             Fail("a place is still taken when nothing waits");
+        }
+    }
+
+    // The knowledges the step acts for: the one it chose and the one whose check the background service holds.
+    private void Acting(int? knowledgeId)
+    {
+        _acting.Clear();
+        foreach (int id in new[] { knowledgeId, _ticket?.KnowledgeId }.OfType<int>())
+        {
+            _acting.Add(id);
         }
     }
 

@@ -98,7 +98,7 @@ internal sealed partial class ReplayGateway(
     // the check passes them. A "$N" past the end of the list stays as it is, and the parser of the check refuses it as a foreign link.
     // Only the "id" of an item of "links" is read as a mark: a "$1" in the text of a fix or in a claim is text and stays. The answer is
     // read as JSON, the marks are replaced and it is written again; an answer that is not a JSON object is returned as it is. The object
-    // is found as the reader of the check finds it (AnswerJson), so the words around it, braces and all, stay as they were.
+    // is found as the reader of the check finds it (AnswerJson), so the words around it stay as they were.
     private static string SubstituteLinks(string text, IReadOnlyList<int>? linkIds)
     {
         if (linkIds is null || !text.Contains('$', StringComparison.Ordinal))

@@ -55,6 +55,31 @@ public sealed class VerificationBudgetTests(
         Assert.Equal(1L, await ScalarAsync<long>(saved));
     }
 
+    // GPT, ninth check, finding 1: the save of the row of an attempt breaks, and the row may be there all the same. The board is told,
+    // and the place of the failed check does not go to the next card by a count the board can no longer be sure of.
+    [Fact]
+    public async Task An_attempt_whose_save_breaks_leaves_its_place_to_nobody_until_the_day_is_counted_again()
+    {
+        using CardBoard board = new(TimeProvider.System);
+        await using AtlasDbContext db = Db();
+        VerificationBudget budget = Budget(db, board, cap: 1);
+        Assert.Equal(0, await budget.RefillAsync([], Ct));
+        Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(1, 101, Ct));
+        board.Confirm(1, 101);
+        Assert.Equal(CardCheck.Deferred, await budget.ReserveAsync(2, 102, Ct));
+        board.Confirm(2, 102);
+        VerificationTicket? taken = await board.TakeAsync(TimeSpan.Zero, Ct);
+        Generation broken = Attempt(PromptVersions.Verify + "1", GenerationPurpose.Verify, Now);
+        broken.KnowledgeId = -1;
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => budget.AttemptAsync(broken, 1, 101, Ct));
+        board.Settle(1, 101, CardCheck.Failed);
+        board.Complete(taken!.Value);
+
+        Assert.Equal(CardCheck.Deferred, board.Read(2).Checks[102]);
+        Assert.Null(await board.TakeAsync(TimeSpan.Zero, Ct));
+    }
+
     [Fact]
     public async Task A_cap_of_zero_gives_no_place_and_a_request_then_has_no_room()
     {

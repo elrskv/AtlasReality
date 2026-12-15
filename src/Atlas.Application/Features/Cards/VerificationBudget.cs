@@ -60,7 +60,18 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         // The database keeps microseconds; the clock of the service has more, and the border of the day must see the same instant.
         attempt.StartedAt = new DateTimeOffset(now.Ticks - (now.Ticks % 10), now.Offset);
         db.Generations.Add(attempt);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            // The row may be there all the same (the answer of the database was lost): the board must not count the day by what
+            // it knew. The check fails by the exception; its place is not given to another card until the day is counted again.
+            board.Doubt();
+            throw;
+        }
+
         board.Attempted(knowledgeId, descriptionId);
         return true;
     }

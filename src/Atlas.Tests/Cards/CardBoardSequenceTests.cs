@@ -20,6 +20,8 @@ public sealed class CardBoardSequenceTests
     {
         var failed = new List<string>();
         int confirmsAfterTheRescanOfTheNextDay = 0;
+        int attemptsNotKnown = 0;
+        int stepsBeforeTheRescan = 0;
         for (int seed = 1; seed <= Seeds; seed++)
         {
             using var run = new CardBoardRun(seed);
@@ -29,6 +31,8 @@ public sealed class CardBoardSequenceTests
             }
 
             confirmsAfterTheRescanOfTheNextDay += run.ConfirmsAfterTheRescanOfTheNextDay;
+            attemptsNotKnown += run.AttemptsNotKnown;
+            stepsBeforeTheRescan += run.StepsBeforeTheRescan;
         }
 
         string kinds = string.Join(" / ", failed
@@ -38,5 +42,8 @@ public sealed class CardBoardSequenceTests
         Assert.True(failed.Count == 0, $"{failed.Count} of {Seeds} seeds failed. {kinds}. The first: {failed.FirstOrDefault()}");
         // The runs do walk "reserved on a full day, midnight, the rescan, then the commit" (GPT, eighth check, finding 2).
         Assert.True(confirmsAfterTheRescanOfTheNextDay >= 100, $"Only {confirmsAfterTheRescanOfTheNextDay} such confirmations.");
+        // And an attempt whose save broke, and operations between a midnight and the rescan of the day (GPT, ninth check).
+        Assert.True(attemptsNotKnown >= 100, $"Only {attemptsNotKnown} attempts whose write is not known.");
+        Assert.True(stepsBeforeTheRescan >= 1000, $"Only {stepsBeforeTheRescan} steps between a midnight and the rescan.");
     }
 }

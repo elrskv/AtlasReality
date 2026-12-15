@@ -100,6 +100,7 @@ public sealed class CardBoardRoomTests
     public async Task A_place_that_is_freed_goes_to_the_newest_deferred_card_at_once()
     {
         CardBoard board = NewBoard();
+        board.Refill([], 0, 1);
         Assert.True(board.Reserve(1, 101, 0, 1));
         Assert.False(board.Reserve(2, 201, 0, 1));
         board.Confirm(2, 201);

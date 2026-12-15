@@ -29,9 +29,9 @@ namespace Atlas.Application.Features.Cards.Board;
 /// <item><term>a newer version is learnt</term><description>The older one goes to none whatever its stage. Its place, when it was
 /// queued, is handed to the newer version if that one is deferred (it becomes queued and keeps the turn), else it is free. A flight of
 /// the older version goes on and keeps its place until its own end.</description></item>
-/// <item><term>after every operation</term><description>Room that is free goes to the deferred versions, the newest first
-/// (I6): deferred → queued. A place the reserved version of a knowledge holds while its newest version waits moves to that one,
-/// and the reserved version is its heir (I5).</description></item>
+/// <item><term>after every operation</term><description>While the board is sure of the day (below), room that is free goes to the
+/// deferred versions, the newest first (I6): deferred → queued. A place the reserved version of a knowledge holds while its
+/// newest version waits moves to that one, and the reserved version is its heir (I5).</description></item>
 /// <item><term><c>Reserve</c></term><description>none → reserved: the heir of the place of the queued newest version, else a place of
 /// its own when there is room, else no place. An older or equal version than the newest gets nothing.</description></item>
 /// <item><term><c>Withdraw</c></term><description>reserved → none; its own place is handed to the newest version if that one is
@@ -50,7 +50,7 @@ namespace Atlas.Application.Features.Cards.Board;
 /// <item><term><c>Settle</c></term><description>in flight → failed, deferred or none, the place it still has is free; a flight of a
 /// replaced version: its place is handed to the newest version if deferred. queued, deferred, failed (a check sent without a
 /// ticket) → the state given, the place free. none stays none: an outcome never creates a state. "Deferred" is the word of a check
-/// that found the day full: the board takes the day as full until it is told its count again.</description></item>
+/// that found the day full: the board is not sure of the day until it is told its count again.</description></item>
 /// <item><term><c>Superseded</c></term><description>The current version is learnt, then <c>Settle</c> with "forget".</description></item>
 /// <item><term><c>Verified</c></term><description><c>Settle</c> with "forget", then the version the check wrote is learnt:
 /// none.</description></item>
@@ -68,14 +68,17 @@ namespace Atlas.Application.Features.Cards.Board;
 /// never for a version in flight. (I5) A place has a number and one owner - a queued version, a reserved one, a flight; it moves,
 /// is spent by the row of an attempt, or is freed, and the count of the places is the count of the owners. A knowledge never holds
 /// two places that wait: a reserved version owns one only while the newest version of its knowledge neither is queued nor waits for
-/// room. (I6) Free room is never idle: after every operation no version is deferred while the attempts of the day, as the board
-/// knows them, plus the places taken are below the cap.
+/// room. (I6) Free room is never idle while the board is sure of the day: after every operation no version is deferred while the
+/// attempts of the day, as the board counts them, plus the places taken are below the cap.
 /// </para>
 /// <para>
-/// <b>The attempts of the day as the board knows them</b> (I6 needs them in the operations that come without a count - a commit, a
-/// rollback, the end of a check): the count the last <c>Reserve</c>, <c>Request</c> or <c>Refill</c> came with, read under the gate
-/// of the budget, plus the attempts written since. Past midnight the count is that of the day before until one of the three comes
-/// (the rescan of the new day at the latest); it is then too high, never too low, so I1 holds and room is only found later.
+/// <b>When the board is sure of the day.</b> The database counts the attempts; the board does not keep that count as a truth of its
+/// own. <c>Reserve</c>, <c>Request</c> and <c>Refill</c> come with the count read under the gate of the budget and decide by it,
+/// in that step. Between them (a commit, a rollback, the end of a check) the board gives free room out by the last count plus the
+/// attempts written since - but only while it is sure: no attempt since that count has a write whose outcome is not known
+/// (<c>Doubt</c>; also a check that found the day full when the board did not), and the day of the clock is the day of the last
+/// <c>Refill</c>. Otherwise the day is full for the deferred versions: an attempt in doubt waits for the next count, a new day waits
+/// for its rescan, where all the cards compete, the newest first.
 /// </para>
 /// <para>
 /// <b>Only work in progress.</b> A knowledge is kept only while it has work - a stage other than none, a reserved version, a flight,
@@ -95,6 +98,8 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
     private int _places;
     private int _spent;
     private int _cap;
+    private bool _counted;
+    private DateOnly? _refilled;
     private long _tail;
     private long _head;
     private long _version;

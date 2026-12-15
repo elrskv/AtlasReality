@@ -75,6 +75,12 @@ internal interface ICheckBoard
     void Attempted(int knowledgeId, int descriptionId);
 
     /// <summary>
+    /// The row of an attempt may or may not be written (its save broke, or the answer of the database was lost): the board no longer
+    /// knows the attempts of the day and gives no free room out until it is told a count read from the database.
+    /// </summary>
+    void Doubt();
+
+    /// <summary>
     /// The outcome of a check for the version: <c>failed</c>, <c>deferred</c> or null (forget the state); the place goes. It never
     /// creates a state: a version that was forgotten stays forgotten.
     /// </summary>

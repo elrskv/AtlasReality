@@ -230,16 +230,25 @@ internal sealed partial class CardBoard
     }
 
     /// <inheritdoc />
+    public void Doubt()
+    {
+        lock (_gate)
+        {
+            _counted = false;
+        }
+    }
+
+    /// <inheritdoc />
     public void Settle(int knowledgeId, int descriptionId, CardCheck? state)
     {
         lock (_gate)
         {
             if (state == CardCheck.Deferred)
             {
-                // The check counted the attempts of the day itself and found no room for its own. It knows more than the board: the
-                // day is full until the board is told its count again. Without this the place the check gives back would queue the
-                // same card at once (I6), and the background service would turn in a circle.
-                _spent = Math.Max(_spent, _cap);
+                // The check counted the attempts of the day itself and found no room for its own. It knows more than the board, which
+                // is not sure of the day until it is told its count again. Without this the place the check gives back would queue
+                // the same card at once (I6), and the background service would turn in a circle.
+                _counted = false;
             }
 
             if (_tracks.TryGetValue(knowledgeId, out Track? track))
@@ -270,6 +279,7 @@ internal sealed partial class CardBoard
             // 1. The rescan read the versions some time ago. What it read is committed and is learnt; then each card is the newest
             // version the board knows, and only if that one waits for a check: a replaced version never takes a place.
             Told(attemptsToday, cap);
+            _refilled = Today;
             var read = new HashSet<Track>();
             var waiting = new HashSet<Track>();
             foreach (QueuedCard card in newestFirst)
@@ -486,12 +496,20 @@ internal sealed partial class CardBoard
         };
     }
 
+    // The local day of the clock of the service, as the budget counts the attempts of a day.
+    private DateOnly Today => DateOnly.FromDateTime(time.GetLocalNow().Date);
+
+    // Under the lock of the board. Whether free room may be given out by the count of the board (the summary of the class): the
+    // count is fresh - no attempt in doubt since it was read - and the day has had its rescan.
+    private bool Sure => _counted && _refilled == Today;
+
     // Under the lock of the board, first in an operation that comes with the count of the attempts of today, read under the gate of
-    // the budget: the board knows the day by it until the next one (the summary of the class).
+    // the budget: the operation decides by it, and the board counts on from it while it is sure.
     private void Told(int attemptsToday, int cap)
     {
         _spent = attemptsToday;
         _cap = cap;
+        _counted = true;
     }
 
     // Under the lock of the board. The only way a place is taken: the attempts of today and the places taken are below the cap. The
@@ -507,11 +525,16 @@ internal sealed partial class CardBoard
         return ++_tail;
     }
 
-    // Under the lock of the board, at the end of every operation (I6): while the day has room, it goes to the deferred versions, the
-    // newest first. A deferred version next to a reserved one is queued the same way and stays out of the queue until the write
-    // ends (Track.Turn); the reserved one is its heir.
+    // Under the lock of the board, at the end of every operation (I6): while the board is sure of the day and the day has room, it
+    // goes to the deferred versions, the newest first. A deferred version next to a reserved one is queued the same way and stays
+    // out of the queue until the write ends (Track.Turn); the reserved one is its heir.
     private void Fill()
     {
+        if (!Sure)
+        {
+            return;
+        }
+
         while (_spent + _places < _cap && _tracks.Values.Where(t => t.Wait == Wait.Deferred).MaxBy(t => t.Newest) is { } track)
         {
             track.Wait = Wait.Queued;

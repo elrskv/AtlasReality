@@ -51,8 +51,8 @@ internal sealed partial class CardBoard
                 $"The board of the cards is broken: {_places} places counted, {numbers.Count} owned; the queue has {_queue.Count}.");
         }
 
-        // I6: free room is never idle.
-        if (_spent + _places < _cap && _tracks.Values.FirstOrDefault(t => t.Wait == Wait.Deferred) is { } idle)
+        // I6: free room is never idle while the board is sure of the day.
+        if (Sure && _spent + _places < _cap &&_tracks.Values.FirstOrDefault(t => t.Wait == Wait.Deferred) is { } idle)
         {
             throw new InvalidOperationException(
                 $"The knowledge {idle.KnowledgeId} is deferred while the day has room: {_spent} attempts, {_places} places, cap {_cap}.");
