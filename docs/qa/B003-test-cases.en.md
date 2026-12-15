@@ -71,3 +71,16 @@ Tester's cases for spec B003 1.0.5 (branch `claude/card-backend-9ef10a`). **Writ
 ## Not checkable without the real AI or a long wait
 
 Criterion 7 with the real AI (one run on `qa-ai`, spends the subscription, and it writes nothing, so it reaches no second pass), the start of a new day (needs the test clock: covered only by the branch's own tests).
+
+## Run log 1
+
+15 Dec 2026, QA at a4cf314 (branch claude/card-backend-9ef10a), fresh `atlas_qa`, `qa-write` 5190 and `qa-replay` 5191 (replay AI). Autotests: [b003-api.test.mjs](b003-api.test.mjs) (7 of 7 pass) and [b003-flow.test.mjs](b003-flow.test.mjs) (11 of 11 pass, with `QA_LONG=1`).
+
+| Cases | Result |
+|---|---|
+| B-01, B-02, B-04, B-05, B-07, B-16, B-30, B-31, B-35 | PASS: dry card written and nothing kept; saved card read back, not rewritten; two writes at once give one 200 and 409 `card-in-progress`; «ещё» once |
+| B-06, B-10a, B-10b, B-10c, B-13 | PASS: invented name made a readable knowledge (origin `ai`); 502 `ai-bad-answer` writes nothing; retry gives a card; 504 `ai-timeout` at 180 s; mentions inside the text and pointing at readable knowledge |
+| B-20 to B-26 | PASS: second pass applies the recorded edit, two corrections, one link withdrawn, `done`/`ai_verified`; re-check of a verified card 200 without a body; failed pass leaves the card as it was, re-check 202; no card 404; all links withdrawn leaves no ways; `?dry=true` on the writing instance: card and «ещё» dry 200, verification 409, nothing kept |
+| Not run | The daily cap (`Atlas:Verification:DailyCap`, 409 `verification-cap`) and a cap-0 instance: the card branch's launch profile `product-test-write-cap0` is not in the QA profiles; restart and day-change recovery of `deferred`; queue order of two 120 s checks; probe cards read as `none`; UTF-16 offsets checked against a name's position |
+
+Notes: the tests are order-dependent on one database: a star is used once (writing «ещё» onto Электричество made its second pass fail, as the recorded edit's text was gone: not a bug). A way's `kind` is the target knowledge's kind and may be null; the link kind is `label`.

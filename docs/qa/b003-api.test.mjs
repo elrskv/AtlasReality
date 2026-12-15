@@ -42,7 +42,7 @@ function assertCard(body) {
   assert.ok(ways.length >= 1 && ways.length <= 6, `1-6 ways, got ${ways.length}`);
   for (const way of ways) {
     assert.ok(way.family, 'family');
-    assert.ok(way.kind, 'kind');
+    assert.ok(way.label, 'label (the link kind); way.kind is the target knowledge kind and may be null');
     assert.ok(way.claim, 'claim');
     assert.ok([null, '', 'established', 'theory', 'hypothesis', 'interpretation'].includes(way.status ?? null));
   }
