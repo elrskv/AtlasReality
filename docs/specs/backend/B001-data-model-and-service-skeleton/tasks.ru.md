@@ -173,10 +173,11 @@
 
 **Волна 1** — исполнители одновременно, общих файлов нет; прогон тестов с базой — по очереди
 
-- [ ] T51 — пакет А: метка копии (`IDatabaseCopy`, `CopyMarkSource`), 403 `dry-run-forbidden` в `WriteModeExtensions.RequestAsync`, проверка `ForceDry` при запуске, примеры 403 в описании · проверка: `CopyMarkTests`, `DryRunForbiddenTests`, `ForceDryStartTests`, `DocumentationTests` (критерии 17, 18, 21); `DryRunTests`, `ForceDryTests` без правок (14)
-- [ ] T52 — пакет Б: текст для ИИ и записи — `SubmissionText.Canonical`, `HumanText` удалён · проверка: `QuestionTextTests` (критерий 19)
-- [ ] T53 — пакет В: сбой первого чтения повтора решает запись замка (`SubmissionHoldVerdict`) · проверка: `SubmissionBehaviorTests`, `SubmissionReadFailureTests` (критерий 20)
+- [x] T51 — пакет А: метка копии (`IDatabaseCopy`, `CopyMarkSource`), 403 `dry-run-forbidden` в `WriteModeExtensions.RequestAsync`, проверка `ForceDry` при запуске, примеры 403 в описании · проверка: `CopyMarkTests`, `DryRunForbiddenTests`, `ForceDryStartTests`, `DocumentationTests` (критерии 17, 18, 21); `DryRunTests`, `ForceDryTests` без правок (14)
+- [x] T52 — пакет Б: текст для ИИ и записи — `SubmissionText.Canonical`, `HumanText` удалён · проверка: `QuestionTextTests` (критерий 19)
+- [x] T53 — пакет В: сбой первого чтения повтора решает запись замка (`SubmissionHoldVerdict`) · проверка: `SubmissionBehaviorTests`, `SubmissionReadFailureTests` (критерий 20)
 
 **Волна 2**
 
 - [ ] T54 — пакет И: документы (стандарт §2, §4, §6, §10, §12; ADR 0002, 0008; реестр долга — TD-40 сервис, TD-41, TD-42; словарь; английские версии); полный `dotnet test`; запуск 5091 и 5093; `spec-reviewer`; тестировщик · проверка: критерии 16–21, в `docs/bugs.en.md` нет открытых `blocker` и `major`
+- Волна 1 сведена с B003 в ветке `b001-1.4` и влита в `main` (5e7acb6): три адреса карточки тоже принимают `dry` и получили ту же проверку метки (уточнение 29); 1215 тестов, 1214 прошли, 1 пропущен. Документы T54 — ff88094; остались `spec-reviewer` и тестировщик.
