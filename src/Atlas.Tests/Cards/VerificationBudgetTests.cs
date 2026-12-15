@@ -63,7 +63,7 @@ public sealed class VerificationBudgetTests(
         VerificationBudget budget = Budget(db, board, cap: 0);
 
         Assert.Equal(CardCheck.Deferred, await budget.ReserveAsync(1, 101, Ct));
-        Assert.Equal(RequestOutcome.NoRoom, await budget.RequestAsync(1, 101, Ct));
+        Assert.Equal(RequestOutcome.NoRoom, await budget.RequestAsync(1, 101, budget.Mark, Ct));
     }
 
     [Fact]
@@ -73,9 +73,9 @@ public sealed class VerificationBudgetTests(
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 1);
 
-        Assert.Equal(RequestOutcome.Queued, await budget.RequestAsync(1, 101, Ct));
-        Assert.Equal(RequestOutcome.AlreadyQueued, await budget.RequestAsync(1, 101, Ct));
-        Assert.Equal(RequestOutcome.NoRoom, await budget.RequestAsync(2, 102, Ct));
+        Assert.Equal(RequestOutcome.Queued, await budget.RequestAsync(1, 101, budget.Mark, Ct));
+        Assert.Equal(RequestOutcome.AlreadyQueued, await budget.RequestAsync(1, 101, budget.Mark, Ct));
+        Assert.Equal(RequestOutcome.NoRoom, await budget.RequestAsync(2, 102, budget.Mark, Ct));
     }
 
     [Fact]

@@ -65,6 +65,9 @@ public sealed class VerifyAnswerParserTests
     [InlineData("""Итог [ {"fixes":[],"links":[],"corrections":[]}""")]
     [InlineData("""{"fixes":[],"links":[],"corrections":[]} {"fixes":[],"links":[],"corrections":[]}""")]
     [InlineData("Первый:\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nВторой: {\"fixes\":[],\"links\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[\"Утверждение неверно\"]")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n```json\n[{\"id\": 10, \"action\": \"drop\"}]\n```")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} и ещё [[1, 2]]""")]
     public void An_answer_that_is_not_the_three_arrays_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
@@ -72,6 +75,8 @@ public sealed class VerifyAnswerParserTests
     [InlineData("""Результат [проверено]: {"fixes":[],"links":[],"corrections":[]}""")]
     [InlineData("""Вот {итог} проверки: {"fixes":[],"links":[],"corrections":[]} Готово [1].""")]
     [InlineData("Результат [проверено]:\n```json\n{\"fixes\": [], \"links\": [], \"corrections\": [\"Есть [скобки] и }\"]}\n```")]
+    [InlineData("""Ответ [1]: {"fixes":[],"links":[],"corrections":[]} см. [2]""")]
+    [InlineData("""Источники [1, 2] и []: {"fixes":[],"links":[],"corrections":[]} [3]""")]
     public void A_bracket_in_the_words_around_the_object_is_forgiven(string text)
     {
         VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);

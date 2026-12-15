@@ -112,7 +112,9 @@ public sealed class RequestVerificationVerifiedTests(TestDatabase database, Card
     {
         public int Calls { get; private set; }
 
-        public Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, CancellationToken ct) =>
+        public long Mark => 0;
+
+        public Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, long seen, CancellationToken ct) =>
             Task.FromResult(++Calls <= staleAnswers ? RequestOutcome.Stale : RequestOutcome.Queued);
 
         public Task<CardCheck> ReserveAsync(int knowledgeId, int descriptionId, CancellationToken ct) =>

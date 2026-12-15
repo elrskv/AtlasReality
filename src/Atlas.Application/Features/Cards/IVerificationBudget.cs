@@ -21,11 +21,15 @@ internal interface IVerificationBudget
     /// <returns><see cref="CardCheck.Pending"/> or <see cref="CardCheck.Deferred"/>.</returns>
     Task<CardCheck> ReserveAsync(int knowledgeId, int descriptionId, CancellationToken ct);
 
-    /// <summary>A manual request: already queued, no room, or a place and the queue.</summary>
+    /// <summary>The mark a request takes before it reads the current version (<see cref="ICheckBoard.Forgets"/>).</summary>
+    long Mark { get; }
+
+    /// <summary>A manual request: stale, already queued, no room, or a place and the queue.</summary>
     /// <param name="knowledgeId">The knowledge.</param>
     /// <param name="descriptionId">The current version of its description.</param>
+    /// <param name="seen"><see cref="Mark"/> as it was before the version was read.</param>
     /// <param name="ct">Cancels the count.</param>
-    Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, CancellationToken ct);
+    Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, long seen, CancellationToken ct);
 
     /// <summary>
     /// Saves the row of the attempt and then lets the place go: from this moment the row counts instead of the place. The row appears in

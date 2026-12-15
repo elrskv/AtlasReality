@@ -17,8 +17,11 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         UnderGateAsync(() => ReserveInGateAsync(knowledgeId, descriptionId, ct), ct);
 
     /// <inheritdoc />
-    public Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, CancellationToken ct) =>
-        UnderGateAsync(() => RequestInGateAsync(knowledgeId, descriptionId, ct), ct);
+    public long Mark => board.Forgets;
+
+    /// <inheritdoc />
+    public Task<RequestOutcome> RequestAsync(int knowledgeId, int descriptionId, long seen, CancellationToken ct) =>
+        UnderGateAsync(() => RequestInGateAsync(knowledgeId, descriptionId, seen, ct), ct);
 
     /// <inheritdoc />
     public Task<bool> AttemptAsync(Generation attempt, int descriptionId, CancellationToken ct) =>
@@ -35,10 +38,10 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         return room ? CardCheck.Pending : CardCheck.Deferred;
     }
 
-    private async Task<RequestOutcome> RequestInGateAsync(int knowledgeId, int descriptionId, CancellationToken ct)
+    private async Task<RequestOutcome> RequestInGateAsync(int knowledgeId, int descriptionId, long seen, CancellationToken ct)
     {
         int attempts = await AttemptsTodayAsync(time.GetUtcNow(), ct);
-        return board.Request(knowledgeId, descriptionId, attempts, options.Value.DailyCap);
+        return board.Request(knowledgeId, descriptionId, attempts, options.Value.DailyCap, seen);
     }
 
     // The row is saved first and the place goes second: for an instant both count, which only makes the cap stricter, never looser.

@@ -30,14 +30,31 @@ internal interface ICheckBoard
     void Confirm(int knowledgeId, int descriptionId);
 
     /// <summary>
-    /// A manual request, one step: stale (a newer version is known), already queued, no room, or a place + <c>pending</c> + the queue.
-    /// The version was read as current, so the board learns it as committed.
+    /// How many times the board has forgotten a knowledge whose work was done; a request reads it before it reads the current version.
+    /// </summary>
+    long Forgets { get; }
+
+    /// <summary>
+    /// A manual request, one step: stale (a newer version is known, or the board forgot some knowledge after the read), already queued,
+    /// no room, or a place + <c>pending</c> + the queue. The version was read as current, so the board learns it as committed; a
+    /// version whose write has not confirmed it yet is queued at once.
     /// </summary>
     /// <param name="knowledgeId">The knowledge.</param>
     /// <param name="descriptionId">Its current version.</param>
     /// <param name="attemptsToday">Rows of attempts today in the database.</param>
     /// <param name="cap">The daily cap.</param>
-    RequestOutcome Request(int knowledgeId, int descriptionId, int attemptsToday, int cap);
+    /// <param name="seen"><see cref="Forgets"/> as it was before the read of the version; null when the read is known to be fresh.</param>
+    RequestOutcome Request(int knowledgeId, int descriptionId, int attemptsToday, int cap, long? seen = null);
+
+    /// <summary>
+    /// A check found its version replaced: the current version it read is committed and is learnt, the checked version's state goes,
+    /// and its place is handed to the current version when that one waits for room - even before the write of the current version has
+    /// confirmed it.
+    /// </summary>
+    /// <param name="knowledgeId">The knowledge.</param>
+    /// <param name="descriptionId">The version the check was for.</param>
+    /// <param name="currentId">The current version the check read, newer than <paramref name="descriptionId"/>.</param>
+    void Superseded(int knowledgeId, int descriptionId, int currentId);
 
     /// <summary>The row of the attempt is committed: the place goes, from now on the row counts.</summary>
     /// <param name="descriptionId">The version the attempt is for.</param>

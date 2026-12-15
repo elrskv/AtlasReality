@@ -39,10 +39,12 @@ internal sealed class Handler(IAtlasDb db, IVerificationBudget budget, WriteMode
 
         int id = await FollowMergesAsync(command.Id, ct);
         // Read until the board decides: its answer is the authority. "Stale" means the board knows a committed version newer than the
-        // one read, so the next read sees that version or a later one - the version read only grows, and a version that is checked
-        // ends the loop with 200 before the board is asked.
+        // one read, or forgot a knowledge after the read (a check may have replaced the version and left nothing on the board), so the
+        // next read sees that version or a later one - the version read only grows, and a version that is checked ends the loop with
+        // 200 before the board is asked.
         while (true)
         {
+            long seen = budget.Mark;
             var current = await db.Descriptions
                 .AsNoTracking()
                 .Where(d => d.KnowledgeId == id && d.IsCurrent)
@@ -54,7 +56,7 @@ internal sealed class Handler(IAtlasDb db, IVerificationBudget budget, WriteMode
                 return VerificationRequested.AlreadyVerified;
             }
 
-            RequestOutcome outcome = await budget.RequestAsync(id, current.Id, ct);
+            RequestOutcome outcome = await budget.RequestAsync(id, current.Id, seen, ct);
             if (outcome == RequestOutcome.NoRoom)
             {
                 throw new VerificationCapException();

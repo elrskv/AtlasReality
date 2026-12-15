@@ -79,6 +79,13 @@ internal sealed partial class Handler(
             .OrderByDescending(d => d.Id)
             .Select(d => new { d.Id, d.Verification })
             .FirstOrDefaultAsync(ct);
+        if (current is not null && current.Id > version)
+        {
+            // A newer version is committed, perhaps not yet confirmed by its write: the place of this ticket goes to it.
+            board.Superseded(id, version, current.Id);
+            return;
+        }
+
         if (current is null || current.Id != version || current.Verification == Verification.AiVerified)
         {
             board.Settle(version, null);
@@ -153,7 +160,15 @@ internal sealed partial class Handler(
         if (now != version)
         {
             LogDiscarded(logger, id, version);
-            board.Settle(version, null);
+            if (now > version)
+            {
+                board.Superseded(id, version, now.Value);
+            }
+            else
+            {
+                board.Settle(version, null);
+            }
+
             return;
         }
 

@@ -7,14 +7,23 @@ namespace Atlas.Application.Common.Ai;
 /// Where the one JSON value of an answer of the AI stands in its text: words or a code fence around it are forgiven, also words with
 /// brackets of their own. The reader of the check and the replay of recorded checks find the value by the same rule, so a recorded
 /// answer is changed exactly where the reader will read it.
+/// <para>
+/// The rule of one value: a run of the text that starts with a bracket, is complete JSON and is an object, or an array with at least one
+/// element that is an object, an array or a string, is a standalone JSON value; the answer must have exactly one. A complete array of
+/// numbers, literals or nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>) is a reference of the words, and a bracket run that is not
+/// complete JSON (<c>[проверено]</c>, <c>{итог}</c>) is words too.
+/// </para>
 /// </summary>
 public static class AnswerJson
 {
     /// <summary>
-    /// Finds the first value that starts with a bracket of either kind and is complete JSON. Refused: an answer without such a value; a
-    /// value that lies inside a broken outer structure (an opening bracket before it whose JSON reads on past its start and never
-    /// closes, such as <c>{"result":{...},"next":</c>); and an answer with a second JSON object after the value. An array after the
-    /// value is words (<c>Готово [1].</c>).
+    /// Finds the first standalone JSON value of the answer. A standalone value is a run that starts with a bracket, is complete JSON
+    /// and carries content: an object (any, also <c>{}</c>), or an array with at least one element that is an object, an array or a
+    /// string. Any other complete run - an array of numbers, literals or nothing (<c>[1]</c>, <c>[1, 2]</c>, <c>[]</c>) - is a reference
+    /// in the words, before or after the value (<c>Ответ [1]: {...} см. [2]</c>). Refused: an answer without a standalone value; a value
+    /// that lies inside a broken outer structure (an opening bracket before it whose JSON reads on past its start and never closes, such
+    /// as <c>{"result":{...},"next":</c>); and an answer with a second standalone value after the first, object or array alike
+    /// (<c>{...} ["Утверждение неверно"]</c>).
     /// </summary>
     /// <param name="text">What the model wrote.</param>
     /// <returns>Where the value stands, or why there is none.</returns>
@@ -34,20 +43,21 @@ public static class AnswerJson
             }
 
             (int end, bool complete) = ReadFrom(text, start);
-            if (found is not null)
-            {
-                if (complete && text[start] == '{')
-                {
-                    return AnswerJsonSpan.Refused("the answer has more than one JSON object");
-                }
-
-                continue;
-            }
-
             if (!complete)
             {
                 reach = Math.Max(reach, end);
                 continue;
+            }
+
+            if (!Standalone(text, start, end))
+            {
+                // A reference of the words: complete, and with no bracket inside it.
+                continue;
+            }
+
+            if (found is not null)
+            {
+                return AnswerJsonSpan.Refused("the answer has more than one JSON value");
             }
 
             if (start < reach)
@@ -85,6 +95,19 @@ public static class AnswerJson
         }
 
         return (start + Encoding.UTF8.GetCharCount(bytes, 0, (int)valid), false);
+    }
+
+    // A complete run carries content when it is an object, or an array with an element that is an object, an array or a string.
+    private static bool Standalone(string text, int start, int end)
+    {
+        if (text[start] == '{')
+        {
+            return true;
+        }
+
+        using var document = JsonDocument.Parse(text.AsMemory(start, end - start));
+        return document.RootElement.EnumerateArray()
+            .Any(e => e.ValueKind is JsonValueKind.Object or JsonValueKind.Array or JsonValueKind.String);
     }
 
     private static int NextBracket(string text, int after)

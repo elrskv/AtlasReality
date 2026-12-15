@@ -408,9 +408,11 @@ public sealed class CardBoardChecksTests
         board.Confirm(1, 102);
         VerificationTicket? ticket = await TakeNow(board);
         board.Settle(102, null);
-        board.Complete(ticket!.Value);
 
+        // While the check of 102 is still in flight the board knows 102; once its work is done the board forgets the knowledge (ADR
+        // 0011, point 2), and a rescan read that old would be discarded by the check itself, at its first read.
         int queued = board.Refill([new(1, 101)], attemptsToday: 0, cap: 5);
+        board.Complete(ticket!.Value);
 
         Assert.Equal(0, queued);
         Assert.Null(StateOf(board, 1, 101));
@@ -490,6 +492,83 @@ public sealed class CardBoardChecksTests
         Assert.Equal(RequestOutcome.Stale, board.Request(1, 101, attemptsToday: 1, cap: 1));
         Assert.Equal(0, board.Refill([new(1, 101)], attemptsToday: 0, cap: 5));
         Assert.Null(await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task The_board_forgets_a_knowledge_whose_work_is_done()
+    {
+        CardBoard board = NewBoard();
+        // A check that went the whole way: written, confirmed, taken, attempted, verified, completed.
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+        VerificationTicket? ticket = await TakeNow(board);
+        board.Attempted(101);
+        board.Verified(1, 101, 150);
+        Assert.True(board.Knows(1));
+        board.Complete(ticket!.Value);
+        // A request without room, and a stale ticket of a version that a newer one replaced, the newer one checked.
+        Assert.Equal(RequestOutcome.NoRoom, board.Request(2, 201, attemptsToday: 5, cap: 5));
+        board.Reserve(3, 301, 0, 5);
+        board.Confirm(3, 301);
+        VerificationTicket? old = await TakeNow(board);
+        board.Superseded(3, 301, 302);
+        board.Complete(old!.Value);
+
+        Assert.False(board.Knows(1));
+        Assert.False(board.Knows(2));
+        Assert.False(board.Knows(3));
+    }
+
+    [Fact]
+    public async Task A_check_that_finds_a_newer_current_version_hands_its_place_to_it_before_its_confirmation()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 1);
+        board.Confirm(1, 101);
+        VerificationTicket? taken = await TakeNow(board);
+        // "More" wrote 102 on a full day (deferred) and committed; the check of 101 reads 102 before "more" confirms it.
+        Assert.False(board.Reserve(1, 102, 0, 1));
+
+        board.Superseded(1, 101, 102);
+        board.Complete(taken!.Value);
+        board.Confirm(1, 102);
+
+        Assert.Null(StateOf(board, 1, 101));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 102));
+        Assert.Equal(new VerificationTicket(1, 102), await TakeNow(board));
+        Assert.Null(await TakeNow(board));
+        Assert.False(board.Reserve(2, 201, 0, 1));
+    }
+
+    [Fact]
+    public async Task A_request_that_reads_an_unconfirmed_version_queues_it_and_a_later_withdraw_keeps_it()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+
+        // The commit of 101 was made, its confirmation lost; a request read 101 as current.
+        RequestOutcome outcome = board.Request(1, 101, 0, 5);
+        board.Withdraw(101);
+
+        Assert.NotEqual(RequestOutcome.NoRoom, outcome);
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+        Assert.Equal(new VerificationTicket(1, 101), await TakeNow(board));
+    }
+
+    [Fact]
+    public async Task A_request_whose_read_came_before_the_board_forgot_the_knowledge_is_stale()
+    {
+        CardBoard board = NewBoard();
+        board.Reserve(1, 101, 0, 5);
+        board.Confirm(1, 101);
+        long seen = board.Forgets;
+        VerificationTicket? ticket = await TakeNow(board);
+        board.Attempted(101);
+        board.Verified(1, 101, 150);
+        board.Complete(ticket!.Value);
+
+        Assert.Equal(RequestOutcome.Stale, board.Request(1, 101, 1, 5, seen));
+        Assert.Equal(RequestOutcome.Queued, board.Request(1, 150, 1, 5, board.Forgets));
     }
 
     [Fact]
