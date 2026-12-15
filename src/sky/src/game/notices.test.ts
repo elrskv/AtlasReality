@@ -101,6 +101,19 @@ describe('Notices', () => {
     expect(s.notices.current.value?.text).toBe('failed: offline');
   });
 
+  it('a retry takes the failure of that knowledge off the line, and leaves any other message', () => {
+    const s = setup();
+    s.notices.failed(7, 'Light', 'late');
+    s.notices.retried(7);
+    expect(s.notices.current.value).toBeNull();
+    s.notices.failed(7, 'Light', 'late');
+    s.notices.retried(8);
+    expect(s.notices.current.value?.id).toBe(7);
+    s.notices.written(8, 'Sun');
+    s.notices.retried(8);
+    expect(s.notices.current.value?.readable).toBe(true);
+  });
+
   it('ends at the name when there is no reason (a search found the writing ended with nothing)', () => {
     const s = setup();
     s.notices.moreFailed(7, 'Light', '');

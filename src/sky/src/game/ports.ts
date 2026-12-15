@@ -101,6 +101,8 @@ export interface NoticeSink {
   extended(id: KnowledgeId, name: string): void;
   failed(id: KnowledgeId, name: string, text: string): void;
   moreFailed(id: KnowledgeId, name: string, text: string): void;
+  /** «Повторить» of that knowledge was pressed: its failure no longer stands. */
+  retried(id: KnowledgeId): void;
 }
 
 /** The device's short buzz on arrival (spec F001: on the phone); does nothing where there is none. */

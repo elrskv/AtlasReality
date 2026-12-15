@@ -106,6 +106,7 @@ export class CardWriting {
     const key = this.keyOf(id);
     const failed = this.runs.get(key);
     if (failed?.phase !== 'failed') return Promise.resolve();
+    this.deps.notices.retried(key);
     return this.press(key, failed.kind, true);
   }
 

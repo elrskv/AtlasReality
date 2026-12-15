@@ -65,6 +65,12 @@ export class Notices implements NoticeSink {
     this.show({ id, text: this.fill(this.deps.texts.moreFailed, name, text), readable: false });
   }
 
+  /** «Повторить»: a failure of that knowledge leaves the line (the card may come with its window open). */
+  retried(id: KnowledgeId): void {
+    const notice = this.line.peek();
+    if (notice !== null && !notice.readable && this.deps.same(notice.id, id)) this.dismiss();
+  }
+
   /** «Читать»: the window of the star opens and the message goes. */
   read(): void {
     const notice = this.line.peek();

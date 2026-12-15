@@ -120,6 +120,9 @@ describe('errors and «Повторить»', () => {
     expect(r.events).toContain('notice-failed 1  ИИ не ответил');
     await r.writing.retry(1);
     expect(r.writing.entries.value.size).toBe(0);
+    // The failure's line goes when «Повторить» is pressed: it would contradict the card (QA, 15 December).
+    expect(r.events).toContain('notice-retried 1');
+    expect(r.events.indexOf('notice-retried 1')).toBeLessThan(r.events.indexOf('written 1 star 1'));
     expect(r.events).toContain('written 1 star 1');
   });
 
