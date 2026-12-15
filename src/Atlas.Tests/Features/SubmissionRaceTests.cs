@@ -142,13 +142,13 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         Hooks.AfterStatus = Record;
 
         Task<HttpResponseMessage> asking = AskAsync(text, key);
-        await looked.ReachedAsync();
-        Hooks.Commit = CommitMode.Real;
         HttpResponseMessage meanwhile;
         HttpResponseMessage lookup;
         bool released = false;
         try
         {
+            await looked.ReachedAsync();
+            Hooks.Commit = CommitMode.Real;
             meanwhile = await AskAsync(text, key);
             lookup = await FindAsync(key);
             Hooks.LateCommit.Open();
@@ -161,8 +161,12 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
             looked.Open();
             if (!released)
             {
+                Hooks.Commit = CommitMode.Real;
                 await Hooks.AbandonLateCommitAsync();
-                await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None));
+                // A request still running after this is reported, not left behind: the test fails with it (GPT's check
+                // 20261215-183934-diff.json).
+                Task ended = await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None));
+                Assert.True(ended == asking, "the first request did not end after its late commit was rolled back");
             }
         }
 

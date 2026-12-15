@@ -60,6 +60,8 @@ internal sealed class WriteTransaction(
     /// <inheritdoc />
     public async Task CommitAsync(CancellationToken ct)
     {
+        // The deadline holds up to COMMIT in a dry run too, where there is nothing to commit (GPT's check 20261215-183934-diff.json).
+        ct.ThrowIfCancellationRequested();
         // Null in a dry run: nothing to commit, the interceptor rolls its transaction back.
         if (transaction is null)
         {
