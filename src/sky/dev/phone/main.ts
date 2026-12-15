@@ -29,6 +29,8 @@ function schemeOf(value: string | null): Scheme | null {
 
 /** Pixels of the wheel per e-fold of distance. */
 const WHEEL_PIXELS = 400;
+/** Pixels in a line of the wheel, when the browser counts the wheel in lines (as `canvasInput.ts`). */
+const WHEEL_LINE_PIXELS = 16;
 
 /**
  * One finger turns the camera, two fingers pinch it nearer or farther, the wheel too; a short touch with
@@ -70,15 +72,26 @@ function bindPointer(canvas: HTMLCanvasElement, rig: Rig, onTap: (x: number, y: 
   canvas.addEventListener('pointercancel', (event) => {
     points.delete(event.pointerId);
   });
+  bindWheel(canvas, rig);
+}
+
+/** The wheel goes nearer or farther; Safari's own pinch (gesture events) would zoom the page instead. */
+function bindWheel(canvas: HTMLCanvasElement, rig: Rig): void {
   canvas.addEventListener(
     'wheel',
     (event) => {
       event.preventDefault();
-      rig.orbit.zoom(Math.exp(event.deltaY / WHEEL_PIXELS));
+      // Firefox counts the wheel in lines, some devices in pages: both become pixels first.
+      const scale =
+        event.deltaMode === WheelEvent.DOM_DELTA_LINE
+          ? WHEEL_LINE_PIXELS
+          : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+            ? canvas.clientHeight
+            : 1;
+      rig.orbit.zoom(Math.exp((event.deltaY * scale) / WHEEL_PIXELS));
     },
     { passive: false },
   );
-  // Safari's own pinch (gesture events) would zoom the page instead of the sky.
   document.addEventListener('gesturestart', (event) => {
     event.preventDefault();
   });

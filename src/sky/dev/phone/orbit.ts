@@ -20,8 +20,12 @@ const MAX_PITCH = 1.3;
 /** How fast a glide converges, 1 per second. */
 const GLIDE = 5;
 const TURN = Math.PI * 2;
-/** How near and how far a pinch or the wheel takes the eye, world units. */
-const MIN_DISTANCE = 30;
+/**
+ * How near and how far a pinch or the wheel takes the eye, world units. No nearer than the arrival's 90: the
+ * probe's ways are hit-tested by their far star's point on screen, and nearer a neighbour can fall behind the
+ * eye while its way still shows (GPT check, 16.12).
+ */
+const MIN_DISTANCE = 90;
 const MAX_DISTANCE = 1200;
 
 export const START: Pose = { x: 15, y: 0, z: -35, distance: 330, yaw: 0.5, pitch: 0.25 };
