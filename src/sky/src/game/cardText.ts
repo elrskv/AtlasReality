@@ -133,14 +133,18 @@ export type CardOffer =
   | { readonly offer: 'more' }
   | { readonly offer: 'waiting'; readonly kind: 'card' | 'more' }
   | { readonly offer: 'failed'; readonly kind: 'card' | 'more'; readonly error: string | null }
-  | { readonly offer: 'nothing' };
+  | { readonly offer: 'nothing' }
+  /** A star only the page knows: the line «знание из пробного ответа — карточку не написать» (F002 1.1). */
+  | { readonly offer: 'unsaved' };
 
 /**
  * The offer of the window: «write» for a knowledge with no card (with an article, without it, a foreign
  * star), «waiting» while a writing is on (here or on another device), «failed» with a retry of what failed,
- * «more» for a saved card that is not extended, and nothing for a trial or an extended card.
+ * «more» for a saved card that is not extended, nothing for a trial or an extended card, and «unsaved» for
+ * a star the service does not know.
  */
 export function cardOffer(view: KnowledgeView, writing: WritingInput): CardOffer {
+  if (view.pageOnly === true) return { offer: 'unsaved' };
   if (writing.phase === 'writing') return { offer: 'waiting', kind: writing.kind };
   // A writing begun elsewhere after a local failure wins: wait, no «Повторить» (clarification 7).
   if (view.cardWriting) return { offer: 'waiting', kind: view.card === null ? 'card' : 'more' };

@@ -47,6 +47,7 @@ export const ru = {
     cardNoArticle: 'статьи в Википедии нет',
     /** The window's writing controls (F002, items 1, 2, 6, 8). */
     cardWrite: 'Написать карточку',
+    cardUnsaved: 'знание из пробного ответа — карточку не написать',
     cardMore: 'Ещё',
     cardRetry: 'Повторить',
     cardWaitingCard: 'ИИ пишет карточку…',

@@ -10,6 +10,7 @@ import {
   type WritingInput,
 } from './cardText';
 import type { Mention } from './model';
+import { pageView } from './pageStars';
 import { cardOf, knowledgeView } from './testing';
 
 const mention = (start: number, length: number, to: number | null = 7): Mention => ({ start, length, to });
@@ -178,6 +179,10 @@ describe('cardOffer', () => {
     const foreign = { ...knowledgeView(3), origin: 'wikipedia' as const, articleStart: null };
     for (const view of [withArticle, noArticle, foreign])
       expect(cardOffer(view, idle)).toEqual({ offer: 'write' });
+  });
+
+  it('offers nothing to write at a star only the page knows: the line says why (F002 1.1, §161)', () => {
+    expect(cardOffer(pageView(9, 'Page star'), idle)).toEqual({ offer: 'unsaved' });
   });
 
   it('waits while a writing of this knowledge goes on', () => {

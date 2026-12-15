@@ -37,6 +37,8 @@ export const pageView = (id: KnowledgeId, name: string): KnowledgeView => ({
   cardWriting: false,
   cardWritingP50Seconds: 8,
   trial: null,
+  // Spec F002 1.1 (§161): the window offers no «Написать карточку» here — the service would answer 404.
+  pageOnly: true,
 });
 
 /** A step the author saw, written nowhere: to `at`; `name` when the service does not know it. */

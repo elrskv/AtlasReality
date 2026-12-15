@@ -233,6 +233,11 @@ export interface KnowledgeView {
    * its extension in it is a trial one.
    */
   readonly trial: 'card' | 'more' | null;
+  /**
+   * Set only by the page's own view of a star the service does not know (an unkept trial answer named it,
+   * BUG-017): no card can be written there (spec F002 1.1, §161).
+   */
+  readonly pageOnly?: true;
 }
 
 /** The answer to writing a card or extending it. */

@@ -46,6 +46,9 @@ const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
 /** Frames drawn back to back by the meter's «замерить». */
 const MEASURED_FRAMES = 30;
 
+/** The page's address options (`?dry`, `?meter`, `?tier`…), read once. */
+const query = new URLSearchParams(window.location.search);
+
 /**
  * Start the renderer for `tier` and build its shaders (plan F001 1.2, «Запуск»); when it cannot, say which
  * screen the sky ends on, with everything that was made freed. On the PC a renderer that starts and then
@@ -120,9 +123,7 @@ function makeGame(book: KnowledgeBook): {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(book, stars, camera, browserHaptics);
-  const query = new URLSearchParams(window.location.search);
   const card = makeCard(book, journey, query.has('dry'));
-  const off = linksOff(query.get('links'), !import.meta.env.PROD || query.has('debug'));
   const links = new SkyLinks(
     {
       store: stars,
@@ -131,10 +132,9 @@ function makeGame(book: KnowledgeBook): {
       ways: journey.ways,
       hinted: journey.hinted,
     },
-    { off },
+    { off: linksOff(query.get('links'), !import.meta.env.PROD || query.has('debug')) },
   );
   exposeLinks(links, window.location.search);
-  const labels = card.labels(stars);
   const asking = new Asking(
     book,
     browserClock,
@@ -142,6 +142,7 @@ function makeGame(book: KnowledgeBook): {
     journey,
     browserEntropy,
   );
+  const labels = card.labels(stars);
   return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links, card };
 }
 
@@ -290,7 +291,6 @@ function watchedMeter(): FrameMeter {
 }
 
 async function main(): Promise<void> {
-  const query = new URLSearchParams(window.location.search);
   const api = createAtlasApi({
     dryRun: query.has('dry'),
     fetch: window.fetch.bind(window),

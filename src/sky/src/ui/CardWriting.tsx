@@ -90,6 +90,12 @@ export function CardWriting({ offer, waitFor, now, actions }: Props): JSX.Elemen
           </button>
         </div>
       );
+    case 'unsaved':
+      return (
+        <div class="card__offer">
+          <p class="card__dim">{s.cardUnsaved}</p>
+        </div>
+      );
     case 'nothing':
       return null;
   }
