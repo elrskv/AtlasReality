@@ -114,3 +114,12 @@ From the frontend's hand-over. From the first flight to an unkept star until «�
 | D-06, D-14 | PASS: after reload the links are back to the baseline; `GET /api/sky` unchanged |
 | D-07 | PASS: both `POST /api/questions` carry `dry=true`; no `POST /api/trail/*` |
 | D-02..D-04, D-09..D-11, D-15..D-44 | Not run: flights and trail cases need a star's screen position, which the debug hooks do not give; D-21 and D-39..D-43 also need the real AI |
+
+Run 2, 15 Dec, QA at 33cf3cd (`atlasStarAt` hook), `qa-replay` and `qa-ai`:
+
+| Case | Result |
+|---|---|
+| D-02, D-04, D-15 | PASS: flights to the answer's stars by click; each `POST /api/trail/flights?dry=true`; «Назад» each `POST /api/trail/back?dry=true`; the trail follows |
+| D-21, D-22 (partly) | PASS: a created star (its read 404) opens by its name; no trail POST; the next star by its name in the window and «Назад» back to it use GET only |
+| D-27, D-32 to D-34, D-39, D-40 | Partly: a walk over one created star seen, calls counted; the longer sequences with several known stars around it are not run |
+| D-18, D-19, D-28 to D-31, D-34 to D-38, D-41 to D-43 | Not run (offline, pending notes, stub); the frontend's unit tests only |
