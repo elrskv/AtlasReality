@@ -40,6 +40,9 @@ public static class DataSetup
         services.AddScoped<INameReconciler, NameReconciler>();
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
         services.AddScoped<ISkyReader, SkyReader>();
+        // The mark of a copy: read once and remembered by the singleton; the source is the one a test replaces (spec B001 1.4).
+        services.AddSingleton<ICopyMarkSource, CopyMarkSource>();
+        services.AddSingleton<IDatabaseCopy, DatabaseCopy>();
         return services;
     }
 

@@ -5,6 +5,7 @@ using Atlas.Application;
 using Atlas.Application.Common;
 using Atlas.Api.Features.Questions.AskQuestion;
 using Atlas.Api.Features.Travel;
+using Atlas.Api.Platform.DryRun;
 using Atlas.Api.Platform.Errors;
 using Atlas.Api.Platform.Network;
 using Atlas.Api.Platform.Sky;
@@ -36,6 +37,7 @@ public static class Setup
 
         services.AddAtlasInfrastructure(builder.Configuration);
         services.AddAtlasApplication();
+        services.AddAtlasDryRun();
         services.AddAtlasNetwork(builder.Configuration, serves: serves);
         services.AddAtlasSky(builder.Configuration);
         // Bound here, the validator is registered by Application; a wrong value stops the service at launch (spec B001, clarification 9a).
@@ -71,6 +73,8 @@ public static class Setup
         {
             o.CreateSchemaReferenceId = SchemaReferenceId;
             o.AddOperationTransformer<XmlDocsOperationTransformer>();
+            // The 403 of an address that takes dry: one example for each of its two codes.
+            o.AddOperationTransformer<ForbiddenExamplesTransformer>();
             // maxLength of the question comes from the setting, the default at build time.
             o.AddSchemaTransformer<MaxLengthSchemaTransformer>();
         });

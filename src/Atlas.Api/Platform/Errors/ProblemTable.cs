@@ -53,6 +53,7 @@ internal static class ProblemTable
             ProblemCode.NothingBehind => new(Status409Conflict, "nothing-behind", MessageKeys.NothingBehindTitle),
             ProblemCode.QuestionInProgress => new(Status409Conflict, "question-in-progress", MessageKeys.QuestionInProgressTitle),
             ProblemCode.SubmissionMismatch => new(Status422UnprocessableEntity, "submission-mismatch", MessageKeys.SubmissionMismatchTitle),
+            ProblemCode.DryRunForbidden => new(Status403Forbidden, "dry-run-forbidden", MessageKeys.DryRunForbiddenTitle),
             _ => throw new ArgumentOutOfRangeException(nameof(code)),
         };
     }

@@ -19,4 +19,6 @@ public enum ProblemCode
     QuestionInProgress,
     /// <summary>The submission number is taken by another question (422).</summary>
     SubmissionMismatch,
+    /// <summary>A dry run was asked on a database that is not a copy (403).</summary>
+    DryRunForbidden,
 }

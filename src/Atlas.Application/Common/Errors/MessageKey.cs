@@ -41,6 +41,9 @@ public static class MessageKey
     /// <summary>The submission number is taken by another question.</summary>
     public static readonly MessageKey0 SubmissionMismatch = new("submission-mismatch.detail");
 
+    /// <summary>A dry run was asked on a database that is not a copy.</summary>
+    public static readonly MessageKey0 DryRunForbidden = new("dry-run-forbidden.detail");
+
     /// <summary>The AI did not answer in time (one text for every cause of a missed term).</summary>
     public static readonly MessageKey0 AiTimeout = new("ai-timeout.detail");
 
