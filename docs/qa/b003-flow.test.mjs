@@ -1,12 +1,13 @@
 // B003 flow checks on the writing QA instance (qa-write 5190, replay AI, freshly reset atlas_qa). Each star is used once per database.
 // Stars and branches: src/Atlas.Tests/replay/README.md on the card branch. Run:
 //   QA_WRITE_BASE=http://127.0.0.1:5190 node --test --test-concurrency=1 docs/qa/b003-flow.test.mjs
-// QA_LONG=1 adds the 180-second timeout case. Only QA ports are accepted.
+// QA_LONG=1 adds the 180-second timeout case. Only qa-write 5190 is accepted.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 const root = process.env.QA_WRITE_BASE?.replace(/\/$/, '');
-if (root) assert.ok(['5190', '5192'].includes(new URL(root).port), 'QA ports only');
+// Writes are needed, so only the qa-write origin (5190): 5192 is qa-ai (ForceDry, the real AI, spends the author's subscription).
+if (root) assert.equal(new URL(root).port, '5190', 'only qa-write on 5190');
 const skip = root ? false : 'QA_WRITE_BASE not set';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const call = async (path, method = 'GET') => {
@@ -30,14 +31,14 @@ const untilCheck = async (id, wanted, seconds) => {
   return (await get(id)).body;
 };
 
-test('B-10a a broken AI answer: 502 ai-bad-answer, nothing written', { skip }, async () => {
+test('B-09 a broken AI answer: 502 ai-bad-answer, nothing written', { skip }, async () => {
   problem(await card(261), 502, 'ai-bad-answer');
   const k = (await get(261)).body;
   assert.equal(k.card, null);
   assert.equal(k.cardWriting, false);
 });
 
-test('B-10b the retry: the first call 502, the second a card', { skip }, async () => {
+test('B-09b the retry (replay card-retry; beyond the table): the first call 502, the second a card', { skip }, async () => {
   problem(await card(310), 502, 'ai-bad-answer');
   const second = await card(310);
   assert.equal(second.status, 200);
@@ -56,7 +57,7 @@ test('B-06 an invented name becomes a knowledge of the AI that can be read', { s
   assert.equal(read.body.card, null);
 });
 
-test('B-13 mentions point at the plain text and at a knowledge', { skip }, async () => {
+test('B-16 mentions point at the plain text and at a knowledge', { skip }, async () => {
   const k = (await get(645)).body;
   assert.ok(k.card.mentions.length > 0, 'the card-any text has mentions');
   for (const m of k.card.mentions) {
@@ -76,13 +77,13 @@ test('B-20 the second pass lifts a card and corrects it (Электричест�
   assert.ok(done.ways.length < 4, 'the link withdrawn by the second pass is gone (4 were written)');
 });
 
-test('B-21 a manual re-check of a verified card answers 200 without a body', { skip }, async () => {
+test('B-25 (verified card) a manual re-check answers 200 without a body', { skip }, async () => {
   const again = await call('/api/knowledge/1093/card/verification', 'POST');
   assert.equal(again.status, 200);
   assert.equal(again.body, null);
 });
 
-test('B-22 a failed second pass leaves the card as it was (Звезда 600728)', { skip }, async () => {
+test('B-23 a failed second pass leaves the card as it was (Звезда 600728)', { skip }, async () => {
   const written = await card(600728);
   const after = await untilCheck(600728, ['done', 'failed'], 90);
   assert.equal(after.card.check, 'failed');
@@ -90,25 +91,25 @@ test('B-22 a failed second pass leaves the card as it was (Звезда 600728)'
   assert.equal(after.card.description, written.body.card.description);
 });
 
-test('B-23 a manual re-check of a failed card is queued with 202', { skip }, async () => {
+test('B-24 a manual re-check of a failed card is queued with 202', { skip }, async () => {
   const again = await call('/api/knowledge/600728/card/verification', 'POST');
   assert.equal(again.status, 202);
 });
 
-test('B-24 verification without a card: 404', { skip }, async () => {
+test('B-25 (no card) verification without a card: 404', { skip }, async () => {
   const a = await call('/api/knowledge/220/card/verification', 'POST');
   assert.equal(a.status, 404);
   assert.match(String(a.body.type), /card-missing|not-found/);
 });
 
-test('B-26 a card with every link withdrawn has no ways (Приливное замедление 2132571)', { skip }, async () => {
+test('B-29 a card with every link withdrawn has no ways (Приливное замедление 2132571)', { skip }, async () => {
   await card(2132571);
   const after = await untilCheck(2132571, ['done', 'failed'], 90);
   assert.equal(after.card.check, 'done');
   assert.equal(after.ways.length, 0);
 });
 
-test('B-10c a timeout: 504 ai-timeout at 180 s', { skip: skip || !process.env.QA_LONG && 'QA_LONG not set', timeout: 240000 }, async () => {
+test('B-08 a timeout: 504 ai-timeout at 180 s', { skip: skip || !process.env.QA_LONG && 'QA_LONG not set', timeout: 240000 }, async () => {
   problem(await card(220), 504, 'ai-timeout');
   assert.equal((await get(220)).body.card, null);
 });
