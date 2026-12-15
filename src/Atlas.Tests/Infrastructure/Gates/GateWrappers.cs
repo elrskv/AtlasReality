@@ -90,12 +90,21 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             await before();
         }
 
-        return new TransactionSpy(await inner.BeginAsync(ct), db, hooks);
+        return new TransactionSpy(await inner.BeginAsync(ct), db, hooks, hooks.Generation);
     }
 
     // The write context of the request is the one the transaction runs on, so its id is read on it, as the product reads it.
-    private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks) : IWriteTransaction
+    private sealed class TransactionSpy(IWriteTransaction inner, AtlasDbContext db, GateHooks hooks, int generation) : IWriteTransaction
     {
+        // Thrown instead of committing: disposing rolls the transaction of a finished test back.
+        private void ThrowIfStale()
+        {
+            if (hooks.Generation != generation)
+            {
+                throw new InvalidOperationException("The test that opened this transaction has ended: it is rolled back.");
+            }
+        }
+
         private Task? _late;
 
         public Task LockAsync(int kind, int key, CancellationToken ct)
@@ -113,6 +122,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
 
         public async Task CommitAsync(CancellationToken ct)
         {
+            ThrowIfStale();
             switch (hooks.Commit)
             {
                 case CommitMode.LoseConfirmation:
@@ -151,7 +161,7 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
             try
             {
                 await hooks.LateCommit.PassAsync();
-                if (!hooks.LateCommitAbandoned)
+                if (!hooks.LateCommitAbandoned && hooks.Generation == generation)
                 {
                     await inner.CommitAsync(CancellationToken.None);
                 }

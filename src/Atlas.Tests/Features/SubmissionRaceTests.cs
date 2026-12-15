@@ -174,8 +174,9 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         QuestionView written = await OkAsync(await asking);
 
-        Assert.Equal(CommitState.InProgress, states.First());
-        Assert.Contains(CommitState.Committed, states);
+        // The status is asked only while the row is not visible; once the late commit lands, the row settles the wait (it is read first).
+        Assert.NotEmpty(states);
+        Assert.All(states, state => Assert.Equal(CommitState.InProgress, state));
         await Expect.AssertAsync(meanwhile, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
         Assert.Equal(HttpStatusCode.Conflict, lookup.StatusCode);
         Assert.Equal(1, Hooks.AiCalls);

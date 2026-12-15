@@ -159,15 +159,19 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
             {
                 await using AsyncServiceScope scope = scopes.CreateAsyncScope();
                 ISubmissionReader fresh = scope.ServiceProvider.GetRequiredService<ISubmissionReader>();
+                // A visible row is a commit, whatever the status query says or whether it works at all (GPT's check
+                // 20261215-185506-adr.json): it is read first.
+                if (await fresh.FindAsync(id, stopping) is { } written)
+                {
+                    return written;
+                }
+
                 switch (await fresh.StatusAsync(transaction, stopping))
                 {
                     case CommitState.Aborted:
-                        return null;
+                    // The server no longer knows the id (it cannot be younger than this request), and its row was not there.
                     case CommitState.Unknown:
-                        // The server no longer knows the id (it cannot be younger than this request): the row decides.
-                        return await fresh.FindAsync(id, stopping);
-                    case CommitState.Committed when await fresh.FindAsync(id, stopping) is { } written:
-                        return written;
+                        return null;
                     default:
                         // Still in progress, or committed but not yet visible to a new snapshot: look again in a second.
                         LogStillUnsettled(logger, id);

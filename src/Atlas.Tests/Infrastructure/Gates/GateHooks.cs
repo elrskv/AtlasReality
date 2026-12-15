@@ -66,6 +66,14 @@ public sealed class GateHooks
     /// <summary>With <see cref="CommitMode.CommitLate"/>: the late commit, for the test to await (its failure is not lost).</summary>
     public Task? LateCommitted { get; set; }
 
+    private int _generation;
+
+    /// <summary>
+    /// Which test the hooks serve now: <see cref="Reset"/> moves it on. A transaction opened under an older one is rolled back instead
+    /// of committed, so a request a finished test left running cannot write after its cleanup (GPT's check 20261215-185507-diff.json).
+    /// </summary>
+    public int Generation => Volatile.Read(ref _generation);
+
     /// <summary>Set by <see cref="AbandonLateCommitAsync"/>: the late transaction is rolled back instead of committed.</summary>
     public bool LateCommitAbandoned { get; private set; }
 
@@ -122,6 +130,8 @@ public sealed class GateHooks
     /// <summary>Takes everything back to the start.</summary>
     public void Reset()
     {
+        // A request left running by a finished test belongs to an older generation: its transaction never commits.
+        Interlocked.Increment(ref _generation);
         Interlocked.Exchange(ref _aiCalls, 0);
         _looks.Clear();
         Answers.Clear();
