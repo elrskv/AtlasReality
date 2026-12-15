@@ -64,13 +64,27 @@ export function labelPlace(
   point: Point,
   size: { width: number; height: number },
   screen: { width: number; height: number },
+  avoid: Box | null = null,
 ): Point {
   const right = point.x + LABEL_OFFSET.x;
   const x = right + size.width <= screen.width ? right : point.x - LABEL_OFFSET.x - size.width;
+  const inX = (v: number): number => Math.min(Math.max(v, 0), Math.max(screen.width - size.width, 0));
+  const inY = (v: number): number => Math.min(Math.max(v, 0), Math.max(screen.height - size.height, 0));
+  const at = { x: inX(x), y: inY(point.y - LABEL_OFFSET.y) };
+  if (avoid === null || !overlaps(at, size, avoid)) return at;
+  // Over the current star's name (GPT check, 16.12): below it, or above it when below is off the screen.
+  const below = avoid.y1 + LABEL_GAP;
   return {
-    x: Math.min(Math.max(x, 0), Math.max(screen.width - size.width, 0)),
-    y: Math.min(Math.max(point.y - LABEL_OFFSET.y, 0), Math.max(screen.height - size.height, 0)),
+    x: at.x,
+    y: inY(below + size.height <= screen.height ? below : avoid.y0 - LABEL_GAP - size.height),
   };
+}
+
+/** Pixels between a moved label and the name it avoids. */
+const LABEL_GAP = 2;
+
+function overlaps(at: Point, size: { width: number; height: number }, box: Box): boolean {
+  return at.x < box.x1 && at.x + size.width > box.x0 && at.y < box.y1 && at.y + size.height > box.y0;
 }
 
 export interface Box {
@@ -152,25 +166,39 @@ export class Labels {
     this.hot = id;
   }
 
-  /** Move every shown label to its star; call once a frame. */
+  /** Move every shown label to its star; call once a frame. The chosen star's name goes last, clear of the current one. */
   update(camera: PerspectiveCamera, width: number, height: number): void {
+    let current: Box | null = null;
     for (const star of STARS) {
       const node = this.nodes.get(star.id);
       if (node === undefined) continue;
-      const point =
-        star.id === this.hot
-          ? hotWayPoint(camera, star.position, width, height)
-          : screenPoint(camera, star.position, width, height);
-      const visible =
-        point !== null && (this.shown === 'all' || this.shown.has(star.id) || star.id === this.hot);
-      node.style.display = visible ? 'block' : 'none';
       node.classList.toggle('hot', star.id === this.hot);
+      if (star.id === this.hot) continue;
+      const point = screenPoint(camera, star.position, width, height);
+      const visible = point !== null && (this.shown === 'all' || this.shown.has(star.id));
+      node.style.display = visible ? 'block' : 'none';
       if (!visible) continue;
-      const at =
-        star.id === this.hot
-          ? labelPlace(point, { width: node.offsetWidth, height: node.offsetHeight }, { width, height })
-          : { x: point.x + LABEL_OFFSET.x, y: point.y - LABEL_OFFSET.y };
+      const at = { x: point.x + LABEL_OFFSET.x, y: point.y - LABEL_OFFSET.y };
       node.style.transform = `translate(${String(at.x)}px, ${String(at.y)}px)`;
+      if (star.id === CURRENT)
+        current = { x0: at.x, y0: at.y, x1: at.x + node.offsetWidth, y1: at.y + node.offsetHeight };
     }
+    this.placeHot(camera, { width, height }, current);
+  }
+
+  private placeHot(
+    camera: PerspectiveCamera,
+    screen: { width: number; height: number },
+    current: Box | null,
+  ): void {
+    const star = this.hot === null ? undefined : starOf(this.hot);
+    const node = this.hot === null ? undefined : this.nodes.get(this.hot);
+    if (star === undefined || node === undefined) return;
+    const point = hotWayPoint(camera, star.position, screen.width, screen.height);
+    node.style.display = point === null ? 'none' : 'block';
+    if (point === null) return;
+    const size = { width: node.offsetWidth, height: node.offsetHeight };
+    const at = labelPlace(point, size, screen, current);
+    node.style.transform = `translate(${String(at.x)}px, ${String(at.y)}px)`;
   }
 }

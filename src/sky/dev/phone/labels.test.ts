@@ -68,6 +68,21 @@ describe('probe 029: where a way ends on screen for a tap (GPT check, 16.12)', (
     expect(hotWayPoint(camera, near, 390, 844)).toEqual(star);
   });
 
+  it('moves a long flipped name below the current star name it would cover', () => {
+    // Stars on one line: the current one at (148, 360), its name 160..300; the chosen one at (319, 360).
+    const current = { x0: 160, y0: 352, x1: 300, y1: 372 };
+    const size = { width: 230, height: 20 };
+    const at = labelPlace({ x: 319, y: 360 }, size, { width: 390, height: 844 }, current);
+    expect(at).toEqual({ x: 77, y: 374 });
+    const top = labelPlace(
+      { x: 319, y: 830 },
+      size,
+      { width: 390, height: 844 },
+      { ...current, y0: 816, y1: 836 },
+    );
+    expect(top.y).toBe(816 - 2 - 20);
+  });
+
   it('puts a long name left of its point at the right edge, inside the screen', () => {
     const size = { width: 230, height: 20 };
     expect(labelPlace({ x: 300, y: 400 }, size, { width: 390, height: 844 })).toEqual({ x: 58, y: 392 });
