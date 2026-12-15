@@ -56,9 +56,44 @@ export function wayEnd(
 /** Room kept for a label's text at the screen's edge, CSS pixels. */
 const LABEL_ROOM = { x: 140, y: 20 };
 
+export interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+}
+
 /**
- * Where the name of the chosen way's star goes when the star is behind the eye: at the way's visible end
- * (`wayEnd` from the current star), kept on the screen — a chosen way is always named (GPT check, 16.12).
+ * The last point of the segment from `a` to `b` inside `box` (Liang–Barsky), or null when the segment
+ * misses it: where a way leaves the screen, along the way itself.
+ */
+export function lastInside(a: Point, b: Point, box: Box): Point | null {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let enter = 0;
+  let leave = 1;
+  const edges: readonly [number, number][] = [
+    [-dx, a.x - box.x0],
+    [dx, box.x1 - a.x],
+    [-dy, a.y - box.y0],
+    [dy, box.y1 - a.y],
+  ];
+  for (const [p, q] of edges) {
+    if (p === 0) {
+      if (q < 0) return null;
+      continue;
+    }
+    const t = q / p;
+    if (p < 0) enter = Math.max(enter, t);
+    else leave = Math.min(leave, t);
+  }
+  return enter > leave ? null : { x: a.x + dx * leave, y: a.y + dy * leave };
+}
+
+/**
+ * Where the name of the chosen way's star goes: at the star when it is on the screen; otherwise — the star
+ * off the screen or behind the eye — where the way from the current star leaves the room for labels, so a
+ * chosen way is always named next to its line (GPT check, 16.12).
  */
 export function hotWayPoint(
   camera: PerspectiveCamera,
@@ -66,13 +101,19 @@ export function hotWayPoint(
   width: number,
   height: number,
 ): Point | null {
-  const from = starOf(CURRENT);
-  const end = from === undefined ? null : wayEnd(camera, from.position, at, width, height);
-  if (end === null) return null;
-  return {
-    x: Math.min(Math.max(end.x, 0), Math.max(width - LABEL_ROOM.x, 0)),
-    y: Math.min(Math.max(end.y, LABEL_ROOM.y), Math.max(height - LABEL_ROOM.y, 0)),
+  const room: Box = {
+    x0: 0,
+    y0: LABEL_ROOM.y,
+    x1: Math.max(width - LABEL_ROOM.x, 0),
+    y1: Math.max(height - LABEL_ROOM.y, 0),
   };
+  const star = screenPoint(camera, at, width, height);
+  if (star !== null && lastInside(star, star, room) !== null) return star;
+  const from = starOf(CURRENT);
+  if (from === undefined) return null;
+  const origin = screenPoint(camera, from.position, width, height);
+  const end = wayEnd(camera, from.position, at, width, height);
+  return origin === null || end === null ? null : lastInside(origin, end, room);
 }
 
 export class Labels {
@@ -105,8 +146,9 @@ export class Labels {
       const node = this.nodes.get(star.id);
       if (node === undefined) continue;
       const point =
-        screenPoint(camera, star.position, width, height) ??
-        (star.id === this.hot ? hotWayPoint(camera, star.position, width, height) : null);
+        star.id === this.hot
+          ? hotWayPoint(camera, star.position, width, height)
+          : screenPoint(camera, star.position, width, height);
       const visible =
         point !== null && (this.shown === 'all' || this.shown.has(star.id) || star.id === this.hot);
       node.style.display = visible ? 'block' : 'none';

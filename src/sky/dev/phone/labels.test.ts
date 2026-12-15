@@ -1,7 +1,7 @@
 import { PerspectiveCamera } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../src/game/vec';
-import { hotWayPoint, screenPoint, wayEnd } from './labels';
+import { hotWayPoint, lastInside, screenPoint, wayEnd } from './labels';
 import { CURRENT, starOf } from './scene';
 
 /** An eye at the origin looking down −z, on an 800 by 600 screen. */
@@ -52,6 +52,33 @@ describe('probe 029: where a way ends on screen for a tap (GPT check, 16.12)', (
     expect(point?.x).toBeLessThanOrEqual(800 - 140);
     expect(point?.y).toBeGreaterThanOrEqual(20);
     expect(point?.y).toBeLessThanOrEqual(600 - 20);
+  });
+
+  it('finds where a diagonal way leaves the room, on the way itself', () => {
+    const box = { x0: 0, y0: 20, x1: 660, y1: 580 };
+    // From (300, 300) up and to the right, out through the top edge at x = 300 + 280·(200/600).
+    const point = lastInside({ x: 300, y: 300 }, { x: 500, y: -300 }, box);
+    expect(point?.y).toBeCloseTo(20);
+    expect(point?.x).toBeCloseTo(300 + (280 * 200) / 600);
+    expect(lastInside({ x: 300, y: 300 }, { x: 400, y: 350 }, box)).toEqual({ x: 400, y: 350 });
+    expect(lastInside({ x: -50, y: 700 }, { x: -10, y: 900 }, box)).toBeNull();
+  });
+
+  it('names a chosen way whose star is in front of the eye but off the screen, next to its line', () => {
+    const at = starOf(CURRENT)?.position ?? [0, 0, 0];
+    const camera = new PerspectiveCamera(60, 800 / 600, 0.5, 10_000);
+    camera.position.set(at[0], at[1], at[2] + 40);
+    camera.lookAt(at[0], at[1], at[2]);
+    camera.updateMatrixWorld();
+    const aside: Vec3 = [at[0] + 300, at[1] + 100, at[2] - 20];
+    const star = screenPoint(camera, aside, 800, 600);
+    expect(star?.x).toBeGreaterThan(800);
+    const point = hotWayPoint(camera, aside, 800, 600);
+    const origin = screenPoint(camera, at, 800, 600);
+    expect(point?.x).toBeCloseTo(800 - 140);
+    // On the line from the current star towards the star: the same slope.
+    const slope = ((star?.y ?? 0) - (origin?.y ?? 0)) / ((star?.x ?? 1) - (origin?.x ?? 0));
+    expect(((point?.y ?? 0) - (origin?.y ?? 0)) / ((point?.x ?? 1) - (origin?.x ?? 0))).toBeCloseTo(slope);
   });
 
   it('has no end when the current star is behind the eye too', () => {
