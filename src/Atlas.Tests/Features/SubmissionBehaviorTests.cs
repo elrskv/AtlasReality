@@ -276,6 +276,151 @@ public sealed class SubmissionBehaviorTests
         Assert.Equal(7, (await holder).Id);
     }
 
+    // The first read of a repeat fails (spec B001, clarification 31; TD-40): the lock entry decides what the failure means.
+    [Fact]
+    public async Task A_failed_first_read_with_no_entry_is_the_original_failure_and_takes_no_number()
+    {
+        var h = new Harness();
+        var failure = new InvalidOperationException("the database is down");
+        h.Reader.OnFind = (_, _) => Task.FromException(failure);
+
+        InvalidOperationException thrown = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(99))));
+
+        Assert.Same(failure, thrown);
+        Assert.Equal(1, h.Reader.Finds);
+        Assert.Null(h.Locks.Peek(Id));
+    }
+
+    [Fact]
+    public async Task A_failed_first_read_while_the_number_executes_is_in_progress_or_a_mismatch_by_the_command()
+    {
+        var h = new Harness();
+        var release = new TaskCompletionSource<QuestionView>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<QuestionView> first = h.RunAsync(new Ask("why", Id), _ =>
+        {
+            started.SetResult();
+            return release.Task;
+        });
+        await started.Task;
+        h.Reader.OnFind = (_, _) => Task.FromException(new InvalidOperationException("the database is down"));
+        int runs = 0;
+
+        await Assert.ThrowsAsync<QuestionInProgressException>(() =>
+            h.RunAsync(new Ask(" why", Id), _ => Task.FromResult(Harness.ViewOf(++runs))));
+        await Assert.ThrowsAsync<SubmissionMismatchException>(() =>
+            h.RunAsync(new Ask("other", Id), _ => Task.FromResult(Harness.ViewOf(++runs))));
+        h.Reader.OnFind = null;
+        release.SetResult(Harness.ViewOf(7));
+
+        Assert.Equal(7, (await first).Id);
+        Assert.Equal(0, runs);
+    }
+
+    [Fact]
+    public async Task A_failed_first_read_while_the_number_is_checked_waits_and_answers_by_what_the_holder_does()
+    {
+        var h = new Harness();
+        var secondLook = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var letGo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<QuestionView>(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Reader.OnFind = (_, call) => call == 2 ? Pause(secondLook, letGo.Task) : Task.CompletedTask;
+        Task<QuestionView> holder = h.RunAsync(new Ask("why", Id), _ => release.Task);
+        await secondLook.Task;
+        h.Reader.OnFind = (_, _) => Task.FromException(new InvalidOperationException("the database is down"));
+
+        int timers = h.Time.CreatedTimers;
+        Task<QuestionView> repeat = h.RunAsync(new Ask("other", Id), _ => Task.FromResult(Harness.ViewOf(99)));
+        await WaitForTimersAsync(h.Time, timers + 2);
+        Assert.False(repeat.IsCompleted);
+        // The holder finds nothing and goes on to execute: the repeat, another command, is a mismatch. The database is read once by it.
+        letGo.SetResult();
+
+        await Assert.ThrowsAsync<SubmissionMismatchException>(() => repeat);
+        Assert.Equal(3, h.Reader.Finds);
+        release.SetResult(Harness.ViewOf(7));
+        Assert.Equal(7, (await holder).Id);
+    }
+
+    [Fact]
+    public async Task A_failed_first_read_while_the_holder_lets_the_number_go_is_the_original_failure()
+    {
+        var h = new Harness();
+        var secondLook = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var letGo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Reader.OnFind = (_, call) => call == 2 ? Pause(secondLook, letGo.Task) : Task.CompletedTask;
+        Task<QuestionView> holder = h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(99)));
+        await secondLook.Task;
+        var failure = new InvalidOperationException("the database is down");
+        h.Reader.OnFind = (_, _) => Task.FromException(failure);
+
+        int timers = h.Time.CreatedTimers;
+        Task<QuestionView> repeat = h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(98)));
+        await WaitForTimersAsync(h.Time, timers + 2);
+        // The holder finds the question, answers and lets go: the number is free and the repeat does not read the database again.
+        h.Reader.OnFind = null;
+        h.Reader.Store(Id, "why", Harness.ViewOf(7));
+        letGo.SetResult();
+
+        Assert.Equal(7, (await holder).Id);
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => repeat));
+        Assert.Equal(3, h.Reader.Finds);
+    }
+
+    [Fact]
+    public async Task A_failed_first_read_while_the_number_stays_checked_for_five_seconds_is_in_progress()
+    {
+        var h = new Harness();
+        var secondLook = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var never = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        h.Reader.OnFind = (_, call) => call == 2 ? Pause(secondLook, never.Task) : Task.CompletedTask;
+        Task<QuestionView> holder = h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(7)));
+        await secondLook.Task;
+        h.Reader.OnFind = (_, _) => Task.FromException(new InvalidOperationException("the database is down"));
+
+        int timers = h.Time.CreatedTimers;
+        Task<QuestionView> repeat = h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(99)));
+        await WaitForTimersAsync(h.Time, timers + 2);
+        h.Time.Advance(QuestionDeadline.CheckingWait - TimeSpan.FromMilliseconds(1));
+        Assert.False(repeat.IsCompleted);
+        h.Time.Advance(TimeSpan.FromMilliseconds(1));
+
+        await Assert.ThrowsAsync<QuestionInProgressException>(() => repeat);
+        h.Reader.OnFind = null;
+        never.SetResult();
+        Assert.Equal(7, (await holder).Id);
+    }
+
+    [Fact]
+    public async Task A_first_read_cancelled_by_the_token_of_the_request_is_not_replaced_by_the_lock()
+    {
+        var h = new Harness();
+        var release = new TaskCompletionSource<QuestionView>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Task<QuestionView> first = h.RunAsync(new Ask("why", Id), _ =>
+        {
+            started.SetResult();
+            return release.Task;
+        });
+        await started.Task;
+        using var stopping = new CancellationTokenSource();
+        h.Reader.OnFind = (_, _) => Cancel(stopping);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            h.RunAsync(new Ask("why", Id), _ => Task.FromResult(Harness.ViewOf(99)), stopping.Token));
+
+        h.Reader.OnFind = null;
+        release.SetResult(Harness.ViewOf(7));
+        Assert.Equal(7, (await first).Id);
+
+        static Task Cancel(CancellationTokenSource source)
+        {
+            source.Cancel();
+            return Task.FromException(new OperationCanceledException(source.Token));
+        }
+    }
+
     [Fact]
     public async Task A_collision_of_the_index_with_the_same_command_gives_the_written_question()
     {
