@@ -6,7 +6,7 @@ import { MemoryPending, SequenceEntropy, StandIn } from './askingTesting';
 import { Bench, land, sky as skyOfTests } from './journeyTesting';
 import type { SkySnapshot } from './model';
 import { ok } from './result';
-import { emptySky, InstantClock, starInfo, stubApi } from './testing';
+import { emptySky, InstantClock, knowledgeView, starInfo, stubApi } from './testing';
 import { positionsOf } from './placing';
 import { constellationOrbit, levelAt } from './views';
 
@@ -71,6 +71,39 @@ describe('the first entry', () => {
     expect(bench.stars.threads()).toEqual([]);
     expect(journey.travellerShown).toBe(false);
     expect(levelAt(bench.camera.distance)).toBe('sky');
+  });
+
+  it('on a sky with no routes and the author at a visited star: the field is open, the star lies', async () => {
+    const stars: SkySnapshot = {
+      constellations: [],
+      stars: [starInfo(1, 1, true), starInfo(2)],
+      standingAt: 1,
+    };
+    const { journey, asking } = entered(stars);
+    await asking.start(stars);
+    land(journey);
+    expect(asking.fieldOpen.value).toBe(true);
+    expect(bench.stars.get(1)?.visited).toBe(true);
+    expect(bench.stars.threads()).toEqual([]);
+  });
+
+  it('on a sky with no routes whose visits were not kept: the one star the author stands at lies', async () => {
+    const stars: SkySnapshot = { constellations: [], stars: [], standingAt: 7 };
+    const journey = bench.make(stubApi({ knowledge: (id) => Promise.resolve(ok(knowledgeView(id))) }));
+    const asking = new Asking(
+      new StandIn().api({}),
+      new InstantClock(),
+      new MemoryPending(),
+      journey,
+      new SequenceEntropy(),
+    );
+    journey.enter(stars);
+    await asking.start(stars);
+    land(journey);
+    for (let i = 0; i < 10; i++) await Promise.resolve();
+    expect(asking.fieldOpen.value).toBe(true);
+    expect(bench.stars.all().map((star) => star.id)).toEqual([7]);
+    expect(bench.stars.threads()).toEqual([]);
   });
 
   it('on a sky with stars and no routes: the first answer puts the traveller at its first star', async () => {
