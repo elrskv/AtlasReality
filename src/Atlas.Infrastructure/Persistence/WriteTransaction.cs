@@ -60,6 +60,8 @@ internal sealed class WriteTransaction(
     /// <inheritdoc />
     public async Task CommitAsync(CancellationToken ct)
     {
+        // The deadline holds up to COMMIT in a dry run too, where there is nothing to commit (GPT's check 20261215-183934-diff.json).
+        ct.ThrowIfCancellationRequested();
         // Null in a dry run: nothing to commit, the interceptor rolls its transaction back.
         if (transaction is null)
         {
@@ -69,14 +71,12 @@ internal sealed class WriteTransaction(
         // Before COMMIT: if its confirmation is lost, the id is how the caller learns from the server whether it committed (ADR 0010,
         // addendum 3, item 1). A failure here is an ordinary failure: COMMIT was not sent, and disposing rolls the transaction back.
         long id = await (readId ?? (token => ReadIdAsync(db, token)))(ct);
+        // The token cancels everything up to COMMIT (B001, clarification 17: the deadline cancels only what has not begun); COMMIT itself
+        // is never cancelled - an abandoned commit leaves an outcome nobody knows - so it gets no token.
+        ct.ThrowIfCancellationRequested();
         try
         {
-            await transaction.CommitAsync(ct);
-        }
-        catch (OperationCanceledException)
-        {
-            // A caller that passed a token asked to give up: that is a cancellation, not a commit whose outcome nobody knows.
-            throw;
+            await transaction.CommitAsync(CancellationToken.None);
         }
         catch (Exception exception)
         {

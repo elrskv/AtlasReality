@@ -113,11 +113,6 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
 
         public async Task CommitAsync(CancellationToken ct)
         {
-            if (hooks.BeforeCommit is { } before)
-            {
-                await before(ct);
-            }
-
             switch (hooks.Commit)
             {
                 case CommitMode.LoseConfirmation:
@@ -170,6 +165,27 @@ internal sealed class TransactionsSpy(IWriteTransactions inner, AtlasDbContext d
 }
 
 /// <summary>Calls <see cref="GateHooks.AfterSave"/> once rows are written by <c>SaveChanges</c>, before anything is committed.</summary>
+/// <summary>
+/// Calls <see cref="GateHooks.BeforeCommit"/> when COMMIT is about to be sent on the connection, with the token it is sent with: the point
+/// where the commit has begun, after everything the service does before it (the read of the transaction id).
+/// </summary>
+internal sealed class CommitSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore.Diagnostics.DbTransactionInterceptor
+{
+    public override async ValueTask<Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult> TransactionCommittingAsync(
+        System.Data.Common.DbTransaction transaction,
+        Microsoft.EntityFrameworkCore.Diagnostics.TransactionEventData eventData,
+        Microsoft.EntityFrameworkCore.Diagnostics.InterceptionResult result,
+        CancellationToken cancellationToken = default)
+    {
+        if (hooks.BeforeCommit is { } before)
+        {
+            await before(cancellationToken);
+        }
+
+        return result;
+    }
+}
+
 internal sealed class SaveSpy(GateHooks hooks) : Microsoft.EntityFrameworkCore.Diagnostics.SaveChangesInterceptor
 {
     public override async ValueTask<int> SavedChangesAsync(

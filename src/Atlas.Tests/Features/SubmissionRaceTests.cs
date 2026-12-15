@@ -142,12 +142,35 @@ public sealed class SubmissionRaceTests(TestDatabase database, GatedFactory fact
         Hooks.AfterStatus = Record;
 
         Task<HttpResponseMessage> asking = AskAsync(text, key);
-        await looked.ReachedAsync();
-        Hooks.Commit = CommitMode.Real;
-        HttpResponseMessage meanwhile = await AskAsync(text, key);
-        HttpResponseMessage lookup = await FindAsync(key);
-        looked.Open();
-        Hooks.LateCommit.Open();
+        HttpResponseMessage meanwhile;
+        HttpResponseMessage lookup;
+        bool released = false;
+        try
+        {
+            await looked.ReachedAsync();
+            Hooks.Commit = CommitMode.Real;
+            meanwhile = await AskAsync(text, key);
+            lookup = await FindAsync(key);
+            Hooks.LateCommit.Open();
+            released = true;
+        }
+        finally
+        {
+            // Whatever failed above, the first request ends here, before the cleanup and before another test reuses the hooks (standard,
+            // section 12; GPT's check 20261215-182619-diff.json): a late commit never let go is rolled back, so the request fails.
+            looked.Open();
+            if (!released)
+            {
+                // The commit mode stays CommitLate until the first request has ended: whenever it reaches its commit, the abandoned late
+                // commit rolls it back, so it cannot write after the cleanup (GPT's check 20261215-184603-diff.json). A request still
+                // running after this is reported, not left behind: the test fails with it.
+                await Hooks.AbandonLateCommitAsync();
+                Task ended = await Task.WhenAny(asking, Task.Delay(TimeSpan.FromSeconds(30), CancellationToken.None));
+                Assert.True(ended == asking, "the first request did not end after its late commit was rolled back");
+                await Hooks.AbandonLateCommitAsync();
+            }
+        }
+
         await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         QuestionView written = await OkAsync(await asking);
 

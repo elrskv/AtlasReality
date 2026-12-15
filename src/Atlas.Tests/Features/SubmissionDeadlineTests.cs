@@ -44,6 +44,27 @@ public sealed class SubmissionDeadlineTests(TestDatabase database, GatedClockFac
         Assert.Equal(2, Hooks.AiCalls);
     }
 
+    // A dry run has no transaction to commit: the deadline that runs out after the save is still a timeout (GPT's check
+    // 20261215-183934-diff.json).
+    [Fact]
+    public async Task A_dry_question_whose_deadline_runs_out_after_the_save_is_a_timeout()
+    {
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+        Hooks.AfterSave = RunOut;
+
+        HttpResponseMessage response = await AskAsync(Fresh(), Guid.NewGuid(), "?dry=true");
+
+        await Expect.AssertAsync(
+            response, HttpStatusCode.GatewayTimeout, "ai-timeout", "ИИ не ответил вовремя", "Ответ не успел прийти вовремя.");
+        Assert.Equal(before, await AtlasRowsAsync());
+
+        Task RunOut()
+        {
+            _clock.Advance(TimeSpan.FromSeconds(190));
+            return Task.CompletedTask;
+        }
+    }
+
     [Fact]
     public async Task A_question_without_a_number_has_the_same_deadline()
     {

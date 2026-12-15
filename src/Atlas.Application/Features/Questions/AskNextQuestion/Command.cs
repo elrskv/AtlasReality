@@ -97,9 +97,8 @@ internal sealed class Handler(
         // Everything is added to the context and written by one SaveChanges: the answer is all or nothing.
         IReadOnlyList<(RouteStep Step, Reconciliation Reconciliation)> steps = answering.Attach(question, answered, time.GetUtcNow());
         await db.SaveChangesAsync(ct);
-        // The deadline may run out up to here; the commit that has begun is not cancelled (see AskQuestion).
-        ct.ThrowIfCancellationRequested();
-        await transaction.CommitAsync(CancellationToken.None);
+        // The deadline may run out up to COMMIT; the commit that has begun is not cancelled (see AskQuestion).
+        await transaction.CommitAsync(ct);
         return answering.View(question, answered, steps);
     }
 }

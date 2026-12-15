@@ -51,7 +51,7 @@ public sealed class GateHooks
     /// <summary>Runs when a write transaction is about to be opened.</summary>
     public Func<Task>? BeforeBegin { get; set; }
 
-    /// <summary>Runs when a commit is asked for, with the token the service gave it, before the commit is made.</summary>
+    /// <summary>Runs when COMMIT is about to be sent on the connection, with the token it is sent with (the commit has begun).</summary>
     public Func<CancellationToken, Task>? BeforeCommit { get; set; }
 
     /// <summary>Runs after rows were written in a transaction that is not yet committed (inside <c>SaveChanges</c>).</summary>
@@ -75,13 +75,15 @@ public sealed class GateHooks
     /// </summary>
     public async Task AbandonLateCommitAsync()
     {
+        // Set before anything else: a request that reaches its late commit only after this rolls it back too (GPT's check
+        // 20261215-184603-diff.json).
+        LateCommitAbandoned = true;
+        LateCommit.Open();
         if (LateCommitted is not { IsCompleted: false } late)
         {
             return;
         }
 
-        LateCommitAbandoned = true;
-        LateCommit.Open();
         await late.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
