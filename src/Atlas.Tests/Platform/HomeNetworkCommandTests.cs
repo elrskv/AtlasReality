@@ -164,6 +164,25 @@ public sealed class HomeNetworkCommandTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => FileIn(path).Read());
     }
 
+    // data itself may be a link: in a git worktree it is a junction to the data folder of the main working copy.
+    [Fact]
+    public void A_data_folder_that_is_itself_a_link_is_accepted_and_the_file_is_written_where_it_leads()
+    {
+        string target = Path.Combine(_repository, "real-data");
+        Directory.CreateDirectory(target);
+        if (!SkyFolderTools.TryLinkFolder(Path.Combine(_repository, "data"), target))
+        {
+            Assert.Skip("Neither a junction nor a symbolic link to a folder could be created by this account.");
+        }
+
+        HomeRouterFile file = FileIn();
+        int exit = Command(file).Run(_output);
+
+        Assert.Equal(0, exit);
+        Assert.True(File.Exists(Path.Combine(target, "network", HomeRouterFile.FileName)));
+        Assert.Equal(TestNetwork.Router, file.Read());
+    }
+
     [Fact]
     public void A_folder_outside_data_is_a_refusal_for_a_silent_router_too()
     {
