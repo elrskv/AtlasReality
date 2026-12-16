@@ -129,3 +129,17 @@ F002 on the stub: every check in the hand-over has run. Still open: the page-sta
 | Leaks, a hundred flights between neighbouring stars (`atlasMemory()`) | PASS in both tiers: full tier 7 geometries and 17 textures at the start, after the flights and at the end; simple tier 7 and 18 at all three points |
 | Leaks, ten writes in a row | PASS in both tiers (second try; the first two scripts lost track of where the traveller stood and are not counted): the traveller walked ten stars without a card forward, then wrote a card on each while stepping back with «← Назад». Full tier (start Фундаментальные взаимодействия): 10 cards, `atlasMemory()` 7 geometries and 17 textures at the start and at the end. Simple tier (start Атмосфера Земли): 10 cards, 7 and 18 at both points |
 | Not run | 5092 (real AI, the author's word through the product owner), the author's iPhone, 9b (screen off), 9d (context loss), 4e restart on the loader page, S-41..S-48 beyond the criteria except S-48's hidden-tab polling |
+
+## Run log 5 (accepted sky, 5a–c and 8b/8d on copies)
+
+16 Dec 2026. The frozen accepted sky (`data/sky-phone/sky/dist`, 6669def, entry `index-aCasl9ae.js`) served by two copies started by QA from the shell as `product-test-write` (5093, `atlas_try`, replay, can write) and `product-test` (5091, `atlas_test`, ForceDry, replay), with exactly their `launch.json` arguments plus `--Atlas:Sky:Path ../../data/sky-phone/sky/dist` (the default `src/sky/dist` is a stale 13 Dec build with no card window: a first try on it was thrown away). Headless Chrome over CDP, PC 1600x900, `?debug`; the traveller placed by `POST /api/trail/flights` and a reload. The working `product` 5090 and the real AI were not used. Both instances were stopped afterwards.
+
+| Check | Result |
+|---|---|
+| 5a Гравитация (4418), «Читать», press the link «Масса» | PASS: the window is gone, the traveller stands at Масса (`standingAt` 1047, `cameFrom` 4418) |
+| 5b same star, press the star word «Общая теория относительности» in the text | PASS: window gone, standing there (1097, `cameFrom` 4418) |
+| 5c Деньги (3419), double click on the foreign star Ликвидность (and, in other runs, Теория денег and Товарные деньги): its window opens with «карточки пока нет» and the button, no flight (`standingAt` stays 3419); «Написать карточку», close the window | PASS: the service log shows the card written for the star (`card-any`); the star stays a small dim one in the sky afterwards (the same look as unwritten neighbours); the traveller never moved. Not sampled: the 8 s notice «Карточка … написана · Читать» (the replay answer arrives in under 100 ms, while the window is still open and shows the text in place) |
+| 8b (5091, no `?dry`, read-only instance) Деньги: write | PASS: «пробный прогон — карточка не сохранена»; the server has no card for the star; after a reload the button is back, «карточки пока нет», no stuck «пишется…» |
+| 8d (5093, `?dry`) Гравитация with a saved card | PASS: no «Написать карточку» and no «карточка не сохранена» mark; «Ещё» gives a second paragraph followed by «пробный прогон — продолжение не сохранено», the «Ещё» button is gone; the server card is unchanged (`extended` false, 458 characters); after a reload one paragraph and «Ещё» again |
+
+Not run, left to the author's daily use as agreed: 9b, 9d; 6b is TD-32. The real AI (5092) was not needed.
