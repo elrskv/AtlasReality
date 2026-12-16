@@ -8,9 +8,11 @@ import type { LinkGlow } from '../game/linkGlow';
 import type { CardLoaders } from '../game/loaderPose';
 import type { LinkSet } from '../game/linkSet';
 import type { KnowledgeId } from '../game/model';
+import type { FrameChainKind } from '../game/quality';
 import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import { Backdrop } from './backdrop';
+import { BackLayer } from './backLayer';
 import { HeroStar } from './heroStar';
 import { KnowledgeStars, starRadius } from './knowledgeStars';
 import { SPACE_COLOUR, type TierLook } from './look';
@@ -46,6 +48,8 @@ export class SkyScene {
   readonly nebula: Nebula;
   private readonly reveals = new RevealBook();
   private readonly backdrop: Backdrop;
+  /** The simple tier's layer of gas and backdrop at a lower density; `null` in the full tier. */
+  private readonly back: BackLayer | null;
   private readonly stars: KnowledgeStars;
   private readonly hero: HeroStar;
   private readonly ribbons: Ribbons;
@@ -61,17 +65,25 @@ export class SkyScene {
   constructor(
     look: TierLook,
     private readonly camera: PerspectiveCamera,
+    chain: FrameChainKind = 'hdr',
   ) {
-    this.scene.background = new Color(SPACE_COLOUR);
     this.backdrop = new Backdrop(look.backdropStars);
-    this.stars = new KnowledgeStars(look.starSegments, this.reveals);
+    this.stars = new KnowledgeStars(look.starSegments, this.reveals, look.starBody);
     this.nebula = new Nebula(look);
-    this.hero = new HeroStar(look.heroSegments, this.reveals);
+    this.hero = new HeroStar(look.heroSegments, this.reveals, look.starBody);
     this.ribbons = new Ribbons(look.linkDashes);
+    this.back = look.layered ? new BackLayer(chain) : null;
+    // The gas and the backdrop go behind: in a layer of their own at a lower density, or in the one scene.
+    const behind = [this.backdrop.object, this.nebula.object];
+    if (this.back === null) {
+      this.scene.background = new Color(SPACE_COLOUR);
+      this.scene.add(...behind);
+    } else {
+      this.back.scene.add(...behind);
+      this.scene.add(this.back.quad);
+    }
     this.scene.add(
       this.hero.object,
-      this.backdrop.object,
-      this.nebula.object,
       this.ribbons.object,
       this.stars.object,
       this.writings.ring.object,
@@ -82,6 +94,22 @@ export class SkyScene {
   /** Make the nebula's volume: on the GPU when `gpu`. */
   prepare(renderer: Renderer, gpu: boolean): Promise<void> {
     return this.nebula.prepare(renderer, gpu);
+  }
+
+  /** Build the shaders of both scenes now, the back layer's too. */
+  async compile(renderer: Renderer): Promise<void> {
+    await renderer.compileAsync(this.scene, this.camera);
+    if (this.back !== null) await renderer.compileAsync(this.back.scene, this.camera);
+  }
+
+  /** Draw the back layer into its target; the frame chain's pass then shows it. Nothing without a back layer. */
+  renderBack(renderer: Renderer): void {
+    this.back?.render(renderer, this.camera);
+  }
+
+  /** The size of the back layer's target, pixels, set when the screen's size or density changes. */
+  setBackSize(width: number, height: number): void {
+    this.back?.setSize(width, height);
   }
 
   /** The scene's shaders are built: the writing ring's one empty instance is not needed any more. */
@@ -173,6 +201,7 @@ export class SkyScene {
     this.ribbons.dispose();
     this.traveller.dispose();
     this.writings.dispose();
+    this.back?.dispose();
   }
 
   /** When the sky changed, lay its stars out again. */

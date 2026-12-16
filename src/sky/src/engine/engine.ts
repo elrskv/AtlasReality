@@ -8,7 +8,7 @@ import type { ScreenPoint } from '../game/labels';
 import type { KnowledgeId } from '../game/model';
 import type { FrameChainKind, QualityTier } from '../game/quality';
 import type { Vec3 } from '../game/vec';
-import { drawnSize } from './canvasSize';
+import { drawnSize, layerReadout, layerSizes, type LayerReadout, type LayerSizes } from './canvasSize';
 import { FrameChain } from './frame';
 import { releaseGpu } from './gpu';
 import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, TIER_LOOK } from './look';
@@ -56,6 +56,8 @@ export class Engine {
   private afterFrame: (() => void) | null = null;
   /** The canvas's size in CSS pixels, kept by `resize`: read every frame by the labels. */
   readonly viewport = { width: 1, height: 1 };
+  /** The layers' buffers as `resize` last set them. */
+  private sizes: LayerSizes = { front: { ratio: 1, width: 1, height: 1 }, back: null };
   private pixelRatioQuery: MediaQueryList | null = null;
   private disposed = false;
   /** The simple tier's WebGL context was lost: nothing is drawn again on this page. */
@@ -80,7 +82,7 @@ export class Engine {
     const look = TIER_LOOK[tier];
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = EXPOSURE;
-    this.sky = new SkyScene(look, this.camera);
+    this.sky = new SkyScene(look, this.camera, chain);
     this.chain = new FrameChain(renderer, this.sky.scene, this.camera, look.msaaSamples, chain, look.bloom);
     this.clock = new FrameClock(hooks.reportFrame);
     // On WebGL 2 a lost context does not come back as it was: the loop stops and the page offers a reload
@@ -119,7 +121,8 @@ export class Engine {
    */
   async prepare(): Promise<void> {
     await this.sky.prepare(this.renderer, this.tier === 'full');
-    await this.renderer.compileAsync(this.sky.scene, this.camera);
+    await this.sky.compile(this.renderer);
+    this.sky.renderBack(this.renderer);
     this.chain.render();
     this.sky.built();
   }
@@ -177,6 +180,14 @@ export class Engine {
     }
   }
 
+  /**
+   * The buffer size and the pixel density of each layer drawn (the stars' and the gas's in the simple tier, one
+   * frame in the full): the readout the meter's panel shows under `?debug` (spec F001 1.4, criterion 10).
+   */
+  get layers(): readonly LayerReadout[] {
+    return layerReadout(this.sizes);
+  }
+
   /** What is drawn now, in numbers, for the meter. */
   get drawn(): Drawn {
     const look = TIER_LOOK[this.tier];
@@ -232,6 +243,7 @@ export class Engine {
     this.sky.follow(seconds, this.renderer);
     this.sky.advance(seconds);
     const before = performance.now();
+    this.sky.renderBack(this.renderer);
     this.chain.render();
     this.clock.cost(startedAt, performance.now() - before);
     this.afterFrame?.();
@@ -246,8 +258,11 @@ export class Engine {
     const size = drawnSize(this.canvas.clientWidth, this.canvas.clientHeight);
     if (size === null) return;
     const { width, height } = size;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, TIER_LOOK[this.tier].maxPixelRatio));
+    const sizes = layerSizes(width, height, window.devicePixelRatio, TIER_LOOK[this.tier]);
+    this.sizes = sizes;
+    this.renderer.setPixelRatio(sizes.front.ratio);
     this.renderer.setSize(width, height, false);
+    if (sizes.back !== null) this.sky.setBackSize(sizes.back.width, sizes.back.height);
     this.viewport.width = width;
     this.viewport.height = height;
     this.camera.aspect = width / height;

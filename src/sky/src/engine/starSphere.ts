@@ -1,5 +1,6 @@
-// The material of the knowledge stars' spheres: a ball of plasma per instance, burning or dim, lit on
-// the side facing the author's star, strained while its card is being written.
+// The surface of a knowledge star: a ball of plasma per instance, burning or dim, lit on the side facing the
+// author's star, strained while its card is being written. `starFace` is the colour, whatever draws the ball:
+// the sphere's mesh here, or a disc whose shader rebuilds the ball (`starDisc.ts`).
 
 import {
   attribute,
@@ -42,28 +43,47 @@ export interface Lamp {
   readonly strength: UniformNode<'float'>;
 }
 
+/** What each instance carries: colour and burning (w), centre and radius (w), reveal moment, strain. */
+export interface StarAttributes {
+  readonly tint: Node<'vec4'>;
+  readonly centre: Node<'vec4'>;
+  readonly reveal: Node<'float'>;
+  readonly strain: Node<'vec2'>;
+}
+
+/** Where on the ball a fragment is: the normal in the object's axes, in view space and in the world's, and the point. */
+export interface BallPoint {
+  readonly local: Node<'vec3'>;
+  readonly view: Node<'vec3'>;
+  readonly toCamera: Node<'vec3'>;
+  readonly world: Node<'vec3'>;
+  readonly point: Node<'vec3'>;
+}
+
 /** The author's star's light on the side of a star facing it; nothing beyond LIT_REACH or when it is off. */
-function lit(lamp: Lamp, surface: Node<'vec3'>): Node<'vec3'> {
-  const toLamp = lamp.at.sub(positionWorld);
+function lit(lamp: Lamp, surface: Node<'vec3'>, ball: BallPoint): Node<'vec3'> {
+  const toLamp = lamp.at.sub(ball.point);
   const away = toLamp.length();
-  const facing = max(normalWorld.dot(toLamp.div(max(away, 1e-3))), 0);
+  const facing = max(ball.world.dot(toLamp.div(max(away, 1e-3))), 0);
   const near = smoothstep(0, LIT_REACH, away).oneMinus();
   return surface.mul(lamp.colour).mul(facing.mul(near).mul(lamp.strength).mul(LIT_GAIN));
 }
 
-/** The sphere's material over the per-instance attributes `tint`, `centre`, `reveal` and `strain`. */
-export function sphereMaterial(elapsed: UniformNode<'float'>, lamp: Lamp): MeshBasicNodeMaterial {
-  const tint = attribute<'vec4'>('tint', 'vec4');
-  const centre = attribute<'vec4'>('centre', 'vec4');
-  const caught = catching(elapsed, tint.w, attribute<'float'>('reveal', 'float'));
+/** The colour of the ball at `ball`, from the instance's `star` attributes, on the sky's clock `elapsed`. */
+export function starFace(
+  star: StarAttributes,
+  ball: BallPoint,
+  elapsed: UniformNode<'float'>,
+  lamp: Lamp,
+): Node<'vec3'> {
+  const { tint, centre } = star;
+  const caught = catching(elapsed, tint.w, star.reveal);
   const { burn } = caught;
-  const strain = attribute<'vec2'>('strain', 'vec2');
-  const s = strained(strain.x, strain.y, elapsed, caught.flash);
-  const material = new MeshBasicNodeMaterial();
+  const s = strained(star.strain.x, star.strain.y, elapsed, caught.flash);
   const surface = plasma({
-    normal: normalLocal,
-    normalView,
-    toCamera: positionViewDirection,
+    normal: ball.local,
+    normalView: ball.view,
+    toCamera: ball.toCamera,
     flow: elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
     seed: centre.x.mul(SEED_SCALE_X).add(centre.z.mul(SEED_SCALE_Z)),
     colour: tint.xyz,
@@ -73,6 +93,29 @@ export function sphereMaterial(elapsed: UniformNode<'float'>, lamp: Lamp): MeshB
   // keep it round (a flat fill read as a disc that had not loaded). A visited one burns and blooms.
   const gain = mix(float(KNOWLEDGE_STAR.dimBrightness), float(BURN_GAIN), burn);
   const flashed = vec3(...FLASH_COLOUR).mul(s.flash.mul(FLASH_SURFACE));
-  material.colorNode = vec4(surface.mul(gain).mul(s.core).add(flashed).add(lit(lamp, surface)), 1);
+  return surface
+    .mul(gain)
+    .mul(s.core)
+    .add(flashed)
+    .add(lit(lamp, surface, ball));
+}
+
+/** The sphere's material over the per-instance attributes `tint`, `centre`, `reveal` and `strain`. */
+export function sphereMaterial(elapsed: UniformNode<'float'>, lamp: Lamp): MeshBasicNodeMaterial {
+  const material = new MeshBasicNodeMaterial();
+  const star: StarAttributes = {
+    tint: attribute<'vec4'>('tint', 'vec4'),
+    centre: attribute<'vec4'>('centre', 'vec4'),
+    reveal: attribute<'float'>('reveal', 'float'),
+    strain: attribute<'vec2'>('strain', 'vec2'),
+  };
+  const ball: BallPoint = {
+    local: normalLocal,
+    view: normalView,
+    toCamera: positionViewDirection,
+    world: normalWorld,
+    point: positionWorld,
+  };
+  material.colorNode = vec4(starFace(star, ball, elapsed, lamp), 1);
   return material;
 }

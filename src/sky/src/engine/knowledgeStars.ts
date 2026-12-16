@@ -19,8 +19,9 @@ import {
 import type { MutableVec } from '../game/camera';
 import type { KnowledgeId } from '../game/model';
 import { burns, type Star } from '../game/stars';
-import { KNOWLEDGE_STAR, type Rgb } from './look';
+import { KNOWLEDGE_STAR, type Rgb, type StarBody } from './look';
 import { NO_REVEAL, type RevealBook } from './reveal';
+import { discStarMaterial } from './starDisc';
 import { haloMaterial } from './starHalo';
 import { generalityShare, temperature } from './starColour';
 import { type Lamp, SEED_SCALE_X, SEED_SCALE_Z, sphereMaterial } from './starSphere';
@@ -37,16 +38,19 @@ class StarBuffers {
   readonly centres: InstancedBufferAttribute;
   readonly reveals: InstancedBufferAttribute;
   readonly strains: InstancedBufferAttribute;
-  readonly spheres: InstancedMesh;
+  /** The spheres, or `null` when the stars are discs (`starDisc.ts`). */
+  readonly spheres: InstancedMesh | null;
+  private readonly body: InstancedMesh | Sprite;
   private readonly halo: Sprite;
   private readonly haloMaterial: SpriteNodeMaterial;
-  private readonly geometry: SphereGeometry;
+  private readonly geometry: SphereGeometry | null;
 
   constructor(
     readonly capacity: number,
     segments: number,
     elapsed: UniformNode<'float'>,
     lamp: Lamp,
+    shape: StarBody,
   ) {
     // Per star: colour (rgb) and burning (w: 1 burns, 0 is dim); centre (xyz) and radius (w); the moment
     // of the sky's clock it began to catch fire (NO_REVEAL: it did not).
@@ -55,26 +59,34 @@ class StarBuffers {
     this.reveals = new InstancedBufferAttribute(new Float32Array(capacity).fill(NO_REVEAL), 1);
     // The strain of a card being written (strain.ts): its level and the flash, both 0 for a star not written.
     this.strains = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
-    this.geometry = new SphereGeometry(1, segments, Math.max(segments / 2, MIN_RINGS));
-    this.geometry.setAttribute('tint', this.tints);
-    this.geometry.setAttribute('centre', this.centres);
-    this.geometry.setAttribute('reveal', this.reveals);
-    this.geometry.setAttribute('strain', this.strains);
-    this.spheres = new InstancedMesh(this.geometry, sphereMaterial(elapsed, lamp), capacity);
-    this.spheres.frustumCulled = false;
+    if (shape === 'sphere') {
+      this.geometry = new SphereGeometry(1, segments, Math.max(segments / 2, MIN_RINGS));
+      this.geometry.setAttribute('tint', this.tints);
+      this.geometry.setAttribute('centre', this.centres);
+      this.geometry.setAttribute('reveal', this.reveals);
+      this.geometry.setAttribute('strain', this.strains);
+      this.spheres = new InstancedMesh(this.geometry, sphereMaterial(elapsed, lamp), capacity);
+      this.body = this.spheres;
+    } else {
+      this.geometry = null;
+      this.spheres = null;
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
+      this.body = new Sprite(discStarMaterial(this, elapsed, lamp));
+    }
+    this.body.frustumCulled = false;
     this.haloMaterial = haloMaterial(this, elapsed);
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
     this.halo = new Sprite(this.haloMaterial);
     this.halo.frustumCulled = false;
-    this.group.add(this.spheres, this.halo);
+    this.group.add(this.body, this.halo);
     this.show(0);
   }
 
   /** Draw the first `count` stars. */
   show(count: number): void {
-    this.spheres.count = count;
+    this.body.count = count;
     this.halo.count = count;
-    this.spheres.instanceMatrix.needsUpdate = true;
+    if (this.spheres !== null) this.spheres.instanceMatrix.needsUpdate = true;
     this.tints.needsUpdate = true;
     this.centres.needsUpdate = true;
     this.reveals.needsUpdate = true;
@@ -83,10 +95,10 @@ class StarBuffers {
   }
 
   dispose(): void {
-    this.geometry.dispose();
-    const material = this.spheres.material;
+    this.geometry?.dispose();
+    const material = this.body.material;
     if (!Array.isArray(material)) material.dispose();
-    this.spheres.dispose();
+    this.spheres?.dispose();
     this.haloMaterial.dispose();
     this.group.clear();
   }
@@ -126,8 +138,10 @@ export class KnowledgeStars {
   constructor(
     private readonly segments: number,
     private readonly reveals: RevealBook,
+    /** A ball of triangles, or a disc (`TIER_LOOK[..].starBody`). */
+    private readonly shape: StarBody = 'sphere',
   ) {
-    this.buffers = new StarBuffers(FIRST_CAPACITY, segments, this.elapsed, this.lamp);
+    this.buffers = new StarBuffers(FIRST_CAPACITY, segments, this.elapsed, this.lamp, shape);
     this.root.add(this.buffers.group);
   }
 
@@ -181,7 +195,7 @@ export class KnowledgeStars {
     while (capacity < needed) capacity *= 2;
     this.buffers.dispose();
     this.root.remove(this.buffers.group);
-    this.buffers = new StarBuffers(capacity, this.segments, this.elapsed, this.lamp);
+    this.buffers = new StarBuffers(capacity, this.segments, this.elapsed, this.lamp, this.shape);
     this.root.add(this.buffers.group);
   }
 
@@ -190,7 +204,7 @@ export class KnowledgeStars {
     const radius = starRadius(star.generality);
     const [x, y, z] = star.position;
     this.matrix.makeScale(radius, radius, radius).setPosition(x, y, z);
-    this.buffers.spheres.setMatrixAt(i, this.matrix);
+    this.buffers.spheres?.setMatrixAt(i, this.matrix);
     this.buffers.tints.array.set([...temperature(share), burns(star) ? 1 : 0], i * 4);
     this.buffers.centres.array.set([x, y, z, radius], i * 4);
     this.buffers.reveals.array[i] = this.reveals.startOf(star);

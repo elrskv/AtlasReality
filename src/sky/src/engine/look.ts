@@ -35,6 +35,9 @@ export interface BloomLook {
   readonly threshold: number;
 }
 
+/** What a knowledge star is drawn as: a ball of triangles, or a flat disc whose shader paints the ball. */
+export type StarBody = 'sphere' | 'disc';
+
 /** What each quality tier can afford (spec F001, item 9: full ≤ 16.6 ms on the PC, simple ≤ 33 ms). */
 export interface TierLook {
   /** Stars of the backdrop. */
@@ -60,8 +63,18 @@ export interface TierLook {
   readonly heroSegments: number;
   /** Bloom: strength, radius 0–1, and the HDR luminance it starts from. */
   readonly bloom: BloomLook;
-  /** The highest device pixel ratio drawn: above it the cost grows and the eye gains little. */
+  /** The highest device pixel ratio drawn (the stars' layer when `layered`): above it the cost grows and the eye gains little. */
   readonly maxPixelRatio: number;
+  /**
+   * Two layers (spec F001 1.4, clarification 28): the backdrop and the gas in a target of their own at
+   * `backPixelRatio`, shown on the main scene by a background quad; the stars, halos, ribbons and labels over
+   * it at `maxPixelRatio`. `false` draws one scene.
+   */
+  readonly layered: boolean;
+  /** The pixel ratio of the back layer's target (never above the device's own). */
+  readonly backPixelRatio: number;
+  /** What a knowledge star is drawn as, the close-up star too. */
+  readonly starBody: StarBody;
   /** Whether the ways of the current star carry running dashes; without them they are a still ribbon. */
   readonly linkDashes: boolean;
 }
@@ -81,6 +94,9 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     heroSegments: 64,
     bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
     maxPixelRatio: 2,
+    layered: false,
+    backPixelRatio: 2,
+    starBody: 'sphere',
     linkDashes: true,
   },
   simple: {
@@ -95,7 +111,11 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     starSegments: 32,
     heroSegments: 64,
     bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
-    maxPixelRatio: 1.25,
+    // Variant D of probe 029 (§167): the gas at 1.25, the stars at the device's own density (3 on an iPhone).
+    maxPixelRatio: 3,
+    layered: true,
+    backPixelRatio: 1.25,
+    starBody: 'disc',
     linkDashes: false,
   },
 };
