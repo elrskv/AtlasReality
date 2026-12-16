@@ -27,7 +27,7 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         var open = new List<(string Said, string Name, FirstLook Look)>();
         var neighbours = new HashSet<int>(initialNeighbours);
 
-        // One query for all names of the route; only what stays open after it asks again, one name at a time (at most ten).
+        // One query for all names of the route; what stays open after it asks again, in at most three queries for the whole set.
         string[] cleaned = names.Select(ReconciliationRule.Clean).Distinct(StringComparer.Ordinal).ToArray();
         Dictionary<string, string> norms = await db.Database
             .SqlQuery<NameNorm>($"SELECT s.name AS name, atlas.norm(s.name) AS norm FROM unnest({cleaned}) s(name)")
@@ -58,9 +58,9 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         }
 
         // Point 5: what is left is settled last, when the unambiguous neighbours of the route are known.
-        foreach ((string said, string name, FirstLook look) in open)
+        foreach (Resolution settled in await SettleAsync(open, [.. neighbours], ct))
         {
-            byName[name] = await SettleAsync(said, name, look, neighbours, ct);
+            byName[settled.Name] = settled;
         }
 
         // A created knowledge gets its name with the same norm the schema uses, so it is found next time.
@@ -72,42 +72,69 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         })];
     }
 
-    /// <summary>Settles one name left open by the first look, using the neighbours of the route (rule point 5).</summary>
-    private async Task<Resolution> SettleAsync(string said, string name, FirstLook look, HashSet<int> neighbours, CancellationToken ct)
+    /// <summary>
+    /// Settles the names left open by the first look, using the neighbours of the route (rule point 5). The whole set is asked at once:
+    /// the meanings of the disambiguation pages, the backing of the aliases, then the scores of the options left.
+    /// </summary>
+    private async Task<List<Resolution>> SettleAsync(
+        List<(string Said, string Name, FirstLook Look)> open, int[] near, CancellationToken ct)
     {
-        int[] near = neighbours.ToArray();
-        IReadOnlyList<int> options;
-        // Only a disambiguation page has the name: choose among its meanings; if none are found, among the pages themselves.
-        if (look.Disambiguation)
+        var settled = new List<Resolution>();
+        if (open.Count == 0)
         {
-            options = await MeaningsAsync(name, [.. look.Options.Select(o => o.KnowledgeId)], ct);
-            if (options.Count == 0)
-            {
-                options = [.. look.Options.Select(o => o.KnowledgeId)];
-            }
+            return settled;
         }
-        else
+
+        // Only a disambiguation page has the name: choose among its meanings; if none are found, among the pages themselves.
+        int[] disambiguated = [.. Enumerable.Range(0, open.Count).Where(i => open[i].Look.Disambiguation)];
+        ILookup<int, int> meanings = (await MeaningsAsync(disambiguated, open, ct)).ToLookup(m => m.Idx, m => m.KnowledgeId);
+        // An option found only by a Wikidata alias stays if a neighbour links to it (section 58); the rest are dropped.
+        int[] aliasOnly = [.. open.SelectMany(o => o.Look.Options).Where(o => o.AliasOnly).Select(o => o.KnowledgeId).Distinct()];
+        HashSet<int> backed = aliasOnly.Length == 0 ? [] : await LinkedFromAsync(aliasOnly, near, ct);
+
+        var choices = new List<(string Said, string Name, int[] Options)>();
+        for (int i = 0; i < open.Count; i++)
         {
-            // An option found only by a Wikidata alias stays if a neighbour links to it (section 58); the rest are dropped.
-            int[] aliasOnly = look.Options.Where(o => o.AliasOnly).Select(o => o.KnowledgeId).ToArray();
-            HashSet<int> backed = aliasOnly.Length == 0 ? [] : await LinkedFromAsync(aliasOnly, near, ct);
+            (string said, string name, FirstLook look) = open[i];
+            if (look.Disambiguation)
+            {
+                int[] found = [.. meanings[i]];
+                choices.Add((said, name, found.Length == 0 ? [.. look.Options.Select(o => o.KnowledgeId)] : found));
+                continue;
+            }
+
             IReadOnlyList<NameMatch>? kept = ReconciliationRule.KeepBacked(look.Options, backed);
             if (kept is null)
             {
-                return new Resolution(said, name, ReconciliationOutcome.Created, null);
+                settled.Add(new Resolution(said, name, ReconciliationOutcome.Created, null));
             }
             // One option and it was backed: a synonym of that knowledge, no choice to make.
-            if (look.Options.Count == 1)
+            else if (look.Options.Count == 1)
             {
-                return new Resolution(said, name, ReconciliationOutcome.Synonym, kept[0].KnowledgeId);
+                settled.Add(new Resolution(said, name, ReconciliationOutcome.Synonym, kept[0].KnowledgeId));
             }
+            else
+            {
+                choices.Add((said, name, [.. kept.Select(o => o.KnowledgeId)]));
+            }
+        }
 
-            options = [.. kept.Select(o => o.KnowledgeId)];
+        if (choices.Count == 0)
+        {
+            return settled;
         }
 
         // Scored by links with the neighbours both ways, then by the article length; ties are settled by id (ReconciliationRule.Choose).
-        int choice = ReconciliationRule.Choose(await ScoresAsync([.. options], near, ct));
-        return new Resolution(said, name, ReconciliationOutcome.Ambiguous, choice);
+        // A score depends on the option and the neighbours only, so the options of all names are scored together.
+        var scores = (await ScoresAsync([.. choices.SelectMany(c => c.Options).Distinct()], near, ct))
+            .ToDictionary(s => s.KnowledgeId);
+        foreach ((string said, string name, int[] options) in choices)
+        {
+            int choice = ReconciliationRule.Choose(options.Select(o => scores[o]));
+            settled.Add(new Resolution(said, name, ReconciliationOutcome.Ambiguous, choice));
+        }
+
+        return settled;
     }
 
     // Raw SQL: matching on atlas.norm over both layers, with merged knowledge replaced by the one it went into, is not LINQ.
@@ -144,18 +171,30 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         return [.. linked];
     }
 
-    // The meanings of a disambiguation page: where it links, and articles titled "name (...)".
-    private async Task<IReadOnlyList<int>> MeaningsAsync(string name, int[] pages, CancellationToken ct)
+    // The meanings of the disambiguation pages, for every such name at once (named by its place in the list of open names): where its
+    // pages link, and articles titled "name (...)". The pages go as two parallel arrays, a place and a page, and the prefixes likewise.
+    private async Task<IReadOnlyList<IndexedKnowledge>> MeaningsAsync(
+        int[] places, List<(string Said, string Name, FirstLook Look)> open, CancellationToken ct)
     {
+        if (places.Length == 0)
+        {
+            return [];
+        }
+
         // LIKE with a prefix "name (": the articles titled "name (...)" are the meanings of a bare name. The name is escaped so that its
         // own % or _ do not turn into wildcards.
-        string prefix = Escape(name) + " (%";
-        return await db.Database.SqlQuery<int>($"""
-            SELECT c.to_id AS "Value" FROM draft.candidate c JOIN draft.article a ON a.knowledge_id = c.to_id
-            WHERE c.from_id = ANY({pages}) AND a.record_kind IN (0, 4)
+        string[] prefixes = [.. places.Select(i => Escape(open[i].Name) + " (%")];
+        int[] pagePlaces = [.. places.SelectMany(i => open[i].Look.Options.Select(_ => i))];
+        int[] pages = [.. places.SelectMany(i => open[i].Look.Options.Select(o => o.KnowledgeId))];
+        return await db.Database.SqlQuery<IndexedKnowledge>($"""
+            WITH p AS (SELECT t.place, t.page FROM unnest({pagePlaces}, {pages}) t(place, page)),
+                 q AS (SELECT t.place, t.prefix FROM unnest({places}, {prefixes}) t(place, prefix))
+            SELECT p.place AS idx, c.to_id AS knowledge_id
+            FROM p JOIN draft.candidate c ON c.from_id = p.page JOIN draft.article a ON a.knowledge_id = c.to_id
+            WHERE a.record_kind IN (0, 4)
             UNION
-            SELECT knowledge_id FROM draft.article
-            WHERE record_kind IN (0, 4) AND atlas.norm(title) LIKE atlas.norm({prefix})
+            SELECT q.place, a.knowledge_id
+            FROM q JOIN draft.article a ON a.record_kind IN (0, 4) AND atlas.norm(a.title) LIKE atlas.norm(q.prefix)
             """).ToListAsync(ct);
     }
 

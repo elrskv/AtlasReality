@@ -1,3 +1,4 @@
+using System.Globalization;
 using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Stars;
 using Atlas.Infrastructure.Persistence;
@@ -72,6 +73,110 @@ public sealed class KnowledgeReaderTests(
         Assert.Equal(8, view?.CardWritingP50Seconds);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(8)]
+    public async Task A_merge_chain_up_to_the_limit_is_followed_to_its_end_in_one_query(int merges)
+    {
+        int[] chain = await MergeChainAsync(merges + 1);
+        var counter = new CommandCounter();
+        await using AtlasReadDbContext db = counter.ReadContext();
+
+        KnowledgeReader.Head? head = await Reader(db).FollowMergesAsync(chain[0], Ct);
+
+        Assert.Equal(chain[^1], head?.Id);
+        Assert.Equal(1, counter.Count);
+    }
+
+    [Fact]
+    public async Task A_merge_chain_longer_than_the_limit_stops_after_eight_merges_in_one_query()
+    {
+        int[] chain = await MergeChainAsync(12);
+        var counter = new CommandCounter();
+        await using AtlasReadDbContext db = counter.ReadContext();
+
+        KnowledgeReader.Head? head = await Reader(db).FollowMergesAsync(chain[0], Ct);
+
+        Assert.Equal(chain[8], head?.Id);
+        Assert.Equal(1, counter.Count);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task A_cycle_of_merges_is_cut_by_the_limit_in_one_query(int length)
+    {
+        // A ring of the given length: every knowledge went into the next one, the last into the first; eight hops from the first.
+        int[] ring = await MergeChainAsync(length);
+        await ScalarAsync<int>($"UPDATE atlas.knowledge SET merged_into_id = {ring[0]} WHERE id = {ring[^1]} RETURNING id");
+        var counter = new CommandCounter();
+        await using AtlasReadDbContext db = counter.ReadContext();
+
+        KnowledgeReader.Head? head = await Reader(db).FollowMergesAsync(ring[0], Ct);
+
+        Assert.Equal(ring[8 % length], head?.Id);
+        Assert.Equal(1, counter.Count);
+    }
+
+    [Fact]
+    public async Task A_number_that_is_nobody_reads_as_none_in_one_query()
+    {
+        var counter = new CommandCounter();
+        await using AtlasReadDbContext db = counter.ReadContext();
+
+        KnowledgeReader.Head? head = await Reader(db).FollowMergesAsync(0, Ct);
+
+        Assert.Null(head);
+        Assert.Equal(1, counter.Count);
+    }
+
+    [Fact]
+    public async Task Reading_through_a_chain_of_merges_costs_no_more_queries_than_reading_the_star_itself()
+    {
+        int light = await IdOfAsync("Свет");
+        int[] chain = await MergeChainAsync(7, into: light);
+        var direct = new CommandCounter();
+        var through = new CommandCounter();
+        KnowledgeView? straight;
+        KnowledgeView? merged;
+        await using (AtlasReadDbContext db = direct.ReadContext())
+        {
+            straight = await Reader(db).ReadAsync(light, Ct);
+        }
+
+        await using (AtlasReadDbContext db = through.ReadContext())
+        {
+            merged = await Reader(db).ReadAsync(chain[0], Ct);
+        }
+
+        Assert.Equal(light, merged?.Id);
+        Assert.Equal(straight?.Name, merged?.Name);
+        Assert.Equal(direct.Count, through.Count);
+    }
+
+    // The knowledge rows of a chain: each went into the next; the last one into <paramref name="into"/>, or into nothing.
+    private async Task<int[]> MergeChainAsync(int length, int? into = null)
+    {
+        string tag = Guid.NewGuid().ToString("N");
+        int[] ids = new int[length];
+        int? next = into;
+        for (int i = length - 1; i >= 0; i--)
+        {
+            string merged = next is { } n ? n.ToString(CultureInfo.InvariantCulture) : "NULL";
+            ids[i] = await ScalarAsync<int>(
+                $"INSERT INTO atlas.knowledge (title, origin, merged_into_id) VALUES ('Цепь{tag}{i}', 'ai', {merged}) RETURNING id");
+            next = ids[i];
+        }
+
+        return ids;
+    }
+
+    private KnowledgeReader Reader(AtlasReadDbContext db) =>
+        new(db, new CardReader(), new QuietMarks(), Factory.Services.GetRequiredService<IOptions<AtlasOptions>>());
+
     private async Task<KnowledgeView?> ReadAsync(ICardMarks marks, int id)
     {
         using IServiceScope scope = Factory.Services.CreateScope();
@@ -91,6 +196,12 @@ public sealed class KnowledgeReaderTests(
             INSERT INTO atlas.description (knowledge_id, generation_id, body) SELECT {knowledgeId}, id, 'test card' FROM g RETURNING id
             """, connection);
         return (int)(await command.ExecuteScalarAsync(Ct))!;
+    }
+
+    // Marks that never change: one snapshot per reading.
+    private sealed class QuietMarks : ICardMarks
+    {
+        public CardMarksSnapshot Read(int id) => new(0, false, new Dictionary<int, CardCheck>(), false);
     }
 
     // Odd reads (before a snapshot) say "being written", even reads (after it) say "done"; the counter moves with every read.

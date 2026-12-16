@@ -1,4 +1,5 @@
 using System.Data;
+using Atlas.Domain;
 using Atlas.Application.Features.Stars;
 using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
@@ -61,17 +62,23 @@ internal sealed class KnowledgeReader(
     /// <summary>The knowledge a number leads to through the merges; null when there is none.</summary>
     internal async Task<Head?> FollowMergesAsync(int id, CancellationToken ct)
     {
-        var knowledge = await db.Knowledge
-            .Where(k => k.Id == id)
-            .Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId })
+        // Raw SQL: LINQ cannot express recursion. The chain is walked in one query, at most MaxMergeHops merges from the start; UNION ALL
+        // (not UNION) keeps a cycle walking until the limit stops it, so the result is the same knowledge the step-by-step walk gave.
+        // The knowledge at the deepest step is the answer: the end of the chain, or the one the limit stopped at.
+        var knowledge = await db.Set<Knowledge>()
+            .FromSql($"""
+                WITH RECURSIVE chain AS (
+                    SELECT k.id, 0 AS hop FROM atlas.knowledge k WHERE k.id = {id}
+                    UNION ALL
+                    SELECT n.id, c.hop + 1
+                    FROM chain c
+                    JOIN atlas.knowledge m ON m.id = c.id
+                    JOIN atlas.knowledge n ON n.id = m.merged_into_id
+                    WHERE c.hop < {MaxMergeHops})
+                SELECT k.* FROM atlas.knowledge k WHERE k.id = (SELECT id FROM chain ORDER BY hop DESC LIMIT 1)
+                """)
+            .Select(k => new { k.Id, k.Title, k.Kind, k.Origin })
             .SingleOrDefaultAsync(ct);
-        for (int hop = 0; knowledge?.MergedIntoId is { } into && hop < MaxMergeHops; hop++)
-        {
-            knowledge = await db.Knowledge
-                .Where(k => k.Id == into)
-                .Select(k => new { k.Id, k.Title, k.Kind, k.Origin, k.MergedIntoId })
-                .SingleOrDefaultAsync(ct);
-        }
 
         return knowledge is null ? null : new Head(knowledge.Id, knowledge.Title, knowledge.Kind, knowledge.Origin);
     }
