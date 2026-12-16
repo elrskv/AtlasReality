@@ -2,6 +2,7 @@
 // journey through the picker — the engine's answer to «what is under this point».
 
 import type { CameraRig } from './camera';
+import { fingerFly, fingerTap } from './fingers';
 import type { Controls, PointerKind } from './input';
 import type { Journey } from './journey';
 import type { KnowledgeId } from './model';
@@ -65,8 +66,8 @@ class Marks {
 
 /**
  * `aim` — the way named by a finger that has no star under it: the way of the current star whose thread passes
- * near the tap (`WayAim`). A finger names by the first tap and flies on the second, as before 1.4; a star or a
- * thread alike. The mouse and the pen never take threads.
+ * near the tap (`WayAim`). A finger's tap names (on the current star it opens the card), its double tap flies to
+ * what the first tap marked (§175); a star or a thread alike. The mouse and the pen never take threads.
  */
 export function gameControls(
   journey: Journey,
@@ -84,15 +85,14 @@ export function gameControls(
       marks.mark(x, y, kind);
     },
     tap: (x: number, y: number, kind: PointerKind) => {
-      journey.tap(marks.at(x, y, kind), kind);
+      const id = marks.at(x, y, kind);
+      if (kind === 'touch') fingerTap(journey, id);
+      else journey.tap(id, kind);
     },
-    flies: (x, y) => {
-      const id = resolve(x, y, 'touch');
-      return id !== null && journey.hinted.value === id;
-    },
-    doubleTap: (x, y) => {
+    doubleTap: (x, y, kind) => {
       const id = take(x, y);
-      if (id !== null) journey.openCard(id);
+      if (kind === 'touch') fingerFly(journey, id);
+      else if (id !== null) journey.openCard(id);
     },
     hover: (x, y) => {
       journey.hover(picker.pick(x, y));

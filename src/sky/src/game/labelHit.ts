@@ -3,7 +3,7 @@
 // the finger sees: a tap on it picks its star, before any star the ray would find under that point. A
 // small name reaches a finger-sized band (§48). The first tap on the phone names the star and turns its
 // name into the plate, which may stand elsewhere: while that star is the one named, the place its name had
-// beside it stays the star's, so the second tap on the same spot flies. That place is kept beside the star,
+// beside it stays the star's, so a double tap on the same spot flies to it (§175). That place is kept beside the star,
 // not on the screen: it goes where the star goes when the sky turns. Allocates nothing.
 
 import { LabelState } from './labelLayout';

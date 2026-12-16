@@ -11,8 +11,8 @@ const finger = (id: number, x: number, y: number, time: number): PointerSample =
   button: 0,
 });
 
-/** Controls that log; `flying` is whether a tap now would fly (the star under the finger is named already). */
-function make(flying: boolean): { calls: string[]; gestures: Gestures } {
+/** Controls that log what the gestures ask of them. */
+function make(): { calls: string[]; gestures: Gestures } {
   const calls: string[] = [];
   const controls: Controls = {
     hold: () => undefined,
@@ -22,48 +22,44 @@ function make(flying: boolean): { calls: string[]; gestures: Gestures } {
     tap: (x, y, kind) => {
       calls.push(`tap ${String(x)} ${String(y)} ${kind}`);
     },
-    flies: () => flying,
     hover: () => undefined,
     unhover: () => undefined,
     openCard: () => undefined,
     mark: () => undefined,
-    doubleTap: (x, y) => {
-      calls.push(`double ${String(x)} ${String(y)}`);
+    doubleTap: (x, y, kind) => {
+      calls.push(`double ${String(x)} ${String(y)} ${kind}`);
     },
     back: () => undefined,
   };
   return { calls, gestures: new Gestures(controls) };
 }
 
-describe('a finger tap that would fly (off scheme 3, the star is named already)', () => {
-  it('waits for a second tap: a double tap opens the card and the flight never starts', () => {
-    const { calls, gestures } = make(true);
+describe('a finger tap (§175)', () => {
+  it('acts at once, with no waiting for a second tap', () => {
+    const { calls, gestures } = make();
     gestures.down(finger(2, 10, 10, 0));
     gestures.up(finger(2, 10, 10, 50));
-    expect(calls).toEqual([]);
+    expect(calls).toEqual(['tap 10 10 touch']);
+    gestures.tick(50 + DOUBLE_TAP_MS + 1);
+    expect(calls).toEqual(['tap 10 10 touch']);
+  });
+
+  it('a second tap close by is a double tap at the first one, after the first tap acted', () => {
+    const { calls, gestures } = make();
+    gestures.down(finger(2, 10, 10, 0));
+    gestures.up(finger(2, 10, 10, 50));
     gestures.down(finger(3, 12, 10, 150));
     gestures.up(finger(3, 12, 10, 200));
     gestures.tick(1000);
-    expect(calls).toEqual(['double 10 10']);
+    expect(calls).toEqual(['tap 10 10 touch', 'double 10 10 touch']);
   });
 
-  it('flies once no second tap can follow', () => {
-    const { calls, gestures } = make(true);
+  it('a second tap too late is a tap of its own', () => {
+    const { calls, gestures } = make();
     gestures.down(finger(2, 10, 10, 0));
     gestures.up(finger(2, 10, 10, 50));
-    gestures.tick(50 + DOUBLE_TAP_MS);
-    expect(calls).toEqual([]);
-    gestures.tick(51 + DOUBLE_TAP_MS);
-    expect(calls).toEqual(['tap 10 10 touch']);
-  });
-
-  it('names at once when it would not fly: the first tap of a double tap still taps', () => {
-    const { calls, gestures } = make(false);
-    gestures.down(finger(2, 10, 10, 0));
-    gestures.up(finger(2, 10, 10, 50));
-    expect(calls).toEqual(['tap 10 10 touch']);
-    gestures.down(finger(3, 12, 10, 150));
-    gestures.up(finger(3, 12, 10, 200));
-    expect(calls).toEqual(['tap 10 10 touch', 'double 10 10']);
+    gestures.down(finger(3, 12, 10, 50 + DOUBLE_TAP_MS + 100));
+    gestures.up(finger(3, 12, 10, 50 + DOUBLE_TAP_MS + 150));
+    expect(calls).toEqual(['tap 10 10 touch', 'tap 12 10 touch']);
   });
 });

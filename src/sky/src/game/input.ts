@@ -34,10 +34,8 @@ export interface Controls {
   pan(dx: number, dy: number): void;
   /** Nearer when `amount` > 0. */
   dolly(amount: number): void;
-  /** A click or tap at a point: fly there, or (touch) name it first. */
+  /** A click or tap at a point: a click flies there; a finger names it (on the current star, opens the card). */
   tap(x: number, y: number, kind: PointerKind): void;
-  /** Whether a finger's tap at a point would fly now (what is there — a star or a thread — is named already). */
-  flies?(x: number, y: number): boolean;
   /** The mouse is over a point with no button held. */
   hover(x: number, y: number): void;
   /** The mouse left the sky (onto a panel or out of the page): it is over nothing. */
@@ -46,8 +44,8 @@ export interface Controls {
   openCard(at: { readonly x: number; readonly y: number } | null): void;
   /** A click or tap was let go here: take what is under it now, for the tap or double tap that follows. */
   mark(x: number, y: number, kind: PointerKind): void;
-  /** The second tap of a double tap: open the card of what the first tap was on. */
-  doubleTap(x: number, y: number): void;
+  /** The second of a double click or tap, on what the first was on: a click opens its card, a finger flies (§175). */
+  doubleTap(x: number, y: number, kind: PointerKind): void;
   back(): void;
 }
 
@@ -320,7 +318,7 @@ export class Gestures {
     const last = this.pendingClick;
     if (last !== null && follows(last, e)) {
       this.pendingClick = null;
-      this.controls.doubleTap(last.x, last.y);
+      this.controls.doubleTap(last.x, last.y, 'mouse');
       return;
     }
     this.flushClick(Infinity);
@@ -329,23 +327,20 @@ export class Gestures {
   }
 
   /**
-   * A finger's tap names at once; a second one close to it opens the card of what the first was on (§171), marked
-   * at the first, for the sky moves (BUG-022). A tap that would fly (its star is named already) waits as a mouse
-   * click does, so that a double tap opens the card without the flight.
+   * A finger's tap acts at once — it names, or opens the current star's card — since nothing it does needs undoing;
+   * a second one close to it flies to what the first was on (§175), marked at the first, for the sky moves (BUG-022).
    */
   private touchTap(e: PointerSample): void {
     const last = this.lastTouch;
     if (last !== null && follows(last, e)) {
       this.lastTouch = null;
-      this.pendingClick = null;
-      this.controls.doubleTap(last.x, last.y);
+      this.controls.doubleTap(last.x, last.y, 'touch');
       return;
     }
     this.flushClick(Infinity);
     this.lastTouch = { x: e.x, y: e.y, time: e.time };
     this.controls.mark(e.x, e.y, e.kind);
-    if (this.controls.flies?.(e.x, e.y) !== true) this.controls.tap(e.x, e.y, e.kind);
-    else this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'touch' };
+    this.controls.tap(e.x, e.y, e.kind);
   }
 
   /** The waiting click acts, once no second click can follow it by `now`; one the reveal has passed over is dropped. */

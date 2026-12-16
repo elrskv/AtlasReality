@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CameraRig } from './camera';
+import { fingerFly, fingerTap } from './fingers';
 import type { Journey } from './journey';
 import { arrival, Bench, flush, flyingApi, flyOk, land, sky } from './journeyTesting';
 import type { Arrival } from './model';
@@ -20,20 +21,65 @@ beforeEach(() => {
 });
 
 describe('taps and hints', () => {
-  it('flies on a click; on the phone the first tap names the star, the second flies', () => {
+  it('flies on a click; on the phone a tap only names the star, even when it is named already', () => {
     const journey = make(flyingApi);
     journey.enter(sky);
-    journey.tap(2, 'touch');
+    fingerTap(journey, 2);
     expect(journey.hinted.value).toBe(2);
     expect(journey.standingAt.value).toBeNull();
-    journey.tap(2, 'touch');
-    expect(journey.standingAt.value).toBe(2);
+    fingerTap(journey, 2);
+    expect(journey.hinted.value).toBe(2);
+    expect(journey.standingAt.value).toBeNull();
     journey.tap(3, 'mouse');
     expect(journey.standingAt.value).toBe(3);
     journey.hover(1);
     expect(journey.hinted.value).toBe(1);
-    journey.tap(null, 'touch');
+    fingerTap(journey, null);
     expect(journey.hinted.value).toBeNull();
+  });
+
+  it('on the phone a double tap flies, and on the current star it opens the card with no flight', async () => {
+    const journey = make(flyingApi);
+    journey.enter(sky);
+    fingerFly(journey, null);
+    expect(journey.standingAt.value).toBeNull();
+    fingerFly(journey, 2);
+    await flush();
+    land(journey);
+    expect(journey.standingAt.value).toBe(2);
+    expect(journey.card.value).toBeNull();
+    fingerFly(journey, 2);
+    await flush();
+    expect(journey.card.value).toBe(2);
+    expect(journey.standingAt.value).toBe(2);
+    expect(journey.flying).toBe(false);
+  });
+
+  it('on the phone a tap on the current star opens its card at rest, not during a flight', async () => {
+    const journey = make(flyingApi);
+    journey.enter(sky);
+    fingerTap(journey, 3);
+    expect(journey.card.value).toBeNull();
+    fingerFly(journey, 2);
+    await flush();
+    expect(journey.flying).toBe(true);
+    fingerTap(journey, 2);
+    expect(journey.card.value).toBeNull();
+    expect(journey.hinted.value).toBe(2);
+    land(journey);
+    expect(journey.flying).toBe(false);
+    fingerTap(journey, 2);
+    expect(journey.card.value).toBe(2);
+  });
+
+  it('a pen names first and flies on its second tap, as before', () => {
+    const journey = make(flyingApi);
+    journey.enter(sky);
+    journey.tap(2, 'pen');
+    expect(journey.hinted.value).toBe(2);
+    expect(journey.standingAt.value).toBeNull();
+    journey.tap(2, 'pen');
+    expect(journey.standingAt.value).toBe(2);
   });
 
   it('opens and closes the card of a star or of the current one', async () => {

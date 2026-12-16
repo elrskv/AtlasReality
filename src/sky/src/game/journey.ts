@@ -311,7 +311,10 @@ export class Journey {
     await this.moves.write(() => backMove(this.backHost, move, on));
   }
 
-  /** A click or tap on `id` (`null` — on empty sky). On the phone the first tap names, the second flies. */
+  /**
+   * A click or a pen's tap on `id` (`null` — on empty sky): a click flies, the pen names first and flies on its
+   * second tap. A finger is `fingers.ts`'s (§175); the controls send it there.
+   */
   tap(id: KnowledgeId | null, kind: PointerKind): void {
     if (id !== null && (kind === 'mouse' || this.hint.star.value === id)) void this.flyTo(id);
     else this.hover(id);
