@@ -50,7 +50,8 @@ namespace Atlas.Application.Features.Cards.Board;
 /// <item><term><c>Settle</c></term><description>in flight → failed, deferred or none, the place it still has is free; a flight of a
 /// replaced version: its place is handed to the newest version if deferred. queued, deferred, failed (a check sent without a
 /// ticket) → the state given, the place free. none stays none: an outcome never creates a state. "Deferred" is the word of a check
-/// that found the day full: the board is not sure of the day until it is told its count again.</description></item>
+/// that found the day full: the board is not sure of the day until it is told its count again. While an attempt is in doubt
+/// (<c>Doubt</c>), the place of a flight that ends is free and is not handed over.</description></item>
 /// <item><term><c>Superseded</c></term><description>The current version is learnt, then <c>Settle</c> with "forget".</description></item>
 /// <item><term><c>Verified</c></term><description><c>Settle</c> with "forget", then the version the check wrote is learnt:
 /// none.</description></item>

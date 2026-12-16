@@ -471,8 +471,10 @@ internal sealed partial class CardBoard
         {
             long? place = track.Flight?.Place;
             track.Flight = null;
-            if (track.Newest == version)
+            if (track.Newest == version || !_counted)
             {
+                // Also a flight that ends while an attempt is in doubt: its place may be spent by a row nobody has counted yet, so
+                // it is not handed to the newer version; the next count of the database gives the room there is.
                 Free(place);
             }
             else

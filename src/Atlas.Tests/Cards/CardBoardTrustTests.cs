@@ -62,6 +62,32 @@ public sealed class CardBoardTrustTests
         Assert.Equal(2, board.Places);
     }
 
+    // TD-45 (GPT, tenth check, finding 1): cap 1. The check of 101 has read it as current; "more" then writes and confirms 102 (deferred:
+    // the flight holds the one place); the row of the attempt of 101 is written, the answer of the database is lost. The place of the
+    // flight is spent or not - nobody knows - so it is not handed to 102.
+    [Fact]
+    public async Task The_place_of_a_flight_whose_attempt_is_not_known_is_not_handed_to_the_version_that_replaced_it()
+    {
+        using var board = new CardBoard(new ManualTimeProvider());
+        board.Refill([], 0, 1);
+        Assert.True(board.Reserve(1, 101, 0, 1));
+        board.Confirm(1, 101);
+        VerificationTicket? taken = await TakeNow(board);
+        Assert.False(board.Reserve(1, 102, 0, 1));
+        board.Confirm(1, 102);
+
+        board.Doubt();
+        board.Settle(1, 101, CardCheck.Failed);
+        board.Complete(taken!.Value);
+
+        Assert.Equal(0, board.Places);
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 102));
+        // The database counts the attempt: the request gets no 202 for a check that cannot run today.
+        Assert.Equal(RequestOutcome.NoRoom, board.Request(1, 102, 1, 1));
+        // And when the row was not written after all, the next count gives the place back.
+        Assert.Equal(1, board.Refill([new QueuedCard(1, 102)], 0, 1));
+    }
+
     // Finding 2: cap 2; yesterday 201 failed and 101 was deferred. A card is written after midnight, before the rescan of the day.
     [Fact]
     public async Task Room_of_a_new_day_is_not_given_out_before_its_rescan_which_serves_the_newest_first()
