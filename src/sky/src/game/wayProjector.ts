@@ -1,5 +1,5 @@
 // What `WayAim` asks of the screen, answered from the engine's projection and the game's state (spec F001 1.4,
-// clarification 28; task T71). The geometry of the choice is `wayAim.ts`; here the ends of the ways are put
+// clarification 28; task T71). The nearest-thread choice is `wayAim.ts`; here the ends of the ways are put
 // on the screen, the end of a way that runs behind the eye being the visible end of the cut segment.
 
 import type { ReadonlySignal } from '@preact/signals-core';
@@ -19,8 +19,8 @@ const fresh = (): ScreenPoint => ({ x: 0, y: 0, depth: 0, scale: 0, radius: 0 })
 /**
  * Where the segment from `from` (a point in front of the eye) to `to` ends on the screen: `to`'s own point, or,
  * when `to` is behind the eye, the last point of the segment the eye can still see. `null` when `from` is
- * itself behind the eye. A thread cut that way points where the way goes, which is all a choice by direction
- * needs of it.
+ * itself behind the eye. A thread cut that way is the visible part of the thread, which is what a tap on it
+ * can hit.
  */
 export function wayEndOnScreen(projector: Projector, from: Vec3, to: Vec3): ScreenXY | null {
   const point = fresh();

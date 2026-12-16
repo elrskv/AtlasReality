@@ -34,9 +34,9 @@ export interface Controls {
   pan(dx: number, dy: number): void;
   /** Nearer when `amount` > 0. */
   dolly(amount: number): void;
-  /** A click or tap at a point: fly there, or (touch) name the way first. */
+  /** A click or tap at a point: fly there, or (touch) name it first. */
   tap(x: number, y: number, kind: PointerKind): void;
-  /** Whether a finger's tap at a point would fly now (off scheme 3, the star there is named already). */
+  /** Whether a finger's tap at a point would fly now (what is there — a star or a thread — is named already). */
   flies?(x: number, y: number): boolean;
   /** The mouse is over a point with no button held. */
   hover(x: number, y: number): void;
@@ -44,8 +44,8 @@ export interface Controls {
   unhover(): void;
   /** Open the card of what is at the point; `null` — of the current star. */
   openCard(at: { readonly x: number; readonly y: number } | null): void;
-  /** A mouse click was let go here: take what is under it now, for the tap or double tap that follows. */
-  mark(x: number, y: number): void;
+  /** A click or tap was let go here: take what is under it now, for the tap or double tap that follows. */
+  mark(x: number, y: number, kind: PointerKind): void;
   /** The second tap of a double tap: open the card of what the first tap was on. */
   doubleTap(x: number, y: number): void;
   back(): void;
@@ -324,7 +324,7 @@ export class Gestures {
       return;
     }
     this.flushClick(Infinity);
-    this.controls.mark(e.x, e.y);
+    this.controls.mark(e.x, e.y, 'mouse');
     this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'mouse' };
   }
 
@@ -343,7 +343,7 @@ export class Gestures {
     }
     this.flushClick(Infinity);
     this.lastTouch = { x: e.x, y: e.y, time: e.time };
-    this.controls.mark(e.x, e.y);
+    this.controls.mark(e.x, e.y, e.kind);
     if (this.controls.flies?.(e.x, e.y) !== true) this.controls.tap(e.x, e.y, e.kind);
     else this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'touch' };
   }

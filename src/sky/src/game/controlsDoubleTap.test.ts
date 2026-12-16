@@ -6,9 +6,7 @@ import { Journey } from './journey';
 import { RouteChoice } from './routeChoice';
 import { StarStore } from './stars';
 import { starInfo, stubApi } from './testing';
-import { TouchChoice } from './touchChoice';
 import { skyOrbit } from './views';
-import { computed } from '@preact/signals-core';
 
 const finger = (id: number, x: number, y: number, time: number): PointerSample => ({
   id,
@@ -20,7 +18,7 @@ const finger = (id: number, x: number, y: number, time: number): PointerSample =
   button: 0,
 });
 
-/** BUG-022: the constellation level (the aim is null), the sky under the finger may change between the taps. */
+/** BUG-022: the constellation level (no thread to name), the sky under the finger may change between the taps. */
 function setup(under: (x: number, y: number) => number | null) {
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(
@@ -31,12 +29,7 @@ function setup(under: (x: number, y: number) => number | null) {
     new RouteChoice(),
   );
   journey.enter({ constellations: [], stars: [starInfo(1), starInfo(2), starInfo(3)], standingAt: 1 });
-  const choice = new TouchChoice(
-    journey,
-    { at: () => null },
-    computed(() => null),
-  );
-  const gestures = new Gestures(gameControls(journey, camera, { pick: under }, choice));
+  const gestures = new Gestures(gameControls(journey, camera, { pick: under }, { at: () => null }));
   return { camera, journey, gestures };
 }
 

@@ -1,5 +1,4 @@
-// The windows of version 1.4 (task T76): «Ответ», «Лететь», «ответ готов», the failure line and the meter's new
-// lines. They are called as functions (no DOM here), each with a model made of signals.
+// The windows of version 1.4 (task T76): «Ответ», «ответ готов», the failure line and the meter's new lines. They are called as functions (no DOM here), each with a model made of signals.
 
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -7,7 +6,6 @@ import type { AskFailure } from '../game/asking';
 import type { Drawn as DrawnFrame } from '../game/frameStats';
 import type { AnsweredQuestion } from '../game/model';
 import { AnswerButton } from './AnswerButton';
-import { FlyButton, type ChosenWay } from './FlyButton';
 import type { Notice } from '../game/journey';
 import { Meter, type MeterModel } from './Meter';
 import { FloatingLine } from './mount';
@@ -61,34 +59,6 @@ describe('AnswerButton', () => {
     expect(draw(AnswerButton({ model })).hosts).toHaveLength(0);
     model.available.value = true;
     expect(draw(AnswerButton({ model })).hosts).toHaveLength(1);
-  });
-});
-
-describe('FlyButton', () => {
-  const way: ChosenWay = { name: 'Рассеяние Рэлея', caption: 'теория' };
-
-  it('names the chosen way and its link; «Лететь» flies', () => {
-    const fly = vi.fn();
-    const drawn = draw(FlyButton({ model: { way: signal<ChosenWay | null>(way), fly } }));
-    expect(withClass(drawn, 'fly__name')[0]?.text).toBe(way.name);
-    expect(withClass(drawn, 'fly__kind')[0]?.text).toBe('теория');
-    const button = withClass(drawn, 'fly__button')[0];
-    expect(button?.text).toBe('Лететь');
-    expect(button?.props['aria-label']).toBe('Лететь: Рассеяние Рэлея');
-    click(button);
-    expect(fly).toHaveBeenCalledOnce();
-  });
-
-  it('leaves out the kind of a link that has no caption', () => {
-    const drawn = draw(
-      FlyButton({ model: { way: signal<ChosenWay | null>({ name: 'Свет', caption: null }), fly: vi.fn() } }),
-    );
-    expect(withClass(drawn, 'fly__kind')).toHaveLength(0);
-  });
-
-  it('is not drawn while no way is chosen', () => {
-    const drawn = draw(FlyButton({ model: { way: signal<ChosenWay | null>(null), fly: vi.fn() } }));
-    expect(drawn.hosts).toHaveLength(0);
   });
 });
 

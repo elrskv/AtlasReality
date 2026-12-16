@@ -1,6 +1,8 @@
-// Choosing a way by a touch (spec F001 1.4, clarification 28, «схема 3»): the touch names a direction from
-// the current star, and the way whose end lies nearest to that direction on the screen is chosen. The
-// choice is pure screen geometry; where the ends are comes from the engine through `WayProjector`.
+// Naming a way by a finger (spec F001 1.4.2, clarification 28, «схема 1»): at the level of a star, a tap that
+// has no star under it names the way of the current star whose thread on the screen passes nearest the tap,
+// within `THREAD_RADIUS`. The choice is pure screen geometry; where the ends of the threads are comes from the
+// engine through `WayProjector`. What the id does next is the journey's old touch path: named by the first tap,
+// flown to by the second.
 
 import type { KnowledgeId } from './model';
 
@@ -16,9 +18,6 @@ export interface WayEnd {
   readonly at: ScreenXY;
 }
 
-/** What a touch does to the choice: a way is chosen, or the choice is cleared. */
-export type AimResult = { readonly kind: 'way'; readonly to: KnowledgeId } | { readonly kind: 'clear' };
-
 /** What the engine tells about the screen. */
 export interface WayProjector {
   /** The author is at a star, not at the sky's general view. */
@@ -29,47 +28,44 @@ export interface WayProjector {
   wayEnds(): readonly WayEnd[];
 }
 
-/** A touch closer than this to the current star clears the choice (px). */
-export const CLEAR_RADIUS = 24;
+/** A tap this near a thread (px) names its way; a thread at exactly this distance is still taken. */
+export const THREAD_RADIUS = 26;
 
-/** Angles closer than this (radians) are equal: the end nearer the touch wins. */
-const EQUAL_ANGLE = 1e-6;
-
-function angleBetween(a: ScreenXY, b: ScreenXY): number {
-  const cross = a.x * b.y - a.y * b.x;
-  const dot = a.x * b.x + a.y * b.y;
-  return Math.abs(Math.atan2(cross, dot));
+/** The distance from `point` to the segment `a`–`b`. */
+function distanceToSegment(point: ScreenXY, a: ScreenXY, b: ScreenXY): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const along = lengthSquared === 0 ? 0 : ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared;
+  const at = Math.min(1, Math.max(0, along));
+  return Math.hypot(point.x - (a.x + dx * at), point.y - (a.y + dy * at));
 }
 
 /**
- * The way chosen by a touch at `tap` from the star at `origin`. A star without ways, or a touch within
- * 24 px of the star, clears the choice (spec F001, clarification 28). The smallest angle wins; equal
- * angles — the end nearer `tap`.
+ * The way whose thread — the segment from `origin` (the current star) to the end — passes nearest `tap`, if it
+ * is within `THREAD_RADIUS`; otherwise `null`. Equal distances: the way listed first.
  */
-export function wayByDirection(origin: ScreenXY, tap: ScreenXY, ends: readonly WayEnd[]): AimResult {
-  const aim = { x: tap.x - origin.x, y: tap.y - origin.y };
-  if (ends.length === 0 || Math.hypot(aim.x, aim.y) < CLEAR_RADIUS) return { kind: 'clear' };
-  let best: { to: KnowledgeId; angle: number; near: number } | null = null;
+export function wayByThread(origin: ScreenXY, tap: ScreenXY, ends: readonly WayEnd[]): KnowledgeId | null {
+  // Every thread starts at the current star: a tap beside it is near all of them and names none.
+  if (Math.hypot(tap.x - origin.x, tap.y - origin.y) < THREAD_RADIUS) return null;
+  let best: { to: KnowledgeId; distance: number } | null = null;
   for (const end of ends) {
-    const angle = angleBetween(aim, { x: end.at.x - origin.x, y: end.at.y - origin.y });
-    const near = Math.hypot(end.at.x - tap.x, end.at.y - tap.y);
-    const better =
-      best === null ||
-      angle < best.angle - EQUAL_ANGLE ||
-      (Math.abs(angle - best.angle) <= EQUAL_ANGLE && near < best.near);
-    if (better) best = { to: end.to, angle, near };
+    const distance = distanceToSegment(tap, origin, end.at);
+    if (distance <= THREAD_RADIUS && (best === null || distance < best.distance)) {
+      best = { to: end.to, distance };
+    }
   }
-  return best === null ? { kind: 'clear' } : { kind: 'way', to: best.to };
+  return best === null ? null : best.to;
 }
 
-/** Chooses a way by a touch on the screen; `null` — the touch is not for the choice (as before 1.4). */
+/** Names a way by a touch on the screen; `null` — the touch is on no thread. */
 export class WayAim {
   constructor(private readonly projector: WayProjector) {}
 
-  at(tap: ScreenXY): AimResult | null {
+  at(tap: ScreenXY): KnowledgeId | null {
     if (!this.projector.atStarLevel()) return null;
     const origin = this.projector.currentStar();
     if (origin === null) return null;
-    return wayByDirection(origin, tap, this.projector.wayEnds());
+    return wayByThread(origin, tap, this.projector.wayEnds());
   }
 }

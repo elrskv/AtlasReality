@@ -1,5 +1,5 @@
-// The assembly of the route the author walks and of the choice of a way by a touch (spec F001 1.4, tasks T71,
-// T72). Like main.ts, it knows every layer and holds no logic: the rules are in `game/routeChoice.ts`,
+// The assembly of the route the author walks and of the naming of a way by a finger's tap on its thread (spec
+// F001 1.4.2, tasks T71, T72, T81). Like main.ts, it knows every layer and holds no logic: the rules are in `game/routeChoice.ts`,
 // `game/routeSteps.ts` and `game/wayAim.ts`.
 
 import { sessionRouteChoice } from './api/routeChoice';
@@ -27,8 +27,8 @@ export function makeRouteChoice(dry: boolean): RouteChoice {
 }
 
 /**
- * The choice of a way by a touch, over the engine's projection. `projector` gives the engine once it exists. The
- * touch scheme goes live with the «Лететь» panel (T77), which calls `at`; until then no touch asks it.
+ * The naming of a way by a finger's tap on its thread, over the engine's projection. `projector` gives the
+ * engine once it exists; the game's controls ask it for a tap that has no star under it.
  */
 export function makeAim(journey: Journey, stars: StarStore, projector: () => Projector | null): WayAim {
   return new WayAim(wayProjector(journey, stars, projector));

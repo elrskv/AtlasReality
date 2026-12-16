@@ -113,12 +113,12 @@ describe('wayProjector', () => {
     expect(end?.at.y).toBeCloseTo(300);
   });
 
-  it('feeds WayAim: a touch toward a way chooses it, a touch at the star clears, off the level it is legacy', () => {
+  it('feeds WayAim: a touch on a thread names its way, one off the threads names none, off the level none', () => {
     const state = sky([2, 3]);
     const aim = new WayAim(wayProjector(state, stars, () => eye));
-    expect(aim.at({ x: 470, y: 305 })).toEqual({ kind: 'way', to: 2 });
-    expect(aim.at({ x: 405, y: 200 })).toEqual({ kind: 'way', to: 3 });
-    expect(aim.at({ x: 405, y: 305 })).toEqual({ kind: 'clear' });
+    expect(aim.at({ x: 470, y: 305 })).toBe(2);
+    expect(aim.at({ x: 405, y: 260 })).toBe(3);
+    expect(aim.at({ x: 100, y: 500 })).toBeNull();
     state.level.value = 'sky';
     expect(aim.at({ x: 470, y: 305 })).toBeNull();
   });

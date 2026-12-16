@@ -1,0 +1,129 @@
+// A finger's tap on a thread (spec F001 1.4.2, clarification 28, «схема 1»): with no star under the finger, the
+// way whose thread is near it is what the tap names; the old touch path follows — the first tap names, the
+// second flies, a quick double tap opens the card. The mouse takes no threads.
+
+import { describe, expect, it } from 'vitest';
+import { CameraRig } from './camera';
+import { gameControls } from './controls';
+import { Gestures, type PointerKind, type PointerSample } from './input';
+import { Journey } from './journey';
+import { ok } from './result';
+import { RouteChoice } from './routeChoice';
+import { StarStore } from './stars';
+import { knowledgeView, starInfo, stubApi } from './testing';
+import { skyOrbit } from './views';
+
+const THREAD = { x: 100, y: 100 };
+const ELSEWHERE = { x: 300, y: 300 };
+
+const press = (id: number, kind: PointerKind, at: { x: number; y: number }, time: number): PointerSample => ({
+  id,
+  kind,
+  x: at.x,
+  y: at.y,
+  time,
+  buttons: 1,
+  button: 0,
+});
+
+/** The thread at `THREAD` leads to star 2; `star` is what the picker finds under a point, if anything. */
+function setup(star: (x: number, y: number) => number | null = () => null) {
+  const camera = new CameraRig(skyOrbit([]));
+  const journey = new Journey(
+    stubApi({
+      fly: (to) =>
+        Promise.resolve(
+          ok({ trail: { standingAt: to, cameFrom: null }, knowledge: knowledgeView(to), firstVisit: false }),
+        ),
+    }),
+    new StarStore(),
+    camera,
+    { arrive: () => undefined },
+    new RouteChoice(),
+  );
+  journey.enter({ constellations: [], stars: [starInfo(1), starInfo(2), starInfo(3)], standingAt: 1 });
+  const aim = {
+    at: (tap: { x: number; y: number }) => (tap.x === THREAD.x && tap.y === THREAD.y ? 2 : null),
+  };
+  const gestures = new Gestures(gameControls(journey, camera, { pick: star }, aim));
+  const tap = (kind: PointerKind, at: { x: number; y: number }, time: number): void => {
+    gestures.down(press(1, kind, at, time));
+    gestures.up(press(1, kind, at, time + 40));
+  };
+  return { camera, journey, gestures, tap };
+}
+
+describe('a finger on a thread', () => {
+  it('names the way on a tap and flies nowhere', () => {
+    const { camera, journey, gestures, tap } = setup();
+    const goal = camera.goalDistance;
+    tap('touch', THREAD, 0);
+    gestures.tick(2_000);
+    expect(journey.hinted.value).toBe(2);
+    expect(journey.standingAt.value).toBe(1);
+    expect(camera.goalDistance).toBe(goal);
+  });
+
+  it('flies on a second tap on the same thread, once no double tap can follow', async () => {
+    const { journey, gestures, tap } = setup();
+    tap('touch', THREAD, 0);
+    tap('touch', THREAD, 1_000);
+    expect(journey.standingAt.value).toBe(1);
+    gestures.tick(2_000);
+    await Promise.resolve();
+    expect(journey.standingAt.value).toBe(2);
+    expect(journey.card.value).toBeNull();
+  });
+
+  it('opens the card of the way on a quick double tap, with no flight', async () => {
+    const { journey, gestures, tap } = setup();
+    tap('touch', THREAD, 0);
+    tap('touch', THREAD, 110);
+    gestures.tick(2_000);
+    await Promise.resolve();
+    expect(journey.card.value).toBe(2);
+    expect(journey.standingAt.value).toBe(1);
+  });
+
+  it('clears the name on a tap away from the stars and the threads', () => {
+    const { journey, gestures, tap } = setup();
+    tap('touch', THREAD, 0);
+    expect(journey.hinted.value).toBe(2);
+    tap('touch', ELSEWHERE, 1_000);
+    gestures.tick(2_000);
+    expect(journey.hinted.value).toBeNull();
+  });
+
+  it('prefers a star under the finger to a thread', () => {
+    const { journey, gestures, tap } = setup(() => 3);
+    tap('touch', THREAD, 0);
+    gestures.tick(2_000);
+    expect(journey.hinted.value).toBe(3);
+  });
+});
+
+describe('the mouse and the pen', () => {
+  it('take no threads: a click on one names nothing and flies nowhere', () => {
+    const { journey, gestures, tap } = setup();
+    tap('mouse', THREAD, 0);
+    gestures.tick(2_000);
+    expect(journey.hinted.value).toBeNull();
+    expect(journey.standingAt.value).toBe(1);
+  });
+
+  it('take no threads on a double click either', () => {
+    const { journey, gestures, tap } = setup();
+    tap('mouse', THREAD, 0);
+    tap('mouse', THREAD, 110);
+    gestures.tick(2_000);
+    expect(journey.card.value).toBeNull();
+  });
+
+  it('a pen tap on a thread names nothing', () => {
+    const { journey, gestures, tap } = setup();
+    tap('pen', THREAD, 0);
+    gestures.tick(2_000);
+    expect(journey.hinted.value).toBeNull();
+    expect(journey.standingAt.value).toBe(1);
+  });
+});

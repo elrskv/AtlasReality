@@ -21,9 +21,8 @@ import { KnowledgeBook } from './game/knowledgeBook';
 import { withPageStars } from './game/pageStars';
 import type { RouteChoice } from './game/routeChoice';
 import { watchFlights } from './game/routeSteps';
-import { TouchChoice } from './game/touchChoice';
 import { gatedJourney } from './gatedJourney';
-import { answerButton, flyModel, makeAnswer, storageOf, type AnswerAssembly } from './makeAnswer';
+import { answerButton, makeAnswer, storageOf, type AnswerAssembly } from './makeAnswer';
 import type { PageApi } from './game/pageStars';
 import { exposeAtlasFog } from './engine/debugFog';
 import { meterModel, layerDensities, sameLayers } from './makeMeter';
@@ -72,9 +71,8 @@ interface Game {
   card: CardParts;
   /** The route the author walks: «Дальше по маршруту» and the labels read it; `restore` it once the sky is read. */
   route: RouteChoice;
-  /** The choice of a way by a touch (scheme 3). */
+  /** The way a finger names by a thread (scheme 1). */
   aim: WayAim;
-  choice: TouchChoice;
   /** The reveal of an answer: the director, the gate, the fog. */
   answer: AnswerAssembly;
 }
@@ -120,7 +118,6 @@ function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | nul
   const asking = new Asking(book, browserClock, pending, answer.director, browserEntropy);
   const labels = card.labels(stars);
   const aim = makeAim(journey, stars, engine);
-  const choice = new TouchChoice(journey, aim, labels.plate, () => answer.gate.input('button') === 'pass');
   return {
     stars,
     camera,
@@ -132,7 +129,6 @@ function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | nul
     card,
     route,
     aim,
-    choice,
     answer,
   };
 }
@@ -245,7 +241,6 @@ function mountWindows(
     question: game.asking,
     answerButton: answerButton(game.asking),
     answerReady: game.asking.ready,
-    fly: flyModel(game.choice),
     dryRun: query.has('dry'),
     meter: query.has('meter') || query.has('debug') ? meterModel(meter, game.answer.fogSwitch, layers) : null,
     sky: skyWindows(book, game),
@@ -283,7 +278,7 @@ function makeGestures(game: Game, engine: () => Engine | null): Gestures {
           return id !== null && game.stars.isHidden(id) ? null : id;
         },
       },
-      game.choice,
+      game.aim,
     ),
     game.answer.gestures,
   );

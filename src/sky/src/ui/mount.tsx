@@ -17,7 +17,6 @@ import type { AreaLabel, Plate } from '../game/labels';
 import type { LabelCandidate } from '../game/starLabels';
 import type { AnswerButtonModel } from './AnswerButton';
 import { BootScreen } from './BootScreen';
-import { FlyButton, type FlyModel } from './FlyButton';
 import { QuestionFailure, type FailureModel } from './QuestionFailure';
 import { locale } from './locale';
 import { Meter, type MeterModel } from './Meter';
@@ -36,8 +35,6 @@ export interface UiModel {
   /** «Ответ» (the answer comes back to be read) and «ответ готов» in the waiting sign. */
   readonly answerButton: AnswerButtonModel;
   readonly answerReady: ReadonlySignal<boolean>;
-  /** The «Лететь» panel of the way chosen by a touch (scheme 3). */
-  readonly fly: FlyModel;
   /** The same page in the simple mode (`?tier=simple`): the link of the message when WebGPU did not start. */
   readonly simpleHref: string;
   /** Reload the page: the button of the message when the video card was lost. */
@@ -87,7 +84,6 @@ function Dock({
       <QuestionField model={model.question} />
       {/* The failure of a question stands in its own line over the row of buttons (clarification 27). */}
       {failure && <QuestionFailure model={model.question} />}
-      <FlyButton model={model.fly} />
       <WaysButtons model={model.sky} />
       <div class="dock__corner">
         <AskCorner model={model.question} ready={model.answerReady} answerButton={model.answerButton} />

@@ -5,12 +5,15 @@ import type { CameraRig } from './camera';
 import type { Controls, PointerKind } from './input';
 import type { Journey } from './journey';
 import type { KnowledgeId } from './model';
-import type { TouchChoice } from './touchChoice';
+import type { WayAim } from './wayAim';
 
 /** The engine's answer to «which star is under this point of the screen». */
 export interface Picker {
   pick(x: number, y: number): KnowledgeId | null;
 }
+
+/** What a finger names at a point: the star under it, else the way whose thread passes near it. */
+type Resolve = (x: number, y: number, kind: PointerKind) => KnowledgeId | null;
 
 /** The gestures that only move the camera. */
 function cameraControls(camera: CameraRig): Pick<Controls, 'hold' | 'rotate' | 'pan' | 'dolly'> {
@@ -37,10 +40,13 @@ function cameraControls(camera: CameraRig): Pick<Controls, 'hold' | 'rotate' | '
 class Marks {
   private marked: KnowledgeId | null | undefined;
 
-  constructor(private readonly picker: Picker) {}
+  constructor(
+    private readonly picker: Picker,
+    private readonly resolve: Resolve,
+  ) {}
 
-  mark(x: number, y: number): void {
-    this.marked = this.picker.pick(x, y);
+  mark(x: number, y: number, kind: PointerKind): void {
+    this.marked = this.resolve(x, y, kind);
   }
 
   /** The marked star, or the one under the point now; the mark is used up. */
@@ -53,33 +59,35 @@ class Marks {
   /** The star of a tap: a mouse click's mark is used up by its tap, a finger's stays for the double tap. */
   at(x: number, y: number, kind: PointerKind): KnowledgeId | null {
     if (kind === 'mouse') return this.take(x, y);
-    return (kind === 'touch' ? this.marked : undefined) ?? this.picker.pick(x, y);
+    return (kind === 'touch' ? this.marked : undefined) ?? this.resolve(x, y, kind);
   }
 }
 
 /**
- * `choice` — the choice of a way by a finger (`TouchChoice`): at a star a tap names a way and flies nowhere.
- * Without it, or off a star, a finger names a star by the first tap and flies on the second, as before 1.4.
+ * `aim` — the way named by a finger that has no star under it: the way of the current star whose thread passes
+ * near the tap (`WayAim`). A finger names by the first tap and flies on the second, as before 1.4; a star or a
+ * thread alike. The mouse and the pen never take threads.
  */
 export function gameControls(
   journey: Journey,
   camera: CameraRig,
   picker: Picker,
-  choice?: Pick<TouchChoice, 'tap' | 'takes'>,
+  aim?: Pick<WayAim, 'at'>,
 ): Controls {
-  const marks = new Marks(picker);
+  const resolve: Resolve = (x, y, kind) =>
+    picker.pick(x, y) ?? (kind === 'touch' ? (aim?.at({ x, y }) ?? null) : null);
+  const marks = new Marks(picker, resolve);
   const take = (x: number, y: number): KnowledgeId | null => marks.take(x, y);
   return {
     ...cameraControls(camera),
-    mark: (x, y) => {
-      marks.mark(x, y);
+    mark: (x, y, kind) => {
+      marks.mark(x, y, kind);
     },
     tap: (x: number, y: number, kind: PointerKind) => {
-      if (choice?.tap(x, y, kind) !== true) journey.tap(marks.at(x, y, kind), kind);
+      journey.tap(marks.at(x, y, kind), kind);
     },
     flies: (x, y) => {
-      if (choice?.takes(x, y, 'touch') === true) return false;
-      const id = picker.pick(x, y);
+      const id = resolve(x, y, 'touch');
       return id !== null && journey.hinted.value === id;
     },
     doubleTap: (x, y) => {

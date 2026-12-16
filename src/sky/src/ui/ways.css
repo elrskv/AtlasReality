@@ -46,61 +46,6 @@
   white-space: nowrap;
 }
 
-/* The «Лететь» panel of scheme 3: under the line of messages, over the row of buttons (`Dock`). The name and
-   the kind of the link on the left, a big button on the right; 56 px high — a thumb's reach on 375 px. */
-.fly {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  box-sizing: border-box;
-  width: min(34rem, 100%);
-  margin-top: 0.5rem;
-  padding: 0.5rem 0.5rem 0.5rem 1.1rem;
-  border: 1px solid rgb(255 207 138 / 45%);
-  border-radius: 1.8rem;
-  background: rgb(10 12 30 / 86%);
-  pointer-events: auto;
-}
-
-.fly__way {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.fly__name {
-  overflow: hidden;
-  color: var(--ink);
-  font-size: 1rem;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.fly__kind {
-  color: var(--ink-dim);
-  font-size: 0.8rem;
-}
-
-.fly__button {
-  flex: none;
-  min-width: 7rem;
-  min-height: 56px;
-  padding: 0 1.6rem;
-  border: 1px solid var(--warm);
-  border-radius: 1.8rem;
-  background: rgb(255 207 138 / 18%);
-  color: var(--warm);
-  font: inherit;
-  font-size: 1.1rem;
-  cursor: pointer;
-}
-
-.fly__button:focus-visible {
-  outline: 2px solid var(--warm);
-  outline-offset: 2px;
-}
-
 .ways__modes {
   display: flex;
   border: 1px solid rgb(142 150 184 / 35%);

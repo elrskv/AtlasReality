@@ -22,9 +22,7 @@ import { RevealGate } from './game/revealGate';
 import type { StarStore } from './game/stars';
 import type { Vec3 } from './game/vec';
 import type { Asking } from './game/asking';
-import type { TouchChoice } from './game/touchChoice';
 import type { AnswerButtonModel } from './ui/AnswerButton';
-import type { FlyModel } from './ui/FlyButton';
 import type { FogSwitch } from './ui/Meter';
 
 /** What the reveal needs of the page. */
@@ -75,16 +73,6 @@ export function answerButton(asking: Asking): AnswerButtonModel {
     available: asking.answerAvailable,
     openAnswer: () => {
       asking.openAnswer();
-    },
-  };
-}
-
-/** The «Лететь» panel of the way a finger chose. */
-export function flyModel(choice: TouchChoice): FlyModel {
-  return {
-    way: choice.way,
-    fly: () => {
-      choice.fly();
     },
   };
 }

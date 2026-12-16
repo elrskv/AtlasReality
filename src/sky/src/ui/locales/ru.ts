@@ -94,10 +94,6 @@ export const ru = {
     /** The button that opens the last answer. */
     answerOpen: 'Ответ',
     answerOpenLabel: (question: string): string => `Открыть ответ: ${question}`,
-    /** The panel of the way chosen by a touch (clarification 28). */
-    fly: 'Лететь',
-    flyLabel: (name: string): string => `Лететь: ${name}`,
-    flyPanel: 'Выбранный путь',
     meterFog: 'Туман ответа',
     meterLayer: { back: 'задний слой', front: 'слой звёзд' },
     meterDensity: 'плотность',

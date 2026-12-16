@@ -69,7 +69,7 @@ describe('gameControls', () => {
     journey.enter({ constellations: [], stars: [starInfo(1), starInfo(2)], standingAt: null });
     let under = 1;
     const controls = gameControls(journey, camera, { pick: () => under });
-    controls.mark(10, 10);
+    controls.mark(10, 10, 'mouse');
     under = 2;
     controls.doubleTap(10, 10);
     expect(journey.card.value).toBe(1);
