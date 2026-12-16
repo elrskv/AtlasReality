@@ -3,11 +3,26 @@
 
 import { describe, expect, it } from 'vitest';
 import { Asking } from './asking';
-import { numberOfSend, refused, SequenceEntropy, setup, StandIn, type Setup } from './askingTesting';
+import {
+  layingStage,
+  numberOfSend,
+  refused,
+  SequenceEntropy,
+  setup,
+  StandIn,
+  type Setup,
+} from './askingTesting';
 import { sky as skyOfTests } from './journeyTesting';
+import type { AnsweredQuestion } from './model';
 import { SEARCH_FOR_MS } from './pending';
 import { fail, ok } from './result';
 import { InstantClock } from './testing';
+
+/** The answer the button «Ответ» opens, which no longer opens by itself. */
+const opened = (s: Setup): AnsweredQuestion | null => {
+  s.asking.openAnswer();
+  return s.asking.answer.value;
+};
 
 /** The reply of `ask` when the connection dropped after the service had written the question. */
 const lostAfterWriting = (service: StandIn) => (text: string, number: string) => {
@@ -33,14 +48,13 @@ describe('finding the answer by the number', () => {
       service.api({ sky: () => Promise.resolve(ok(skyOfTests)) }),
       new InstantClock(),
       before.pending,
-      {
-        layRoute: (_sky, id) => {
-          reloaded.push(id);
-        },
-      },
+      layingStage((_sky, id) => {
+        reloaded.push(id);
+      }),
       new SequenceEntropy(),
     );
     await after.start(skyOfTests);
+    after.openAnswer();
     expect(after.answer.value?.question).toBe('вопрос');
     expect(reloaded).toEqual([1]);
     expect(before.pending.held).toBeNull();
@@ -67,9 +81,9 @@ describe('finding the answer by the number', () => {
     const service = new StandIn();
     const s = setup({ ask: lostAfterWriting(service) }, service);
     await s.asking.ask('тот же текст');
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
     await s.asking.ask('тот же текст');
-    expect(s.asking.answer.value?.id).toBe(2);
+    expect(opened(s)?.id).toBe(2);
     expect([...service.written.keys()]).toEqual([numberOfSend(1), numberOfSend(2)]);
   });
 
@@ -94,7 +108,7 @@ describe('finding the answer by the number', () => {
     await s.asking.ask('вопрос');
     expect(looks).toBe(3);
     expect(seen).toEqual([null, null, null]);
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
     expect(s.asking.failure.value).toBeNull();
   });
 
@@ -132,7 +146,7 @@ describe('finding the answer by the number', () => {
     expect(s.asking.canRepeat.value).toBe(true);
     await s.asking.repeat();
     expect(service.sent).toEqual([numberOfSend(1), numberOfSend(1)]);
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
     expect(service.aiCalls).toBe(1);
   });
 });
@@ -174,7 +188,7 @@ describe('«Повторить»', () => {
     expect(s.asking.canRepeat.value).toBe(true);
     await s.asking.repeat();
     expect(service.sent).toEqual([numberOfSend(1), numberOfSend(1)]);
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
     expect(service.aiCalls).toBe(1);
     expect(s.pending.held).toBeNull();
   });
@@ -214,7 +228,7 @@ describe('«Повторить»', () => {
     expect(service.sent).toEqual([numberOfSend(1), numberOfSend(1)]);
     expect(s.pending.saved.at(-1)).toMatchObject({ number: numberOfSend(1), sentAt: firstWindowEnded });
     expect(looksAfter).toBe(2);
-    expect(s.asking.answer.value?.question).toBe('вопрос');
+    expect(opened(s)?.question).toBe('вопрос');
     expect(s.asking.failure.value).toBeNull();
     expect(service.aiCalls).toBe(1);
     expect(s.pending.held).toBeNull();
@@ -240,7 +254,7 @@ describe('«Повторить»', () => {
     await s.asking.ask('вопрос');
     expect(looks).toBe(2);
     expect(s.asking.failure.value).toBeNull();
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
   });
 
   it('a new question gets a new number, and the number of the unanswered one is dropped', async () => {
@@ -280,7 +294,7 @@ describe('errors of the service, told as they are', () => {
     expect(s.pending.held).toMatchObject({ number: numberOfSend(1) });
     await s.asking.repeat();
     expect(service.sent).toEqual([numberOfSend(1), numberOfSend(1)]);
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
     expect(s.asking.canRepeat.value).toBe(false);
   });
 
@@ -300,11 +314,12 @@ describe('errors of the service, told as they are', () => {
       service,
     );
     await s.asking.ask('вопрос');
+    s.asking.openAnswer();
     await s.asking.askNext(2);
-    expect(s.asking.answer.value?.id).toBe(1);
+    expect(opened(s)?.id).toBe(1);
     expect(s.asking.canRepeat.value).toBe(true);
     await s.asking.repeat();
     expect(service.sent).toEqual([numberOfSend(1), numberOfSend(2), numberOfSend(2)]);
-    expect(s.asking.answer.value?.question).toBe('next 1.2');
+    expect(opened(s)?.question).toBe('next 1.2');
   });
 });

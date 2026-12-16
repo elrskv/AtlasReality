@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { stubFetch, TEST_TEXTS } from './testing';
 import { StubService } from '../../dev/stubService';
 import { Asking } from '../game/asking';
-import { MemoryPending, SequenceEntropy } from '../game/askingTesting';
+import { layingStage, MemoryPending, SequenceEntropy } from '../game/askingTesting';
 import type { AtlasApi } from '../game/ports';
 import type { Result } from '../game/result';
 import { InstantClock } from '../game/testing';
@@ -116,14 +116,13 @@ describe('finding the answer after a lost connection, on the stand-in', () => {
       api,
       new InstantClock(),
       new MemoryPending(),
-      {
-        layRoute: (_sky, id) => {
-          laid.push(id);
-        },
-      },
+      layingStage((_sky, id) => {
+        laid.push(id);
+      }),
       new SequenceEntropy(),
     );
     await asking.ask('Что дальше?');
+    asking.openAnswer();
     expect(asking.answer.value?.question).toBe('Что дальше?');
     expect(laid).toHaveLength(1);
   });
@@ -133,7 +132,7 @@ describe('finding the answer after a lost connection, on the stand-in', () => {
       apiOver(new StubService()),
       new InstantClock(),
       new MemoryPending(),
-      { layRoute: () => undefined },
+      layingStage(),
       new SequenceEntropy(),
     );
     await asking.ask('здесь ошибка');

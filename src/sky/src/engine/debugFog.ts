@@ -2,9 +2,10 @@
 // `atlasFogDemo(mode)`. `'wait'` stands the fog round the eye; `'route'` flows it to the first stars of the
 // sky, parts it along them slowly (the debug pace of 20 s) and lets those stars and the threads between them
 // come out as it passes; `'off'` disperses it. It uses the game's own `AnswerFog` and `revealTimeline`, and
-// changes nothing without the flag. The director's `atlasFog()` (T77) replaces it.
+// changes nothing without the flag. `atlasFog()` is the director's reading of the real fog (T77).
 
 import { AnswerFog, paceFor } from '../game/answerFog';
+import type { FogReading } from '../game/fogReading';
 import { frontAt, revealTimeline } from '../game/revealTimeline';
 import type { Vec3 } from '../game/vec';
 import { THREAD_EMERGE_SECONDS } from './emergence';
@@ -15,6 +16,20 @@ import type { World } from './skyScene';
 const ROUTE_STARS = 6;
 
 export type FogDemoMode = 'wait' | 'route' | 'off';
+
+/**
+ * Puts `atlasFog()` on the page with `?debug`: the state of the answer's fog and reveal in numbers
+ * (`game/fogReading.ts`). Returns the function it put there, or null without the flag.
+ */
+export function exposeAtlasFog(
+  read: () => FogReading,
+  search: string,
+  page: object = window,
+): (() => FogReading) | null {
+  if (!new URLSearchParams(search).has('debug')) return null;
+  Object.defineProperty(page, 'atlasFog', { value: read, configurable: true });
+  return read;
+}
 
 /** Puts `atlasFogDemo` on the page with `?debug`; returns the function it put there, or null. */
 export function exposeFogDemo(

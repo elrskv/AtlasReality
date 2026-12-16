@@ -15,10 +15,11 @@ const BUTTON_KEYS: ReadonlySet<string> = new Set(['Enter', 'NumpadEnter', 'Space
 /**
  * Whether the key `code` moves the sky. A button of the sky («Назад», ⌖, a way) keeps the focus after a
  * click, so every key but its own still moves the sky; a field types, and a window or the question field
- * keeps all its keys.
+ * keeps all its keys. While the answer reveals itself (`revealing`) a focused button gives its own keys up to
+ * the sky: Space and Enter skip the reveal and the button does nothing (spec F001 1.4, clarification 27).
  */
-export function skyTakesKey(target: KeyTarget, code: string): boolean {
+export function skyTakesKey(target: KeyTarget, code: string, revealing = false): boolean {
   if (target.kind === 'sky') return true;
   if (target.kind !== 'button' || target.inWindow) return false;
-  return !BUTTON_KEYS.has(code);
+  return revealing || !BUTTON_KEYS.has(code);
 }

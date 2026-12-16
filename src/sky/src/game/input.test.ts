@@ -154,12 +154,12 @@ describe('mouse', () => {
     expect(controls.actions).toEqual(['card 10 10']);
   });
 
-  it('two quick taps of a finger are two taps: on the phone the second flies', () => {
+  it('two quick taps of a finger are a tap and a double tap: the card opens (§171)', () => {
     gestures.down(finger(2, 10, 10, 0));
     gestures.up(finger(2, 10, 10, 50));
     gestures.down(finger(3, 12, 10, 150));
     gestures.up(finger(3, 12, 10, 200));
-    expect(controls.actions).toEqual(['tap 10 10 touch', 'tap 12 10 touch']);
+    expect(controls.actions).toEqual(['tap 10 10 touch', 'double 10 10']);
   });
 
   it('a mouse click then a touch tap are not a double tap', () => {

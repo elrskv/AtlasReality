@@ -6,7 +6,7 @@ import { remember } from './flightMemory';
 import type { Framing } from './framing';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar, LinkFamily } from './model';
 import { NOTHING_BEHIND, type Moves, type ServiceTrail } from './moves';
-import type { Notice } from './notice';
+import { unconfirmed, type Notice } from './notice';
 import type { AtlasApi } from './ports';
 import type { Spark } from './spark';
 import type { Star, StarStore } from './stars';
@@ -68,7 +68,7 @@ export async function backMove(host: BackHost, move: number, on: number): Promis
     if (result.error.code === 'nothing-behind') {
       host.came.value = null;
       host.framing.drawBack('star', host.standing.value, host.routes.value, host.store);
-    } else host.problem.value = 'back-failed';
+    } else host.problem.value = unconfirmed('back', result.error);
     // A flight answered while this waited was not shown: it was not the latest move.
     const at = host.standing.value;
     if (host.view.value === null && at !== null) void host.look(at);

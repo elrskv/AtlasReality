@@ -49,19 +49,32 @@ export class CanvasInput {
       e.preventDefault();
       gestures.wheel(this.wheelPixels(e), isTouchpadPinch(e));
     });
+    this.listenToWindow();
+  }
+
+  private listenToWindow(): void {
+    const { signal } = this.abort;
     window.addEventListener(
       'blur',
       () => {
-        gestures.cancelAll();
+        this.gestures.cancelAll();
       },
-      { signal: this.abort.signal },
+      { signal },
     );
     window.addEventListener(
       'keydown',
       (e) => {
         this.key(e);
       },
-      { signal: this.abort.signal },
+      { signal },
+    );
+    // A key absorbed by the reveal is absorbed to its release too: a button must not act when Space comes up.
+    window.addEventListener(
+      'keyup',
+      (e) => {
+        if (this.gestures.keyUp(e.code)) e.preventDefault();
+      },
+      { signal },
     );
   }
 
@@ -80,7 +93,7 @@ export class CanvasInput {
   private key(e: KeyboardEvent): void {
     if (e.defaultPrevented) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!skyTakesKey(this.targetOf(e.target), e.code)) return;
+    if (!skyTakesKey(this.targetOf(e.target), e.code, this.gestures.revealing)) return;
     if (this.gestures.key(e.code, e.repeat)) e.preventDefault();
   }
 

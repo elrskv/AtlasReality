@@ -24,6 +24,9 @@ export const ru = {
     flightNotWritten: 'перелёт не подтверждён, нет связи с атласом',
     flightRefused: 'атлас не записал перелёт',
     backFailed: '«Назад» не подтверждён, нет связи с атласом',
+    /** The service's own text first, then what is not confirmed (clarification 10). */
+    flightUnconfirmed: (detail: string): string => `${detail}, перелёт не подтверждён`,
+    backUnconfirmed: (detail: string): string => `${detail}, «Назад» не подтверждён`,
     back: 'Назад',
     backLabel: 'Назад, к прошлой звезде',
     resetView: 'Вернуть вид к звезде',

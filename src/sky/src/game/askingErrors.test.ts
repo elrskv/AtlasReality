@@ -79,6 +79,7 @@ describe('errors of the service, told as they are', () => {
       service,
     );
     await s.asking.ask('вопрос');
+    s.asking.openAnswer();
     expect(s.asking.answer.value?.id).toBe(1);
   });
 });

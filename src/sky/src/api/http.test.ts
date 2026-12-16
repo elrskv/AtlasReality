@@ -159,6 +159,19 @@ describe('error texts by code', () => {
     );
   });
 
+  it("exposes the service's own text as `detail`, and none when the service gave none", async () => {
+    const detailOf = async (status: number, body: unknown): Promise<string | undefined> => {
+      const result = await call(
+        { texts: TEST_TEXTS, dryRun: false, fetch: answering(status, JSON.stringify(body)) },
+        get(decodeSky),
+      );
+      return result.ok ? undefined : result.error.detail;
+    };
+    expect(await detailOf(500, { detail: 'Сервис упал' })).toBe('Сервис упал');
+    expect(await detailOf(500, { type: 'nothing-behind' })).toBeUndefined();
+    expect(await detailOf(500, { detail: '  ' })).toBeUndefined();
+  });
+
   it('falls back to the locale only when the service gave no text: an empty detail, no ProblemDetails', async () => {
     expect(await run({ type: 'nothing-behind', detail: '' })).toBe('nothing behind text');
     expect(await run({ type: 'something-new', detail: '  ' })).toBe(TEST_TEXTS.serviceError);

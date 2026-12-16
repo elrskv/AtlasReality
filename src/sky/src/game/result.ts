@@ -18,6 +18,8 @@ export interface Failure {
   readonly code: string | null;
   /** The HTTP status of an error answer, when there was one. */
   readonly status?: number;
+  /** The service's own text (ProblemDetails `detail`), when it gave one; `message` may be the interface's. */
+  readonly detail?: string;
 }
 
 /** The service understood the call and said no (a 4xx answer): unlike a failure on its side, that is final. */
@@ -34,7 +36,14 @@ export const fail = <T>(
   message: string,
   code: string | null = null,
   status?: number,
+  detail?: string,
 ): Result<T> => ({
   ok: false,
-  error: status === undefined ? { kind, message, code } : { kind, message, code, status },
+  error: {
+    kind,
+    message,
+    code,
+    ...(status === undefined ? {} : { status }),
+    ...(detail === undefined ? {} : { detail }),
+  },
 });

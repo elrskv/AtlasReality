@@ -1,18 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Constellations } from './asking';
 import { RouteChoice } from './routeChoice';
-import { answerOpened, choosingAnswers, flewAlong } from './routeSteps';
-import {
-  abc,
-  abd,
-  flyAll,
-  memoryStore,
-  namedRoute,
-  open,
-  route,
-  skyOf,
-  stopPages,
-} from './routeStepsTesting';
+import { answerOpened, flewAlong } from './routeSteps';
+import { abc, abd, flyAll, memoryStore, namedRoute, open, route, stopPages } from './routeStepsTesting';
 
 afterEach(stopPages);
 
@@ -74,17 +63,10 @@ describe('flewAlong', () => {
   });
 });
 
-describe('answerOpened and choosingAnswers', () => {
-  it('opening an answer chooses its route at step 0, after the sky has laid it', () => {
+describe('answerOpened', () => {
+  it('opening an answer chooses its route at step 0', () => {
     const choice = new RouteChoice();
-    const laid: number[] = [];
-    const port: Constellations = {
-      layRoute: (_sky, questionId) => {
-        laid.push(questionId);
-      },
-    };
-    choosingAnswers(choice, port).layRoute(skyOf([abc, abd], null), 2);
-    expect(laid).toEqual([2]);
+    answerOpened(choice, 2);
     expect(choice.current).toEqual({ questionId: 2, step: 0 });
     answerOpened(choice, 1);
     expect(choice.current).toEqual({ questionId: 1, step: 0 });

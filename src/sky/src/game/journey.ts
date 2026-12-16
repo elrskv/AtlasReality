@@ -35,7 +35,7 @@ import { TrailCheck } from './trailCheck';
 import { TrailMarks } from './trailMarks';
 import type { Level } from './views';
 import { Moves, type ServiceTrail } from './moves';
-import type { Notice } from './notice';
+import { unconfirmed, type Notice } from './notice';
 import { WaysView } from './waysView';
 import { familyTo, type WaysMode, type WaysShown } from './ways';
 
@@ -236,7 +236,7 @@ export class Journey {
     if (!result.ok) {
       // The flight stays on screen and the author is told, even after flying on. Only a refusal is final.
       const refused = isRefusal(result.error);
-      this.problem.value = refused ? 'flight-refused' : 'flight-not-written';
+      this.problem.value = refused ? 'flight-refused' : unconfirmed('flight', result.error);
       if (refused) this.undo(id, before, move, drawn);
       else if (this.standing.value === id) await this.look(id);
       return refused ? 'refused' : 'unconfirmed';

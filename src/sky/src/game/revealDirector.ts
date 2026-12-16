@@ -69,8 +69,25 @@ export class RevealDirector implements AnswerStage {
     this.parts.reveal.failed();
   }
 
-  /** A page that was reloaded: the last answer is read back; one not shown to the end is veiled at once. */
-  async restore(sky: SkySnapshot): Promise<Restoration | null> {
+  /**
+   * A page that was reloaded: the last answer is read back; one not shown to the end is veiled at once. The page
+   * calls `prepare` before the sky is put on the screen so that the veiled stars are never drawn; `restore`,
+   * which asking calls, then gives that reading.
+   */
+  async prepare(sky: SkySnapshot): Promise<void> {
+    this.early = this.read(sky);
+    await this.early;
+  }
+
+  restore(sky: SkySnapshot): Promise<Restoration | null> {
+    const early = this.early;
+    this.early = null;
+    return early ?? this.read(sky);
+  }
+
+  private early: Promise<Restoration | null> | null = null;
+
+  private async read(sky: SkySnapshot): Promise<Restoration | null> {
     const { store, reveal, veil, api } = this.parts;
     const record = store.load();
     const restored = await restore(sky, record, api);

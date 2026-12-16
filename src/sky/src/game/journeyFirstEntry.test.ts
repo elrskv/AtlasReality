@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Asking } from './asking';
-import { MemoryPending, SequenceEntropy, StandIn } from './askingTesting';
+import { layingStage, MemoryPending, SequenceEntropy, StandIn } from './askingTesting';
 import { Bench, land, sky as skyOfTests } from './journeyTesting';
 import type { SkySnapshot } from './model';
 import { ok } from './result';
@@ -19,7 +19,10 @@ beforeEach(() => {
 function entered(sky: SkySnapshot) {
   const journey = bench.make(stubApi());
   const api = new StandIn().api({ sky: () => Promise.resolve(ok(skyOfTests)) });
-  const asking = new Asking(api, new InstantClock(), new MemoryPending(), journey, new SequenceEntropy());
+  const stage = layingStage((laid, id) => {
+    journey.layRoute(laid, id);
+  });
+  const asking = new Asking(api, new InstantClock(), new MemoryPending(), stage, new SequenceEntropy());
   journey.enter(sky);
   return { journey, asking };
 }
@@ -94,7 +97,9 @@ describe('the first entry', () => {
       new StandIn().api({}),
       new InstantClock(),
       new MemoryPending(),
-      journey,
+      layingStage((laid, id) => {
+        journey.layRoute(laid, id);
+      }),
       new SequenceEntropy(),
     );
     journey.enter(stars);

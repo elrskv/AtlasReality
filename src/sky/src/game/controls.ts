@@ -5,21 +5,15 @@ import type { CameraRig } from './camera';
 import type { Controls, PointerKind } from './input';
 import type { Journey } from './journey';
 import type { KnowledgeId } from './model';
+import type { TouchChoice } from './touchChoice';
 
 /** The engine's answer to «which star is under this point of the screen». */
 export interface Picker {
   pick(x: number, y: number): KnowledgeId | null;
 }
 
-export function gameControls(journey: Journey, camera: CameraRig, picker: Picker): Controls {
-  // The star under a mouse click, taken when the button was let go: the click acts a moment later, when
-  // the camera may have moved on (`undefined` — nothing marked).
-  let marked: KnowledgeId | null | undefined;
-  const take = (x: number, y: number): KnowledgeId | null => {
-    const id = marked === undefined ? picker.pick(x, y) : marked;
-    marked = undefined;
-    return id;
-  };
+/** The gestures that only move the camera. */
+function cameraControls(camera: CameraRig): Pick<Controls, 'hold' | 'rotate' | 'pan' | 'dolly'> {
   return {
     hold: (held) => {
       camera.hold(held);
@@ -33,10 +27,34 @@ export function gameControls(journey: Journey, camera: CameraRig, picker: Picker
     dolly: (amount) => {
       camera.dolly(amount);
     },
+  };
+}
+
+/**
+ * `choice` — the choice of a way by a finger (`TouchChoice`): at a star a tap names a way and flies nowhere.
+ * Without it, or off a star, a finger names a star by the first tap and flies on the second, as before 1.4.
+ */
+export function gameControls(
+  journey: Journey,
+  camera: CameraRig,
+  picker: Picker,
+  choice?: Pick<TouchChoice, 'tap'>,
+): Controls {
+  // The star under a mouse click, taken when the button was let go: the click acts a moment later, when
+  // the camera may have moved on (`undefined` — nothing marked).
+  let marked: KnowledgeId | null | undefined;
+  const take = (x: number, y: number): KnowledgeId | null => {
+    const id = marked === undefined ? picker.pick(x, y) : marked;
+    marked = undefined;
+    return id;
+  };
+  return {
+    ...cameraControls(camera),
     mark: (x, y) => {
       marked = picker.pick(x, y);
     },
     tap: (x: number, y: number, kind: PointerKind) => {
+      if (choice?.tap(x, y, kind) === true) return;
       journey.tap(kind === 'mouse' ? take(x, y) : picker.pick(x, y), kind);
     },
     doubleTap: (x, y) => {

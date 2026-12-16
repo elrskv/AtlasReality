@@ -59,10 +59,16 @@ export interface RevealStage {
   readonly standingAt: KnowledgeId | null;
 }
 
-/** The veil of the star store (`StarStore.veil`, `unveil`). */
+/**
+ * The veil of the star store: `veil` hides, then either `unveil` shows one star (a change of the store's revision
+ * at each step) or `lift` shows all at once, the engine's moments keeping them out of the fog, and `settle` tells
+ * the fog has passed one (plan item 10).
+ */
 export interface StarVeil {
   veil(ids: readonly KnowledgeId[]): void;
   unveil(id: KnowledgeId): void;
+  lift(ids: readonly KnowledgeId[], conceal: boolean): void;
+  settle(id: KnowledgeId): void;
 }
 
 /** What the sky says of an answer that has come. */
@@ -121,6 +127,8 @@ export class AnswerReveal {
   private newQuestion = false;
   private schedule: readonly Emergence[] = [];
   private cursor = 0;
+  /** The veil was lifted at once at the gather (an engine draws the moments); the steps only settle. */
+  private lifted = false;
   private landed = true;
   private flight: RevealFlight | null = null;
   private disperseLeft = 0;
@@ -141,6 +149,19 @@ export class AnswerReveal {
     this.now.value = phase;
   }
 
+  /** Share 0-1 of the reveal gone: the clock over the whole run while it goes, 1 once done, 0 before it. */
+  get progress(): number {
+    if (this.phase === 'done') return 1;
+    if (this.phase !== 'gather' && this.phase !== 'parting' && this.phase !== 'approach') return 0;
+    const total = this.timeline.totalSeconds;
+    return total > 0 ? Math.min(1, this.clock / total) : 1;
+  }
+
+  /** The question whose answer is being shown or held; `null` before any. */
+  get question(): QuestionId | null {
+    return this.run === null ? null : this.constellation;
+  }
+
   /** A question went out: the fog stands at `at` and waits (over a held answer too, which the new one replaces). */
   waiting(at: Vec3): void {
     if (this.phase === 'held') {
@@ -150,6 +171,18 @@ export class AnswerReveal {
       this.fog.standAt(at);
       this.phase = 'waiting';
     }
+    this.showFog();
+  }
+
+  /** `?debug`, the meter's «Туман ответа»: the fog stands at `at` with no question, until `releaseFog`. */
+  holdFog(at: Vec3): void {
+    this.fog.standAt(at);
+    this.showFog();
+  }
+
+  /** The held fog goes out. */
+  releaseFog(): void {
+    this.fog.disperse();
     this.showFog();
   }
 
@@ -272,10 +305,14 @@ export class AnswerReveal {
     const veiled = this.route.veiled().filter((id) => id !== standing);
     this.timeline = revealTimeline(this.route.steps.length, this.options);
     const { engine } = this.options;
+    // Reduced motion (without the slow debug time) shows the stars whole: no moments, nothing past the 0.5 s.
+    const animated = this.options.reduced !== true || this.options.slow === true;
     if (engine !== undefined) {
       const scheduled = { steps: this.route.steps, hidden: veiled, fresh: this.route.fresh ?? [] };
-      engine.emerge(emergenceOf(scheduled, this.timeline, engine.now()));
+      if (animated) engine.emerge(emergenceOf(scheduled, this.timeline));
+      else engine.finish();
     }
+    this.lifted = engine !== undefined;
     this.schedule = veiled
       .map((id) => ({ id, step: Math.max(0, this.route.steps.indexOf(id)) }))
       .sort((a, b) => a.step - b.step);
@@ -283,6 +320,9 @@ export class AnswerReveal {
     this.clock = 0;
     this.veil.veil(veiled);
     const places = this.stage.lay(questionId);
+    // With an engine the veil is lifted once, here: its moments keep the stars out of the fog until the front.
+    if (this.lifted) this.veil.lift(veiled, animated);
+    // (A plan's veil was set above; with no engine the steps unveil one by one.)
     if (places.length === 0) this.fog.disperse();
     else this.fog.flowTo(places, paceFor(this.timeline.gatherSeconds, this.timeline.stepSeconds));
     this.stage.frameRoute(questionId, this.timeline.gatherSeconds);
@@ -309,7 +349,8 @@ export class AnswerReveal {
     while (this.cursor < this.schedule.length) {
       const next = this.schedule[this.cursor];
       if (next === undefined || !(front > next.step || front >= this.route.steps.length)) return;
-      this.veil.unveil(next.id);
+      if (this.lifted) this.veil.settle(next.id);
+      else this.veil.unveil(next.id);
       this.cursor += 1;
     }
   }

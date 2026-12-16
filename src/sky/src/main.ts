@@ -19,9 +19,16 @@ import { Gestures } from './game/input';
 import { Journey } from './game/journey';
 import { KnowledgeBook } from './game/knowledgeBook';
 import { withPageStars } from './game/pageStars';
-import type { Projector } from './game/labels';
 import type { RouteChoice } from './game/routeChoice';
-import { choosingAnswers, watchFlights } from './game/routeSteps';
+import { watchFlights } from './game/routeSteps';
+import { TouchChoice } from './game/touchChoice';
+import { gatedJourney } from './gatedJourney';
+import { answerButton, flyModel, makeAnswer, storageOf, type AnswerAssembly } from './makeAnswer';
+import type { PageApi } from './game/pageStars';
+import { exposeAtlasFog } from './engine/debugFog';
+import { meterModel, layerDensities, sameLayers } from './makeMeter';
+import type { LayerDensity } from './ui/Meter';
+import { signal } from '@preact/signals-core';
 import type { SkyLabels } from './game/skyLabels';
 import type { WayAim } from './game/wayAim';
 import { linksOff, SkyLinks } from './game/skyLinks';
@@ -35,7 +42,6 @@ import { watchPageInput } from './engine/pageInput';
 import { makeCard, type CardParts } from './makeCard';
 import { makeAim, makeRouteChoice } from './makeRoute';
 import { startEngine } from './startEngine';
-import type { MeterModel } from './ui/Meter';
 import { mountUi, type UiModel } from './ui/mount';
 import type { SkyWindowsModel } from './ui/SkyWindows';
 
@@ -51,11 +57,11 @@ const MEASURED_FRAMES = 30;
 /** The page's address options (`?dry`, `?meter`, `?tier`…), read once. */
 const query = new URLSearchParams(window.location.search);
 
+/** The size and density of each layer of the frame, for the meter's panel. */
+const layers = signal<readonly LayerDensity[]>([]);
+
 /** The game's parts, made before the renderer so that the first frame already has a camera. */
-function makeGame(
-  book: KnowledgeBook,
-  projector: () => Projector | null,
-): {
+interface Game {
   stars: StarStore;
   camera: CameraRig;
   journey: Journey;
@@ -66,15 +72,15 @@ function makeGame(
   card: CardParts;
   /** The route the author walks: «Дальше по маршруту» and the labels read it; `restore` it once the sky is read. */
   route: RouteChoice;
-  /** The choice of a way by a touch; the touch scheme calls it in T77. */
+  /** The choice of a way by a touch (scheme 3). */
   aim: WayAim;
-} {
-  const stars = new StarStore();
-  const camera = new CameraRig(skyOrbit([]));
-  const route = makeRouteChoice(query.has('dry'));
-  const journey = new Journey(book, stars, camera, browserHaptics, route);
-  watchFlights(route, journey); // lives as long as the page
-  const card = makeCard(book, journey, query.has('dry'), route);
+  choice: TouchChoice;
+  /** The reveal of an answer: the director, the gate, the fog. */
+  answer: AnswerAssembly;
+}
+
+/** The threads between the stars: what the journey stands at and shows. */
+function makeLinks(stars: StarStore, journey: Journey): SkyLinks {
   const links = new SkyLinks(
     {
       store: stars,
@@ -86,55 +92,60 @@ function makeGame(
     { off: linksOff(query.get('links'), !import.meta.env.PROD || query.has('debug')) },
   );
   exposeLinks(links, window.location.search);
-  const asking = new Asking(
-    book,
-    browserClock,
-    sessionPending(window.sessionStorage, query.has('dry')),
-    // An answer laid is the answer opened: its route is the one walked, from step 0 (T75's transfer: `answerOpened`).
-    choosingAnswers(route, journey),
-    browserEntropy,
-  );
-  const labels = card.labels(stars);
-  const aim = makeAim(journey, stars, projector);
-  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links, card, route, aim };
+  return links;
 }
 
-/** Draw the frames of the meter's «замерить» and say so if the browser cannot. */
-function measureNow(meter: FrameMeter): void {
-  meter.measure().catch((error: unknown) => {
-    console.warn('The frame could not be measured:', error);
+function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | null): Game {
+  const stars = new StarStore();
+  const camera = new CameraRig(skyOrbit([]));
+  const route = makeRouteChoice(query.has('dry'));
+  const journey = new Journey(book, stars, camera, browserHaptics, route);
+  watchFlights(route, journey); // lives as long as the page
+  const card = makeCard(book, journey, query.has('dry'), route);
+  const links = makeLinks(stars, journey);
+  const answer = makeAnswer({
+    api: page,
+    stars,
+    journey,
+    camera,
+    route,
+    surface: () => engine()?.reveal ?? null,
+    storage: storageOf(),
+    dry: query.has('dry'),
+    debug: query.has('debug'),
+    reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
   });
-}
-
-/** What the meter panel reads and calls. */
-function meterModel(meter: FrameMeter): MeterModel {
+  // The director is asking's stage: the answer is laid by it and the transfer opens its route (`answerOpened`).
+  const pending = sessionPending(window.sessionStorage, query.has('dry'));
+  const asking = new Asking(book, browserClock, pending, answer.director, browserEntropy);
+  const labels = card.labels(stars);
+  const aim = makeAim(journey, stars, engine);
+  const choice = new TouchChoice(journey, aim, labels.plate, () => answer.gate.input('button') === 'pass');
   return {
-    stats: meter.stats,
-    measurement: meter.measurement,
-    steady: meter.steady,
-    drawn: meter.drawn,
-    firstFrame: meter.firstFrame,
-    light: meter.light,
-    measure: () => {
-      measureNow(meter);
-    },
-    startSteady: () => {
-      meter.startSteady();
-    },
-    toggleLight: () => {
-      meter.toggleLight();
-    },
+    stars,
+    camera,
+    journey,
+    labels,
+    placer: new LabelPlacer(),
+    asking,
+    links,
+    card,
+    route,
+    aim,
+    choice,
+    answer,
   };
 }
 
 /** What the top line, the buttons at the star and the card window read and call. */
 function skyWindows(book: KnowledgeBook, game: ReturnType<typeof makeGame>): SkyWindowsModel {
   return {
-    journey: game.journey,
+    // The buttons do nothing while the answer reveals itself: only a skip acts (the input gate).
+    journey: gatedJourney(game.journey, game.answer.gate),
     card: new CardViews(book, game.journey.card).state,
     starName: (id) => game.stars.get(id)?.name,
     resetView: () => {
-      game.camera.resetView();
+      if (game.answer.gate.input('button') === 'pass') game.camera.resetView();
     },
     cardDeps: game.card.window,
   };
@@ -157,8 +168,12 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
   });
   placer.attach(engine);
   exposeStarAt({ projector: engine, stars }, window.location.search);
+  exposeAtlasFog(game.answer.reading, window.location.search);
   engine.onFrame(() => {
     placer.place();
+    // The panel's layers redraw only when a buffer changed.
+    const now = layerDensities(engine.layers);
+    if (!sameLayers(layers.peek(), now)) layers.value = now;
   });
   // Lives as long as the page.
   new CanvasInput(element('sky', HTMLCanvasElement), gestures);
@@ -198,6 +213,8 @@ function begin(
 
 /** Show the author's sky and take up a question the page was reloaded on. */
 async function enterSky(game: ReturnType<typeof makeGame>, sky: SkySnapshot): Promise<void> {
+  // The answer of a reload that was not shown to the end is veiled before its stars are first drawn.
+  await game.answer.director.prepare(sky);
   game.journey.enter(sky);
   // The sky is read: the route kept by a reload is taken if its question and step are still on the sky.
   game.route.restore(sky.constellations);
@@ -222,8 +239,11 @@ function mountWindows(
     problem: boot.problem,
     notices: game.card.notices,
     question: game.asking,
+    answerButton: answerButton(game.asking),
+    answerReady: game.asking.ready,
+    fly: flyModel(game.choice),
     dryRun: query.has('dry'),
-    meter: query.has('meter') || query.has('debug') ? meterModel(meter) : null,
+    meter: query.has('meter') || query.has('debug') ? meterModel(meter, game.answer.fogSwitch, layers) : null,
     sky: skyWindows(book, game),
     ...labelModel(game),
   });
@@ -245,6 +265,22 @@ function watchedMeter(): FrameMeter {
   return meter;
 }
 
+/** The hand's gestures: what they do in the game, and what the reveal of an answer lets through. */
+function makeGestures(game: Game, engine: () => Engine | null): Gestures {
+  return new Gestures(
+    // A name drawn over the sky is its star's (BUG-016): it is looked for first.
+    gameControls(
+      game.journey,
+      game.camera,
+      {
+        pick: (x, y) => game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine()?.pick(x, y) ?? null,
+      },
+      game.choice,
+    ),
+    game.answer.gestures,
+  );
+}
+
 async function main(): Promise<void> {
   const api = createAtlasApi({
     dryRun: query.has('dry'),
@@ -255,15 +291,11 @@ async function main(): Promise<void> {
   const meter = watchedMeter();
   // Stars an unkept answer made are flown to and left on the page only (BUG-017). One wrapped port for all:
   // Asking, the journey and the card read and write through the book over it.
-  const book = new KnowledgeBook(withPageStars(api));
+  const page = withPageStars(api);
+  const book = new KnowledgeBook(page);
   let engine: Engine | null = null;
-  const game = makeGame(book, () => engine);
-  const gestures = new Gestures(
-    // A name drawn over the sky is its star's (BUG-016): it is looked for first.
-    gameControls(game.journey, game.camera, {
-      pick: (x, y) => game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine?.pick(x, y) ?? null,
-    }),
-  );
+  const game = makeGame(book, page, () => engine);
+  const gestures = makeGestures(game, () => engine);
   mountWindows(book, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
   const choice = chooseTier({ secureContext: window.isSecureContext, requested: query.get('tier') });
@@ -276,6 +308,7 @@ async function main(): Promise<void> {
     update: (seconds) => {
       if (engine !== null) game.journey.fit(engine.aspect);
       game.card.sky.advance(seconds);
+      game.answer.director.advance(seconds);
       game.journey.update(seconds);
       game.links.advance(seconds);
       gestures.tick(performance.now());

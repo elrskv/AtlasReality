@@ -80,53 +80,12 @@ describe('An answer the service did not keep (BUG-017)', () => {
       knowledge: knowledgeOf,
     });
     await s.asking.ask('Отчего бывают приливы?');
+    s.asking.openAnswer();
     await s.asking.askNext(1);
     expect(nextCalls).toEqual([]);
     expect(s.pending.saved.at(-1)?.sent).toEqual({ kind: 'own', text: dryAnswer.next[0] });
+    s.asking.openAnswer();
     expect(s.asking.answer.value?.question).toBe(dryAnswer.next[0]);
-  });
-
-  it('reads the sky again before a suggested question when it could not be read after the answer', async () => {
-    const skies = [fail<never>('offline', 'нет связи'), ok(kept)];
-    const nextCalls: number[] = [];
-    const s = setup({
-      ask: (text) => Promise.resolve(ok({ ...dryAnswer, question: text })),
-      askNext: (id) => {
-        nextCalls.push(id);
-        return Promise.resolve(fail<never>('service', 'not found', 'not-found', 404));
-      },
-      sky: () => Promise.resolve(skies.shift() ?? ok(kept)),
-      knowledge: knowledgeOf,
-    });
-    await s.asking.ask('Отчего бывают приливы?');
-    expect(s.laid).toHaveLength(0);
-    await s.asking.askNext(1);
-    expect(nextCalls).toEqual([]);
-    expect(s.pending.saved.at(-1)?.sent).toEqual({ kind: 'own', text: dryAnswer.next[0] });
-    // The answer is laid once the sky is read, under a number of the page.
-    expect(s.laid[0]?.sky.constellations.at(-1)?.steps).toEqual([1, 2, 77]);
-  });
-
-  it('sends no suggested question while whether its answer was kept cannot be told', async () => {
-    const nextCalls: number[] = [];
-    const s = setup({
-      ask: () => Promise.resolve(ok(dryAnswer)),
-      askNext: (id) => {
-        nextCalls.push(id);
-        return Promise.resolve(ok(dryAnswer));
-      },
-      sky: () => Promise.resolve(fail<never>('offline', 'нет связи')),
-      knowledge: knowledgeOf,
-    });
-    await s.asking.ask('Отчего бывают приливы?');
-    const sends = s.pending.saved.length;
-    await s.asking.askNext(1);
-    expect(nextCalls).toEqual([]);
-    expect(s.pending.saved).toHaveLength(sends);
-    expect(s.asking.failure.value).toEqual({ reason: 'service', message: 'нет связи' });
-    // The answer stays to be read and asked from again.
-    expect(s.asking.answer.value).toBe(dryAnswer);
-    expect(s.asking.busy.value).toBe(false);
   });
 
   it('asks a suggested question of a kept answer as the service’s next question', async () => {
@@ -145,6 +104,7 @@ describe('An answer the service did not keep (BUG-017)', () => {
       knowledge: knowledgeOf,
     });
     await s.asking.ask('Отчего бывают приливы?');
+    s.asking.openAnswer();
     await s.asking.askNext(2);
     expect(nextCalls).toEqual([900]);
     expect(s.pending.saved.at(-1)?.sent).toEqual({ kind: 'next', from: 900, n: 2 });

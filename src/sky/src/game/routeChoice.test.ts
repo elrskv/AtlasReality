@@ -1,7 +1,7 @@
 import { computed } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
-import { choosingAnswers } from './routeSteps';
+import { answerOpened } from './routeSteps';
 
 const route = (questionId: number, steps: number[]) => ({
   questionId,
@@ -169,8 +169,7 @@ describe('RouteChoice memory across a reload', () => {
     expect(dry.current).toBeNull();
     expect(store.kept).toBeNull();
     // The recovered trial answer is laid after the restore: it is opened like any answer.
-    const sky = { constellations: [route(1, [1, 2]), route(5, [7, 8])], stars: [], standingAt: null };
-    choosingAnswers(dry, { layRoute: () => undefined }).layRoute(sky, 5);
+    answerOpened(dry, 5);
     expect(dry.current).toEqual({ questionId: 5, step: 0 });
     expect(store.kept).toEqual({ questionId: 5, step: 0 });
   });

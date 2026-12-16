@@ -70,6 +70,7 @@ export class StarStore {
   private readonly stars = new Map<KnowledgeId, Star>();
   /** Stars hidden until the fog of an answer reaches them; may name a star the sky does not show yet. */
   private readonly veiled = new Set<KnowledgeId>();
+  private readonly concealed = new Set<KnowledgeId>();
   private readonly counter = signal(0);
 
   /** Moves whenever what the sky shows changes. */
@@ -111,6 +112,38 @@ export class StarStore {
     const star = this.stars.get(id);
     if (star !== undefined) this.stars.set(id, { ...star, emerged: true });
     this.counter.value += 1;
+  }
+
+  /**
+   * The veil is lifted from `ids` once, for drawing: the stars and their threads show in one change of the
+   * revision, and the engine's own moments (`EmergenceBook`) keep them out of the fog until their time. With
+   * `conceal` they stay hidden from the labels and the picking, with no change of revision, until `settle`.
+   */
+  lift(ids: readonly KnowledgeId[], conceal: boolean): void {
+    let changed = false;
+    for (const id of ids) {
+      if (!this.veiled.delete(id)) continue;
+      const star = this.stars.get(id);
+      if (star !== undefined) this.stars.set(id, { ...star, emerged: true });
+      if (conceal) this.concealed.add(id);
+      changed = true;
+    }
+    if (changed) this.counter.value += 1;
+  }
+
+  /** The fog has passed `id`: it is no longer concealed. The revision moves once, for the last of them. */
+  settle(id: KnowledgeId): void {
+    if (this.concealed.delete(id) && this.concealed.size === 0) this.counter.value += 1;
+  }
+
+  /** The star is lifted but the fog has not passed it yet: no label, no pick. */
+  isConcealed(id: KnowledgeId): boolean {
+    return this.concealed.has(id);
+  }
+
+  /** The stars out of the fog's reach now: veiled, or lifted and not yet passed by the fog. */
+  veiledIds(): readonly KnowledgeId[] {
+    return [...this.veiled, ...this.concealed];
   }
 
   /** Whether the star of `id` is hidden by the veil. */

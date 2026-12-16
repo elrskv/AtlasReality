@@ -42,6 +42,7 @@ describe('a 5xx of the send itself', () => {
     await s.asking.ask('вопрос');
     await s.asking.repeat();
     expect(service.sent).toEqual([numberOfSend(1), numberOfSend(1)]);
+    s.asking.openAnswer();
     expect(s.asking.answer.value?.id).toBe(1);
     expect(service.aiCalls).toBe(1);
     expect(s.pending.held).toBeNull();
@@ -62,10 +63,13 @@ describe('a 5xx of the send itself', () => {
       service,
     );
     await s.asking.ask('вопрос');
+    s.asking.openAnswer();
     await s.asking.askNext(2);
     expect(s.asking.answer.value?.id).toBe(1);
     expect(s.asking.canRepeat.value).toBe(true);
+    expect(s.asking.failureOfAnswer.value).toBe(true);
     await s.asking.repeat();
+    s.asking.openAnswer();
     expect(s.asking.answer.value?.question).toBe('next 1.2');
   });
 

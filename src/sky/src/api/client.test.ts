@@ -223,6 +223,7 @@ describe('AtlasApi over the stand-in service', () => {
         message: 'ИИ ответил не по форме; попробуйте ещё раз',
         code: 'ai-bad-answer',
         status: 502,
+        detail: 'ИИ ответил не по форме; попробуйте ещё раз',
       },
     });
   });

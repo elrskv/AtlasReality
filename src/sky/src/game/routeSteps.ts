@@ -4,7 +4,6 @@
 // star is on are `RouteChoice`'s (`routeChoice.ts`); this module only says when it is told.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { Constellations } from './asking';
 import type { FlightEvents } from './flightEvents';
 import type { ConstellationInfo, KnowledgeId, QuestionId } from './model';
 import type { RouteChoice } from './routeChoice';
@@ -47,14 +46,4 @@ export function watchFlights(choice: RouteChoice, source: RouteSource): () => vo
   return source.flights.listen(({ from, to }) => {
     flewAlong(choice, source.constellations.peek(), from, to);
   });
-}
-
-/** The port asking lays its answers by, which also chooses the route of the answer laid (`answerOpened`). */
-export function choosingAnswers(choice: RouteChoice, sky: Constellations): Constellations {
-  return {
-    layRoute: (snapshot, questionId) => {
-      sky.layRoute(snapshot, questionId);
-      answerOpened(choice, questionId);
-    },
-  };
 }

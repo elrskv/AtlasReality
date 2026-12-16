@@ -1,7 +1,8 @@
 // Shared ground for the tests of asking. Only tests import this module.
 
-import { Asking, type Constellations } from './asking';
-import type { AnsweredQuestion, SkySnapshot } from './model';
+import { signal } from '@preact/signals-core';
+import { Asking, type AnswerStage } from './asking';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
 import type { PendingQuestion, PendingStore } from './pending';
 import type { AtlasApi, Entropy } from './ports';
 import { fail, ok, type Result } from './result';
@@ -108,6 +109,24 @@ export class StandIn {
   }
 }
 
+/** A stage that only tells what was laid; the answer window is opened by the test (`openAnswer`). */
+export function layingStage(
+  onLaid: (sky: SkySnapshot, id: QuestionId) => void = () => undefined,
+): AnswerStage {
+  return {
+    ready: signal(false),
+    revealing: signal(false),
+    waiting: () => undefined,
+    received: () => undefined,
+    laid: (sky, id) => {
+      onLaid(sky, id);
+      return Promise.resolve();
+    },
+    failed: () => undefined,
+    restore: () => Promise.resolve(null),
+  };
+}
+
 export const apiOver = (overrides: Partial<AtlasApi>): AtlasApi => stubApi(overrides);
 
 export interface Setup {
@@ -126,14 +145,12 @@ export function setup(overrides: Partial<AtlasApi> = {}, service = new StandIn()
   const pending = new MemoryPending();
   const laid: { sky: SkySnapshot; id: number }[] = [];
   const clock = new InstantClock();
-  const sky: Constellations = {
-    layRoute: (snapshot, id) => {
-      laid.push({ sky: snapshot, id });
-    },
-  };
+  const stage = layingStage((snapshot, id) => {
+    laid.push({ sky: snapshot, id });
+  });
   const api = service.api({ sky: () => Promise.resolve(ok(service.sky())), ...overrides });
   return {
-    asking: new Asking(api, clock, pending, sky, new SequenceEntropy()),
+    asking: new Asking(api, clock, pending, stage, new SequenceEntropy()),
     pending,
     laid,
     service,

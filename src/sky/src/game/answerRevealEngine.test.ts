@@ -38,18 +38,18 @@ describe('AnswerReveal: the engine side', () => {
     expect(engine.shown).toEqual([true, false]);
   });
 
-  it('sets the moments of the stars and threads once, when the gather starts, on the engine clock', async () => {
+  it('sets the moments of the stars and threads once, when the gather starts, in seconds from then', async () => {
     const engine = new FakeEngine();
     const { director } = setup({ engine });
     const route = { ...routeOf([10, 11, 12]), fresh: [[10, 11]] as const };
     void arrive(director, ANSWER, route);
     const emergence = only(engine.emerged);
     expect(emergence.stars).toEqual([
-      { id: 10, at: 51 },
-      { id: 11, at: 51.5 },
-      { id: 12, at: 52 },
+      { id: 10, at: 1 },
+      { id: 11, at: 1.5 },
+      { id: 12, at: 2 },
     ]);
-    expect(emergence.edges).toEqual([{ from: 10, to: 11, at: 51.5 }]);
+    expect(emergence.edges).toEqual([{ from: 10, to: 11, at: 1.5 }]);
     await run(director, 5);
     expect(engine.emerged).toHaveLength(1);
   });
@@ -60,10 +60,36 @@ describe('AnswerReveal: the engine side', () => {
     stage.flying = true;
     void arrive(director, ANSWER, routeOf([10, 11]));
     expect(engine.emerged).toHaveLength(0);
-    engine.time = 80;
     stage.flying = false;
     await run(director, 0.25);
-    expect(only(engine.emerged).stars[0]?.at).toBe(81);
+    expect(only(engine.emerged).stars[0]?.at).toBe(1);
+  });
+
+  it('lifts the veil once at the gather and only settles the stars as the fog passes them (plan item 10)', async () => {
+    const engine = new FakeEngine();
+    const { director, veil } = setup({ engine });
+    void arrive(director, ANSWER, routeOf([10, 11, 12]));
+    expect(veil.lifts).toEqual([{ ids: [10, 11, 12], conceal: true }]);
+    expect(veil.order).toEqual([]);
+    await run(director, 5);
+    expect(veil.lifts).toHaveLength(1);
+    expect(veil.settled).toEqual([10, 11, 12]);
+  });
+
+  it('with reduced motion sends no moments and lifts the stars whole', () => {
+    const engine = new FakeEngine();
+    const { director, veil } = setup({ engine, reduced: true });
+    void arrive(director, ANSWER, routeOf([10, 11]));
+    expect(engine.emerged).toHaveLength(0);
+    expect(engine.finishes).toBe(1);
+    expect(veil.lifts).toEqual([{ ids: [10, 11], conceal: false }]);
+  });
+
+  it('with reduced motion and the slow debug time keeps the moments', () => {
+    const engine = new FakeEngine();
+    const { director } = setup({ engine, reduced: true, slow: true });
+    void arrive(director, ANSWER, routeOf([10, 11]));
+    expect(engine.emerged).toHaveLength(1);
   });
 
   it('tells the engine to bring everything out at once when the reveal is skipped', async () => {

@@ -23,6 +23,8 @@ describe('Asking', () => {
     expect(s.asking.busy.value).toBe(true);
     await asked;
     expect(s.asking.busy.value).toBe(false);
+    expect(s.asking.answer.value).toBeNull();
+    s.asking.openAnswer();
     expect(s.asking.answer.value?.question).toBe('Что такое свет?');
     expect(s.laid.map((l) => l.id)).toEqual([1]);
     expect(s.asking.fieldOpen.value).toBe(false);
@@ -73,12 +75,14 @@ describe('Asking', () => {
       },
     });
     await s.asking.ask('вопрос');
+    s.asking.openAnswer();
     await s.asking.askNext(2);
     expect(calls).toEqual([[1, 2, numberOfSend(2)]]);
     expect(s.pending.saved.at(-1)).toMatchObject({
       number: numberOfSend(2),
       sent: { kind: 'next', from: 1, n: 2 },
     });
+    s.asking.openAnswer();
     expect(s.asking.answer.value?.question).toBe('two  spaced');
   });
 
@@ -87,6 +91,7 @@ describe('Asking', () => {
     await s.asking.askNext(1);
     expect(s.pending.saved).toEqual([]);
     await s.asking.ask('вопрос');
+    s.asking.openAnswer();
     await s.asking.askNext(3);
     expect(s.pending.saved).toHaveLength(1);
     s.asking.closeAnswer();
@@ -105,13 +110,6 @@ describe('Asking', () => {
     // The record of the answer carries a reload from here on, not the note of the send.
     expect(heldWhileReading).toBeNull();
     expect(s.pending.held).toBeNull();
-  });
-
-  it('shows the answer even if the sky cannot be read again', async () => {
-    const s = setup({ sky: () => Promise.resolve(fail('offline', 'нет связи')) });
-    await s.asking.ask('вопрос');
-    expect(s.asking.answer.value?.id).toBe(1);
-    expect(s.laid).toEqual([]);
   });
 
   it('opens and closes the field by hand', () => {

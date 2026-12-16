@@ -5,6 +5,8 @@
 // A mouse click acts only when no second click follows: a double click on another star opens its card
 // without flying there (spec F001, «Что входит», 6). On the phone two taps name and fly (criterion 10).
 
+import type { GestureGate } from './inputGate';
+
 export type PointerKind = 'mouse' | 'touch' | 'pen';
 
 /** A pointer event in screen pixels, as the browser gives it. */
@@ -43,6 +45,21 @@ export interface Controls {
   doubleTap(x: number, y: number): void;
   back(): void;
 }
+
+/** The controls while the reveal absorbs the input: nothing happens. */
+const ABSORBED: Controls = {
+  hold: () => undefined,
+  rotate: () => undefined,
+  pan: () => undefined,
+  dolly: () => undefined,
+  tap: () => undefined,
+  hover: () => undefined,
+  unhover: () => undefined,
+  openCard: () => undefined,
+  mark: () => undefined,
+  doubleTap: () => undefined,
+  back: () => undefined,
+};
 
 /** Movement under this many pixels is still a press, not a drag. */
 const MOUSE_SLOP = 5;
@@ -101,7 +118,7 @@ export class Gestures {
   private mode: Mode = 'idle';
   private longPressDone = false;
   /** A click that waits to see whether a second one follows. */
-  private pendingClick: { x: number; y: number; time: number } | null = null;
+  private pendingClick: { x: number; y: number; time: number; token: number } | null = null;
   private pinchSpan = 0;
   /**
    * A pinch moves the camera once per round of both fingers (BUG-005): the browser tells one finger's step
@@ -114,12 +131,28 @@ export class Gestures {
   private readonly pinchMoved = new Set<number>();
   private pinchSince = 0;
 
-  constructor(private readonly controls: Controls) {}
+  /** A finger's tap that a second one may follow (a double tap opens the card). */
+  private lastTouch: { x: number; y: number; time: number } | null = null;
+
+  /**
+   * `gate` — the answer reveal's: while it runs the sky does not move and only a skip acts (`GestureGate`).
+   * Without it the input is always free.
+   */
+  constructor(
+    private readonly real: Controls,
+    private readonly gate?: GestureGate,
+  ) {}
+
+  /** The controls the gestures call: none while the reveal absorbs the input. */
+  private get controls(): Controls {
+    return this.gate?.absorbing === true ? ABSORBED : this.real;
+  }
 
   down(e: PointerSample): void {
     this.flushClick(e.time);
     this.contacts.set(e.id, { kind: e.kind, startX: e.x, startY: e.y, startTime: e.time, x: e.x, y: e.y });
     if (this.contacts.size === 1) {
+      this.gate?.pressBegan();
       this.mode = 'press';
       this.longPressDone = false;
       this.controls.hold(true);
@@ -184,6 +217,7 @@ export class Gestures {
   /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
   cancelAll(): void {
     this.pendingClick = null;
+    this.gate?.releaseAll();
     for (const id of [...this.contacts.keys()]) this.cancel(id);
   }
 
@@ -194,7 +228,8 @@ export class Gestures {
     if (this.pinchMoved.size > 0 && now - this.pinchSince > PINCH_WAIT_MS) this.pinchStep();
     if (this.mode !== 'press' || this.longPressDone || this.contacts.size !== 1) return;
     const contact = this.contacts.values().next().value;
-    if (contact === undefined || now - contact.startTime < LONG_PRESS_MS) return;
+    // A finger opens the card with a double tap (§171); the long press is the mouse's and the pen's.
+    if (contact === undefined || contact.kind === 'touch' || now - contact.startTime < LONG_PRESS_MS) return;
     this.longPressDone = true;
     this.controls.openCard({ x: contact.x, y: contact.y });
   }
@@ -204,6 +239,7 @@ export class Gestures {
    * scales by e^(−deltaY/100) and goes as far as a pinch of two fingers does on a screen (BUG-011).
    */
   wheel(deltaY: number, pinch = false): void {
+    if (this.gate?.wheelBlocked === true) return;
     const pixels = pinch ? PINCH_WHEEL_PIXELS : WHEEL_PIXELS;
     const amount = Math.max(-WHEEL_MAX, Math.min(WHEEL_MAX, -deltaY / pixels));
     this.controls.dolly(amount);
@@ -211,6 +247,8 @@ export class Gestures {
 
   /** A key went down; returns whether it is one of the game's (the page should not act on it). */
   key(code: string, repeat = false): boolean {
+    // During the reveal Space, Enter and Escape skip it and the game's other keys are absorbed (`GestureGate`).
+    if (this.gate?.keyDown(code) === true) return true;
     const c = this.controls;
     if (repeat && ONCE_KEYS.has(code)) return true;
     switch (code) {
@@ -243,14 +281,29 @@ export class Gestures {
     }
   }
 
+  /** A key came up; whether its press was absorbed by the reveal, so that the page must not act on it either. */
+  keyUp(code: string): boolean {
+    return this.gate?.keyUp(code) ?? false;
+  }
+
+  /** The reveal is on: the keys and the buttons of the page are not the sky's to leave alone. */
+  get revealing(): boolean {
+    return this.gate?.revealing ?? false;
+  }
+
   /** A press ended without moving: a click, a double click, or a right click. */
   private release(e: PointerSample): void {
+    if (this.gate?.clicked() === false) return;
     if (e.kind === 'mouse' && e.button === RIGHT_BUTTON) {
       this.controls.openCard({ x: e.x, y: e.y });
       return;
     }
     // The middle button and the side buttons do nothing on a click.
     if (e.kind === 'mouse' && e.button !== LEFT_BUTTON) return;
+    if (e.kind === 'touch') {
+      this.touchTap(e);
+      return;
+    }
     if (e.kind !== 'mouse') {
       this.flushClick(Infinity);
       this.controls.tap(e.x, e.y, e.kind);
@@ -268,14 +321,32 @@ export class Gestures {
     }
     this.flushClick(Infinity);
     this.controls.mark(e.x, e.y);
-    this.pendingClick = { x: e.x, y: e.y, time: e.time };
+    this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0 };
   }
 
-  /** The waiting click acts, once no second click can follow it by `now`. */
+  /** A finger's tap acts at once; a second one close to it opens the card of what the first was on (§171). */
+  private touchTap(e: PointerSample): void {
+    this.flushClick(Infinity);
+    const last = this.lastTouch;
+    if (
+      last !== null &&
+      e.time - last.time <= DOUBLE_TAP_MS &&
+      Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS
+    ) {
+      this.lastTouch = null;
+      this.controls.doubleTap(last.x, last.y);
+      return;
+    }
+    this.lastTouch = { x: e.x, y: e.y, time: e.time };
+    this.controls.tap(e.x, e.y, e.kind);
+  }
+
+  /** The waiting click acts, once no second click can follow it by `now`; one the reveal has passed over is dropped. */
   private flushClick(now: number): void {
     const click = this.pendingClick;
     if (click === null || now - click.time <= DOUBLE_TAP_MS) return;
     this.pendingClick = null;
+    if (this.gate?.stale(click.token) === true) return;
     this.controls.tap(click.x, click.y, 'mouse');
   }
 
@@ -283,7 +354,8 @@ export class Gestures {
   private settle(): void {
     if (this.contacts.size === 0) {
       this.mode = 'idle';
-      this.controls.hold(false);
+      this.real.hold(false);
+      this.gate?.pressEnded();
     } else if (this.mode === 'pinch' || this.mode === 'press') {
       this.mode = 'after';
     }

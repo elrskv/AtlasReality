@@ -109,8 +109,9 @@ describe('gameControls', () => {
     gestures.up(finger(1, 40));
     expect(journey.hinted.value).toBe(1);
     expect(journey.standingAt.value).toBeNull();
-    gestures.down(finger(2, 150));
-    gestures.up(finger(2, 190));
+    // Not a double tap (§171): that opens the card.
+    gestures.down(finger(2, 1_000));
+    gestures.up(finger(2, 1_040));
     expect(journey.standingAt.value).toBe(1);
     expect(journey.card.value).toBeNull();
   });

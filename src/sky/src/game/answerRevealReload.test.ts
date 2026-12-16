@@ -67,6 +67,10 @@ class Page implements RevealStage, StarVeil, AnswerStore {
   unveil(id: KnowledgeId): void {
     this.hidden.delete(id);
   }
+  lift(ids: readonly KnowledgeId[]): void {
+    for (const id of ids) this.hidden.delete(id);
+  }
+  settle(): void {}
   load(): LastAnswer | null {
     return this.record;
   }

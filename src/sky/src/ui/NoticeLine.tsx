@@ -19,11 +19,18 @@ export interface NoticeModel {
   readonly dismissCard: () => void;
 }
 
-const TEXTS: Readonly<Record<Notice, string>> = {
+const TEXTS = {
   'flight-not-written': locale.strings.flightNotWritten,
   'flight-refused': locale.strings.flightRefused,
   'back-failed': locale.strings.backFailed,
-};
+} as const;
+
+function textOf(notice: Notice): string {
+  if (typeof notice === 'string') return TEXTS[notice];
+  return notice.kind === 'flight-unconfirmed'
+    ? locale.strings.flightUnconfirmed(notice.detail)
+    : locale.strings.backUnconfirmed(notice.detail);
+}
 
 function CardLine({
   model,
@@ -54,7 +61,7 @@ export function NoticeLine({ model }: { readonly model: NoticeModel }): JSX.Elem
     <div class="notice-area" aria-live="polite">
       {flight !== null && (
         <button type="button" class="notice" onClick={model.dismiss}>
-          {TEXTS[flight]}
+          {textOf(flight)}
         </button>
       )}
       {card !== null && <CardLine model={model} notice={card} />}

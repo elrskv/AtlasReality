@@ -96,7 +96,7 @@ const failed = <T>(status: number, text: string, texts: ErrorTexts): Result<T> =
   const known = problem.code === null ? null : texts.forCode(problem.code);
   const own = problem.detail !== null && problem.detail.trim() !== '' ? problem.detail : null;
   const message = own ?? known ?? texts.serviceError;
-  return fail('service', message, problem.code, status);
+  return fail('service', message, problem.code, status, own ?? undefined);
 };
 
 const decoded = <T>(

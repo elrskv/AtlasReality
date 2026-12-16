@@ -88,11 +88,23 @@ export class FakeVeil implements StarVeil {
     this.hidden.delete(id);
     this.order.push(id);
   }
+
+  /** The veil lifted at once (`lift`), then settled step by step. */
+  readonly lifts: { ids: readonly KnowledgeId[]; conceal: boolean }[] = [];
+  readonly settled: KnowledgeId[] = [];
+
+  lift(ids: readonly KnowledgeId[], conceal: boolean): void {
+    this.lifts.push({ ids, conceal });
+    for (const id of ids) this.hidden.delete(id);
+  }
+
+  settle(id: KnowledgeId): void {
+    this.settled.push(id);
+  }
 }
 
-/** The engine's side: writes down the fog shown or hidden and the moments set, on a clock the test holds. */
+/** The engine's side: writes down the fog shown or hidden and the moments set. */
 export class FakeEngine implements RevealEngine {
-  time = 50;
   finishes = 0;
   readonly shown: boolean[] = [];
   readonly emerged: Emergence[] = [];
@@ -107,10 +119,6 @@ export class FakeEngine implements RevealEngine {
 
   finish(): void {
     this.finishes += 1;
-  }
-
-  now(): number {
-    return this.time;
   }
 }
 
