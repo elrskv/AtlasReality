@@ -4,7 +4,7 @@ import type { CameraRig } from './camera';
 import type { Framing, ViewMemory } from './framing';
 import { skyBatch } from './layout';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar } from './model';
-import { placedNear, positionsOf } from './placing';
+import { placedNear, positionsOf, standAtFirst } from './placing';
 import type { Spark } from './spark';
 import type { Star, StarStore } from './stars';
 import type { Vec3 } from './vec';
@@ -86,6 +86,26 @@ export function placeStart(
   const last = routes.at(-1);
   if (last === undefined) framing.sky([]);
   else framing.constellation(positionsOf(store, last.steps));
+}
+
+/**
+ * A question was answered and its route is on the sky: the traveller stands at the first star when
+ * standing nowhere, and the camera comes to the route, unless `busy` (the author is flying or reading a
+ * card) or the route has nothing on the sky to look at: the route is then only laid.
+ */
+export function layRoute(
+  routes: readonly ConstellationInfo[],
+  questionId: number,
+  at: { store: StarStore; spark: Spark; framing: Framing },
+  standing: KnowledgeId | null,
+  busy: boolean,
+): void {
+  const steps = routes.find((c) => c.questionId === questionId)?.steps ?? [];
+  const positions = positionsOf(at.store, steps);
+  if (standing === null) standAtFirst(routes, at.store, at.spark);
+  // The camera is still gliding to a star the author flew to: it is not turned away from it.
+  if (positions.length === 0 || busy || at.framing.gliding) return;
+  at.framing.constellation(positions);
 }
 
 /** The star the trail stands at when the sky does not show it. */

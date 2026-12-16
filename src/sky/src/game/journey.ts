@@ -22,7 +22,6 @@ import type {
   SkySnapshot,
 } from './model';
 import type { AtlasApi, Haptics } from './ports';
-import { positionsOf, standAtFirst } from './placing';
 import { standingSignals, type RouteChoice } from './standing';
 import { Spark } from './spark';
 import { isRefusal } from './result';
@@ -86,7 +85,7 @@ export class Journey {
     choice?: RouteChoice, // the route «Дальше по маршруту» follows; the labels read the same (BUG-018)
   ) {
     this.marks = new TrailMarks(store, this.spark);
-    this.check = new TrailCheck(api, this.moves);
+    this.check = new TrailCheck(api, this.moves, store);
     this.waysView = new WaysView(this.view, store);
     this.mode = this.waysView.mode;
     this.ways = this.waysView.shown;
@@ -110,12 +109,11 @@ export class Journey {
   enter(sky: SkySnapshot): void {
     this.routes.value = sky.constellations;
     this.store.put(SKY_BATCH, skyBatch(sky));
-    const at = sky.standingAt;
-    const standing = at === null ? undefined : this.store.get(at);
-    if (at !== null) void this.learnTrail(at);
+    const standing = sky.standingAt === null ? undefined : this.store.get(sky.standingAt);
+    if (sky.standingAt !== null) void this.learnTrail(sky.standingAt);
     if (standing === undefined) {
       // The trail may stand where the sky shows no star (a visit not kept): the star is asked for.
-      if (at !== null) void this.restore(at);
+      if (sky.standingAt !== null) void this.restore(sky.standingAt);
       // The sky shows the author standing nowhere: the session's trail is empty (BUG-007).
       else if (!this.moves.made) this.moves.learned({ standingAt: null, cameFrom: null });
       memory.placeStart(sky.constellations, this.store, this.spark, this.framing);
@@ -134,14 +132,9 @@ export class Journey {
   layRoute(sky: SkySnapshot, questionId: QuestionId): void {
     this.routes.value = sky.constellations;
     this.store.put(SKY_BATCH, skyBatch(sky));
-    const steps = sky.constellations.find((c) => c.questionId === questionId)?.steps ?? [];
-    const positions = positionsOf(this.store, steps);
-    if (this.standing.value === null) standAtFirst(sky.constellations, this.store, this.spark);
-    // The author is busy elsewhere, or the route has nothing on the sky to look at: the route is only laid.
-    if (positions.length === 0 || this.spark.flying || this.cardOf.value !== null) return;
-    // The camera is still gliding to a star the author flew to: it is not turned away from it.
-    if (this.framing.gliding) return;
-    this.framing.constellation(positions);
+    const { store, spark, framing } = this;
+    const busy = spark.flying || this.cardOf.value !== null;
+    memory.layRoute(sky.constellations, questionId, { store, spark, framing }, this.standing.value, busy);
   }
 
   /** The screen changed shape: the view of the star, if the hand has not moved it nearer or farther, is framed anew. */
@@ -237,11 +230,10 @@ export class Journey {
 
   /** Where the service has the author was not known when flight `move` was refused: the trail tells. */
   private async askWhere(move: number, before: memory.Before): Promise<void> {
-    const result = await this.moves.write(() => this.api.trail());
-    if (!result.ok || this.moves.flownSince(move)) return;
-    this.moves.learned(result.value);
-    if (result.value.standingAt !== this.standing.value) this.standAt(result.value, before);
-    else this.came.value = result.value.cameFrom;
+    const trail = await this.moves.write(() => this.check.where(move));
+    if (trail === null) return;
+    if (trail.standingAt !== this.standing.value) this.standAt(trail, before);
+    else this.came.value = trail.cameFrom;
   }
 
   /** Stand where the service has the author; `before` places the spark if the sky lacks that star. */
@@ -249,8 +241,11 @@ export class Journey {
     this.moves.settled();
     this.standing.value = at.standingAt;
     this.came.value = at.cameFrom;
+    this.view.value = null;
+    this.waysView.clear();
     const shown = memory.returnTo(at.standingAt, before, this.store, this.spark, this.framing);
     if (shown !== null) void this.look(shown);
+    else if (at.standingAt !== null) void this.restore(at.standingAt, false);
   }
 
   /** «Назад» (use case 9): the previous star, or one distance back when there is none. */
@@ -273,8 +268,10 @@ export class Journey {
         return;
       }
       // The trail showed nothing behind, and no flight was written since: the service is not asked (BUG-007).
+      const { from, came } = { from: this.standing.value, came: this.came.value };
       const result = this.moves.nothingBehind ? NOTHING_BEHIND : await this.api.back();
       this.moves.backAnswered(result, move);
+      this.check.backAnswered(result, came, from, memory.remember(from, came, 0, this.spark, this.framing));
       // A flight made after this is the author's latest wish. A later «Назад» goes on from here: it waits
       // behind this one at the service too.
       if (this.moves.flownSince(move)) return;
@@ -347,10 +344,11 @@ export class Journey {
   }
 
   /** Stand at knowledge `id`, which the sky does not show, once the service has told about it. */
-  private async restore(id: KnowledgeId): Promise<void> {
+  private async restore(id: KnowledgeId, entering = true): Promise<void> {
     const result = await this.api.knowledge(id);
     // The author has moved meanwhile, or the knowledge is not to be had: the sky stays as it is.
-    if (!result.ok || this.moves.made || this.standing.value !== null) return;
+    const stands = entering ? !this.moves.made && this.standing.value === null : this.standing.value === id;
+    if (!result.ok || !stands || this.spark.flying) return;
     const star = memory.placeRestored(result.value, this.store, this.spark, this.framing);
     if (star === undefined) return;
     this.standing.value = star.id;

@@ -3,7 +3,7 @@ import type { Journey } from './journey';
 import { arrival, Bench, flush, land, sky } from './journeyTesting';
 import type { Arrival, KnowledgeId } from './model';
 import { fail, ok, type Result } from './result';
-import { knowledgeView, stubApi } from './testing';
+import { knowledgeView, starInfo, stubApi } from './testing';
 
 let bench: Bench;
 
@@ -28,9 +28,19 @@ class Service {
   flights: KnowledgeId[] = [];
   reads = 0;
   lost: Unknown = offline;
+  /** A «Назад» whose answer is lost (`backLost`) is written or not by `backLands`. */
+  backLost: Unknown | null = null;
+  backLands = true;
 
   readonly journey: Journey = bench.make(
     stubApi({
+      sky: () =>
+        Promise.resolve(
+          ok({
+            ...sky,
+            stars: sky.stars.map((s) => starInfo(s.id, s.generality, this.trail.includes(s.id))),
+          }),
+        ),
       fly: (to) => {
         this.flights.push(to);
         if (to === 2) {
@@ -42,7 +52,8 @@ class Service {
       },
       back: () => {
         this.backs += 1;
-        this.trail.pop();
+        if (this.backLands) this.trail.pop();
+        if (this.backLost !== null) return Promise.resolve(this.backLost());
         return Promise.resolve(ok(arrival(this.trail.at(-1) ?? 0, this.trail.at(-2) ?? null)));
       },
       knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
@@ -205,6 +216,107 @@ describe('a flight after one of unknown outcome', () => {
     const reads = service.reads;
     await service.journey.flyTo(3);
     expect(service.reads).toBe(reads);
+  });
+});
+
+describe('every «Назад» after a flight that was not written', () => {
+  it('is sent again once the traveller stands at the stop before: the trail is walked back', async () => {
+    const service = await lostFlight(false);
+    await service.journey.back();
+    expect(service.backs).toBe(0);
+    await service.journey.back();
+    expect(service.backs).toBe(1);
+    expect(service.trail).toEqual([1]);
+    expect(service.journey.standingAt.value).toBe(1);
+  });
+
+  it('draws the star of the flight dim again: the saved sky has no visit there', async () => {
+    const service = await lostFlight(false);
+    expect(bench.stars.get(2)?.visited).toBe(true);
+    await service.journey.back();
+    expect(bench.stars.get(2)?.visited).toBe(false);
+    expect(bench.stars.get(3)?.visited).toBe(true);
+  });
+});
+
+describe.each([
+  ['offline', offline],
+  ['5xx', failed],
+])('a «Назад» whose answer was lost (%s)', (_name, lost) => {
+  /** The author flew 1, 3, 4 (all written) and pressed «Назад» at 4. */
+  async function lostBack(lands: boolean): Promise<Service> {
+    const service = new Service();
+    service.journey.enter(sky);
+    await service.journey.flyTo(1);
+    await service.journey.flyTo(3);
+    await service.journey.flyTo(4);
+    land(service.journey);
+    service.backLost = lost;
+    service.backLands = lands;
+    await service.journey.back();
+    service.backLost = null;
+    service.backLands = true;
+    return service;
+  }
+
+  it('that was written: the next «Назад» does not pop a second stop', async () => {
+    const service = await lostBack(true);
+    expect(service.journey.notice.value).toBe('back-failed');
+    await service.journey.back();
+    expect(service.backs).toBe(1);
+    expect(service.trail).toEqual([1, 3]);
+    expect(service.journey.standingAt.value).toBe(3);
+  });
+
+  it('that was not written: the next «Назад» is sent and goes back one stop', async () => {
+    const service = await lostBack(false);
+    await service.journey.back();
+    expect(service.backs).toBe(2);
+    expect(service.trail).toEqual([1, 3]);
+    expect(service.journey.standingAt.value).toBe(3);
+  });
+
+  it('that was written: a flight after it is written from where the service is', async () => {
+    const service = await lostBack(true);
+    const reads = service.reads;
+    await service.journey.flyTo(3);
+    expect(service.reads).toBe(reads + 1);
+    expect(service.flights).toEqual([1, 3, 4]);
+    expect(service.journey.standingAt.value).toBe(3);
+  });
+});
+
+describe('«Назад» held when the trail stands at a star the sky lacks', () => {
+  it('loads and places that star, and drops the old knowledge', async () => {
+    const service = await lostFlight(false);
+    expect(service.journey.knowledge.value?.star.id).toBe(2);
+    service.trail.splice(0, service.trail.length, 1, 9);
+    await service.journey.back();
+    expect(service.journey.standingAt.value).toBe(9);
+    await flush();
+    expect(service.journey.knowledge.value?.star.id).toBe(9);
+    expect(bench.stars.get(9)).toBeDefined();
+  });
+
+  it('does not show it when the author has flown elsewhere meanwhile', async () => {
+    const service = await lostFlight(false);
+    service.trail.splice(0, service.trail.length, 1, 9);
+    await service.journey.back();
+    await service.journey.flyTo(4);
+    await flush();
+    expect(service.journey.standingAt.value).toBe(4);
+    expect(service.journey.knowledge.value?.star.id).toBe(4);
+  });
+});
+
+describe('a flight not sent because the service already stands at its star', () => {
+  it('leaves no visit pending on the star', async () => {
+    const service = await lostFlight(false);
+    await service.journey.back();
+    service.trail.push(2);
+    await service.journey.flyTo(2);
+    expect(service.flights).toEqual([1, 3, 2]);
+    expect(bench.stars.get(2)?.awaiting).toBeUndefined();
   });
 });
 

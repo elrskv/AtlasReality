@@ -3,7 +3,7 @@ import { CameraRig } from './camera';
 import type { Before } from './flightMemory';
 import { Framing } from './framing';
 import { arrival } from './journeyTesting';
-import type { Arrival, KnowledgeId } from './model';
+import type { Arrival, KnowledgeId, SkySnapshot } from './model';
 import { Moves } from './moves';
 import { fail, ok, type Result } from './result';
 import { TrailCheck } from './trailCheck';
@@ -27,7 +27,11 @@ const checkAt = (at: KnowledgeId | null | 'unreadable'): { check: TrailCheck; mo
     Promise.resolve(
       at === 'unreadable' ? fail('offline', 'нет связи') : ok({ standingAt: at, cameFrom: null }),
     );
-  return { check: new TrailCheck({ trail }, moves), moves };
+  const sky = (): Promise<Result<SkySnapshot>> => Promise.resolve(fail('offline', 'нет связи'));
+  return {
+    check: new TrailCheck({ trail, sky }, moves, { unvisit: () => undefined, answered: () => undefined }),
+    moves,
+  };
 };
 
 describe('TrailCheck', () => {
@@ -60,6 +64,33 @@ describe('TrailCheck', () => {
     expect(hold?.notice).toBe('flight-not-written');
     expect(hold?.stand?.standingAt).toBe(1);
     expect(check.unsettled).toBe(true);
+  });
+
+  it('lets a second «Назад» go once the author stands at the stop before (nothing was written)', async () => {
+    const { check } = checkAt(1);
+    await check.flight(2, began(1), lost);
+    expect((await check.beforeBack(1, 2))?.notice).toBe('flight-not-written');
+    expect(await check.beforeBack(2, 1)).toBeNull();
+    expect(check.unsettled).toBe(false);
+    expect(await check.beforeBack(3, 1)).toBeNull();
+  });
+
+  it('treats a «Назад» with no word like a flight with none', async () => {
+    const { check } = checkAt(3);
+    check.backAnswered(fail('offline', 'нет связи'), 3, 4, began(4));
+    expect(check.unsettled).toBe(true);
+    // The trail stands at the target: the «Назад» was written, and the author is put there.
+    const hold = await check.beforeBack(2, 4);
+    expect(hold?.stand?.standingAt).toBe(3);
+    expect(check.unsettled).toBe(false);
+  });
+
+  it('does not settle a «Назад» the service refused or found nothing behind', () => {
+    const { check } = checkAt(3);
+    check.backAnswered(fail('service', 'нет', 'conflict', 409), 3, 4, began(4));
+    check.backAnswered(fail('service', '', 'nothing-behind'), null, 4, began(4));
+    check.backAnswered(ok(arrival(3, 1)), 3, 4, began(4));
+    expect(check.unsettled).toBe(false);
   });
 
   it('holds «Назад» with a failure notice when the trail stands at a third star, and settles', async () => {

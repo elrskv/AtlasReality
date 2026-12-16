@@ -151,6 +151,17 @@ export class StarStore {
     this.counter.value += 1;
   }
 
+  /** The service has no visit of the author at `id` (a flight arrived there that was never written): dim again. */
+  unvisit(id: KnowledgeId): void {
+    const star = this.stars.get(id);
+    // A flight to it that waits for its answer will say whether the visit is written.
+    if (star?.visited !== true || star.awaiting !== undefined) return;
+    const dim: { -readonly [K in keyof Star]: Star[K] } = { ...star, visited: false };
+    delete dim.kindled;
+    this.stars.set(id, dim);
+    this.counter.value += 1;
+  }
+
   /** A flight to `id` has begun: a star not yet visited waits dim for the service's answer. */
   expectVisit(id: KnowledgeId): void {
     const star = this.stars.get(id);
