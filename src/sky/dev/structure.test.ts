@@ -28,15 +28,25 @@ describe('the folders on disk', () => {
   const split = LAYERS.filter((layer) => ORDER[layer].length > 0);
   const flat = LAYERS.filter((layer) => ORDER[layer].length === 0);
 
-  it.each(split.filter((layer) => !PENDING.has(layer)))(
-    '%s holds only its feature folders, one level deep',
-    (layer) => {
-      const dir = join(SRC, layer);
-      expect(files(dir)).toEqual([]);
-      expect(folders(dir).sort()).toEqual([...ORDER[layer]].sort());
-      for (const folder of ORDER[layer]) expect(folders(join(dir, folder))).toEqual([]);
-    },
-  );
+  it.each(split)('%s has only its own feature folders, one level deep, no barrels', (layer) => {
+    const dir = join(SRC, layer);
+    for (const folder of folders(dir)) {
+      expect(ORDER[layer]).toContain(folder);
+      expect(folders(join(dir, folder))).toEqual([]);
+      expect(files(join(dir, folder))).not.toContain('index.ts');
+    }
+  });
+
+  // A layer on the pending list must still have files to move, so a finished move has to take it off.
+  it.each(split)('%s is either moved whole or still pending', (layer) => {
+    const dir = join(SRC, layer);
+    if (PENDING.has(layer)) {
+      expect(files(dir).filter(isCode).length).toBeGreaterThan(0);
+      return;
+    }
+    expect(files(dir)).toEqual([]);
+    expect(folders(dir).sort()).toEqual([...ORDER[layer]].sort());
+  });
 
   it.each(flat)('%s is flat and small enough to stay so', (layer) => {
     const dir = join(SRC, layer);
@@ -51,7 +61,7 @@ describe('the folders on disk', () => {
 });
 
 describe('the import rules', () => {
-  const config: Linter.Config[] = [{ files: ['**/*.ts'] }, ...importBlocks()];
+  const config: Linter.Config[] = [{ files: ['**/*.ts', '**/*.tsx'] }, ...importBlocks()];
   const linter = new Linter({ cwd: SKY });
   const reported = (path: string, from: string) =>
     linter
@@ -61,6 +71,9 @@ describe('the import rules', () => {
   it('report an import of a later folder', () => {
     expect(reported('src/game/core/a.ts', '../sky/stars')).toBe(true);
     expect(reported('src/engine/stars/a.ts', '../../engine/scene/frame')).toBe(true);
+    expect(reported('src/game/core/a.ts', '../sky')).toBe(true);
+    expect(reported('src/game/core/a.ts', './../sky/stars')).toBe(true);
+    expect(reported('src/game/core/a.ts', '../skyLike')).toBe(false);
   });
 
   it('let an earlier folder, the same folder and another layer through', () => {
@@ -79,6 +92,13 @@ describe('the import rules', () => {
   it('keep test helpers out of production and let tests meet any folder', () => {
     expect(reported('src/game/core/a.ts', './testing')).toBe(true);
     expect(reported('src/game/sky/a.ts', '../core/testing')).toBe(true);
+    expect(reported('src/game/meter/a.ts', '../core/testing')).toBe(true);
+    expect(reported('src/engine/scene/a.ts', '../../game/core/testing')).toBe(true);
+    expect(reported('src/ui/shell/a.tsx', '../core/uiTesting')).toBe(true);
+    expect(reported('src/api/a.ts', './testing.js')).toBe(true);
+    expect(reported('src/wiring/a.ts', '../game/journey/unknownService')).toBe(true);
+    expect(reported('src/main.ts', './game/core/testing')).toBe(true);
+    expect(reported('src/game/sky/a.ts', '../core/windows14Testing')).toBe(true);
     expect(reported('src/game/core/a.test.ts', '../meter/frameStats')).toBe(false);
     expect(reported('src/game/core/testing.ts', '../journey/journey')).toBe(false);
   });
@@ -87,5 +107,6 @@ describe('the import rules', () => {
     expect(reported('src/ui/shell/a.ts', '../../wiring/makeCard')).toBe(true);
     expect(reported('src/api/a.ts', '../main')).toBe(true);
     expect(reported('src/engine/scene/a.ts', '../../main.ts')).toBe(true);
+    expect(reported('src/ui/shell/a.ts', './Main')).toBe(false);
   });
 });

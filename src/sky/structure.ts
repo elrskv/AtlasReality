@@ -5,7 +5,8 @@
 import type { Linter } from 'eslint';
 
 /** A `no-restricted-imports` pattern: a glob group or a regular expression, with the reason. */
-type ImportPattern = { group: string[]; message: string } | { regex: string; message: string };
+type ImportPattern =
+  { group: string[]; message: string } | { regex: string; message: string; caseSensitive: boolean };
 
 export const LAYERS = ['game', 'engine', 'ui', 'api'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -26,12 +27,16 @@ export const HELPERS = [
   '**/*.test.ts',
   '**/*.test.tsx',
   '**/testing.ts',
+  '**/testing.tsx',
   '**/*Testing.ts',
+  '**/*Testing.tsx',
   '**/*Fakes.ts',
+  '**/*Fakes.tsx',
   '**/unknownService.ts',
 ] as const;
 
-const HELPER_IMPORT = '(^|/)(testing|[A-Za-z]+Testing|[A-Za-z]+Fakes|unknownService)(\\.ts)?$';
+const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|unknownService)(\\.[jt]sx?)?$';
+const HELPER_MESSAGE = 'Production code does not import a test helper (frontend standard, section 2).';
 
 const RENDERING = ['three', 'three/*'];
 // `@preact/signals-core` is not markup: game state is built on it, the windows read it through `@preact/signals`.
@@ -59,46 +64,63 @@ const LAYER_RULES: Readonly<Record<Layer, { readonly message: string; readonly g
   },
 };
 
+// ESLint compiles `regex` case-insensitively unless told otherwise; paths here are exact.
+const exact = (regex: string, message: string): ImportPattern => ({ regex, message, caseSensitive: true });
+const helper = exact(HELPER_IMPORT, HELPER_MESSAGE);
+
 const layerPatterns = (layer: Layer): ImportPattern[] => [
   ...LAYER_RULES[layer].groups.map((group) => ({ group, message: LAYER_RULES[layer].message })),
-  { regex: '(^|/)main(\\.tsx?)?$', message: ASSEMBLY },
-  { regex: '(^|/)wiring/', message: ASSEMBLY },
+  exact('^(\\.\\./)+main(\\.[jt]sx?)?$', ASSEMBLY),
+  exact('(^|/)wiring/', ASSEMBLY),
 ];
 
 const restrict = (patterns: ImportPattern[]): Linter.RulesRecord => ({
   'no-restricted-imports': ['error', { patterns }],
 });
 
-/** One block per feature folder that has later folders: the layer's patterns, the order, no helpers. */
-const folderBlocks = (layer: Layer): Linter.Config[] =>
-  ORDER[layer].flatMap((folder, index) => {
-    const later = ORDER[layer].slice(index + 1);
-    if (later.length === 0) return [];
+/** The production code of a layer: per feature folder, the layer's patterns, the order and no helpers. */
+const productionBlocks = (layer: Layer): Linter.Config[] => {
+  if (ORDER[layer].length === 0) {
     return [
       {
-        files: [`src/${layer}/${folder}/**`],
+        files: [`src/${layer}/**`],
         ignores: [...HELPERS],
-        rules: restrict([
-          ...layerPatterns(layer),
-          {
-            regex: `^(\\.\\./)+(${layer}/)?(${later.join('|')})/`,
-            message: `${layer}/${folder} sits below ${later.join(', ')}: it may not import them (frontend standard, section 2).`,
-          },
-          {
-            regex: HELPER_IMPORT,
-            message: 'Production code does not import a test helper (frontend standard, section 2).',
-          },
-        ]),
+        rules: restrict([...layerPatterns(layer), helper]),
       },
     ];
+  }
+  return ORDER[layer].map((folder, index) => {
+    const later = ORDER[layer].slice(index + 1);
+    const order =
+      later.length === 0
+        ? []
+        : [
+            exact(
+              `^(\\./)?(\\.\\./)+(${layer}/)?(${later.join('|')})(/|$)`,
+              `${layer}/${folder} sits below ${later.join(', ')}: it may not import them (frontend standard, section 2).`,
+            ),
+          ];
+    return {
+      files: [`src/${layer}/${folder}/**`],
+      ignores: [...HELPERS],
+      rules: restrict([...layerPatterns(layer), ...order, helper]),
+    };
   });
+};
 
 /**
- * The import blocks of the sky, in the order they go into the config: each layer's block, then its folders'
- * blocks. A later `no-restricted-imports` replaces an earlier one, so every folder block restates its layer.
+ * The import blocks of the sky, in the order they go into the config: each layer's block (tests and helpers
+ * included), then the blocks of its production code, then the assembly's. A later `no-restricted-imports`
+ * replaces an earlier one, so every production block restates its layer.
  */
-export const importBlocks = (): Linter.Config[] =>
-  LAYERS.flatMap((layer) => [
+export const importBlocks = (): Linter.Config[] => [
+  ...LAYERS.flatMap((layer) => [
     { files: [`src/${layer}/**`], rules: restrict(layerPatterns(layer)) },
-    ...folderBlocks(layer),
-  ]);
+    ...productionBlocks(layer),
+  ]),
+  {
+    files: ['src/main.ts', 'src/main.tsx', 'src/wiring/**'],
+    ignores: [...HELPERS],
+    rules: restrict([helper]),
+  },
+];
