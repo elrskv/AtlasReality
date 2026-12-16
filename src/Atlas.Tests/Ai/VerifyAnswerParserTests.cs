@@ -96,6 +96,22 @@ public sealed class VerifyAnswerParserTests
     public void Arrays_of_numbers_in_a_code_fence_of_their_own_or_an_empty_array_are_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
+    // TD-48 (GPT, tenth check, finding 4; the rule of the coordinator, the author may cancel it): a reference of digits is forgiven
+    // only on a line that also has words. A line that holds nothing but references - with blanks, a bullet or other marks, or with
+    // the object alone - is a second JSON value beside the object, and the answer is refused.
+    [Theory]
+    [InlineData("[1, 2]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[3]\n")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n[10,11]")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n- [4]\n")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n  * [4], [5]\n")]
+    [InlineData("""{"fixes":[],"links":[],"corrections":[]} [3]""")]
+    [InlineData("""[1] {"fixes":[],"links":[],"corrections":[]}""")]
+    [InlineData("Источники:\n[1]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nСм. также [2].\n[3]")]
+    public void A_reference_of_digits_on_a_line_without_words_is_bad(string text) =>
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+
     // GPT, ninth check, finding 3: the shape is strict. The words around the object hold no brace at all and no bracket but a
     // reference of digits; the fence is one, opened and closed around the object.
     [Theory]
@@ -128,8 +144,9 @@ public sealed class VerifyAnswerParserTests
     [InlineData("Результат:\n```json\n{\"fixes\": [], \"links\": [], \"corrections\": [\"Есть [скобки], } и ``` в строке\"]}\n```")]
     [InlineData("""Ответ [1]: {"fixes":[],"links":[],"corrections":[]} см. [2]""")]
     [InlineData("По источнику [1]:\n```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\nСм. также [2, 3] и [4,5].")]
-    [InlineData("[1, 2]\n{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
-    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\n- [4]\n")]
+    [InlineData("""Ответ: {"fixes":[],"links":[],"corrections":[]} [2]""")]
+    [InlineData("""[1] {"fixes":[],"links":[],"corrections":[]} - по источнику""")]
+    [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n- источник [4]\n- и ещё [5, 6]\n")]
     public void The_object_alone_in_one_fence_or_with_words_and_references_of_digits_around_it_is_read(string text)
     {
         VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
@@ -143,7 +160,7 @@ public sealed class VerifyAnswerParserTests
     [Fact]
     public void Ten_thousand_references_before_the_object_are_read_in_linear_time()
     {
-        string text = string.Concat(Enumerable.Repeat("[1] ", 10_000)) + """{"fixes":[],"links":[],"corrections":[]}""";
+        string text = "Источники: " + string.Concat(Enumerable.Repeat("[1] ", 10_000)) + """{"fixes":[],"links":[],"corrections":[]}""";
         VerifyAnswerParser.Parse("""{"fixes":[],"links":[],"corrections":[]}""", Links);
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
 

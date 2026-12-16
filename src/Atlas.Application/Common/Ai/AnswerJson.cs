@@ -10,8 +10,9 @@ namespace Atlas.Application.Common.Ai;
 /// The shape is strict and is read in one pass: <b>words, one JSON object, words</b>, the object optionally inside one code fence
 /// (<c>```</c>, with the name of a language or without, opened right before the object and closed right after it). The words on
 /// either side hold no brace, no other fence, and no bracket except a reference of digits of the exact form <c>[1]</c> or
-/// <c>[1, 2]</c>. Anything else - a brace in the words, a second object or array, <c>[true]</c>, <c>[]</c>, <c>[проверено]</c>, a
-/// block of code of its own, a fence that is not closed - is a bad answer: the check fails and is tried again later. Nothing is
+/// <c>[1, 2]</c>, and only on a line that also has words: a line with nothing but references is a second JSON value. Anything
+/// else - a brace in the words, a second object or array, <c>[true]</c>, <c>[]</c>, <c>[проверено]</c>, a block
+/// of code of its own, a fence that is not closed - is a bad answer: the check fails and is tried again later. Nothing is
 /// guessed: an answer that could be read in two ways is not read.
 /// </para>
 /// </summary>
@@ -43,9 +44,31 @@ public static class AnswerJson
             return AnswerJsonSpan.Refused("the code fence around the JSON object is not opened and closed");
         }
 
-        return Words(before) && Words(after)
+        // The line of the object is one line for both sides: words on either side of the object make a reference on the other
+        // side a reference of words.
+        bool beside = HasLetter(before[(before.LastIndexOf('\n') + 1)..]) || HasLetter(FirstLine(after));
+        return Words(before, objectLineLast: true, beside) && Words(after, objectLineLast: false, beside)
             ? new AnswerJsonSpan(start, end - start, null)
             : AnswerJsonSpan.Refused("the answer has more than the one JSON object and words around it");
+    }
+
+    private static ReadOnlySpan<char> FirstLine(ReadOnlySpan<char> words)
+    {
+        int end = words.IndexOf('\n');
+        return end < 0 ? words : words[..end];
+    }
+
+    private static bool HasLetter(ReadOnlySpan<char> words)
+    {
+        foreach (char mark in words)
+        {
+            if (char.IsLetter(mark))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Where the object that starts at the brace ends; null when it is not complete JSON. The rest of the text is encoded once.
@@ -103,10 +126,16 @@ public static class AnswerJson
         return true;
     }
 
-    // The words around the object: no brace, no fence, and every bracket is a reference of digits.
-    private static bool Words(ReadOnlySpan<char> words)
+    // The words on one side of the object: no brace, no fence, every bracket is a reference of digits, and every line with a
+    // reference has a word (a letter) on it - a reference on a line of its own would be a second JSON value. The line of the
+    // object is the last line of the words before it and the first line of the words after it; it has a word when either side
+    // has one (beside).
+    private static bool Words(ReadOnlySpan<char> words, bool objectLineLast, bool beside)
     {
         int at = 0;
+        bool first = true;
+        bool letter = false;
+        bool reference = false;
         while (at < words.Length)
         {
             char mark = words[at];
@@ -115,8 +144,21 @@ public static class AnswerJson
                 return false;
             }
 
+            if (mark == '\n')
+            {
+                if (reference && !letter && !(beside && first && !objectLineLast))
+                {
+                    return false;
+                }
+
+                first = false;
+                letter = false;
+                reference = false;
+            }
+
             if (mark != '[')
             {
+                letter |= char.IsLetter(mark);
                 at++;
                 continue;
             }
@@ -127,10 +169,11 @@ public static class AnswerJson
                 return false;
             }
 
+            reference = true;
             at += length;
         }
 
-        return true;
+        return !reference || letter || (beside && (first || objectLineLast));
     }
 
     // The length of the reference the words start with - "[1]", "[1, 2]", "[1,2]": digits, a comma and blanks after it, nothing
