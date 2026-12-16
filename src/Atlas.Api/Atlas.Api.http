@@ -168,6 +168,94 @@ Host: example.com
 ### H7. B002 criterion 8: Swagger and the description by the home address - 404 (on 127.0.0.1 they open)
 GET {{homeHost}}/swagger/index.html
 
+# B002 T35b: criteria 10-11 on the question itself (POST /api/questions), not on the trail. Q1-Q7 run twice on product-test-phone:
+# with @phoneHost as below and with @phoneHost = {{homeHost}}. Expected: Q1-Q4 200 with a route, Q5-Q7 403 forbidden-origin.
+# Q8-Q12 on product-test (5091, 127.0.0.1): Q9 200, the others 403. Put the home address into Q4 and Q5 by hand (never into git).
+@phoneHost = http://127.0.0.1:5090
+
+### Q1. No Origin - 200
+POST {{phoneHost}}/api/questions?dry=true
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q2. Origin http://localhost:5090 - 200
+POST {{phoneHost}}/api/questions?dry=true
+Origin: http://localhost:5090
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q3. Origin http://127.0.0.1:5090 - 200
+POST {{phoneHost}}/api/questions?dry=true
+Origin: http://127.0.0.1:5090
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q4. Origin the home address over http - 200
+POST {{phoneHost}}/api/questions?dry=true
+Origin: http://192.168.50.10:5090
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q5. Origin the home address over https - 403 forbidden-origin
+POST {{phoneHost}}/api/questions?dry=true
+Origin: https://192.168.50.10:5090
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q6. Origin null - 403 forbidden-origin
+POST {{phoneHost}}/api/questions?dry=true
+Origin: null
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q7. Origin a foreign site - 403 forbidden-origin
+POST {{phoneHost}}/api/questions?dry=true
+Origin: http://example.com
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q8. 5091: Origin http://localhost:5090 is another service's page - 403 forbidden-origin
+POST {{testHost}}/api/questions?dry=true
+Origin: http://localhost:5090
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q9. 5091: its own page http://localhost:5091 - 200
+POST {{testHost}}/api/questions?dry=true
+Origin: http://localhost:5091
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q10. 5091: its own address over https - 403 forbidden-origin
+POST {{testHost}}/api/questions?dry=true
+Origin: https://localhost:5091
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q11. 5091: Origin null - 403 forbidden-origin
+POST {{testHost}}/api/questions?dry=true
+Origin: null
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
+### Q12. 5091: a foreign site - 403 forbidden-origin
+POST {{testHost}}/api/questions?dry=true
+Origin: http://example.com
+Content-Type: application/json
+
+{ "question": "Отчего бывают приливы?" }
+
 ### 28. B001 1.3, criterion 15a: ask with a number of submission (Idempotency-Key); the first time the AI is asked and the question is written
 POST {{host}}/api/questions
 Content-Type: application/json
