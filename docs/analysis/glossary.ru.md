@@ -86,6 +86,7 @@
 | перезаливка | `DraftLoad` | `atlas.draft_load` | Замена черновика новой выгрузкой |
 | пробный прогон | `DryRun` | — | Всё выполняется, транзакция откатывается |
 | копия | — | `data\backup\` | Резервная копия базы на другом диске **[Р, §35]** |
+| метка копии | `CopyMark`, `IDatabaseCopy` | комментарий базы «copy of atlas_seed made by New-Copy.ps1» | Знак, что база — копия, сделанная `New-Copy.ps1`: только на ней разрешён пробный прогон (B001 1.4, уточнение 27) |
 | сообщение сервиса | `Messages` | `Atlas.Api/Platform/Localization/Messages.resx` | Текст для человека, который сервис отдаёт в ответе: `title` и `detail` ошибки, текст страницы «Небо не собрано». Лежит в ресурсах по языкам, не в коде; первый язык — русский **[Р, §114; ADR 0009]** |
 | ключ сообщения | `MessageKey`, `MessageKeys` | имя записи в `Messages.resx` | Английское имя в `kebab-case` от `type` ошибки: `forbidden-origin.title`, `forbidden-origin.detail`, `sky-missing.text`. В коде — типизированная постоянная (`MessageKey0`, `MessageKey1<T>`, `MessageKey2<T0, T1>` — по числу подстановок), реестры `MessageKey` (Application) и `MessageKeys` (Api), не строка на месте (ADR 0009) |
 | номер отправки | `SubmissionId` | `atlas.question.submission_id` | Номер, который небо даёт одной отправке вопроса (UUID в заголовке `Idempotency-Key`): повтор с тем же номером не вызывает ИИ второй раз, ответ находится по номеру после обрыва. B001 1.3, ADR 0010; в базе `submission_id` — `uuid`, уникальный индекс `ix_question_submission_id` |

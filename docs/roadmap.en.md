@@ -16,7 +16,7 @@ The author, at home with his iPhone on the home Wi-Fi, asks a question, flies th
 | The phone over the home address | B002 1.1, stage 2 | code ready; the iPhone check on the test service; the working one after the decision on the PC's address (§157) |
 | The card with the AI's check | B003, F002 | specs approved, plans and tasks ready; F002 code started (card branch), B003 starting |
 
-Already behind: B001 accepted (v0.1.1), F001 1.1 and 1.3 accepted.
+Already behind: B001 accepted (1.4 is `v0.1.2`, 16 December: a dry run only on a database copy), F001 1.1 and 1.3 accepted.
 
 ## Where we are now
 
@@ -29,7 +29,7 @@ Already behind: B001 accepted (v0.1.1), F001 1.1 and 1.3 accepted.
 | 1 | Concept and PoC | It is clear what we are building; a probe page that is convenient to use | **done** 30 November |
 | 2 | Data foundation | Decided: what counts as a knowledge item, which planes there are, where the base comes from | mostly done: the frame — Wikipedia dumps, the kind and areas — from Wikidata (probes 004–020) |
 | 3 | Data model | The database schema: knowledge items, synonyms, kind and areas, three layers of links, statuses | the basis was decided on 7 December; in the table schema the author approved the knowledge id and the question as a separate record (§31, §38), the rest is hypothesis: [`concept/model-02-table-schema.en.md`](concept/model-02-table-schema.en.md) |
-| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | **in progress**: the service — spec B001 accepted on 9 December (`v0.1.0`); the sky — spec F001 |
+| 4 | Application skeleton | A local application: question → route → knowledge → transition, everything is stored | **in progress**: the service — spec B001 accepted on 9 December (`v0.1.0`), version 1.4 on 16 December (`v0.1.2`); the sky — spec F001 |
 | 5 | Verification and accuracy | A second AI pass, statuses, reconciliation with Wikidata | not started |
 | 6 | The sky in the product | The design accepted by the author (probe 015, §47) moved into the application, works from a phone | not started |
 

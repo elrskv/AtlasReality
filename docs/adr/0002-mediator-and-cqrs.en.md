@@ -43,3 +43,8 @@ Hypotheses until the author approves them.
 
 - The pipeline has accumulated steps that only one or two slices need — the step moves into the slice itself.
 - Reads have started to get in the way of writes or vice versa — then a real replica and a conversation about lag.
+
+## Addendum: a dry run happens only on a copy of the database (B001 1.4, 16 December 2026)
+
+- A dry run rolls its transaction back, but `IDENTITY` numbers are not returned, so it never goes to the working database (article 25, TD-42). A copy is a database carrying the comment that `New-Copy.ps1` sets.
+- `dry=true` on a database without the mark is a 403 `dry-run-forbidden` at the endpoint, before the pipeline (B001 1.4, clarification 29); `Atlas:ForceDry` on such a database keeps the service from starting (clarification 28). How it is built: the service standard, §5 and §10.

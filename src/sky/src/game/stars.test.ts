@@ -129,4 +129,78 @@ describe('StarStore', () => {
     expect(answered !== undefined && burns(answered)).toBe(true);
     expect(answered?.kindled).toBeUndefined();
   });
+
+  describe('veil', () => {
+    const veiledSky = (): StarStore => {
+      const store = new StarStore();
+      store.put('sky', {
+        stars: [star(1), star(2), star(3)],
+        threads: [
+          { from: 1, to: 2, family: null },
+          { from: 2, to: 3, family: null },
+        ],
+      });
+      store.veil([2]);
+      return store;
+    };
+
+    it('leaves a veiled star and its threads out of all() and threads(), but get() gives the star', () => {
+      const store = veiledSky();
+      expect(store.all().map((s) => s.id)).toEqual([1, 3]);
+      expect(store.threads()).toEqual([]);
+      expect(store.get(2)?.position).toEqual([2, 0, 0]);
+      expect(store.isVeiled(2)).toBe(true);
+      expect(store.isVeiled(1)).toBe(false);
+      expect(store.shows('sky', 2)).toBe(true);
+    });
+
+    it('unveils a star: it and its threads show, it is marked emerged, the revision moves', () => {
+      const store = veiledSky();
+      const before = store.revision.value;
+      store.unveil(2);
+      expect(store.revision.value).toBeGreaterThan(before);
+      expect(store.all().map((s) => s.id)).toEqual([1, 2, 3]);
+      expect(store.threads()).toHaveLength(2);
+      expect(store.get(2)?.emerged).toBe(true);
+      expect(store.get(1)?.emerged).toBeUndefined();
+      expect(store.isVeiled(2)).toBe(false);
+    });
+
+    it('moves the revision only when something changes', () => {
+      const store = veiledSky();
+      const before = store.revision.value;
+      store.veil([2]);
+      store.unveil(1);
+      store.unveil(42);
+      expect(store.revision.value).toBe(before);
+    });
+
+    it('veils a star the sky does not show yet, and keeps the veil when the star is put', () => {
+      const store = new StarStore();
+      store.veil([5]);
+      store.put('sky', { stars: [star(5), star(6)], threads: [] });
+      expect(store.all().map((s) => s.id)).toEqual([6]);
+      store.unveil(5);
+      expect(store.get(5)?.emerged).toBe(true);
+    });
+
+    it('keeps the veil and the emerged mark when a batch is put again', () => {
+      const store = veiledSky();
+      store.veil([3]);
+      store.unveil(3);
+      store.put('sky', { stars: [star(1), star(2), star(3)], threads: [] });
+      expect(store.isVeiled(2)).toBe(true);
+      expect(store.get(3)?.emerged).toBe(true);
+      expect(store.all().map((s) => s.id)).toEqual([1, 3]);
+    });
+
+    it('unveiling a star no longer on the sky forgets the veil without a mark', () => {
+      const store = new StarStore();
+      store.veil([8]);
+      store.unveil(8);
+      store.put('sky', { stars: [star(8)], threads: [] });
+      expect(store.get(8)?.emerged).toBeUndefined();
+      expect(store.all()).toHaveLength(1);
+    });
+  });
 });

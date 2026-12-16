@@ -40,11 +40,29 @@
             "description": "The card waits for its check or is being checked; there is no body, read the state by the knowledge."
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }
@@ -169,11 +187,29 @@
             }
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }
@@ -318,11 +354,29 @@
             }
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }
@@ -472,11 +526,29 @@
             }
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }
@@ -629,11 +701,29 @@
             }
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }
@@ -1158,11 +1248,29 @@
             }
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }
@@ -1216,7 +1324,7 @@
           {
             "name": "dry",
             "in": "query",
-            "description": "Accepted like on every write address and ignored: nothing here is written to the database.",
+            "description": "True for a dry run: allowed only on a copy of the database, refused on any other. Nothing here is written to the database, so the step is the same.",
             "schema": {
               "type": "boolean"
             }
@@ -1274,11 +1382,29 @@
             }
           },
           "403": {
-            "description": "forbidden-origin: the request came from a foreign site.",
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
             "content": {
               "application/problem+json": {
                 "schema": {
                   "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
                 }
               }
             }

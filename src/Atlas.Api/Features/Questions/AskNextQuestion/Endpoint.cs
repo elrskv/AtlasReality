@@ -2,6 +2,7 @@ using Atlas.Api.Platform.Endpoints;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Questions.AskNextQuestion;
+using Atlas.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
@@ -41,11 +42,14 @@ internal sealed class Endpoint : IEndpoint
     /// </param>
     /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database.</param>
     /// <param name="mode">The write mode of this request; <c>dry</c> is recorded in it.</param>
+    /// <param name="copy">Tells whether the database is a copy: a dry run is allowed only on a copy.</param>
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
     /// <response code="200">The question with its answer, route and next questions.</response>
     /// <response code="400">The number is not from 1 to 3.</response>
-    /// <response code="403">forbidden-origin: the request came from a foreign site.</response>
+    /// <response code="403">
+    /// forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.
+    /// </response>
     /// <response code="404">There is no such asked question or no such suggestion.</response>
     /// <response code="409">question-in-progress: the same submission is being answered now; ask again later.</response>
     /// <response code="422">submission-mismatch: the number belongs to another question.</response>
@@ -57,10 +61,11 @@ internal sealed class Endpoint : IEndpoint
         [FromHeader(Name = SubmissionHeader.Name)] string? idempotencyKey,
         bool? dry,
         WriteMode mode,
+        IDatabaseCopy copy,
         ISender sender,
         IHostApplicationLifetime lifetime)
     {
-        mode.Request(dry);
+        await mode.RequestAsync(dry, copy, lifetime.ApplicationStopping);
         Guid? submissionId = SubmissionHeader.Parse(idempotencyKey);
         // Not the request's token: the client may leave, the answer is still written (section 60).
         return TypedResults.Ok(await sender.Send(new Command(id, n, submissionId), lifetime.ApplicationStopping));

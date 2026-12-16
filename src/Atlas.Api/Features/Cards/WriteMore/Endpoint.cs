@@ -2,6 +2,7 @@ using Atlas.Api.Platform.Endpoints;
 using Atlas.Application.Common.Pipeline;
 using Atlas.Application.Features.Cards;
 using Atlas.Application.Features.Cards.WriteMore;
+using Atlas.Infrastructure.Persistence;
 using MediatR;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -28,18 +29,21 @@ internal sealed class Endpoint : IEndpoint
     /// <param name="id">The knowledge number.</param>
     /// <param name="dry">True for a dry run: everything is done and answered, nothing stays in the database.</param>
     /// <param name="mode">The write mode of this request; <c>dry</c> is recorded in it.</param>
+    /// <param name="copy">Tells whether the database is a copy: a dry run is allowed only on a copy.</param>
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
     /// <response code="200">The knowledge with its extended card, as the knowledge is read afterwards.</response>
-    /// <response code="403">forbidden-origin: the request came from a foreign site.</response>
+    /// <response code="403">
+    /// forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.
+    /// </response>
     /// <response code="404">not-found: there is no such knowledge; card-missing: it has no card yet.</response>
     /// <response code="409">card-in-progress: the card of this knowledge is being written now.</response>
     /// <response code="502">The AI could not be reached or answered in a wrong form.</response>
     /// <response code="504">The AI did not answer in time.</response>
     private static async Task<Ok<WrittenKnowledgeView>> WriteAsync(
-        int id, bool? dry, WriteMode mode, ISender sender, IHostApplicationLifetime lifetime)
+        int id, bool? dry, WriteMode mode, IDatabaseCopy copy, ISender sender, IHostApplicationLifetime lifetime)
     {
-        mode.Request(dry);
+        await mode.RequestAsync(dry, copy, lifetime.ApplicationStopping);
         // Not the request's token: the client may leave, the card is still extended (section 60).
         return TypedResults.Ok(await sender.Send(new Command(id), lifetime.ApplicationStopping));
     }

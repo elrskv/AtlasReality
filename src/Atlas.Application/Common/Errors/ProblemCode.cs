@@ -27,4 +27,6 @@ public enum ProblemCode
     VerificationOff,
     /// <summary>The daily cap of checks is spent (409).</summary>
     VerificationCap,
+    /// <summary>A dry run was asked on a database that is not a copy (403).</summary>
+    DryRunForbidden,
 }

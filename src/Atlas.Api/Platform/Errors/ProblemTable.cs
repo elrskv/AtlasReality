@@ -57,6 +57,7 @@ internal static class ProblemTable
             ProblemCode.CardMissing => new(Status404NotFound, "card-missing", MessageKeys.CardMissingTitle),
             ProblemCode.VerificationOff => new(Status409Conflict, "verification-off", MessageKeys.VerificationOffTitle),
             ProblemCode.VerificationCap => new(Status409Conflict, "verification-cap", MessageKeys.VerificationCapTitle),
+            ProblemCode.DryRunForbidden => new(Status403Forbidden, "dry-run-forbidden", MessageKeys.DryRunForbiddenTitle),
             _ => throw new ArgumentOutOfRangeException(nameof(code)),
         };
     }
