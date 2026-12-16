@@ -24,7 +24,7 @@ Inside a layer the files already form a few features. Measured on `main` (sky co
 
 **How it is checked — the linter and one test, no new package:**
 
-- `src/sky/structure.js` exports `ORDER` (the folder list per layer) and `HELPERS`. `eslint.config.js` imports it and generates one block per feature folder, placed after the four layer blocks. Each block **restates the layer's own patterns** (a later `no-restricted-imports` replaces an earlier one, it does not merge) and adds a `regex` pattern for the folders after it — `^(\.\./)+(<layer>/)?(<later folders>)/` (a glob like `**/card/**` would also block the legal `../../game/card/x` from `engine`), plus the pattern for test helpers. Tests and helpers are left to the plain layer block.
+- `src/sky/structure.ts` exports `ORDER` (the folder list per layer) and `HELPERS`. `eslint.config.js` imports it and generates one block per feature folder, placed after the four layer blocks. Each block **restates the layer's own patterns** (a later `no-restricted-imports` replaces an earlier one, it does not merge) and adds a `regex` pattern for the folders after it — `^(\.\./)+(<layer>/)?(<later folders>)/` (a glob like `**/card/**` would also block the legal `../../game/card/x` from `engine`), plus the pattern for test helpers. Tests and helpers are left to the plain layer block.
 - Every layer's patterns also forbid `main` and `wiring/` (closes the second half of TD-25).
 - `dev/structure.test.ts` (vitest already includes `dev/`) checks what the linter cannot see: every file of `game`, `engine` and `ui` is in a folder of `ORDER`, every folder of `ORDER` exists, `api` is flat and under 26 code files. A `Linter.verify` test on fake paths proves the order rule itself: an upward import is reported, a downward one and `../../game/card/x` from `engine` are not, a layer boundary still holds inside a folder block.
 - Dynamic `import()` is not covered by `no-restricted-imports`; today it appears only in tests (TD-55).
@@ -94,7 +94,7 @@ Test placed by hand: `windows14` → `shell`.
   - `git ls-files` shows the moved names in exact case (Windows does not tell `card/` from `Card`);
   - a search for side-effect CSS imports and dynamic `import()` in tests finds no stale path.
 - **Order of commits** (each one green and pushed on its own; one commit holds all moves of its folders and all their importers):
-  1. `structure.js`, the generated folder blocks, TD-25's `main`/`wiring` patterns, `dev/structure.test.ts` and the `Linter.verify` test — the layout test lists the folders as they will be, and marks the layers not yet moved as pending.
+  1. `structure.ts`, the generated folder blocks, TD-25's `main`/`wiring` patterns, `dev/structure.test.ts` and the `Linter.verify` test — the layout test lists the folders as they will be, and marks the layers not yet moved as pending.
   2. `wiring/`.
   3. `ui`.
   4. `engine` (with `prototype/card-writing/writing.ts`).

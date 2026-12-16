@@ -4,19 +4,8 @@ import js from '@eslint/js';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
-
-const RENDERING = ['three', 'three/*'];
-// `@preact/signals-core` is not markup: game state is built on it, the windows read it through `@preact/signals`.
-const MARKUP = ['preact', 'preact/*', '@preact/signals', '@preact/preset-vite'];
-
-/**
- * Imports a layer may not make: `patterns` of no-restricted-imports.
- * @param {string} message
- * @param {...string[]} groups
- */
-const forbid = (message, ...groups) => ({
-  'no-restricted-imports': ['error', { patterns: groups.map((group) => ({ group, message })) }],
-});
+// The layers, their feature folders and what each may import (frontend standard, sections 2 and 4).
+import { importBlocks } from './structure.ts';
 
 export default defineConfig(
   { ignores: ['dist/', 'coverage/', 'node_modules/'] },
@@ -58,12 +47,6 @@ export default defineConfig(
     // Browser and Node globals in game are caught by tsconfig.game.json, which has no DOM.
     files: ['src/game/**'],
     rules: {
-      ...forbid(
-        'game is pure: no rendering, markup or service code (frontend standard, section 4).',
-        RENDERING,
-        MARKUP,
-        ['**/engine/**', '**/ui/**', '**/api/**', '**/dev/**'],
-      ),
       'no-restricted-globals': [
         'error',
         'window',
@@ -76,33 +59,10 @@ export default defineConfig(
     },
   },
   {
-    files: ['src/engine/**'],
-    languageOptions: { globals: globals.browser },
-    rules: forbid('engine draws the game state; it does not know windows or the service.', MARKUP, [
-      '**/ui/**',
-      '**/api/**',
-    ]),
-  },
-  {
-    files: ['src/ui/**'],
-    languageOptions: { globals: globals.browser },
-    rules: forbid('ui reads the game state; it does not draw the scene or call the service.', RENDERING, [
-      '**/engine/**',
-      '**/api/**',
-    ]),
-  },
-  {
-    files: ['src/api/**'],
-    languageOptions: { globals: globals.browser },
-    rules: forbid('api implements the game port; nothing else.', RENDERING, MARKUP, [
-      '**/engine/**',
-      '**/ui/**',
-    ]),
-  },
-  {
-    files: ['src/main.ts', 'src/main.tsx'],
+    files: ['src/engine/**', 'src/ui/**', 'src/api/**', 'src/main.ts', 'src/main.tsx', 'src/wiring/**'],
     languageOptions: { globals: globals.browser },
   },
+  ...importBlocks(),
   {
     // Interface text is Russian and lives in the locale (spec F001, item 13, article 15); comments may be Russian.
     files: ['src/**'],

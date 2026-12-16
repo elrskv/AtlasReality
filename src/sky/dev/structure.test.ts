@@ -1,0 +1,91 @@
+// The sky's folders on disk against structure.ts (frontend standard, section 2; TD-54), and the import
+// rules built from it, run on made-up paths.
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { Linter } from 'eslint';
+import { describe, expect, it } from 'vitest';
+import { FLAT_LIMIT, importBlocks, LAYERS, ORDER } from '../structure';
+
+const SKY = fileURLToPath(new URL('..', import.meta.url));
+const SRC = join(SKY, 'src');
+
+// Parts whose files have not been moved into their folders yet; each move takes its part off.
+const PENDING = new Set<string>(['wiring', 'ui', 'engine', 'game']);
+
+const entries = (dir: string) => readdirSync(dir, { withFileTypes: true });
+const folders = (dir: string) =>
+  entries(dir)
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+const files = (dir: string) =>
+  entries(dir)
+    .filter((entry) => entry.isFile())
+    .map((entry) => entry.name);
+const isCode = (name: string) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name);
+
+describe('the folders on disk', () => {
+  const split = LAYERS.filter((layer) => ORDER[layer].length > 0);
+  const flat = LAYERS.filter((layer) => ORDER[layer].length === 0);
+
+  it.each(split.filter((layer) => !PENDING.has(layer)))(
+    '%s holds only its feature folders, one level deep',
+    (layer) => {
+      const dir = join(SRC, layer);
+      expect(files(dir)).toEqual([]);
+      expect(folders(dir).sort()).toEqual([...ORDER[layer]].sort());
+      for (const folder of ORDER[layer]) expect(folders(join(dir, folder))).toEqual([]);
+    },
+  );
+
+  it.each(flat)('%s is flat and small enough to stay so', (layer) => {
+    const dir = join(SRC, layer);
+    expect(folders(dir)).toEqual([]);
+    expect(files(dir).filter(isCode).length).toBeLessThanOrEqual(FLAT_LIMIT);
+  });
+
+  it.skipIf(PENDING.has('wiring'))('the root holds main.ts, wiring/ and the layers', () => {
+    expect(files(SRC).filter((name) => !name.endsWith('.d.ts'))).toEqual(['main.ts']);
+    expect(folders(SRC).sort()).toEqual([...LAYERS, 'wiring'].sort());
+  });
+});
+
+describe('the import rules', () => {
+  const config: Linter.Config[] = [{ files: ['**/*.ts'] }, ...importBlocks()];
+  const linter = new Linter({ cwd: SKY });
+  const reported = (path: string, from: string) =>
+    linter
+      .verify(`import { x } from '${from}';\nexport const y = x;\n`, config, join(SKY, path))
+      .filter((message) => message.ruleId === 'no-restricted-imports').length > 0;
+
+  it('report an import of a later folder', () => {
+    expect(reported('src/game/core/a.ts', '../sky/stars')).toBe(true);
+    expect(reported('src/engine/stars/a.ts', '../../engine/scene/frame')).toBe(true);
+  });
+
+  it('let an earlier folder, the same folder and another layer through', () => {
+    expect(reported('src/game/sky/a.ts', '../core/model')).toBe(false);
+    expect(reported('src/game/sky/a.ts', './ways')).toBe(false);
+    expect(reported('src/engine/card/a.ts', '../../game/card/cardText')).toBe(false);
+    expect(reported('src/engine/core/a.ts', '../../game/card/cardText')).toBe(false);
+  });
+
+  it('keep the layer boundary inside a folder', () => {
+    expect(reported('src/game/card/a.ts', 'three')).toBe(true);
+    expect(reported('src/ui/core/a.ts', '../../engine/core/look')).toBe(true);
+    expect(reported('src/game/meter/a.ts', 'three')).toBe(true);
+  });
+
+  it('keep test helpers out of production and let tests meet any folder', () => {
+    expect(reported('src/game/core/a.ts', './testing')).toBe(true);
+    expect(reported('src/game/sky/a.ts', '../core/testing')).toBe(true);
+    expect(reported('src/game/core/a.test.ts', '../meter/frameStats')).toBe(false);
+    expect(reported('src/game/core/testing.ts', '../journey/journey')).toBe(false);
+  });
+
+  it('keep every layer away from the assembly', () => {
+    expect(reported('src/ui/shell/a.ts', '../../wiring/makeCard')).toBe(true);
+    expect(reported('src/api/a.ts', '../main')).toBe(true);
+    expect(reported('src/engine/scene/a.ts', '../../main.ts')).toBe(true);
+  });
+});
