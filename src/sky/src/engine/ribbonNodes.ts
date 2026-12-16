@@ -26,6 +26,8 @@ import {
   type Node,
   type UniformNode,
 } from 'three/webgpu';
+import { THREAD_EMERGE_SECONDS } from './emergence';
+import { emergeShare } from './emergenceNodes';
 import { LINK, ROUTE_COLOUR, THREAD } from './look';
 import { RIBBON_ATTRIBUTE } from './ribbonBuffers';
 
@@ -43,7 +45,12 @@ export interface RibbonShape {
   readonly flow: Node<'float'>;
   readonly phase: Node<'float'>;
   readonly hue: Node<'vec3'>;
+  /** The moment of the sky's clock the thread begins to come out of the fog. */
+  readonly emerge: Node<'float'>;
 }
+
+/** The softness of the front of a thread coming out of the fog, as a share of its length. */
+const EMERGE_EDGE = 0.15;
 
 export function ribbonShape(): RibbonShape {
   const shape = attribute<'vec4'>(RIBBON_ATTRIBUTE.shape, 'vec4');
@@ -58,6 +65,7 @@ export function ribbonShape(): RibbonShape {
     flow: flow.x,
     phase: flow.y,
     hue: attribute<'vec3'>(RIBBON_ATTRIBUTE.colour, 'vec3'),
+    emerge: attribute<'float'>(RIBBON_ATTRIBUTE.emerge, 'float'),
   };
 }
 
@@ -111,10 +119,13 @@ export function ribbonMaterial(position: Node<'vec3'>, colour: Node<'vec4'>): Me
 /**
  * Draws: the route of a question: a warm line, fainter to the far end of each step, with a light running
  * along it every `route.spacing` world units in the order of the steps (the flow coordinate grows along the
- * route, so lights pass from step to step without a jump). Fades with distance.
+ * route, so lights pass from step to step without a jump). Fades with distance. A step that comes out of the
+ * fog (`sky` is the sky's clock, the moment is in the buffer) runs out from its first end to its second.
  */
-export function routeLook(time: UniformNode<'float'>): Node<'vec4'> {
+export function routeLook(time: UniformNode<'float'>, sky: UniformNode<'float'>): Node<'vec4'> {
   const s = ribbonShape();
+  const front = emergeShare(sky, s.emerge, THREAD_EMERGE_SECONDS).mul(1 + EMERGE_EDGE);
+  const out = float(1).sub(smoothstep(front.sub(EMERGE_EDGE), front, s.along));
   const R = LINK.route;
   const profile = crossProfile(s.side, R.glowFalloff);
   const core = crossProfile(s.side, R.coreFalloff);
@@ -127,5 +138,5 @@ export function routeLook(time: UniformNode<'float'>): Node<'vec4'> {
     .mul(R.beadGain)
     .mul(along);
   const colour = mix(vec3(...ROUTE_COLOUR), vec3(1, 1, 1), core.mul(R.coreWhite));
-  return vec4(colour.mul(line.add(bead)).mul(distanceShare()), 1);
+  return vec4(colour.mul(line.add(bead)).mul(distanceShare()).mul(out), 1);
 }

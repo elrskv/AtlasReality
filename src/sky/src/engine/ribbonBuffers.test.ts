@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Link, LinkSet } from '../game/linkSet';
+import { EmergenceBook, NO_EMERGE } from './emergence';
 import { LINK, ROUTE_COLOUR } from './look';
 import { linkColour, RibbonBuffer, RibbonBuffers } from './ribbonBuffers';
 import { RIBBON_ATTRIBUTE } from './ribbonBuffers';
@@ -150,9 +151,57 @@ describe('RibbonBuffers', () => {
       RIBBON_ATTRIBUTE.shape,
       RIBBON_ATTRIBUTE.flow,
       RIBBON_ATTRIBUTE.colour,
+      RIBBON_ATTRIBUTE.emerge,
     ]);
     expect(buffers.routes.layout[RIBBON_ATTRIBUTE.shape]).toBe(4);
     expect(buffers.routes.layout[RIBBON_ATTRIBUTE.flow]).toBe(2);
     expect(buffers.routes.layout[RIBBON_ATTRIBUTE.colour]).toBe(3);
+    expect(buffers.routes.layout[RIBBON_ATTRIBUTE.emerge]).toBe(1);
+  });
+});
+
+describe('the moments threads come out of the fog', () => {
+  const route = (from: number, to: number): Link => make({ kind: 'route', from, to });
+  const emergeOf = (buffer: RibbonBuffer, link: number): number[] =>
+    Array.from(buffer.arrays.emerge.slice(link * 4, link * 4 + 4));
+
+  it('writes the moment of each route step to its four vertices, once, from the book', () => {
+    const book = new EmergenceBook();
+    book.advance(2);
+    book.schedule({
+      stars: [],
+      threads: [
+        { from: 2, to: 1, after: 1.5 },
+        { from: 3, to: 4, after: 0.5 },
+      ],
+    });
+    const buffer = new RibbonBuffer(['route']);
+    buffer.write([route(1, 2), route(3, 4), route(5, 6)], book);
+    expect(emergeOf(buffer, 0)).toEqual([3.5, 3.5, 3.5, 3.5]);
+    expect(emergeOf(buffer, 1)).toEqual([2.5, 2.5, 2.5, 2.5]);
+    expect(emergeOf(buffer, 2)).toEqual(Array<number>(4).fill(NO_EMERGE));
+  });
+
+  it('leaves a step whole when no moment is given, and every way and trail whole always', () => {
+    const book = new EmergenceBook();
+    book.schedule({ stars: [], threads: [{ from: 1, to: 2, after: 1 }] });
+    const routes = new RibbonBuffer(['route']);
+    routes.write([route(1, 2)]);
+    expect(emergeOf(routes, 0)).toEqual(Array<number>(4).fill(NO_EMERGE));
+    const ways = new RibbonBuffer(['way', 'trail']);
+    ways.write([way(2, { from: 1 }), make({ kind: 'trail', from: 1, to: 2 })], book);
+    expect(emergeOf(ways, 0)).toEqual(Array<number>(4).fill(NO_EMERGE));
+    expect(emergeOf(ways, 1)).toEqual(Array<number>(4).fill(NO_EMERGE));
+  });
+
+  it('does not allocate when the moments change: the same arrays are written again', () => {
+    const book = new EmergenceBook();
+    const buffer = new RibbonBuffer(['route']);
+    buffer.write([route(1, 2)], book);
+    const arrays = buffer.arrays;
+    book.schedule({ stars: [], threads: [{ from: 1, to: 2, after: 1 }] });
+    expect(buffer.write([route(1, 2)], book)).toBe(false);
+    expect(buffer.arrays).toBe(arrays);
+    expect(emergeOf(buffer, 0)[0]).toBe(1);
   });
 });

@@ -7,6 +7,7 @@ import { uniform } from 'three/tsl';
 import { BufferAttribute, BufferGeometry, Group, Mesh, type MeshBasicNodeMaterial } from 'three/webgpu';
 import type { LinkGlow } from '../game/linkGlow';
 import type { LinkSet } from '../game/linkSet';
+import { EmergenceBook } from './emergence';
 import { LINK } from './look';
 import { RIBBON_ATTRIBUTE, RibbonBuffers, type RibbonArrays, type RibbonBuffer } from './ribbonBuffers';
 import { makePixelAngle, ribbonMaterial, ribbonPosition, routeLook } from './ribbonNodes';
@@ -28,7 +29,11 @@ const ATTRIBUTES: readonly (readonly [string, keyof RibbonArrays])[] = [
   [RIBBON_ATTRIBUTE.shape, 'shape'],
   [RIBBON_ATTRIBUTE.flow, 'flow'],
   [RIBBON_ATTRIBUTE.colour, 'colour'],
+  [RIBBON_ATTRIBUTE.emerge, 'emerge'],
 ];
+
+/** The moments of no answer: every link is whole (the probes' pages draw ribbons without a director). */
+const NOTHING_COMES_OUT = new EmergenceBook();
 
 function makeGeometry(buffer: RibbonBuffer): BufferGeometry {
   const geometry = new BufferGeometry();
@@ -43,6 +48,8 @@ function makeGeometry(buffer: RibbonBuffer): BufferGeometry {
 export class Ribbons {
   private readonly buffers = new RibbonBuffers();
   private readonly time = uniform(0);
+  /** The sky's clock, which the moments of threads coming out of the fog are on (`EmergenceBook.now`). */
+  private readonly sky = uniform(0);
   private readonly pixelAngle = makePixelAngle();
   private readonly glow = makeWayGlow();
   private readonly crowd = makeWayCrowd();
@@ -51,11 +58,16 @@ export class Ribbons {
   private readonly routes: Mesh;
   private readonly ways: Mesh;
   private set: LinkSet | null = null;
+  /** The revision of the moments the buffers were last written with. */
+  private emergeRevision = -1;
   readonly object = new Group();
 
   /** `withDashes`: the ways run in dashes (the full tier); without, they are faint still ribbons. */
   constructor(withDashes: boolean) {
-    const routes = ribbonMaterial(ribbonPosition(LINK.routeHalfWidth, this.pixelAngle), routeLook(this.time));
+    const routes = ribbonMaterial(
+      ribbonPosition(LINK.routeHalfWidth, this.pixelAngle),
+      routeLook(this.time, this.sky),
+    );
     const ways = ribbonMaterial(
       ribbonPosition(LINK.wayHalfWidth, this.pixelAngle),
       wayLook(this.time, this.glow, this.crowd, withDashes, this.turn),
@@ -69,11 +81,16 @@ export class Ribbons {
     }
   }
 
-  /** Draw exactly `set`; nothing happens when it is the set already drawn. */
-  show(set: LinkSet): void {
-    if (set === this.set) return;
+  /**
+   * Draw exactly `set`, the steps of a route coming out of the fog at the moments of `emergence`; nothing
+   * happens when the set and the moments are the ones already drawn.
+   */
+  show(set: LinkSet, emergence: EmergenceBook = NOTHING_COMES_OUT): void {
+    this.sky.value = emergence.now;
+    if (set === this.set && emergence.revision === this.emergeRevision) return;
     this.set = set;
-    const grew = this.buffers.write(set);
+    this.emergeRevision = emergence.revision;
+    const grew = this.buffers.write(set, emergence);
     this.refresh(this.routes, this.buffers.routes, grew);
     this.refresh(this.ways, this.buffers.ways, grew);
   }

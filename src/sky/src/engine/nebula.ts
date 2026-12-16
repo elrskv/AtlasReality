@@ -99,6 +99,11 @@ export class Nebula {
     return this.mesh;
   }
 
+  /** The gas's volume texture, once `prepare` has made it: the answer's fog takes its noise and hue from it. */
+  get gasVolume(): Texture | null {
+    return this.volume;
+  }
+
   /** Make the volume: on the GPU when `gpu`, else on the processor. Shows the nebula when done. */
   async prepare(renderer: Renderer, gpu: boolean): Promise<void> {
     const size = this.look.nebulaVoxels;

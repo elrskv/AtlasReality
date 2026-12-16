@@ -19,6 +19,7 @@ import {
 import type { MutableVec } from '../game/camera';
 import type { KnowledgeId } from '../game/model';
 import { burns, type Star } from '../game/stars';
+import { EmergenceBook, NO_EMERGE, type StarTimes } from './emergence';
 import { KNOWLEDGE_STAR, type Rgb, type StarBody } from './look';
 import { NO_REVEAL, type RevealBook } from './reveal';
 import { discStarMaterial } from './starDisc';
@@ -38,6 +39,8 @@ class StarBuffers {
   readonly centres: InstancedBufferAttribute;
   readonly reveals: InstancedBufferAttribute;
   readonly strains: InstancedBufferAttribute;
+  /** The moment each star begins to come out of the fog (`emergence.ts`; NO_EMERGE: it is whole). */
+  readonly emerges: InstancedBufferAttribute;
   /** The spheres, or `null` when the stars are discs (`starDisc.ts`). */
   readonly spheres: InstancedMesh | null;
   private readonly body: InstancedMesh | Sprite;
@@ -59,12 +62,14 @@ class StarBuffers {
     this.reveals = new InstancedBufferAttribute(new Float32Array(capacity).fill(NO_REVEAL), 1);
     // The strain of a card being written (strain.ts): its level and the flash, both 0 for a star not written.
     this.strains = new InstancedBufferAttribute(new Float32Array(capacity * 2), 2);
+    this.emerges = new InstancedBufferAttribute(new Float32Array(capacity).fill(NO_EMERGE), 1);
     if (shape === 'sphere') {
       this.geometry = new SphereGeometry(1, segments, Math.max(segments / 2, MIN_RINGS));
       this.geometry.setAttribute('tint', this.tints);
       this.geometry.setAttribute('centre', this.centres);
       this.geometry.setAttribute('reveal', this.reveals);
       this.geometry.setAttribute('strain', this.strains);
+      this.geometry.setAttribute('emerge', this.emerges);
       this.spheres = new InstancedMesh(this.geometry, sphereMaterial(elapsed, lamp), capacity);
       this.body = this.spheres;
     } else {
@@ -90,6 +95,7 @@ class StarBuffers {
     this.tints.needsUpdate = true;
     this.centres.needsUpdate = true;
     this.reveals.needsUpdate = true;
+    this.emerges.needsUpdate = true;
     this.strains.array.fill(0);
     this.strains.needsUpdate = true;
   }
@@ -140,6 +146,8 @@ export class KnowledgeStars {
     private readonly reveals: RevealBook,
     /** A ball of triangles, or a disc (`TIER_LOOK[..].starBody`). */
     private readonly shape: StarBody = 'sphere',
+    /** When the stars of an answer come out of the fog; every star is whole by default. */
+    private readonly emergence: StarTimes = new EmergenceBook(),
   ) {
     this.buffers = new StarBuffers(FIRST_CAPACITY, segments, this.elapsed, this.lamp, shape);
     this.root.add(this.buffers.group);
@@ -208,5 +216,6 @@ export class KnowledgeStars {
     this.buffers.tints.array.set([...temperature(share), burns(star) ? 1 : 0], i * 4);
     this.buffers.centres.array.set([x, y, z, radius], i * 4);
     this.buffers.reveals.array[i] = this.reveals.startOf(star);
+    this.buffers.emerges.array[i] = this.emergence.starAt(star.id);
   }
 }

@@ -5,8 +5,12 @@
 // written only when the set of links changes, and they grow by doubling, so a changing sky adds no memory.
 
 import type { Link, LinkKind, LinkSet } from '../game/linkSet';
+import { NO_EMERGE, type ThreadTimes } from './emergence';
 import { LINK, ROUTE_COLOUR, type Rgb } from './look';
 import { starColour } from './starColour';
+
+/** No thread comes out of the fog: every link is whole. */
+const WHOLE: ThreadTimes = { threadAt: () => NO_EMERGE };
 
 /** The names of the vertex attributes of a ribbon: the buffers write them, the nodes read them. */
 export const RIBBON_ATTRIBUTE = {
@@ -19,6 +23,8 @@ export const RIBBON_ATTRIBUTE = {
   flow: 'linkFlow',
   /** vec3: colour. */
   colour: 'linkColour',
+  /** float: the moment of the sky's clock the thread begins to come out of the fog (`NO_EMERGE`: it is whole). */
+  emerge: 'linkEmerge',
 } as const;
 
 const FIRST_CAPACITY = 64;
@@ -33,6 +39,7 @@ const LAYOUT: Readonly<Record<string, number>> = {
   [RIBBON_ATTRIBUTE.shape]: 4,
   [RIBBON_ATTRIBUTE.flow]: 2,
   [RIBBON_ATTRIBUTE.colour]: 3,
+  [RIBBON_ATTRIBUTE.emerge]: 1,
 };
 
 export interface RibbonArrays {
@@ -42,6 +49,7 @@ export interface RibbonArrays {
   readonly shape: Float32Array;
   readonly flow: Float32Array;
   readonly colour: Float32Array;
+  readonly emerge: Float32Array;
   readonly index: Uint32Array;
 }
 
@@ -68,6 +76,7 @@ function allocate(capacity: number): RibbonArrays {
     shape: floats(RIBBON_ATTRIBUTE.shape),
     flow: floats(RIBBON_ATTRIBUTE.flow),
     colour: floats(RIBBON_ATTRIBUTE.colour),
+    emerge: floats(RIBBON_ATTRIBUTE.emerge).fill(NO_EMERGE),
     index,
   };
 }
@@ -96,8 +105,11 @@ export class RibbonBuffer {
     return this.count * INDICES;
   }
 
-  /** Write the links of this buffer's kinds; true when the arrays were made anew (the geometry must follow). */
-  write(links: readonly Link[]): boolean {
+  /**
+   * Write the links of this buffer's kinds; true when the arrays were made anew (the geometry must follow).
+   * The steps of a route come out of the fog at the moments `times` gives; the other links are whole.
+   */
+  write(links: readonly Link[], times: ThreadTimes = WHOLE): boolean {
     const mine = links.filter((link) => this.kinds.includes(link.kind));
     let grew = false;
     while (mine.length > this.capacity) {
@@ -106,13 +118,13 @@ export class RibbonBuffer {
     }
     if (grew) this.arrays = allocate(this.capacity);
     mine.forEach((link, i) => {
-      this.writeLink(link, i);
+      this.writeLink(link, i, link.kind === 'route' ? times.threadAt(link.from, link.to) : NO_EMERGE);
     });
     this.count = mine.length;
     return grew;
   }
 
-  private writeLink(link: Link, i: number): void {
+  private writeLink(link: Link, i: number, emerge: number): void {
     const a = this.arrays;
     const colour = linkColour(link);
     const slot = link.kind === 'way' ? link.place : -1;
@@ -126,6 +138,7 @@ export class RibbonBuffer {
       a.shape.set([end, (k & 1) === 0 ? -1 : 1, slot, still], v * 4);
       a.flow.set([end === 0 ? link.flowFrom : link.flowTo, link.phase], v * 2);
       a.colour.set(colour, v * 3);
+      a.emerge[v] = emerge;
     }
   }
 }
@@ -136,9 +149,9 @@ export class RibbonBuffers {
   readonly ways = new RibbonBuffer(['way', 'trail']);
 
   /** Write a set into both; true when either was made anew. */
-  write(set: LinkSet): boolean {
-    const routes = this.routes.write(set.links);
-    const ways = this.ways.write(set.links);
+  write(set: LinkSet, times: ThreadTimes = WHOLE): boolean {
+    const routes = this.routes.write(set.links, times);
+    const ways = this.ways.write(set.links, times);
     return routes || ways;
   }
 }
