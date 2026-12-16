@@ -73,6 +73,36 @@
   font-size: 0.95rem;
 }
 
+/* The failure of a question with the field shut: over the row of buttons, in the dock's column. */
+.question__notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.8rem;
+  width: min(34rem, 100%);
+  margin-top: 0.5rem;
+  padding-block: 0.6rem;
+}
+
+.question__notice .question__failure {
+  flex: 1 1 12rem;
+  margin: 0;
+}
+
+.question__notice-buttons {
+  display: flex;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+/* «Ответ» in the corner row, between «Спросить» and the switch of modes. */
+.question__answer-open {
+  border-color: rgb(255 207 138 / 55%);
+  color: var(--warm);
+  text-align: center;
+}
+
 .question__waiting {
   display: flex;
   flex-direction: column;

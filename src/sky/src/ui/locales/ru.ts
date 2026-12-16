@@ -76,6 +76,17 @@ export const ru = {
     answerDry: 'пробный прогон — ответ не сохранён',
     askLost: 'ответ не найден',
     askRepeat: 'Повторить',
+    /** The answer is in, the move to it waits for a flight or the card (F001 1.4, clarification 27). */
+    answerReady: 'ответ готов',
+    /** The button that opens the last answer. */
+    answerOpen: 'Ответ',
+    answerOpenLabel: 'Открыть ответ',
+    /** The panel of the way chosen by a touch (clarification 28). */
+    fly: 'Лететь',
+    flyPanel: 'Выбранный путь',
+    meterFog: 'Туман ответа',
+    meterLayer: { back: 'задний слой', front: 'слой звёзд' },
+    meterDensity: 'плотность',
     meterFrame: 'кадр',
     meterCost: 'процессор',
     meterMeasure: 'Цена кадра',

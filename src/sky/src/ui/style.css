@@ -133,6 +133,12 @@ body {
   cursor: pointer;
 }
 
+/* «Туман ответа» held on the sky. */
+.meter__button[aria-pressed='true'] {
+  background: rgb(255 207 138 / 18%);
+  color: var(--warm);
+}
+
 @keyframes breathe {
   50% {
     opacity: 0.45;
