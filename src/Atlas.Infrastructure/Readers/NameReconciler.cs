@@ -188,13 +188,20 @@ internal sealed class NameReconciler(AtlasReadDbContext db) : INameReconciler
         int[] pages = [.. places.SelectMany(i => open[i].Look.Options.Select(o => o.KnowledgeId))];
         return await db.Database.SqlQuery<IndexedKnowledge>($"""
             WITH p AS (SELECT t.place, t.page FROM unnest({pagePlaces}, {pages}) t(place, page)),
-                 q AS (SELECT t.place, t.prefix FROM unnest({places}, {prefixes}) t(place, prefix))
+                 -- Each prefix is normalised once. The articles (two million, no index on the normalised title) are
+                 -- read in ONE parallel scan against all prefixes; a join per prefix would repeat the scan and the
+                 -- normalising of every title for each name (measured on atlas_test: 5 names 22 s joined, 3.1 s
+                 -- this way; one name 2.9 s as before).
+                 q AS MATERIALIZED (
+                     SELECT t.place, atlas.norm(t.prefix) AS nprefix FROM unnest({places}, {prefixes}) t(place, prefix)),
+                 hit AS (
+                     SELECT knowledge_id, title FROM draft.article
+                     WHERE record_kind IN (0, 4) AND atlas.norm(title) LIKE ANY (ARRAY(SELECT nprefix FROM q)))
             SELECT p.place AS idx, c.to_id AS knowledge_id
             FROM p JOIN draft.candidate c ON c.from_id = p.page JOIN draft.article a ON a.knowledge_id = c.to_id
             WHERE a.record_kind IN (0, 4)
             UNION
-            SELECT q.place, a.knowledge_id
-            FROM q JOIN draft.article a ON a.record_kind IN (0, 4) AND atlas.norm(a.title) LIKE atlas.norm(q.prefix)
+            SELECT q.place, hit.knowledge_id FROM hit JOIN q ON atlas.norm(hit.title) LIKE q.nprefix
             """).ToListAsync(ct);
     }
 

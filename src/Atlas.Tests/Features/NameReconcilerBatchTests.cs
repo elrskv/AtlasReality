@@ -73,6 +73,24 @@ public sealed class NameReconcilerBatchTests(
     }
 
     [Fact]
+    public async Task Two_disambiguation_names_in_one_batch_each_get_their_own_meanings_or_fall_back_to_their_pages()
+    {
+        // "Орион" has meanings titled "Орион (...)"; the page "Железная дорога (значения)" has neither links nor such articles, so
+        // its own page is the only option. Another open name stands between them.
+        const string Bare = "Железная дорога (значения)";
+        int page = await ScalarAsync<int>("SELECT knowledge_id FROM draft.article WHERE title = $1 AND record_kind = 1", Bare);
+        string[] names = ["Созвездие", "Бетельгейзе", "Орион", "Амурские тигры", Bare];
+
+        (int count, IReadOnlyList<Resolution> resolutions) = await CountedResolveAsync(names);
+
+        Assert.True(count <= 5, $"{count} queries");
+        Assert.Equal(ReconciliationOutcome.Ambiguous, resolutions[2].Outcome);
+        Assert.StartsWith("Орион (", await TitleOfAsync(resolutions[2].KnowledgeId), StringComparison.Ordinal);
+        Assert.Equal(ReconciliationOutcome.Ambiguous, resolutions[3].Outcome);
+        Assert.Equal((ReconciliationOutcome.Ambiguous, page), (resolutions[4].Outcome, resolutions[4].KnowledgeId!.Value));
+    }
+
+    [Fact]
     public async Task No_names_give_no_resolutions()
     {
         (_, IReadOnlyList<Resolution> resolutions) = await CountedResolveAsync([]);
@@ -99,20 +117,22 @@ public sealed class NameReconcilerBatchTests(
     }
 
     private async Task<string> TitleOfAsync(int? id) =>
-        await ScalarAsync<string>($"SELECT title FROM atlas.knowledge WHERE id = {id}");
+        await ScalarAsync<string>("SELECT title FROM atlas.knowledge WHERE id = $1", id);
 
     // Two knowledge rows that no article backs, the lower number first.
     private async Task<int[]> TwinsAsync(string tag, string title)
     {
-        int low = await ScalarAsync<int>($"INSERT INTO atlas.knowledge (title, origin) VALUES ('{title}{tag}А', 'ai') RETURNING id");
-        int high = await ScalarAsync<int>($"INSERT INTO atlas.knowledge (title, origin) VALUES ('{title}{tag}Б', 'ai') RETURNING id");
+        const string Insert = "INSERT INTO atlas.knowledge (title, origin) VALUES ($1, 'ai') RETURNING id";
+        int low = await ScalarAsync<int>(Insert, $"{title}{tag}А");
+        int high = await ScalarAsync<int>(Insert, $"{title}{tag}Б");
         return [low, high];
     }
 
     private Task<int> NameAsync(int knowledgeId, string name)
     {
         return ScalarAsync<int>(
-            $"INSERT INTO atlas.name (knowledge_id, name, norm, source) " +
-            $"VALUES ({knowledgeId}, '{name}', atlas.norm('{name}'), 'ai') RETURNING id");
+            "INSERT INTO atlas.name (knowledge_id, name, norm, source) VALUES ($1, $2, atlas.norm($2), 'ai') RETURNING id",
+            knowledgeId,
+            name);
     }
 }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Stars;
 using Atlas.Infrastructure.Persistence;
@@ -111,7 +110,7 @@ public sealed class KnowledgeReaderTests(
     {
         // A ring of the given length: every knowledge went into the next one, the last into the first; eight hops from the first.
         int[] ring = await MergeChainAsync(length);
-        await ScalarAsync<int>($"UPDATE atlas.knowledge SET merged_into_id = {ring[0]} WHERE id = {ring[^1]} RETURNING id");
+        await ScalarAsync<int>("UPDATE atlas.knowledge SET merged_into_id = $1 WHERE id = $2 RETURNING id", ring[0], ring[^1]);
         var counter = new CommandCounter();
         await using AtlasReadDbContext db = counter.ReadContext();
 
@@ -165,9 +164,10 @@ public sealed class KnowledgeReaderTests(
         int? next = into;
         for (int i = length - 1; i >= 0; i--)
         {
-            string merged = next is { } n ? n.ToString(CultureInfo.InvariantCulture) : "NULL";
             ids[i] = await ScalarAsync<int>(
-                $"INSERT INTO atlas.knowledge (title, origin, merged_into_id) VALUES ('Цепь{tag}{i}', 'ai', {merged}) RETURNING id");
+                "INSERT INTO atlas.knowledge (title, origin, merged_into_id) VALUES ($1, 'ai', $2) RETURNING id",
+                $"Цепь{tag}{i}",
+                next);
             next = ids[i];
         }
 

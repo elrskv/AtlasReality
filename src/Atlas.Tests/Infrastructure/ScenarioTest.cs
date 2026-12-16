@@ -52,11 +52,16 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
 
     protected async Task<NpgsqlConnection> OpenAsync() => await database.OpenAsync(Ct);
 
-    /// <summary>One value of a query on the test copy.</summary>
-    protected async Task<T> ScalarAsync<T>(string sql)
+    /// <summary>One value of a query on the test copy; the values are bound as $1, $2, ...; null binds a database null.</summary>
+    protected async Task<T> ScalarAsync<T>(string sql, params object?[] values)
     {
         await using NpgsqlConnection connection = await database.OpenAsync(Ct);
         await using var command = new NpgsqlCommand(sql, connection);
+        foreach (object? value in values)
+        {
+            command.Parameters.Add(new NpgsqlParameter { Value = value ?? DBNull.Value });
+        }
+
         return (T)(await command.ExecuteScalarAsync(Ct))!;
     }
 
