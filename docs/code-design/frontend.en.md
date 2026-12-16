@@ -1,6 +1,6 @@
 # Code design of the sky
 
-- **Version:** 0.4 (11 December: two tiers — WebGPU on the PC, the simple tier on WebGL 2 on a page without a secure context (the phone over http) and with `?tier=simple`, a WebGPU failure on the PC gives a message with a link (§3), article 26, §124, ADR 0006, addendum 2; 10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
+- **Version:** 0.5 (16 December: feature folders inside the layers, the order between them, `wiring/` — TD-54, §176, reviewed by the architect (Fable), not checked by GPT — TD-10; 11 December: two tiers — WebGPU on the PC, the simple tier on WebGL 2 on a page without a secure context (the phone over http) and with `?tier=simple`, a WebGPU failure on the PC gives a message with a link (§3), article 26, §124, ADR 0006, addendum 2; 10 December: WebGPU only — article 26, §111; localisation — article 15, §114; writing scenarios are checked on a copy of the database)
 - **Status:** accepted by the assistant under article 18 of the constitution after a blind GPT check (version 0.4 — three passes on 11 December, findings applied); in force until the author cancels it. The author has not read the standard. The author's decisions are marked **[D]**; the rest is the assistant's choice, which the author may cancel
 - **Date:** 9 December 2026
 - **Russian version:** [`frontend.ru.md`](frontend.ru.md)
@@ -21,12 +21,24 @@ src/sky/
   index.html
   src/
     main.ts              wiring: creates the parts and starts the loop
-    engine/              rendering: scene, materials and shaders, frame processing, quality tiers
-    game/                state and rules: sky, star, trail, camera, input
-    ui/                  windows on top of the canvas: question, answer, card, trail
-    api/                 typed client of the service
+    wiring/              parts of the wiring split out of main.ts for size: each assembles one piece
+    game/                state and rules        core sky camera labels reveal input journey answer card meter
+    engine/              rendering              core platform stars links reveal nebula card meter scene
+    ui/                  windows on the canvas  locales core card sky answer meter shell
+    api/                 typed client of the service (a flat folder)
+  structure.js           the order of feature folders per layer and the list of test helpers: read by the linter and the layout test
   vite.config.ts         the build puts the files into dist/; the service serves them from there (`Atlas:Sky:Path`, B002)
 ```
+
+**Feature folders (TD-54, §176; the reasoning and the move list — [`sky-structure.en.md`](sky-structure.en.md)).** The assistant's choice; the author may cancel it.
+
+1. The first level is the layer (`game`, `engine`, `ui`, `api`) with its boundary from section 4. Inside a layer — feature folders: one word of the product (the glossary), the same word in every layer where the feature has code (`card` is the card in `game`, `engine` and `ui`). No folders inside a feature folder.
+2. A layer has an order of folders (above — lowest first; the same in `structure.js`). A file imports from its own folder and from folders earlier in the list, never from a later one — there are no cycles between features. The lowest folder of `game` and `engine` is `core`: types, ports, small shared primitives.
+3. No barrels: a folder has no `index.ts`; an import names the file.
+4. A test sits in the folder of the module whose name is the longest prefix of the test's name. Tests and test helpers (`testing.ts`, `*Testing.ts`, `*Fakes.ts` and the files of the `HELPERS` list) may import any folder of their layer; production code does not import helpers.
+5. A layer of fewer than 26 code files stays flat (today `api`).
+6. A move keeps the file name; renames are a separate pass (TD-55).
+7. `ui/locales` does not move: the Cyrillic rule, `vite.config.ts` and `page.test.ts` name it.
 
 - `game` knows nothing about three.js: the camera and the state are numbers and structures. `engine` reads the state and draws.
 - `ui` knows nothing about `engine`. A window reads the state through signals and calls `game` actions.
@@ -77,8 +89,11 @@ src/sky/
 | `game` | nothing from the client; only its own modules |
 | `engine`, `ui` | `game` |
 | `api` | `game` — types and the `AtlasApi` port it implements (the linter so far forbids `api` only `engine` and `ui`; it does not catch value imports from `game` — TD-25) |
-| `main.ts` | everything: assembles the parts and passes dependencies; nobody imports `main.ts` itself (the linter does not forbid it yet — TD-25) |
-| `make*.ts`, `startEngine.ts`, `gatedJourney.ts` (next to `main.ts`) | everything, as `main.ts`: they are its parts, split out for size — each assembles one piece (the answer, the card, the route, the meter, the engine); only `main.ts` imports them |
+| `main.ts` | everything: assembles the parts and passes dependencies; nobody imports `main.ts` itself |
+| `wiring/` | everything, as `main.ts`: they are its parts, split out for size — each assembles one piece (the answer, the card, the route, the meter, the engine); only `main.ts` imports them, and no layer imports `main.ts` or `wiring/` |
+| a feature folder inside a layer | its own folder and the folders earlier in the layer's order (section 2) |
+
+How it is checked, with no new package: `eslint.config.js` builds one block per feature folder from `structure.js`, after the layer blocks. Each block restates its layer's patterns (a later `no-restricted-imports` replaces an earlier one, it does not merge) and adds a `regex` pattern for the folders above — a glob like `**/card/**` would also forbid the legal `../../game/card/x` from `engine`. The test `dev/structure.test.ts` checks what the linter cannot see: every file of a layer is in a folder of the list, every folder of the list exists, a flat layer has not grown to 26 files; a `Linter.verify` test checks the order rule itself on fake paths. Dynamic `import()` is not caught by the rule; today it appears only in tests (TD-55).
 
 - `game` declares what it needs from the service as an interface (`AtlasApi`); `api` implements it; `main.ts` wires them. No global objects and no singletons except the assembly in `main.ts`.
 - One module, one responsibility. A module longer than 300 lines or a function longer than 50 is a reason to split; an exception is explained by a comment.
