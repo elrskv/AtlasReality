@@ -55,6 +55,23 @@ public sealed class HomeRouterFile(IOptions<NetworkOptions> options, IHostEnviro
                     $"'{data}', outside git (spec B002, clarification 6).");
         }
 
+        // The path says "inside data", but a junction or a symbolic link below data may lead anywhere, the working copy of git too (TD-33):
+        // every part that exists, from the folder up to data, must be a real folder. A part not made yet is made by Write as a real one.
+        for (string? part = Path.TrimEndingDirectorySeparator(folder); part is not null && !SamePath(part, data);
+            part = Path.GetDirectoryName(part))
+        {
+            if (Directory.Exists(part) && new DirectoryInfo(part).Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                throw new InvalidOperationException(
+                    $"{NetworkOptions.Section}:Path is '{folder}': '{part}' is a link (a junction or a symbolic link), so the folder of " +
+                        "the router may lie outside the data folder (spec B002, clarification 6).");
+            }
+        }
+
         return folder;
     }
+
+    private static bool SamePath(string one, string other)
+        => string.Equals(
+            Path.TrimEndingDirectorySeparator(one), Path.TrimEndingDirectorySeparator(other), StringComparison.OrdinalIgnoreCase);
 }
