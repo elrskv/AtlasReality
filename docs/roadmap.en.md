@@ -14,7 +14,7 @@ The author, at home with his iPhone on the home Wi-Fi, asks a question, flies th
 |---|---|---|
 | The sky on the phone | F001 1.4.2 | **accepted** on the iPhone (§177, `v0.1.3`): the answer's fog and the constellation out of it, stars D, the finger gestures of §175 |
 | The phone over the home address | B002 1.1, stage 2 | code ready; the iPhone check on the test service; the working one after the decision on the PC's address (§157) |
-| The card with the AI's check | B003, F002 | F002 1.1 **accepted** on the iPhone (§177, `v0.1.3`); the author sees the AI's check of a card on the working service — B002 T35а, then QA's re-run on 5090 (5a–c, 8b/8d) |
+| The card with the AI's check | B003, F002 | F002 1.1 **accepted** on the iPhone (§177, `v0.1.3`); the author sees the AI's check of a card on the working service — B002 T35а, QA's re-run of 5a–c and 8b/8d is on a writing copy (5093, `atlas_try`) |
 
 Already behind: B001 accepted (1.4 is `v0.1.2`, 16 December: a dry run only on a database copy), F001 1.1, 1.3 and 1.4.2 and F002 1.1 accepted (`v0.1.3`, 16 December, §177).
 
