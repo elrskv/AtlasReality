@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Journey } from './journey';
-import { arrival, Bench, flush, land, sky } from './journeyTesting';
-import type { Arrival, KnowledgeId } from './model';
-import { fail, ok, type Result } from './result';
-import { knowledgeView, starInfo, stubApi } from './testing';
+import { Bench, flush, land, sky } from './journeyTesting';
+import { failed, lostFlight as lostFlightOf, offline, Service, type Unknown } from './unknownService';
 
 let bench: Bench;
 
@@ -11,76 +8,9 @@ beforeEach(() => {
   bench = new Bench();
 });
 
-/** A flight whose outcome is unknown: no answer, or the service failed. */
-type Unknown = () => Result<Arrival>;
-const offline: Unknown = () => fail('offline', 'нет связи');
-const failed: Unknown = () => fail('service', 'сбой', 'boom', 500);
-
-/**
- * A service that keeps the trail as a list. A flight to `2` has an unknown outcome: it is written or not
- * by `lands`, and the answer is lost. `trail` can be changed by a test (a late write, another session).
- */
-class Service {
-  readonly trail: KnowledgeId[] = [];
-  lands = false;
-  unreadable = false;
-  backs = 0;
-  flights: KnowledgeId[] = [];
-  reads = 0;
-  lost: Unknown = offline;
-  /** A «Назад» whose answer is lost (`backLost`) is written or not by `backLands`. */
-  backLost: Unknown | null = null;
-  backLands = true;
-
-  readonly journey: Journey = bench.make(
-    stubApi({
-      sky: () =>
-        Promise.resolve(
-          ok({
-            ...sky,
-            stars: sky.stars.map((s) => starInfo(s.id, s.generality, this.trail.includes(s.id))),
-          }),
-        ),
-      fly: (to) => {
-        this.flights.push(to);
-        if (to === 2) {
-          if (this.lands) this.trail.push(to);
-          return Promise.resolve(this.lost());
-        }
-        this.trail.push(to);
-        return Promise.resolve(ok(arrival(to, this.trail.at(-2) ?? null)));
-      },
-      back: () => {
-        this.backs += 1;
-        if (this.backLands) this.trail.pop();
-        if (this.backLost !== null) return Promise.resolve(this.backLost());
-        return Promise.resolve(ok(arrival(this.trail.at(-1) ?? 0, this.trail.at(-2) ?? null)));
-      },
-      knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
-      trail: () => {
-        this.reads += 1;
-        return Promise.resolve(
-          this.unreadable
-            ? fail('offline', 'нет связи')
-            : ok({ standingAt: this.trail.at(-1) ?? null, cameFrom: this.trail.at(-2) ?? null }),
-        );
-      },
-    }),
-  );
-}
-
-/** The author stands at star 1 (written), then flies to 2, whose outcome is unknown. */
-async function lostFlight(lands: boolean, lost: Unknown = offline): Promise<Service> {
-  const service = new Service();
-  service.lands = lands;
-  service.lost = lost;
-  service.journey.enter(sky);
-  await service.journey.flyTo(1);
-  await service.journey.flyTo(3);
-  await service.journey.flyTo(2);
-  land(service.journey);
-  return service;
-}
+const lostFlight = (lands: boolean, lost: Unknown = offline): ReturnType<typeof lostFlightOf> =>
+  lostFlightOf(bench, lands, lost);
+const newService = (): Service => new Service(bench);
 
 describe('«Назад» after a flight of unknown outcome that was written', () => {
   it('is sent once when pressed after the error: the traveller goes back to the previous stop', async () => {
@@ -94,7 +24,7 @@ describe('«Назад» after a flight of unknown outcome that was written', ()
   });
 
   it('is sent once when it was queued before the error came', async () => {
-    const service = new Service();
+    const service = newService();
     service.lands = true;
     service.journey.enter(sky);
     await service.journey.flyTo(1);
@@ -128,7 +58,7 @@ describe('«Назад» after a flight of unknown outcome that was not written'
   });
 
   it('is not sent when it was queued before the error came', async () => {
-    const service = new Service();
+    const service = newService();
     service.journey.enter(sky);
     await service.journey.flyTo(1);
     await service.journey.flyTo(3);
@@ -158,6 +88,8 @@ describe('«Назад» after a flight of unknown outcome that was not written'
     expect(service.backs).toBe(0);
     expect(service.journey.standingAt.value).toBe(2);
     expect(service.journey.cameFrom.value).toBe(3);
+    // The star an earlier «Назад» drew dim burns again: the service has the visit.
+    expect(bench.stars.get(2)?.visited).toBe(true);
     // Now the flight is confirmed: the next «Назад» is sent.
     land(service.journey);
     await service.journey.back();
@@ -210,7 +142,7 @@ describe('a flight after one of unknown outcome', () => {
   });
 
   it('asks nothing of the trail when the earlier flight was written', async () => {
-    const service = new Service();
+    const service = newService();
     service.journey.enter(sky);
     await service.journey.flyTo(1);
     const reads = service.reads;
@@ -245,7 +177,7 @@ describe.each([
 ])('a «Назад» whose answer was lost (%s)', (_name, lost) => {
   /** The author flew 1, 3, 4 (all written) and pressed «Назад» at 4. */
   async function lostBack(lands: boolean): Promise<Service> {
-    const service = new Service();
+    const service = newService();
     service.journey.enter(sky);
     await service.journey.flyTo(1);
     await service.journey.flyTo(3);
@@ -301,9 +233,16 @@ describe('«Назад» held when the trail stands at a star the sky lacks', ()
   it('does not show it when the author has flown elsewhere meanwhile', async () => {
     const service = await lostFlight(false);
     service.trail.splice(0, service.trail.length, 1, 9);
+    // The knowledge of star 9 is slow: it comes after the author has flown on.
+    let arrive = (): void => undefined;
+    service.heldKnowledge.set(9, new Promise<void>((resolve) => (arrive = resolve)));
     await service.journey.back();
+    expect(service.journey.standingAt.value).toBe(9);
     await service.journey.flyTo(4);
+    land(service.journey); // the spark is no longer flying: only the author's move keeps the star away
+    arrive();
     await flush();
+    expect(bench.stars.get(9)).toBeUndefined();
     expect(service.journey.standingAt.value).toBe(4);
     expect(service.journey.knowledge.value?.star.id).toBe(4);
   });

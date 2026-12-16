@@ -5,6 +5,7 @@
 // draws back: star → constellation → sky. Writes to the trail go one at a time, in the order made:
 // the service keeps the trail as a stack in its session, and two writes at once could lose one.
 import { signal, type ReadonlySignal } from '@preact/signals-core';
+import { backMove, undraw, type BackHost } from './backMove';
 import type { CameraRig, MutableVec } from './camera';
 import { FlightEvents } from './flightEvents';
 import * as memory from './flightMemory';
@@ -30,13 +31,13 @@ import { settleVisit, type Star, type StarStore } from './stars';
 import { TrailCheck } from './trailCheck';
 import { TrailMarks } from './trailMarks';
 import type { Level } from './views';
-import { Moves, NOTHING_BEHIND, type ServiceTrail } from './moves';
+import { Moves, type ServiceTrail } from './moves';
+import type { Notice } from './notice';
 import { WaysView } from './waysView';
 import { familyTo, type WaysMode, type WaysShown } from './ways';
 
 const SKY_BATCH = 'sky';
-/** What went wrong in a way the author should be told. */
-export type Notice = 'flight-not-written' | 'flight-refused' | 'back-failed';
+export type { Notice };
 
 export class Journey {
   private readonly standing = signal<KnowledgeId | null>(null);
@@ -52,6 +53,7 @@ export class Journey {
   private readonly hint: Hint;
   private readonly moves = new Moves();
   private readonly check: TrailCheck;
+  private readonly backHost: BackHost;
 
   /** The flights the service confirmed, from the star left to the knowledge landed on. */
   readonly flights = new FlightEvents();
@@ -101,6 +103,20 @@ export class Journey {
     this.standingName = said.name;
     this.standingArea = said.area;
     this.nextStep = said.next;
+    this.backHost = {
+      ...{ moves: this.moves, check: this.check, api, store, spark: this.spark, framing: this.framing },
+      ...{ marks: this.marks, standing: this.standing, came: this.came, problem: this.problem },
+      ...{ view: this.view, routes: this.routes },
+      standAt: (at, before) => {
+        this.standAt(at, before);
+      },
+      look: (id) => this.look(id),
+      travel: (star, family) => this.travel(star, family),
+      show: (view) => {
+        this.show(view);
+      },
+      placeNear: (basics) => this.placeNear(basics),
+    };
   }
 
   /** Whether the spark is drawn. */
@@ -181,8 +197,11 @@ export class Journey {
     const threaded = this.travel(star, familyTo(this.view.value, id));
     this.store.expectVisit(id);
     const call = () => this.api.fly(id).then(settleVisit(this.store, id));
-    const result = await this.moves.write(() => this.check.flight(id, before, call));
+    const drawn = { created, threaded };
+    const result = await this.moves.write(() => this.check.flight(id, before, drawn, call));
     if (result === null) {
+      // A move made after this one is the author's latest wish: the screen is not changed for this.
+      if (!this.moves.isLatest(move)) return;
       this.came.value = this.moves.serviceTrail?.cameFrom ?? null;
       if (this.standing.value === id) await this.look(id);
       return;
@@ -192,7 +211,7 @@ export class Journey {
       // The flight stays on screen and the author is told, even after flying on. Only a refusal is final.
       const refused = isRefusal(result.error);
       this.problem.value = refused ? 'flight-refused' : 'flight-not-written';
-      if (refused) this.undo(id, before, move, { created, threaded });
+      if (refused) this.undo(id, before, move, drawn);
       else if (this.standing.value === id) await this.look(id);
       return;
     }
@@ -221,8 +240,7 @@ export class Journey {
     const before = this.moves.origin(began);
     // The author has come to this star again by a later flight: it is on the trail by that flight.
     if (flownOn && this.standing.value === id) return;
-    if (drawn.created) this.marks.forget(id);
-    else if (drawn.threaded) this.marks.unpass(began.at, id);
+    undraw(this.marks, { star: id, from: began.at, drawn });
     // The author has flown elsewhere since: that stays.
     if (flownOn) return;
     // A «Назад» answered meanwhile may have moved the service; with no answer known, the sky goes back
@@ -261,47 +279,7 @@ export class Journey {
       return;
     }
     const { move, on } = this.moves.back();
-    await this.moves.write(async () => {
-      // The flight this was pressed after was refused while it waited: the traveller is back already.
-      if (this.moves.takeRefused(on)) return;
-      // A flight not known to be written: the trail tells first. «Назад» not sent: stand where the service is.
-      const hold = this.check.unsettled ? await this.check.beforeBack(move, this.standing.value) : null;
-      if (hold !== null) {
-        if (hold.stand !== null) this.standAt(hold.stand, hold.before);
-        if (hold.notice !== null) this.problem.value = hold.notice;
-        return;
-      }
-      // The trail showed nothing behind, and no flight was written since: the service is not asked (BUG-007).
-      const { from, came } = { from: this.standing.value, came: this.came.value };
-      const result = this.moves.nothingBehind ? NOTHING_BEHIND : await this.api.back();
-      this.moves.backAnswered(result, move);
-      this.check.backAnswered(result, came, from, memory.remember(from, came, 0, this.spark, this.framing));
-      // A flight made after this is the author's latest wish. A later «Назад» goes on from here: it waits
-      // behind this one at the service too.
-      if (this.moves.flownSince(move)) return;
-      if (!result.ok) {
-        if (result.error.code === 'nothing-behind') {
-          this.came.value = null;
-          this.framing.drawBack('star', this.standing.value, this.routes.value, this.store);
-        } else this.problem.value = 'back-failed';
-        // A flight answered while this waited was not shown: it was not the latest move.
-        const at = this.standing.value;
-        if (this.view.value === null && at !== null) void this.look(at);
-        return;
-      }
-      // The service moved the author back: go there, placing the star if the sky lacks it.
-      const { trail, knowledge } = result.value;
-      this.moves.settled();
-      const to = trail.standingAt;
-      const star = to === null ? undefined : (this.store.get(to) ?? this.placeNear(knowledge.star));
-      if (star === undefined) {
-        this.framing.drawBack('star', this.standing.value, this.routes.value, this.store);
-        return;
-      }
-      this.travel(star, null);
-      this.came.value = trail.cameFrom;
-      this.show(knowledge);
-    });
+    await this.moves.write(() => backMove(this.backHost, move, on));
   }
 
   /** A click or tap on `id` (`null` — on empty sky). On the phone the first tap names, the second flies. */

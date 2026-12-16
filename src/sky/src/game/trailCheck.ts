@@ -4,7 +4,7 @@
 // service only when the trail stands at the star of the flight. The same check comes before the next
 // flight, which is not sent at all when the trail already stands at its star. The answer transfer of
 // B001 1.4 is a flight too, so the same rules cover it.
-import type { Before } from './flightMemory';
+import type { Before, Drawn } from './flightMemory';
 import type { Arrival, KnowledgeId } from './model';
 import type { ServiceTrail, Moves } from './moves';
 import type { AtlasApi } from './ports';
@@ -16,19 +16,31 @@ export interface Hold {
   readonly stand: ServiceTrail | null;
   readonly before: Before;
   readonly notice: 'flight-not-written' | 'back-failed' | null;
+  /** What the flight not written drew on the trail, to take off as a refused flight is. */
+  readonly undraw: Drawing | null;
+}
+
+/** What flight `star`, begun at `from`, drew on the trail. */
+export interface Drawing {
+  readonly star: KnowledgeId;
+  readonly from: KnowledgeId | null;
+  readonly drawn: Drawn;
 }
 
 /**
- * The move not known to be written, a flight or a «Назад»: the star it leads to, the stop before it, and
- * what stood before it began.
+ * The move not known to be written, a flight or a «Назад»: the star it leads to (`null`: not known, a
+ * «Назад» sent when nothing was known of what is behind), the stop before it, and what stood before it began.
  */
 interface Unsettled {
-  readonly star: KnowledgeId;
+  readonly star: KnowledgeId | null;
   readonly previous: KnowledgeId | null;
   readonly before: Before;
   /** A flight arrives at a star the saved sky may not know; a «Назад» goes to one it does. */
   readonly flight: boolean;
+  readonly drawn: Drawn;
 }
+
+const NOTHING_DRAWN: Drawn = { created: false, threaded: false };
 
 export class TrailCheck {
   private open: Unsettled | null = null;
@@ -36,7 +48,7 @@ export class TrailCheck {
   constructor(
     private readonly api: Pick<AtlasApi, 'trail' | 'sky'>,
     private readonly moves: Moves,
-    private readonly store: Pick<StarStore, 'unvisit' | 'answered'>,
+    private readonly store: Pick<StarStore, 'unvisit' | 'answered' | 'kindle'>,
   ) {}
 
   /** An earlier flight is not known to be written. */
@@ -52,9 +64,12 @@ export class TrailCheck {
   async flight(
     star: KnowledgeId,
     before: Before,
+    drawn: Drawn,
     call: () => Promise<Result<Arrival>>,
   ): Promise<Result<Arrival> | null> {
-    let previous = before.at;
+    // Where the service stands when this is written: a «Назад» queued before it may have moved it since the click.
+    const known = this.moves.serviceTrail;
+    let previous = known === null ? before.at : known.standingAt;
     if (this.open !== null) {
       const trail = await this.read(0);
       if (trail !== null) previous = trail.standingAt;
@@ -68,13 +83,14 @@ export class TrailCheck {
     // A new write settles the older flight: its answer says where the service is.
     this.open = null;
     const result = await call();
-    if (!result.ok && !isRefusal(result.error)) this.open = { star, previous, before, flight: true };
+    if (!result.ok && !isRefusal(result.error)) this.open = { star, previous, before, flight: true, drawn };
     return result;
   }
 
   /**
-   * «Назад» from `from` to `target` (`null`: nothing known behind) was answered: one with no word from the
-   * service may be written or not, and is settled by the trail before the next write, like a flight.
+   * «Назад» from `from` to `target` (`null`: not known, nothing was known of what is behind) was answered:
+   * one with no word from the service may be written or not, and is settled by the trail before the next
+   * write, like a flight.
    */
   backAnswered(
     result: Result<Arrival>,
@@ -83,7 +99,7 @@ export class TrailCheck {
     before: Before,
   ): void {
     if (result.ok || isRefusal(result.error) || result.error.code === 'nothing-behind') return;
-    if (target !== null) this.open = { star: target, previous: from, before, flight: false };
+    this.open = { star: target, previous: from, before, flight: false, drawn: NOTHING_DRAWN };
   }
 
   /**
@@ -94,19 +110,23 @@ export class TrailCheck {
     const open = this.open;
     if (open === null) return null;
     const trail = await this.read(move);
-    const hold = (notice: Hold['notice'], stand: ServiceTrail | null): Hold => ({
+    const hold = (notice: Hold['notice'], stand: ServiceTrail | null, undraw?: Drawing): Hold => ({
       stand,
       before: open.before,
       notice,
+      undraw: undraw ?? null,
     });
     // A flight made since is the author's latest wish: «Назад» is not sent, and nothing is changed.
     if (this.moves.flownSince(move)) return hold(null, null);
     if (trail === null) return hold('back-failed', null);
-    if (trail.standingAt === open.star) {
+    if (open.star === null || trail.standingAt === open.star) {
+      // Written, or of a target not known: the service stands where it stands, and the author is put there.
       this.open = null;
-      return standing === open.star ? null : hold(null, trail);
+      if (open.star !== null) this.store.kindle(open.star); // a star an earlier «Назад» drew dim
+      return standing === trail.standingAt ? null : hold(null, trail);
     }
     await this.refreshSky(open, trail, move);
+    if (this.moves.flownSince(move)) return hold(null, null);
     if (trail.standingAt === open.previous) {
       // The author already stands where the service does: the move was not written, and «Назад» is no
       // different from any other. Otherwise the author is put there first, and may press «Назад» again.
@@ -114,7 +134,8 @@ export class TrailCheck {
         this.open = null;
         return null;
       }
-      return hold(open.flight ? 'flight-not-written' : 'back-failed', trail);
+      if (!open.flight) return hold('back-failed', trail);
+      return hold('flight-not-written', trail, { star: open.star, from: open.before.at, drawn: open.drawn });
     }
     this.open = null;
     return hold('back-failed', trail);
@@ -125,10 +146,11 @@ export class TrailCheck {
    * and the service does not know as visited is dim again. A flight made after `move` keeps its own.
    */
   private async refreshSky(open: Unsettled, trail: ServiceTrail, move: number | null): Promise<void> {
-    if (!open.flight || trail.standingAt === open.star) return;
+    if (!open.flight || open.star === null || trail.standingAt === open.star) return;
     const sky = await this.api.sky();
     if (!sky.ok || (move !== null && this.moves.flownSince(move))) return;
-    if (sky.value.stars.find((s) => s.id === open.star)?.visited === false) this.store.unvisit(open.star);
+    // The saved sky lists only the stars of the routes and those visited: one it lacks is not visited.
+    if (sky.value.stars.find((s) => s.id === open.star)?.visited !== true) this.store.unvisit(open.star);
   }
 
   /** The trail as the service has it after flight `move` was refused; `null` when unreadable or flown on since. */
