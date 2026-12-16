@@ -18,7 +18,7 @@ internal static class QuestionDeadline
     public static readonly TimeSpan Reread = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// How many reads in a row may find a transaction committed and its question still not there before it counts as not written
+    /// How many reads in total may find a transaction committed and its question still not there before it counts as not written
     /// (TD-36, probe 031). A committed row is visible to the next snapshot at once; one that stays unseen belongs to a transaction lost
     /// in a crash of the server whose number another transaction took again. Letting the number go is safe: the unique index keeps a
     /// second question from being written, and a collision is answered as a repeat (ADR 0010, addendum 1, item 2).

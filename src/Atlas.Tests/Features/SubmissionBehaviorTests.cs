@@ -603,6 +603,58 @@ public sealed class SubmissionBehaviorTests
         Assert.Null(h.Locks.Peek(Id));
     }
 
+    // The other side of the bound: committed and unseen twice, the row there on the third read - the question, the number not let go.
+    [Fact]
+    public async Task A_committed_question_that_appears_before_the_bound_is_given()
+    {
+        var h = new Harness();
+        h.Reader.Status = _ => CommitState.Committed;
+        int looks = 0;
+        Task<QuestionView> call = h.RunAsync(new Ask("why", Id), _ =>
+        {
+            // Counted from the first look after the lost commit; the row is there on the last look the bound allows.
+            h.Reader.OnFind = (_, _) => Appear(h, ++looks == QuestionDeadline.CommittedUnseenReads);
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
+        });
+
+        for (int pause = 1; pause < QuestionDeadline.CommittedUnseenReads; pause++)
+        {
+            await WaitForTimersAsync(h.Time, 1 + pause);
+            h.Time.Advance(QuestionDeadline.Reread);
+        }
+
+        Assert.Equal(7, (await call).Id);
+        Assert.Equal(QuestionDeadline.CommittedUnseenReads - 1, h.Reader.Statuses);
+    }
+
+    // The count is in total: a failed read or "in progress" between two committed reads does not start it again.
+    [Fact]
+    public async Task The_count_of_committed_reads_is_not_reset_by_a_failed_read_or_a_commit_in_progress()
+    {
+        var h = new Harness();
+        int status = 0;
+        CommitState[] states = [CommitState.Committed, CommitState.InProgress, CommitState.Committed, CommitState.Committed];
+        h.Reader.Status = _ => states[Math.Min(status++, states.Length - 1)];
+        int looks = 0;
+        Task<QuestionView> call = h.RunAsync(new Ask("why", Id), _ =>
+        {
+            h.Reader.OnFind = (_, _) => ++looks == 3 ? throw new IOException("the database is down") : Task.CompletedTask;
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT"));
+        });
+
+        // Looks: committed, in progress, failed, committed, committed - the third committed ends it after four pauses. A count that
+        // started again after the failed read would need two more.
+        for (int pause = 1; pause <= 4; pause++)
+        {
+            await WaitForTimersAsync(h.Time, 1 + pause);
+            h.Time.Advance(QuestionDeadline.Reread);
+        }
+
+        await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => call.WaitAsync(TimeSpan.FromSeconds(10), Ct));
+        Assert.Equal(5, looks);
+        Assert.Null(h.Locks.Peek(Id));
+    }
+
     // A visible row settles the wait even when the status query never works (GPT's check 20261215-185506-adr.json).
     [Fact]
     public async Task A_visible_question_settles_a_lost_commit_even_when_the_status_query_keeps_failing()
@@ -659,6 +711,17 @@ public sealed class SubmissionBehaviorTests
         Assert.Equal(1, view.Id);
         Assert.Equal(Ct, seen);
         Assert.Equal(0, h.Time.CreatedTimers);
+    }
+
+    // The question appears in the database at this look.
+    private static Task Appear(Harness h, bool now)
+    {
+        if (now)
+        {
+            h.Reader.Store(Id, "why", Harness.ViewOf(7));
+        }
+
+        return Task.CompletedTask;
     }
 
     // Says the request is here, then waits until the test lets it go.

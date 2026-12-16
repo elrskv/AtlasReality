@@ -187,7 +187,7 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     // not written; "committed" waits for the row, but only for a few reads - a row that stays unseen belongs to a transaction lost in a
     // crash whose number was given out again (TD-36, probe 031). The connection of the request is under suspicion, so everything is read
     // in a scope of its own. Any failure of these reads, whatever it is, is tried again every second: letting the number go without an
-    // outcome could call the AI a second time. Only the stopping of the application ends the wait.
+    // outcome could call the AI a second time. An outcome or the stopping of the application ends the wait.
     private async Task<SubmittedQuestion?> SettleAsync(Guid id, long? transactionId, CancellationToken stopping)
     {
         if (transactionId is not { } transaction)
@@ -197,35 +197,27 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
             return null;
         }
 
+        // Counted in total, not reset by a failed read or "in progress": once "committed" is seen, each read without the row is evidence.
         int committedUnseen = 0;
         while (true)
         {
             try
             {
-                await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-                ISubmissionReader fresh = scope.ServiceProvider.GetRequiredService<ISubmissionReader>();
-                // A visible row is a commit, whatever the status query says or whether it works at all (GPT's check
-                // 20261215-185506-adr.json): it is read first.
-                if (await fresh.FindAsync(id, stopping) is { } written)
+                (Look look, SubmittedQuestion? written) = await LookAsync(id, transaction, stopping);
+                if (look is Look.Written or Look.NotWritten)
                 {
                     return written;
                 }
 
-                switch (await fresh.StatusAsync(transaction, stopping))
+                if (look == Look.CommittedUnseen && ++committedUnseen >= QuestionDeadline.CommittedUnseenReads)
                 {
-                    case CommitState.Aborted:
-                    // The server no longer knows the id (it cannot be younger than this request), and its row was not there.
-                    case CommitState.Unknown:
-                        return null;
                     // Committed, yet its question stays unseen: the number was given out again after a crash (TD-36).
-                    case CommitState.Committed when ++committedUnseen >= QuestionDeadline.CommittedUnseenReads:
-                        LogCommittedUnseen(logger, id, transaction);
-                        return null;
-                    default:
-                        // Still in progress, or committed but not yet visible to a new snapshot: look again in a second.
-                        LogStillUnsettled(logger, id);
-                        break;
+                    LogCommittedUnseen(logger, id, transaction);
+                    return null;
                 }
+
+                // Still in progress, or committed but not yet visible to a new snapshot: look again in a second.
+                LogStillUnsettled(logger, id);
             }
             catch (Exception exception) when (!stopping.IsCancellationRequested)
             {
@@ -234,6 +226,26 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
 
             await Task.Delay(QuestionDeadline.Reread, time, stopping);
         }
+    }
+
+    // One look after a lost commit, in a scope of its own: the question first - a visible row is a commit, whatever the status query
+    // says or whether it works at all (GPT's check 20261215-185506-adr.json) - then the status of the transaction.
+    private async Task<(Look Look, SubmittedQuestion? Written)> LookAsync(Guid id, long transaction, CancellationToken stopping)
+    {
+        await using AsyncServiceScope scope = scopes.CreateAsyncScope();
+        ISubmissionReader fresh = scope.ServiceProvider.GetRequiredService<ISubmissionReader>();
+        if (await fresh.FindAsync(id, stopping) is { } written)
+        {
+            return (Look.Written, written);
+        }
+
+        return await fresh.StatusAsync(transaction, stopping) switch
+        {
+            // The server no longer knows the id (it cannot be younger than this request, or it was lost in a crash), and no row.
+            CommitState.Aborted or CommitState.Unknown => (Look.NotWritten, null),
+            CommitState.Committed => (Look.CommittedUnseen, null),
+            _ => (Look.Pending, null),
+        };
     }
 
     private async Task<SubmittedQuestion?> ReadInNewScopeAsync(Guid id, CancellationToken ct)
@@ -265,4 +277,13 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
         Message = "Transaction {TransactionId} of submission {SubmissionId} is committed but its question is not there; "
             + "counted as not written")]
     private static partial void LogCommittedUnseen(ILogger logger, Guid submissionId, long transactionId);
+
+    // What one look after a lost commit found.
+    private enum Look
+    {
+        Written,
+        NotWritten,
+        CommittedUnseen,
+        Pending,
+    }
 }
