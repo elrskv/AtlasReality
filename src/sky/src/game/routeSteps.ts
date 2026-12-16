@@ -3,14 +3,15 @@
 // flight to the side is no step of any route and leaves the choice as it is. The rules of which route a
 // star is on are `RouteChoice`'s (`routeChoice.ts`); this module only says when it is told.
 
-import { effect, untracked, type ReadonlySignal } from '@preact/signals-core';
+import type { ReadonlySignal } from '@preact/signals-core';
 import type { Constellations } from './asking';
+import type { FlightEvents } from './flightEvents';
 import type { ConstellationInfo, KnowledgeId, QuestionId } from './model';
 import type { RouteChoice } from './routeChoice';
 
-/** The signals of the journey the route follows. */
-export interface RouteSignals {
-  readonly standingAt: ReadonlySignal<KnowledgeId | null>;
+/** What the journey tells the route: its confirmed flights, and the routes of the sky they fly along. */
+export interface RouteSource {
+  readonly flights: FlightEvents;
   readonly constellations: ReadonlySignal<readonly ConstellationInfo[]>;
 }
 
@@ -24,8 +25,8 @@ export function answerOpened(choice: RouteChoice, questionId: QuestionId): void 
 
 /**
  * The author flew from `from` to `to`. When that is a step of a route, the route is chosen at the step
- * arrived at: the remembered route if the step is on it (the place nearest its step when it repeats), else
- * the last of the routes given. A flight that is no step changes nothing.
+ * arrived at, by the rule of `RouteChoice.stepOnto`: the remembered route if the step is on it, else the
+ * last given of the routes going on from there. A flight that is no step changes nothing.
  */
 export function flewAlong(
   choice: RouteChoice,
@@ -33,37 +34,18 @@ export function flewAlong(
   from: KnowledgeId,
   to: KnowledgeId,
 ): void {
-  const steps = routes.flatMap(({ questionId, steps: ids }) =>
-    ids.flatMap((id, index) =>
-      id === from && ids[index + 1] === to ? [{ questionId, step: index + 1 }] : [],
-    ),
-  );
-  const held = choice.current;
-  const own = held === null ? [] : steps.filter(({ questionId }) => questionId === held.questionId);
-  const nearest =
-    held === null ? undefined : own.sort((a, b) => gap(a.step, held.step) - gap(b.step, held.step))[0];
-  const chosen = nearest ?? steps.at(-1);
-  if (chosen !== undefined) choice.choose(chosen.questionId, chosen.step);
+  const chosen = choice.stepOnto(routes, from, to);
+  if (chosen !== null) choice.choose(chosen.questionId, chosen.step);
 }
 
-const gap = (a: number, b: number): number => Math.abs(a - b);
-
 /**
- * Follow the author's flights: every move from one star to the next one of a route chooses that route. Runs
- * until the returned function is called. Moves that are not flights along a step (the first star of the sky, a
- * step back, a flight to the side) are no step and change nothing.
+ * Follow the author's flights: every flight the service confirmed from one star to the next one of a route
+ * chooses that route. Runs until the returned function is called. What is no confirmed flight (the first star
+ * of the sky, a step back, a flight the service refused, a flight to the side) changes nothing.
  */
-export function watchFlights(choice: RouteChoice, signals: RouteSignals): () => void {
-  let before = signals.standingAt.peek();
-  return effect(() => {
-    const now = signals.standingAt.value;
-    const from = before;
-    before = now;
-    if (from === null || now === null || from === now) return;
-    // The choice is written here, not followed: reading it must not make this effect depend on it.
-    untracked(() => {
-      flewAlong(choice, signals.constellations.value, from, now);
-    });
+export function watchFlights(choice: RouteChoice, source: RouteSource): () => void {
+  return source.flights.listen(({ from, to }) => {
+    flewAlong(choice, source.constellations.peek(), from, to);
   });
 }
 

@@ -1,6 +1,7 @@
 import { computed } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
+import { choosingAnswers } from './routeSteps';
 
 const route = (questionId: number, steps: number[]) => ({
   questionId,
@@ -160,20 +161,18 @@ describe('RouteChoice memory across a reload', () => {
     expect(store.kept).toBeNull();
   });
 
-  it('on a dry page, keeps the store when its question is not on the sky yet, and takes it once adopted', () => {
+  it('on a dry page a question not on the sky is forgotten, and the trial answer laid is opened at step 0', () => {
     const store = memoryStore();
     store.kept = { questionId: 5, step: 1 };
-    const dry = new RouteChoice(store, true);
+    const dry = new RouteChoice(store);
     dry.restore([route(1, [1, 2])]);
     expect(dry.current).toBeNull();
-    expect(store.kept).toEqual({ questionId: 5, step: 1 });
-    dry.restore([route(1, [1, 2]), route(5, [7, 8])]);
-    expect(dry.current).toEqual({ questionId: 5, step: 1 });
-    store.kept = { questionId: 5, step: 2 };
-    const short = new RouteChoice(store, true);
-    short.restore([route(5, [7, 8])]);
-    expect(short.current).toBeNull();
     expect(store.kept).toBeNull();
+    // The recovered trial answer is laid after the restore: it is opened like any answer.
+    const sky = { constellations: [route(1, [1, 2]), route(5, [7, 8])], stars: [], standingAt: null };
+    choosingAnswers(dry, { layRoute: () => undefined }).layRoute(sky, 5);
+    expect(dry.current).toEqual({ questionId: 5, step: 0 });
+    expect(store.kept).toEqual({ questionId: 5, step: 0 });
   });
 
   it('restores nothing without a store or a record', () => {

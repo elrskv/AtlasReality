@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConstellationInfo, KnowledgeId } from './model';
+import { RouteChoice } from './routeChoice';
 import type { Star } from './stars';
 import {
   LABEL_CAPACITY,
@@ -38,6 +39,7 @@ function input(extra: Partial<LabelInput> = {}, count = 30): LabelInput {
     cameFrom: null,
     hinted: null,
     constellations: [route(1, [1, 2, 3])],
+    choice: new RouteChoice(),
     ways: [way(10), way(11), way(12)],
     stars: { get: (id) => stars.get(id) },
     ...extra,
@@ -176,18 +178,19 @@ describe('the second line of a label (spec F002)', () => {
 describe('routeOf', () => {
   it('takes the route the author came along', () => {
     const routes = [route(1, [1, 2, 3]), route(2, [5, 4, 1, 6])];
-    expect(routeOf(routes, 1, 4)?.questionId).toBe(2);
-    expect(routeOf(routes, 1, null)?.questionId).toBe(2);
+    expect(routeOf(routes, 1, 4, new RouteChoice())?.questionId).toBe(2);
+    expect(routeOf(routes, 1, null, new RouteChoice())?.questionId).toBe(2);
   });
 
   it('takes the last route that goes on, else the last that holds the star', () => {
-    expect(routeOf([route(1, [1, 2]), route(2, [1, 3])], 1, null)?.questionId).toBe(2);
-    expect(routeOf([route(1, [1, 2]), route(2, [3, 1])], 1, null)?.questionId).toBe(1);
-    expect(routeOf([route(1, [2, 1]), route(2, [3, 1])], 1, null)?.questionId).toBe(2);
+    const choice = new RouteChoice();
+    expect(routeOf([route(1, [1, 2]), route(2, [1, 3])], 1, null, choice)?.questionId).toBe(2);
+    expect(routeOf([route(1, [1, 2]), route(2, [3, 1])], 1, null, choice)?.questionId).toBe(1);
+    expect(routeOf([route(1, [2, 1]), route(2, [3, 1])], 1, null, choice)?.questionId).toBe(2);
   });
 
   it('has none for a star on no route', () => {
-    expect(routeOf([route(1, [2, 3])], 1, null)).toBeNull();
+    expect(routeOf([route(1, [2, 3])], 1, null, new RouteChoice())).toBeNull();
   });
 });
 

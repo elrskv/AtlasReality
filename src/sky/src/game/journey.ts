@@ -6,6 +6,7 @@
 // the service keeps the trail as a stack in its session, and two writes at once could lose one.
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { CameraRig, MutableVec } from './camera';
+import { FlightEvents } from './flightEvents';
 import * as memory from './flightMemory';
 import { Framing } from './framing';
 import { Hint } from './hint';
@@ -52,6 +53,8 @@ export class Journey {
   private readonly moves = new Moves();
   private readonly check: TrailCheck;
 
+  /** The flights the service confirmed, from the star left to the knowledge landed on. */
+  readonly flights = new FlightEvents();
   /** Where the spark of the traveller is; read every frame. */
   readonly traveller: MutableVec = this.spark.at;
 
@@ -82,7 +85,7 @@ export class Journey {
     private readonly store: StarStore,
     private readonly camera: CameraRig,
     private readonly haptics: Haptics,
-    choice?: RouteChoice, // the route «Дальше по маршруту» follows; the labels read the same (BUG-018)
+    choice: RouteChoice, // the route «Дальше по маршруту» follows; the labels read the same (BUG-018)
   ) {
     this.marks = new TrailMarks(store, this.spark);
     this.check = new TrailCheck(api, this.moves, store);
@@ -110,7 +113,7 @@ export class Journey {
     this.routes.value = sky.constellations;
     this.store.put(SKY_BATCH, skyBatch(sky));
     const standing = sky.standingAt === null ? undefined : this.store.get(sky.standingAt);
-    if (sky.standingAt !== null) void this.learnTrail(sky.standingAt);
+    if (sky.standingAt !== null) void memory.learnTrail(this.check, this.came, sky.standingAt);
     if (standing === undefined) {
       // The trail may stand where the sky shows no star (a visit not kept): the star is asked for.
       if (sky.standingAt !== null) void this.restore(sky.standingAt);
@@ -199,6 +202,7 @@ export class Journey {
     // A move made after this one is the author's latest wish (the same star may be asked twice); a
     // «Назад» queued behind goes on from the knowledge landed on.
     if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;
+    this.flights.report(before.at, landed.id); // confirmed: the route walked moves only now
     if (!this.moves.isLatest(move)) return;
     if (landed.id !== id) memory.moveOn(landed, star, this.spark, this.store, this.framing);
     this.came.value = trail.cameFrom;
@@ -358,12 +362,6 @@ export class Journey {
   /** A star for `basics` beside `near`, the current star, the spark or the camera (`placeBeside`). */
   private placeNear(basics: KnownStar, near: KnowledgeId | null = null): Star | undefined {
     return memory.placeBeside([near, this.standing.value], basics, this.store, this.spark, this.camera);
-  }
-
-  /** The trail knows where the author came from; the sky shows only where they stand. Failure is no matter. */
-  private async learnTrail(at: KnowledgeId): Promise<void> {
-    const trail = await this.check.entry(at);
-    if (trail !== null) this.came.value = trail.cameFrom;
   }
 
   /** Leave the current star for `star`: the spark, the camera, the thread behind. Whether a new thread was drawn. */

@@ -5,6 +5,7 @@ import { Journey } from './journey';
 import type { Arrival, KnowledgeId, SkySnapshot } from './model';
 import type { AtlasApi } from './ports';
 import { ok, type Result } from './result';
+import { RouteChoice } from './routeChoice';
 import { FLIGHT_SECONDS } from './spark';
 import { StarStore } from './stars';
 import { knowledgeView, starInfo, stubApi, way } from './testing';
@@ -30,14 +31,21 @@ export const arrival = (
 export class Bench {
   readonly stars = new StarStore();
   readonly camera = new CameraRig(skyOrbit([]));
+  readonly choice = new RouteChoice();
   buzzes = 0;
 
   make(api: AtlasApi): Journey {
-    return new Journey(api, this.stars, this.camera, {
-      arrive: () => {
-        this.buzzes += 1;
+    return new Journey(
+      api,
+      this.stars,
+      this.camera,
+      {
+        arrive: () => {
+          this.buzzes += 1;
+        },
       },
-    });
+      this.choice,
+    );
   }
 }
 

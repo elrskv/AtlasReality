@@ -7,7 +7,18 @@ import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar } from '.
 import { placedNear, positionsOf, standAtFirst } from './placing';
 import type { Spark } from './spark';
 import type { Star, StarStore } from './stars';
+import type { TrailCheck } from './trailCheck';
 import type { Vec3 } from './vec';
+
+/** The trail knows where the author came from; the sky shows only where they stand. Failure is no matter. */
+export async function learnTrail(
+  check: TrailCheck,
+  came: { value: KnowledgeId | null },
+  at: KnowledgeId,
+): Promise<void> {
+  const trail = await check.entry(at);
+  if (trail !== null) came.value = trail.cameFrom;
+}
 
 /** What a flight drew on the trail: a star made up for it, a thread of its own. */
 export interface Drawn {

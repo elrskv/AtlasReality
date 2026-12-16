@@ -1,101 +1,20 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import type { Constellations } from './asking';
-import { CameraRig } from './camera';
-import { Journey } from './journey';
-import { arrival, flush } from './journeyTesting';
-import type { ConstellationInfo, SkySnapshot } from './model';
-import { ok } from './result';
-import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
-import { answerOpened, choosingAnswers, flewAlong, watchFlights } from './routeSteps';
-import { labelCandidates, LabelKind } from './starLabels';
-import { StarStore } from './stars';
-import { starInfo, stubApi } from './testing';
-import { skyOrbit } from './views';
+import { RouteChoice } from './routeChoice';
+import { answerOpened, choosingAnswers, flewAlong } from './routeSteps';
+import {
+  abc,
+  abd,
+  flyAll,
+  memoryStore,
+  namedRoute,
+  open,
+  route,
+  skyOf,
+  stopPages,
+} from './routeStepsTesting';
 
-const route = (questionId: number, steps: number[]): ConstellationInfo => ({
-  questionId,
-  question: `q${String(questionId)}`,
-  steps,
-});
-
-/** Two routes that share the step 1-2 (A-B) and part ways at 2; star 5 is off both. */
-const abc = route(1, [1, 2, 3]);
-const abd = route(2, [1, 2, 4]);
-const sky: SkySnapshot = {
-  constellations: [abc, abd],
-  stars: [1, 2, 3, 4, 5].map((id) => starInfo(id)),
-  standingAt: null,
-};
-
-const memoryStore = (): RouteStore & { kept: RememberedRoute | null } => ({
-  kept: null,
-  load() {
-    return this.kept;
-  },
-  save(value) {
-    this.kept = value;
-  },
-  clear() {
-    this.kept = null;
-  },
-});
-
-/** A page: a journey over the sky whose flights the fake service writes, and the choice it shares. */
-function page(store: RouteStore, at: number | null = null) {
-  const stars = new StarStore();
-  const choice = new RouteChoice(store);
-  let standing = at;
-  const api = stubApi({
-    fly: (id) => {
-      const came = standing;
-      standing = id;
-      return Promise.resolve(ok(arrival(id, came, [])));
-    },
-    knowledge: (id) => Promise.resolve(ok(arrival(id, null, []).knowledge)),
-  });
-  const journey = new Journey(api, stars, new CameraRig(skyOrbit([])), { arrive: () => undefined }, choice);
-  const stop = watchFlights(choice, journey);
-  journey.enter({ ...sky, standingAt: at });
-  choice.restore(sky.constellations);
-  return { journey, choice, stars, stop };
-}
-
-const flyAll = async (journey: Journey, ...ids: number[]): Promise<void> => {
-  for (const id of ids) {
-    await journey.flyTo(id);
-    await flush();
-  }
-};
-
-/** The stars the labels name as the route (the star the author stands at is named as the current one). */
-const namedRoute = (p: ReturnType<typeof page>): readonly number[] => {
-  const at = p.journey.standingAt.value;
-  if (at === null) return [];
-  return labelCandidates({
-    level: 'star',
-    standing: at,
-    standingName: null,
-    cameFrom: p.journey.cameFrom.value,
-    hinted: null,
-    constellations: p.journey.constellations.value,
-    choice: p.choice,
-    ways: [],
-    stars: p.stars,
-  })
-    .filter(({ kind }) => kind === LabelKind.Route)
-    .map(({ id }) => id);
-};
-
-let stops: (() => void)[] = [];
-beforeEach(() => {
-  for (const stop of stops) stop();
-  stops = [];
-});
-const open = (store: RouteStore, at: number | null = null): ReturnType<typeof page> => {
-  const made = page(store, at);
-  stops.push(made.stop);
-  return made;
-};
+afterEach(stopPages);
 
 describe('flewAlong', () => {
   it('chooses the step arrived at; a flight that is no step changes nothing', () => {
@@ -116,6 +35,31 @@ describe('flewAlong', () => {
     const fresh = new RouteChoice();
     flewAlong(fresh, [abc, abd], 1, 2);
     expect(fresh.current).toEqual({ questionId: 2, step: 1 });
+  });
+
+  it('with nothing remembered, takes the last given of the routes that go on, not one that ends here', () => {
+    const long = route(1, [1, 2, 3]);
+    const short = route(2, [1, 2]);
+    const choice = new RouteChoice();
+    flewAlong(choice, [long, short], 1, 2);
+    expect(choice.current).toEqual({ questionId: 1, step: 1 });
+    const none = new RouteChoice();
+    flewAlong(none, [short], 1, 2);
+    expect(none.current).toEqual({ questionId: 2, step: 1 });
+  });
+
+  it('when the remembered route lacks the step, takes the route that goes on, not the last given', () => {
+    const choice = new RouteChoice();
+    choice.choose(7, 0);
+    flewAlong(choice, [route(1, [1, 2, 3]), route(2, [1, 2])], 1, 2);
+    expect(choice.current).toEqual({ questionId: 1, step: 1 });
+  });
+
+  it('flying along a step of another route chooses that route, though the remembered one holds the star', () => {
+    const choice = new RouteChoice();
+    choice.choose(1, 1);
+    flewAlong(choice, [route(1, [5, 2, 3]), route(2, [1, 2, 4])], 1, 2);
+    expect(choice.current).toEqual({ questionId: 2, step: 1 });
   });
 
   it('takes the place nearest the remembered step where the route repeats the step', () => {
@@ -139,7 +83,7 @@ describe('answerOpened and choosingAnswers', () => {
         laid.push(questionId);
       },
     };
-    choosingAnswers(choice, port).layRoute(sky, 2);
+    choosingAnswers(choice, port).layRoute(skyOf([abc, abd], null), 2);
     expect(laid).toEqual([2]);
     expect(choice.current).toEqual({ questionId: 2, step: 0 });
     answerOpened(choice, 1);
@@ -158,11 +102,11 @@ describe('the route the author walks, in the journey (BUG-018)', () => {
 
   it('a side flight and back keeps the remembered route; button and labels agree', async () => {
     const p = open(memoryStore(), 1);
-    p.choice.choose(2, 0);
+    p.choice.choose(1, 0);
     await flyAll(p.journey, 2, 5, 2);
-    expect(p.choice.current).toEqual({ questionId: 2, step: 1 });
-    expect(p.journey.nextStep.value).toBe(4);
-    expect(namedRoute(p)).toEqual([1, 4]);
+    expect(p.choice.current).toEqual({ questionId: 1, step: 1 });
+    expect(p.journey.nextStep.value).toBe(3);
+    expect(namedRoute(p)).toEqual([1, 3]);
   });
 
   it('the shared step A-B follows the route chosen, either one', async () => {
@@ -181,23 +125,25 @@ describe('the route the author walks, in the journey (BUG-018)', () => {
   it('a reload after a side flight still goes on along the route, in the button and the labels', async () => {
     const store = memoryStore();
     const before = open(store, 1);
-    before.choice.choose(2, 0);
+    before.choice.choose(1, 0);
     await flyAll(before.journey, 2, 5);
     expect(before.journey.nextStep.value).toBeNull();
     // The reload: a new page over the same record, the sky read again, the author at the star he flew to.
     const after = open(store, 5);
+    expect(after.choice.current).toEqual({ questionId: 1, step: 1 });
     await flyAll(after.journey, 2);
-    expect(after.choice.current).toEqual({ questionId: 2, step: 1 });
-    expect(after.journey.nextStep.value).toBe(4);
-    expect(namedRoute(after)).toEqual([1, 4]);
+    expect(after.choice.current).toEqual({ questionId: 1, step: 1 });
+    expect(after.journey.nextStep.value).toBe(3);
+    expect(namedRoute(after)).toEqual([1, 3]);
   });
 
   it('a reload on the shared star itself keeps the remembered route', () => {
     const store = memoryStore();
-    store.kept = { questionId: 2, step: 1 };
+    store.kept = { questionId: 1, step: 1 };
     const after = open(store, 2);
-    expect(after.journey.nextStep.value).toBe(4);
-    expect(namedRoute(after)).toEqual([1, 4]);
+    expect(after.choice.current).toEqual({ questionId: 1, step: 1 });
+    expect(after.journey.nextStep.value).toBe(3);
+    expect(namedRoute(after)).toEqual([1, 3]);
   });
 
   it('the button and the labels share one choice: choosing changes both at once', () => {

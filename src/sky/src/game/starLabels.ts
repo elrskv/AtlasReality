@@ -4,7 +4,7 @@
 
 import type { ConstellationInfo, KnowledgeId, Way } from './model';
 import type { QualityTier } from './quality';
-import { RouteChoice } from './routeChoice';
+import type { RouteChoice } from './routeChoice';
 import type { Star } from './stars';
 import type { Vec3 } from './vec';
 import type { Level } from './views';
@@ -64,8 +64,8 @@ export interface LabelInput {
   readonly cameFrom: KnowledgeId | null;
   readonly hinted: KnowledgeId | null;
   readonly constellations: readonly ConstellationInfo[];
-  /** The route the author walks, the one «дальше по маршруту» reads; a choice of its own when none is given. */
-  readonly choice?: RouteChoice;
+  /** The route the author walks, the one «дальше по маршруту» reads. */
+  readonly choice: RouteChoice;
   /** The ways shown now (`WaysView.shown`). */
   readonly ways: readonly Way[];
   /** The second line of the stars that have one; a star with one and no other name is named last. */
@@ -82,7 +82,7 @@ export function routeOf(
   constellations: readonly ConstellationInfo[],
   current: KnowledgeId,
   cameFrom: KnowledgeId | null,
-  choice: RouteChoice = new RouteChoice(),
+  choice: RouteChoice,
 ): ConstellationInfo | null {
   return choice.route(constellations, current, cameFrom);
 }
