@@ -80,6 +80,38 @@ public sealed class VerificationBudgetTests(
         Assert.Null(await board.TakeAsync(TimeSpan.Zero, Ct));
     }
 
+    // TD-46 (GPT, tenth check, finding 2): the save of the first attempt breaks and writes no row. The next attempt counts the day
+    // under the gate, and that count reaches the board: the deferred card gets the room that is left without a request of anybody.
+    [Fact]
+    public async Task The_count_of_the_next_attempt_gives_the_room_out_again_after_an_attempt_whose_save_broke()
+    {
+        using CardBoard board = new(TimeProvider.System);
+        await using AtlasDbContext db = Db();
+        VerificationBudget budget = Budget(db, board, cap: 2);
+        Assert.Equal(0, await budget.RefillAsync([], Ct));
+        Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(1, 101, Ct));
+        board.Confirm(1, 101);
+        Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(2, 102, Ct));
+        board.Confirm(2, 102);
+        Assert.Equal(CardCheck.Deferred, await budget.ReserveAsync(3, 103, Ct));
+        board.Confirm(3, 103);
+        VerificationTicket? first = await board.TakeAsync(TimeSpan.Zero, Ct);
+        Generation broken = Attempt(PromptVersions.Verify + "1", GenerationPurpose.Verify, Now);
+        broken.KnowledgeId = -1;
+        await Assert.ThrowsAsync<DbUpdateException>(() => budget.AttemptAsync(broken, 1, 101, Ct));
+        board.Settle(1, 101, CardCheck.Failed);
+        board.Complete(first!.Value);
+        Assert.Equal(CardCheck.Deferred, board.Read(3).Checks[103]);
+        VerificationTicket? second = await board.TakeAsync(TimeSpan.Zero, Ct);
+        await using AtlasDbContext fresh = Db();
+
+        Assert.True(await Budget(fresh, board, cap: 2).AttemptAsync(
+            Attempt(PromptVersions.Verify + "1", GenerationPurpose.Verify, Now), 2, 102, Ct));
+
+        Assert.Equal(new VerificationTicket(2, 102), second);
+        Assert.Equal(CardCheck.Pending, board.Read(3).Checks[103]);
+    }
+
     [Fact]
     public async Task A_cap_of_zero_gives_no_place_and_a_request_then_has_no_room()
     {

@@ -52,7 +52,10 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         DateTimeOffset now = time.GetUtcNow();
 
         // The hard check of the cap, in the same step as the save: the attempts of the day are counted under the gate.
-        if (await AttemptsTodayAsync(now, ct) >= options.Value.DailyCap)
+        // The count is fresh, so the board hears it: after an attempt whose write was not known it is sure of the day again.
+        int attempts = await AttemptsTodayAsync(now, ct);
+        board.Counted(attempts, options.Value.DailyCap);
+        if (attempts >= options.Value.DailyCap)
         {
             return false;
         }

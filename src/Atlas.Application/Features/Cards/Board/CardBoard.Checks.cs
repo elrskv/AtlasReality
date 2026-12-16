@@ -239,6 +239,16 @@ internal sealed partial class CardBoard
     }
 
     /// <inheritdoc />
+    public void Counted(int attemptsToday, int cap)
+    {
+        lock (_gate)
+        {
+            Told(attemptsToday, cap);
+            Changed();
+        }
+    }
+
+    /// <inheritdoc />
     public void Settle(int knowledgeId, int descriptionId, CardCheck? state)
     {
         lock (_gate)

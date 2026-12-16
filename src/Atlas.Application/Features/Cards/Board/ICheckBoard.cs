@@ -81,6 +81,14 @@ internal interface ICheckBoard
     void Doubt();
 
     /// <summary>
+    /// The attempts of the day were counted in the database under the gate, with no operation of a card (an attempt counts them
+    /// before it saves its row): the board is told, and gives free room out by this count.
+    /// </summary>
+    /// <param name="attemptsToday">Rows of attempts today in the database.</param>
+    /// <param name="cap">The daily cap.</param>
+    void Counted(int attemptsToday, int cap);
+
+    /// <summary>
     /// The outcome of a check for the version: <c>failed</c>, <c>deferred</c> or null (forget the state); the place goes. It never
     /// creates a state: a version that was forgotten stays forgotten.
     /// </summary>

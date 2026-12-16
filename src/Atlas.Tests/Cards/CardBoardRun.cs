@@ -383,6 +383,9 @@ internal sealed class CardBoardRun : IDisposable
 
         // One attempt in twelve: the save of its row breaks. The row is there or not (the answer of the database was lost), the board
         // is told only that it is not known, and the check fails by the exception.
+        // The attempt counts the day before it saves its row, and tells the board (TD-46).
+        _board.Counted(_attempts, _cap);
+        _doubt = false;
         bool broken = _random.Next(12) == 0;
         bool written = !broken || _random.Next(2) == 0;
         _attempts += written ? 1 : 0;

@@ -75,7 +75,8 @@ namespace Atlas.Application.Features.Cards.Board;
 /// <para>
 /// <b>When the board is sure of the day.</b> The database counts the attempts; the board does not keep that count as a truth of its
 /// own. <c>Reserve</c>, <c>Request</c> and <c>Refill</c> come with the count read under the gate of the budget and decide by it,
-/// in that step. Between them (a commit, a rollback, the end of a check) the board gives free room out by the last count plus the
+/// in that step; an attempt tells the count it read before its row (<c>Counted</c>).
+/// Between them (a commit, a rollback, the end of a check) the board gives free room out by the last count plus the
 /// attempts written since - but only while it is sure: no attempt since that count has a write whose outcome is not known
 /// (<c>Doubt</c>; also a check that found the day full when the board did not), and the day of the clock is the day of the last
 /// <c>Refill</c>. Otherwise the day is full for the deferred versions: an attempt in doubt waits for the next count, a new day waits
