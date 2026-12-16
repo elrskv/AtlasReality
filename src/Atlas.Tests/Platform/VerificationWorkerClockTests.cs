@@ -45,6 +45,46 @@ public sealed class VerificationWorkerClockTests
         Assert.Equal(expected, wait);
     }
 
+    // TD-47 (GPT, tenth check, finding 3): midnight comes while the scan at the start runs. The scan counted the attempts of the old
+    // day, so the loop stands in the old day and scans again at once, in the new one, before it waits for a card.
+    [Fact]
+    public async Task A_midnight_inside_the_scan_makes_the_loop_scan_again_before_it_waits()
+    {
+        var clock = new SetClock { Now = Before };
+        var sender = new RescanSender { OnFirstRescan = () => clock.Now = After };
+        var consumer = new FirstWaitConsumer(() => sender.Rescans);
+        await using ServiceProvider services = new ServiceCollection().AddSingleton<ISender>(sender).BuildServiceProvider();
+        using var worker = new VerificationWorker(
+            consumer,
+            services.GetRequiredService<IServiceScopeFactory>(),
+            Options.Create(new AtlasOptions()),
+            clock,
+            NullLogger<VerificationWorker>.Instance);
+
+        await worker.StartAsync(TestContext.Current.CancellationToken);
+        (TimeSpan wait, int rescans) = await consumer.First.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await worker.StopAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, rescans);
+        Assert.Equal(TimeSpan.FromDays(1) - TimeSpan.FromSeconds(1), wait);
+    }
+
+    // A clock in UTC that reads what it is set to.
+    private sealed class SetClock : TimeProvider
+    {
+        private long _ticks;
+
+        public DateTimeOffset Now
+        {
+            get => new(Volatile.Read(ref _ticks), TimeSpan.Zero);
+            set => Volatile.Write(ref _ticks, value.UtcTicks);
+        }
+
+        public override TimeZoneInfo LocalTimeZone => TimeZoneInfo.Utc;
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     // A clock in UTC that reads 23:59:59 until the given reading and 00:00:01 of the next day from it on.
     private sealed class JumpingClock(int jumpAtReading) : TimeProvider
     {
@@ -89,10 +129,16 @@ public sealed class VerificationWorkerClockTests
 
         public int Rescans => Volatile.Read(ref _rescans);
 
+        public Action? OnFirstRescan { get; init; }
+
         public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default)
         {
             Assert.IsType<RescanCommand>(request);
-            Interlocked.Increment(ref _rescans);
+            if (Interlocked.Increment(ref _rescans) == 1)
+            {
+                OnFirstRescan?.Invoke();
+            }
+
             return Task.FromResult((TResponse)(object)0);
         }
 

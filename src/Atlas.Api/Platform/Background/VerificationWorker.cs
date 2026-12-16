@@ -36,8 +36,7 @@ internal sealed partial class VerificationWorker(
 
         try
         {
-            await RescanAsync(stoppingToken);
-            DateOnly day = Today();
+            DateOnly day = await RescanAsync(stoppingToken);
             while (!stoppingToken.IsCancellationRequested)
             {
                 day = await StepAsync(day, stoppingToken);
@@ -60,8 +59,7 @@ internal sealed partial class VerificationWorker(
             DateTimeOffset now = time.GetLocalNow();
             if (DayOf(now) != day)
             {
-                await RescanAsync(stopping);
-                return Today();
+                return await RescanAsync(stopping);
             }
 
             VerificationTicket? ticket = await consumer.TakeAsync(UntilMidnight(now), stopping);
@@ -74,8 +72,7 @@ internal sealed partial class VerificationWorker(
                     consumer.GiveBack(taken);
                 }
 
-                await RescanAsync(stopping);
-                return today;
+                return await RescanAsync(stopping);
             }
 
             if (ticket is { } next)
@@ -109,17 +106,21 @@ internal sealed partial class VerificationWorker(
         }
     }
 
-    // At the start and at the change of the day; asks again every half a minute while the database is not there.
-    private async Task RescanAsync(CancellationToken stopping)
+    // At the start and at the change of the day; asks again every half a minute while the database is not there. Returns the day
+    // that was scanned. The clock is read once for the scan: its day is the day the attempts are counted for, the day the board
+    // takes as scanned and the day the loop stands in, so a midnight that comes while the scan runs is seen by the next turn of the
+    // loop, which scans the new day (it would otherwise go without its automatic checks).
+    private async Task<DateOnly> RescanAsync(CancellationToken stopping)
     {
         while (true)
         {
             try
             {
+                DateTimeOffset now = time.GetLocalNow();
                 await using AsyncServiceScope scope = scopes.CreateAsyncScope();
-                int queued = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RescanCommand(), stopping);
+                int queued = await scope.ServiceProvider.GetRequiredService<ISender>().Send(new RescanCommand(now), stopping);
                 LogRescanned(logger, queued);
-                return;
+                return DayOf(now);
             }
             catch (OperationCanceledException) when (stopping.IsCancellationRequested)
             {

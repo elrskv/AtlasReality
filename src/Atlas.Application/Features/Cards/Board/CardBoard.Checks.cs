@@ -282,14 +282,14 @@ internal sealed partial class CardBoard
     }
 
     /// <inheritdoc />
-    public int Refill(IReadOnlyList<QueuedCard> newestFirst, int attemptsToday, int cap)
+    public int Refill(IReadOnlyList<QueuedCard> newestFirst, int attemptsToday, int cap, DateOnly? day = null)
     {
         lock (_gate)
         {
             // 1. The rescan read the versions some time ago. What it read is committed and is learnt; then each card is the newest
             // version the board knows, and only if that one waits for a check: a replaced version never takes a place.
             Told(attemptsToday, cap);
-            _refilled = Today;
+            _refilled = day ?? Today;
             var read = new HashSet<Track>();
             var waiting = new HashSet<Track>();
             foreach (QueuedCard card in newestFirst)

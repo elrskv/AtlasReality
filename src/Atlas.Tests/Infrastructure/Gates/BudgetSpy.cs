@@ -46,5 +46,6 @@ internal sealed class BudgetSpy(IVerificationBudget inner, GateHooks hooks) : IV
         return taken;
     }
 
-    public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct) => inner.RefillAsync(newestFirst, ct);
+    public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, DateTimeOffset? at, CancellationToken ct) =>
+        inner.RefillAsync(newestFirst, at, ct);
 }

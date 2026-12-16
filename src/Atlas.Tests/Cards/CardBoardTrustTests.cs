@@ -113,6 +113,24 @@ public sealed class CardBoardTrustTests
         Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 101));
     }
 
+    // TD-47 (GPT, tenth check, finding 3): the scan counted the attempts just before midnight and reaches the board just after it. The
+    // day that was scanned is the day of the count, not the day of the clock of the board: nothing is given out by yesterday's
+    // count, and the scan of the new day, which the background service sends next, serves the cards.
+    [Fact]
+    public void A_scan_whose_count_is_of_the_day_before_gives_no_room_and_the_scan_of_the_new_day_does()
+    {
+        var clock = new ManualTimeProvider();
+        using var board = new CardBoard(clock);
+        var counted = DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime);
+        clock.Advance(TimeSpan.FromDays(1));
+
+        Assert.Equal(0, board.Refill([new QueuedCard(1, 101)], 0, 1, counted));
+
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 101));
+        Assert.Equal(1, board.Refill([new QueuedCard(1, 101)], 0, 1, counted.AddDays(1)));
+        Assert.Equal(CardCheck.Pending, StateOf(board, 1, 101));
+    }
+
     [Fact]
     public void A_place_freed_after_midnight_waits_for_the_rescan_of_the_day()
     {

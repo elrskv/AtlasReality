@@ -47,7 +47,10 @@ internal interface IVerificationBudget
 
     /// <summary>The scan: the cards that are not yet <c>pending</c> take the room that is left, the newest first, the rest wait.</summary>
     /// <param name="newestFirst">The cards of the service, the newest first.</param>
+    /// <param name="at">
+    /// The moment of the scan: the attempts of its local day are counted and that day is the day the board has scanned. Null: now.
+    /// </param>
     /// <param name="ct">Cancels the count.</param>
     /// <returns>How many cards were put in the queue.</returns>
-    Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct);
+    Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, DateTimeOffset? at, CancellationToken ct);
 }

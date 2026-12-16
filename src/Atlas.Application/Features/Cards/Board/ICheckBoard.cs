@@ -114,6 +114,10 @@ internal interface ICheckBoard
     /// <param name="newestFirst">The cards of the service as the database gave them, the newest first.</param>
     /// <param name="attemptsToday">Rows of attempts today in the database.</param>
     /// <param name="cap">The daily cap.</param>
+    /// <param name="day">
+    /// The local day the attempts were counted for: the day the board has scanned. When the clock of the board is already in another
+    /// day, no free room is given out by this scan. Null: the day of the clock of the board.
+    /// </param>
     /// <returns>How many of the cards read were put in the queue.</returns>
-    int Refill(IReadOnlyList<QueuedCard> newestFirst, int attemptsToday, int cap);
+    int Refill(IReadOnlyList<QueuedCard> newestFirst, int attemptsToday, int cap, DateOnly? day = null);
 }

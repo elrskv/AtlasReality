@@ -19,10 +19,14 @@ public sealed class VerificationBudgetTests(
     // 01:30 of 12 December at +03:00: the local day began at 21:00 UTC of the 11th, though the UTC date has not changed.
     private static readonly DateTimeOffset Now = new(2026, 12, 11, 22, 30, 0, TimeSpan.Zero);
 
+    // The one clock of the budget and of the board (as in the service): the day that is scanned is the day of the board.
+    private static readonly ZonedClock Clock = new(
+        new ManualTimeProvider(Now), TimeZoneInfo.CreateCustomTimeZone("plus3", TimeSpan.FromHours(3), "plus3", "plus3"));
+
     [Fact]
     public async Task Only_the_checks_of_the_service_in_the_local_day_count_against_the_cap()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         await AddAttemptAsync(PromptVersions.Verify + "1", GenerationPurpose.Verify, At(21, 30));
         // None of these counts: the day before by local time (the UTC date is the same), the next day, the probe, a card, no version.
@@ -41,7 +45,7 @@ public sealed class VerificationBudgetTests(
     [Fact]
     public async Task The_row_of_an_attempt_counts_once_its_place_has_gone()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 1);
         Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(1, 101, Ct));
@@ -60,10 +64,10 @@ public sealed class VerificationBudgetTests(
     [Fact]
     public async Task An_attempt_whose_save_breaks_leaves_its_place_to_nobody_until_the_day_is_counted_again()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 1);
-        Assert.Equal(0, await budget.RefillAsync([], Ct));
+        Assert.Equal(0, await budget.RefillAsync([], null, Ct));
         Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(1, 101, Ct));
         board.Confirm(1, 101);
         Assert.Equal(CardCheck.Deferred, await budget.ReserveAsync(2, 102, Ct));
@@ -85,10 +89,10 @@ public sealed class VerificationBudgetTests(
     [Fact]
     public async Task The_count_of_the_next_attempt_gives_the_room_out_again_after_an_attempt_whose_save_broke()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 2);
-        Assert.Equal(0, await budget.RefillAsync([], Ct));
+        Assert.Equal(0, await budget.RefillAsync([], null, Ct));
         Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(1, 101, Ct));
         board.Confirm(1, 101);
         Assert.Equal(CardCheck.Pending, await budget.ReserveAsync(2, 102, Ct));
@@ -115,7 +119,7 @@ public sealed class VerificationBudgetTests(
     [Fact]
     public async Task A_cap_of_zero_gives_no_place_and_a_request_then_has_no_room()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 0);
 
@@ -126,7 +130,7 @@ public sealed class VerificationBudgetTests(
     [Fact]
     public async Task A_request_takes_a_place_and_a_second_one_is_already_queued()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 1);
 
@@ -138,11 +142,11 @@ public sealed class VerificationBudgetTests(
     [Fact]
     public async Task A_rescan_queues_as_many_cards_as_there_is_room_for_the_newest_first()
     {
-        using CardBoard board = new(TimeProvider.System);
+        using CardBoard board = new(Clock);
         await using AtlasDbContext db = Db();
         VerificationBudget budget = Budget(db, board, cap: 2);
 
-        int queued = await budget.RefillAsync([new QueuedCard(1, 101), new QueuedCard(2, 102), new QueuedCard(3, 103)], Ct);
+        int queued = await budget.RefillAsync([new QueuedCard(1, 101), new QueuedCard(2, 102), new QueuedCard(3, 103)], null, Ct);
 
         // The newest versions get the room, whatever the order of the list.
         Assert.Equal(2, queued);
@@ -171,12 +175,8 @@ public sealed class VerificationBudgetTests(
 
     private static DateTimeOffset At(int hour, int minute) => new(2026, 12, 11, hour, minute, 0, TimeSpan.Zero);
 
-    private static VerificationBudget Budget(AtlasDbContext db, CardBoard board, int cap)
-    {
-        var zone = TimeZoneInfo.CreateCustomTimeZone("plus3", TimeSpan.FromHours(3), "plus3", "plus3");
-        var clock = new ZonedClock(new ManualTimeProvider(Now), zone);
-        return new VerificationBudget(db, board, Options.Create(new VerificationOptions { DailyCap = cap }), clock);
-    }
+    private static VerificationBudget Budget(AtlasDbContext db, CardBoard board, int cap) =>
+        new(db, board, Options.Create(new VerificationOptions { DailyCap = cap }), Clock);
 
     private static Generation Attempt(string? version, GenerationPurpose purpose, DateTimeOffset at) =>
         new() { Purpose = purpose, Model = "test", PromptVersion = version, StartedAt = at };

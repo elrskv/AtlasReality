@@ -28,8 +28,8 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         UnderGateAsync(() => AttemptInGateAsync(attempt, knowledgeId, descriptionId, ct), ct);
 
     /// <inheritdoc />
-    public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct) =>
-        UnderGateAsync(() => RefillInGateAsync(newestFirst, ct), ct);
+    public Task<int> RefillAsync(IReadOnlyList<QueuedCard> newestFirst, DateTimeOffset? at, CancellationToken ct) =>
+        UnderGateAsync(() => RefillInGateAsync(newestFirst, at, ct), ct);
 
     private async Task<CardCheck> ReserveInGateAsync(int knowledgeId, int descriptionId, CancellationToken ct)
     {
@@ -79,10 +79,14 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         return true;
     }
 
-    private async Task<int> RefillInGateAsync(IReadOnlyList<QueuedCard> newestFirst, CancellationToken ct)
+    // One moment for the whole scan: the attempts are counted for its local day and the board takes that day as scanned. A midnight
+    // that comes meanwhile leaves the board unsure of the new day, and the sender, who stands in the same old day, scans again.
+    private async Task<int> RefillInGateAsync(IReadOnlyList<QueuedCard> newestFirst, DateTimeOffset? at, CancellationToken ct)
     {
-        int attempts = await AttemptsTodayAsync(time.GetUtcNow(), ct);
-        return board.Refill(newestFirst, attempts, options.Value.DailyCap);
+        DateTimeOffset now = at ?? time.GetUtcNow();
+        int attempts = await AttemptsTodayAsync(now, ct);
+        var day = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, time.LocalTimeZone).Date);
+        return board.Refill(newestFirst, attempts, options.Value.DailyCap, day);
     }
 
     private async Task<T> UnderGateAsync<T>(Func<Task<T>> work, CancellationToken ct)
