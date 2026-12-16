@@ -1,9 +1,9 @@
 // Input (task T16; frontend standard, «Ввод»): mouse, touch and keys become the same actions of the game,
 // so the rules never know what was pressed. Left drag or one finger turns the sky; right drag, alone or
 // with left, or two fingers move it (§61); wheel, pinch, W and S go nearer and farther; a click or a tap
-// acts on what is under it; a double click, a long press or a right click without moving opens the card.
+// acts on what is under it; a double click or tap, a mouse long press or a right click opens the card.
 // A mouse click acts only when no second click follows: a double click on another star opens its card
-// without flying there (spec F001, «Что входит», 6). On the phone two taps name and fly (criterion 10).
+// without flying there (spec F001, «Что входит», 6). A finger does the same with its taps (§171).
 
 import { DOUBLE_TAP_MS, follows } from './doubleTap';
 import type { GestureGate } from './inputGate';
@@ -329,9 +329,9 @@ export class Gestures {
   }
 
   /**
-   * A finger's tap names at once; a second one close to it opens the card of what the first was on (§171). A
-   * tap that would fly (the star under it is named already) waits as a mouse click does, so that a double tap
-   * opens the card without the flight.
+   * A finger's tap names at once; a second one close to it opens the card of what the first was on (§171), marked
+   * at the first, for the sky moves (BUG-022). A tap that would fly (its star is named already) waits as a mouse
+   * click does, so that a double tap opens the card without the flight.
    */
   private touchTap(e: PointerSample): void {
     const last = this.lastTouch;
@@ -343,11 +343,9 @@ export class Gestures {
     }
     this.flushClick(Infinity);
     this.lastTouch = { x: e.x, y: e.y, time: e.time };
-    if (this.controls.flies?.(e.x, e.y) === true) {
-      this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'touch' };
-    } else {
-      this.controls.tap(e.x, e.y, e.kind);
-    }
+    this.controls.mark(e.x, e.y);
+    if (this.controls.flies?.(e.x, e.y) !== true) this.controls.tap(e.x, e.y, e.kind);
+    else this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'touch' };
   }
 
   /** The waiting click acts, once no second click can follow it by `now`; one the reveal has passed over is dropped. */
