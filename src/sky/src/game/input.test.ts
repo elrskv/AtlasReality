@@ -37,8 +37,9 @@ class Recorder implements Controls {
   back(): void {
     this.calls.push('back');
   }
-  doubleTap(x: number, y: number): void {
+  doubleTap(x: number, y: number): boolean {
     this.calls.push(`double ${String(x)} ${String(y)}`);
+    return true;
   }
   /** Calls other than holding. */
   mark(x: number, y: number): void {

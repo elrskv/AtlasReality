@@ -2,7 +2,7 @@
 // journey through the picker — the engine's answer to «what is under this point».
 
 import type { CameraRig } from './camera';
-import { fingerFly, fingerTap } from './fingers';
+import { fingerFly, fingerOpensCard, fingerTap } from './fingers';
 import type { Controls, PointerKind } from './input';
 import type { Journey } from './journey';
 import type { KnowledgeId } from './model';
@@ -35,8 +35,9 @@ function cameraControls(camera: CameraRig): Pick<Controls, 'hold' | 'rotate' | '
 }
 
 /**
- * The star under a click or tap, taken when it was let go: the tap acts a moment later, and a double tap opens
- * the card of what the first tap was on, when the camera may have moved on (`undefined` — nothing marked).
+ * The star under a click or tap, taken when it was let go: the tap acts a moment later, and a double click opens
+ * the card, a double tap flies, to what the first one was on, when the camera may have moved on
+ * (`undefined` — nothing marked).
  */
 class Marks {
   private marked: KnowledgeId | null | undefined;
@@ -60,7 +61,8 @@ class Marks {
   /** The star of a tap: a mouse click's mark is used up by its tap, a finger's stays for the double tap. */
   at(x: number, y: number, kind: PointerKind): KnowledgeId | null {
     if (kind === 'mouse') return this.take(x, y);
-    return (kind === 'touch' ? this.marked : undefined) ?? this.resolve(x, y, kind);
+    // A touch mark of `null` is a mark too: empty sky stays empty sky.
+    return kind === 'touch' && this.marked !== undefined ? this.marked : this.resolve(x, y, kind);
   }
 }
 
@@ -89,10 +91,12 @@ export function gameControls(
       if (kind === 'touch') fingerTap(journey, id);
       else journey.tap(id, kind);
     },
+    opensCard: (x, y) => fingerOpensCard(journey, marks.at(x, y, 'touch')),
     doubleTap: (x, y, kind) => {
       const id = take(x, y);
-      if (kind === 'touch') fingerFly(journey, id);
-      else if (id !== null) journey.openCard(id);
+      if (kind === 'touch') return fingerFly(journey, id);
+      if (id !== null) journey.openCard(id);
+      return id !== null;
     },
     hover: (x, y) => {
       journey.hover(picker.pick(x, y));

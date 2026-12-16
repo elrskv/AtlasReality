@@ -229,7 +229,7 @@ describe('CameraRig near the star in close-up', () => {
       unhover: ignore,
       openCard: ignore,
       mark: ignore,
-      doubleTap: ignore,
+      doubleTap: () => false,
       back: ignore,
     });
     const finger = (id: number, x: number, time: number): PointerSample => ({

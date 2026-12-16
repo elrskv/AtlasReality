@@ -87,9 +87,9 @@ describe('wayProjector', () => {
     expect(early.currentStar()).toBeNull();
   });
 
-  it('puts the current star on the screen, and has none when it is off screen or behind the eye', () => {
+  it('puts the current star on the screen, off screen too, and has none behind the eye', () => {
     expect(wayProjector(sky([2]), stars, () => eye).currentStar()).toEqual({ x: 400, y: 300 });
-    expect(wayProjector(sky([2], 5), stars, () => eye).currentStar()).toBeNull();
+    expect(wayProjector(sky([2], 5), stars, () => eye).currentStar()).toEqual({ x: 1000, y: 300 });
     expect(wayProjector(sky([2], 4), stars, () => eye).currentStar()).toBeNull();
     expect(wayProjector(sky([2], 99), stars, () => eye).currentStar()).toBeNull();
   });
@@ -121,5 +121,12 @@ describe('wayProjector', () => {
     expect(aim.at({ x: 100, y: 500 })).toBeNull();
     state.level.value = 'sky';
     expect(aim.at({ x: 470, y: 305 })).toBeNull();
+  });
+
+  it('names a thread with the current star off screen, after a pan', () => {
+    // Star 5 is at x = 1000, past the right edge; its thread to star 2 runs back across the screen.
+    const aim = new WayAim(wayProjector(sky([2], 5), stars, () => eye));
+    expect(aim.at({ x: 700, y: 300 })).toBe(2);
+    expect(aim.at({ x: 700, y: 500 })).toBeNull();
   });
 });

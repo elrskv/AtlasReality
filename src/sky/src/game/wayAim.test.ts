@@ -26,12 +26,12 @@ describe('wayByThread', () => {
     expect(wayByThread(origin, { x: 220, y: 378 }, [right, up])).toBe(1);
   });
 
-  it('takes a thread at exactly 26 px and not at 27', () => {
+  it('takes a thread nearer than 26 px, and not one at exactly 26', () => {
     expect(THREAD_RADIUS).toBe(26);
-    expect(wayByThread(origin, { x: 300, y: 426 }, [right])).toBe(2);
-    expect(wayByThread(origin, { x: 300, y: 427 }, [right])).toBeNull();
-    expect(wayByThread(origin, { x: 300, y: 374 }, [right])).toBe(2);
-    expect(wayByThread(origin, { x: 300, y: 373 }, [right])).toBeNull();
+    expect(wayByThread(origin, { x: 300, y: 425.5 }, [right])).toBe(2);
+    expect(wayByThread(origin, { x: 300, y: 426 }, [right])).toBeNull();
+    expect(wayByThread(origin, { x: 300, y: 374.5 }, [right])).toBe(2);
+    expect(wayByThread(origin, { x: 300, y: 374 }, [right])).toBeNull();
   });
 
   it('is null for no ways', () => {

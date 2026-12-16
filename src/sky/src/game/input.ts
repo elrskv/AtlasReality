@@ -1,9 +1,10 @@
 // Input (task T16; frontend standard, «Ввод»): mouse, touch and keys become the same actions of the game,
 // so the rules never know what was pressed. Left drag or one finger turns the sky; right drag, alone or
 // with left, or two fingers move it (§61); wheel, pinch, W and S go nearer and farther; a click or a tap
-// acts on what is under it; a double click or tap, a mouse long press or a right click opens the card.
-// A mouse click acts only when no second click follows: a double click on another star opens its card
-// without flying there (spec F001, «Что входит», 6). A finger does the same with its taps (§171).
+// acts on what is under it; a double click, a mouse long press or a right click opens the card; a finger's
+// double tap flies (§175). A mouse click acts only when no second click follows: a double click on another
+// star opens its card without flying there (spec F001, «Что входит», 6). A finger's tap that would open the
+// card waits the same way; one that only names acts at once.
 
 import { DOUBLE_TAP_MS, follows } from './doubleTap';
 import type { GestureGate } from './inputGate';
@@ -36,6 +37,8 @@ export interface Controls {
   dolly(amount: number): void;
   /** A click or tap at a point: a click flies there; a finger names it (on the current star, opens the card). */
   tap(x: number, y: number, kind: PointerKind): void;
+  /** A finger's tap here, marked, would open a card: it waits for a second tap as a click does. */
+  opensCard?(x: number, y: number): boolean;
   /** The mouse is over a point with no button held. */
   hover(x: number, y: number): void;
   /** The mouse left the sky (onto a panel or out of the page): it is over nothing. */
@@ -44,8 +47,11 @@ export interface Controls {
   openCard(at: { readonly x: number; readonly y: number } | null): void;
   /** A click or tap was let go here: take what is under it now, for the tap or double tap that follows. */
   mark(x: number, y: number, kind: PointerKind): void;
-  /** The second of a double click or tap, on what the first was on: a click opens its card, a finger flies (§175). */
-  doubleTap(x: number, y: number, kind: PointerKind): void;
+  /**
+   * The second of a double click or tap, on what the first was on: a click opens its card, a finger flies (§175).
+   * `false` — the first was on nothing and it did not act: a finger's second tap is then a single tap.
+   */
+  doubleTap(x: number, y: number, kind: PointerKind): boolean;
   back(): void;
 }
 
@@ -60,7 +66,7 @@ const ABSORBED: Controls = {
   unhover: () => undefined,
   openCard: () => undefined,
   mark: () => undefined,
-  doubleTap: () => undefined,
+  doubleTap: () => false,
   back: () => undefined,
 };
 
@@ -117,7 +123,10 @@ export class Gestures {
   private readonly contacts = new Map<number, Contact>();
   private mode: Mode = 'idle';
   private longPressDone = false;
-  /** A click that waits to see whether a second one follows. */
+  /**
+   * A click that waits to see whether a second one follows; `kind` — the mouse's click, or a finger's tap that
+   * would open a card.
+   */
   private pendingClick: { x: number; y: number; time: number; token: number; kind: PointerKind } | null =
     null;
   private pinchSpan = 0;
@@ -132,8 +141,8 @@ export class Gestures {
   private readonly pinchMoved = new Set<number>();
   private pinchSince = 0;
 
-  /** A finger's tap that a second one may follow (a double tap opens the card). */
-  private lastTouch: { x: number; y: number; time: number } | null = null;
+  /** A finger's tap that a second one may follow (a double tap flies); `token` — the reveal's, as a click's. */
+  private lastTouch: { x: number; y: number; time: number; token: number } | null = null;
 
   /**
    * `gate` — the answer reveal's: while it runs the sky does not move and only a skip acts (`GestureGate`).
@@ -218,6 +227,7 @@ export class Gestures {
   /** The page lost the pointer altogether (the window lost focus): every press ends with no action. */
   cancelAll(): void {
     this.pendingClick = null;
+    this.lastTouch = null;
     this.gate?.releaseAll();
     for (const id of [...this.contacts.keys()]) this.cancel(id);
   }
@@ -229,7 +239,7 @@ export class Gestures {
     if (this.pinchMoved.size > 0 && now - this.pinchSince > PINCH_WAIT_MS) this.pinchStep();
     if (this.mode !== 'press' || this.longPressDone || this.contacts.size !== 1) return;
     const contact = this.contacts.values().next().value;
-    // A finger opens the card with a double tap (§171); the long press is the mouse's and the pen's.
+    // A finger opens the card with a tap on the current star (§175); the long press is the mouse's and the pen's.
     if (contact === undefined || contact.kind === 'touch' || now - contact.startTime < LONG_PRESS_MS) return;
     this.longPressDone = true;
     this.controls.openCard({ x: contact.x, y: contact.y });
@@ -327,20 +337,23 @@ export class Gestures {
   }
 
   /**
-   * A finger's tap acts at once — it names, or opens the current star's card — since nothing it does needs undoing;
-   * a second one close to it flies to what the first was on (§175), marked at the first, for the sky moves (BUG-022).
+   * A finger's tap that only names acts at once; one that would open the card waits as a click does. A second tap
+   * close to it flies to what the first was on (§175), marked at the first, for the sky moves (BUG-022); when the
+   * first was on nothing, or the reveal came between, the second is a single tap.
    */
   private touchTap(e: PointerSample): void {
     const last = this.lastTouch;
-    if (last !== null && follows(last, e)) {
-      this.lastTouch = null;
-      this.controls.doubleTap(last.x, last.y, 'touch');
-      return;
+    this.lastTouch = null;
+    if (last !== null && follows(last, e) && this.gate?.stale(last.token) !== true) {
+      this.pendingClick = null;
+      if (this.controls.doubleTap(last.x, last.y, 'touch')) return;
     }
     this.flushClick(Infinity);
-    this.lastTouch = { x: e.x, y: e.y, time: e.time };
+    const token = this.gate?.token() ?? 0;
+    this.lastTouch = { x: e.x, y: e.y, time: e.time, token };
     this.controls.mark(e.x, e.y, e.kind);
-    this.controls.tap(e.x, e.y, e.kind);
+    if (this.controls.opensCard?.(e.x, e.y) !== true) this.controls.tap(e.x, e.y, e.kind);
+    else this.pendingClick = { x: e.x, y: e.y, time: e.time, token, kind: 'touch' };
   }
 
   /** The waiting click acts, once no second click can follow it by `now`; one the reveal has passed over is dropped. */

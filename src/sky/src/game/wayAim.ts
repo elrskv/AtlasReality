@@ -22,13 +22,13 @@ export interface WayEnd {
 export interface WayProjector {
   /** The author is at a star, not at the sky's general view. */
   atStarLevel(): boolean;
-  /** Where the current star is on the screen; `null` when it is off screen. */
+  /** Where the current star is on the screen, off screen too; `null` when it is behind the eye. */
   currentStar(): ScreenXY | null;
   /** The ends of the ways drawn now (the page of the explorer, or all in the atlas). */
   wayEnds(): readonly WayEnd[];
 }
 
-/** A tap this near a thread (px) names its way; a thread at exactly this distance is still taken. */
+/** A tap nearer than this to a thread (px) names its way; a thread at exactly this distance is not taken. */
 export const THREAD_RADIUS = 26;
 
 /** The distance from `point` to the segment `a`–`b`. */
@@ -43,7 +43,7 @@ function distanceToSegment(point: ScreenXY, a: ScreenXY, b: ScreenXY): number {
 
 /**
  * The way whose thread — the segment from `origin` (the current star) to the end — passes nearest `tap`, if it
- * is within `THREAD_RADIUS`; otherwise `null`. Equal distances: the way listed first.
+ * is nearer than `THREAD_RADIUS`; otherwise `null`. Equal distances: the way listed first.
  */
 export function wayByThread(origin: ScreenXY, tap: ScreenXY, ends: readonly WayEnd[]): KnowledgeId | null {
   // Every thread starts at the current star: a tap beside it is near all of them and names none.
@@ -51,7 +51,7 @@ export function wayByThread(origin: ScreenXY, tap: ScreenXY, ends: readonly WayE
   let best: { to: KnowledgeId; distance: number } | null = null;
   for (const end of ends) {
     const distance = distanceToSegment(tap, origin, end.at);
-    if (distance <= THREAD_RADIUS && (best === null || distance < best.distance)) {
+    if (distance < THREAD_RADIUS && (best === null || distance < best.distance)) {
       best = { to: end.to, distance };
     }
   }

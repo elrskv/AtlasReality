@@ -14,15 +14,21 @@ export interface FingerJourney {
   flyTo(id: KnowledgeId): Promise<unknown>;
 }
 
+/** A finger's tap on `id` opens the card: it is on the current star and the flight is over. */
+export function fingerOpensCard(journey: FingerJourney, id: KnowledgeId | null): boolean {
+  return id !== null && id === journey.standingAt.peek() && !journey.flying;
+}
+
 /** A finger's tap on `id` (`null` — on empty sky): it names; on the current star at rest it opens the card. */
 export function fingerTap(journey: FingerJourney, id: KnowledgeId | null): void {
-  if (id !== null && id === journey.standingAt.peek() && !journey.flying) journey.openCard(id);
+  if (fingerOpensCard(journey, id)) journey.openCard(id);
   else journey.hover(id);
 }
 
-/** A finger's double tap on `id`: a flight; on the current star — its card, as one tap there. */
-export function fingerFly(journey: FingerJourney, id: KnowledgeId | null): void {
-  if (id === null) return;
+/** A finger's double tap on `id`: a flight; on the current star — its card, as one tap there. `false` — on nothing. */
+export function fingerFly(journey: FingerJourney, id: KnowledgeId | null): boolean {
+  if (id === null) return false;
   if (id === journey.standingAt.peek()) fingerTap(journey, id);
   else void journey.flyTo(id);
+  return true;
 }

@@ -46,7 +46,7 @@ const controls: Controls = {
   unhover: () => undefined,
   openCard: () => undefined,
   mark: () => undefined,
-  doubleTap: () => undefined,
+  doubleTap: () => false,
   back: () => undefined,
 };
 

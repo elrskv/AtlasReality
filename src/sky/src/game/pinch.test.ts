@@ -17,7 +17,7 @@ function recorder(): { controls: Controls; actions: string[] } {
     unhover: ignore,
     openCard: ignore,
     mark: ignore,
-    doubleTap: ignore,
+    doubleTap: () => false,
     back: ignore,
   };
   return { controls, actions };

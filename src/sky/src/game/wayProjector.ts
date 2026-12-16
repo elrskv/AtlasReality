@@ -3,7 +3,7 @@
 // on the screen, the end of a way that runs behind the eye being the visible end of the cut segment.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import { onScreen, type Projector, type ScreenPoint } from './labels';
+import type { Projector, ScreenPoint } from './labels';
 import type { KnowledgeId } from './model';
 import type { Star } from './stars';
 import { lerp, type Vec3 } from './vec';
@@ -65,7 +65,8 @@ export function wayProjector(
       const star = standing();
       if (eye === null || star === undefined) return null;
       const point = fresh();
-      if (!eye.project(star.position, point) || !onScreen(point, eye.viewport)) return null;
+      // Off screen too: after a pan the threads still run across the screen from a star beyond its edge.
+      if (!eye.project(star.position, point)) return null;
       return { x: point.x, y: point.y };
     },
     wayEnds: () => {

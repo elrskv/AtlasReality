@@ -7,12 +7,13 @@ import { CameraRig } from './camera';
 import { gameControls } from './controls';
 import { Gestures, type PointerKind, type PointerSample } from './input';
 import { Journey } from './journey';
-import { flush } from './journeyTesting';
+import { flush, land } from './journeyTesting';
 import { ok } from './result';
 import { RouteChoice } from './routeChoice';
 import { StarStore } from './stars';
 import { knowledgeView, starInfo, stubApi } from './testing';
 import { skyOrbit } from './views';
+import { WayAim, type WayProjector } from './wayAim';
 
 const THREAD = { x: 100, y: 100 };
 const ELSEWHERE = { x: 300, y: 300 };
@@ -28,7 +29,12 @@ const press = (id: number, kind: PointerKind, at: { x: number; y: number }, time
 });
 
 /** The thread at `THREAD` leads to star 2; `star` is what the picker finds under a point, if anything. */
-function setup(star: (x: number, y: number) => number | null = () => null) {
+function setup(
+  star: (x: number, y: number) => number | null = () => null,
+  threadAim: Pick<WayAim, 'at'> = {
+    at: (tap) => (tap.x === THREAD.x && tap.y === THREAD.y ? 2 : null),
+  },
+) {
   const camera = new CameraRig(skyOrbit([]));
   const journey = new Journey(
     stubApi({
@@ -43,10 +49,7 @@ function setup(star: (x: number, y: number) => number | null = () => null) {
     new RouteChoice(),
   );
   journey.enter({ constellations: [], stars: [starInfo(1), starInfo(2), starInfo(3)], standingAt: 1 });
-  const aim = {
-    at: (tap: { x: number; y: number }) => (tap.x === THREAD.x && tap.y === THREAD.y ? 2 : null),
-  };
-  const gestures = new Gestures(gameControls(journey, camera, { pick: star }, aim));
+  const gestures = new Gestures(gameControls(journey, camera, { pick: star }, threadAim));
   const tap = (kind: PointerKind, at: { x: number; y: number }, time: number): void => {
     gestures.down(press(1, kind, at, time));
     gestures.up(press(1, kind, at, time + 40));
@@ -99,6 +102,63 @@ describe('a finger on a thread', () => {
     tap('touch', THREAD, 0);
     gestures.tick(2_000);
     expect(journey.hinted.value).toBe(3);
+  });
+});
+
+describe('a finger and the sky between two taps', () => {
+  it('flies to the thread the first tap named, though the threads moved on (BUG-022)', async () => {
+    let named: number | null = 2;
+    const { journey, tap } = setup(() => null, { at: () => named });
+    tap('touch', THREAD, 0);
+    named = null;
+    tap('touch', THREAD, 110);
+    await flush();
+    expect(journey.standingAt.value).toBe(2);
+  });
+
+  it('names the star under a second tap when the first was on empty sky', () => {
+    const { journey, gestures, tap } = setup((x) => (x === 20 ? 3 : null));
+    tap('touch', { x: 10, y: 10 }, 0);
+    tap('touch', { x: 20, y: 10 }, 110);
+    gestures.tick(2_000);
+    expect(journey.hinted.value).toBe(3);
+    expect(journey.standingAt.value).toBe(1);
+  });
+
+  it('names no thread beside the current star, where every thread starts, and names one past it', () => {
+    const star = { x: 100, y: 100 };
+    const projector: WayProjector = {
+      atStarLevel: () => true,
+      currentStar: () => star,
+      wayEnds: () => [{ to: 2, at: { x: 400, y: 100 } }],
+    };
+    const { journey, gestures, tap } = setup(() => null, new WayAim(projector));
+    tap('touch', { x: 120, y: 100 }, 0);
+    gestures.tick(1_000);
+    expect(journey.hinted.value).toBeNull();
+    tap('touch', { x: 126, y: 100 }, 2_000);
+    gestures.tick(3_000);
+    expect(journey.hinted.value).toBe(2);
+  });
+});
+
+describe('a finger on the current star', () => {
+  it('opens its card once after a single tap, and once for a double tap, whose second tap is not a tap', () => {
+    const single = setup(() => 1);
+    land(single.journey);
+    single.tap('touch', ELSEWHERE, 0);
+    expect(single.journey.card.value).toBeNull();
+    single.gestures.tick(2_000);
+    expect(single.journey.card.value).toBe(1);
+    const double = setup(() => 1);
+    land(double.journey);
+    double.tap('touch', ELSEWHERE, 0);
+    double.tap('touch', ELSEWHERE, 110);
+    expect(double.journey.card.value).toBe(1);
+    double.journey.closeCard();
+    double.gestures.tick(2_000);
+    expect(double.journey.card.value).toBeNull();
+    expect(double.journey.standingAt.value).toBe(1);
   });
 });
 

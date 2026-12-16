@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera';
 import { gameControls } from './controls';
-import { Gestures, type PointerSample } from './input';
+import { DOUBLE_TAP_MS, Gestures, type PointerSample } from './input';
 import { Journey } from './journey';
 import { flush, land } from './journeyTesting';
 import { ok } from './result';
@@ -94,10 +94,12 @@ describe('a double tap of a finger at the constellation level (§175, BUG-022)',
     expect(camera.goalDistance).toBe(goal);
   });
 
-  it('a single tap on the star stood at opens its card at once', () => {
+  it('a single tap on the star stood at opens its card once no second tap can follow', () => {
     const { journey, gestures } = setup(() => 1);
     gestures.down(finger(1, 10, 10, 0));
     gestures.up(finger(1, 10, 10, 40));
+    expect(journey.card.value).toBeNull();
+    gestures.tick(40 + DOUBLE_TAP_MS + 1);
     expect(journey.card.value).toBe(1);
   });
 
