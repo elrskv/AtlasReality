@@ -277,24 +277,24 @@ export const LINK = {
   still: { falloff: 10, gain: 0.09 },
   /** The route of a question: a warm line with running lights. */
   route: {
-    gain: 0.55,
+    gain: 0.7,
     /** Share of light left at the far end of a step. */
-    farShare: 0.6,
+    farShare: 0.8,
     glow: 0.45,
     glowFalloff: 6,
     core: 0.85,
     coreFalloff: 50,
     coreWhite: 0.5,
     /**
-     * Lights: world units between them and steps of the spacing per second (spec F001 1.3: 26 and 0.55),
-     * their length and brightness (T63, by the shots).
+     * Lights: world units between them and steps of the spacing per second, their length and brightness:
+     * calm (spec F001 1.4, clarification 26; probe 030, `?lights=calm`). Before: 26, 0.55, 5, 1.
      */
-    spacing: 26,
-    speed: 0.55,
-    beadLength: 5,
+    spacing: 52,
+    speed: 0.22,
+    beadLength: 8,
     /** Where in its spacing step a light is brightest, as a share of the step. */
     beadAt: 0.5,
-    beadGain: 1,
+    beadGain: 0.45,
     beadFalloff: 2.5,
   },
 } as const;

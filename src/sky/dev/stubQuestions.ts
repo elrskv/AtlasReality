@@ -2,8 +2,10 @@
 // writes its three suggested next questions as rows without a time asked; the first time a suggestion is
 // asked, the answer is written INTO that row (its old number, the time set now); a second time makes a new
 // row. The list shows rows with a time asked, newest first. The time is the service's own and rises
-// strictly, so that two questions never share it.
+// strictly, so that two questions never share it. A question with a trigger of `stubScenes.ts` gets the
+// route of that scene.
 
+import { sceneRoute } from './stubScenes.ts';
 import { KNOWLEDGE, QUESTIONS } from './universe.ts';
 
 /** How many knowledge a made-up route takes. */
@@ -133,7 +135,7 @@ export class QuestionBook {
       id,
       question: body,
       answer: `Выдуманный ответ на «${body}» для разработки неба.`,
-      route: KNOWLEDGE.slice(start, start + ROUTE_LENGTH).map((entry) => entry.id),
+      route: sceneRoute(body) ?? KNOWLEDGE.slice(start, start + ROUTE_LENGTH).map((entry) => entry.id),
       askedAt: this.lastTick,
       parentId: into === null ? parentId : into.parentId,
     };

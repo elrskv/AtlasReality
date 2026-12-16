@@ -1,0 +1,195 @@
+// The sky's scene and its parts (the backdrop, the nebula, the stars, the star in close-up, the threads,
+// the spark and the writing rings): it takes what the game's world says and lays it on them, once a frame.
+// The renderer, the loop and the size stay in `engine.ts`. It frees every GPU object it made in dispose().
+
+import { Color, type PerspectiveCamera, Scene, type Renderer } from 'three/webgpu';
+import type { MutableVec } from '../game/camera';
+import type { LinkGlow } from '../game/linkGlow';
+import type { CardLoaders } from '../game/loaderPose';
+import type { LinkSet } from '../game/linkSet';
+import type { KnowledgeId } from '../game/model';
+import type { StarStore } from '../game/stars';
+import type { Vec3 } from '../game/vec';
+import { Backdrop } from './backdrop';
+import { HeroStar } from './heroStar';
+import { KnowledgeStars, starRadius } from './knowledgeStars';
+import { SPACE_COLOUR, type TierLook } from './look';
+import { Nebula } from './nebula';
+import { Picker, type PickTarget } from './pick';
+import { RevealBook } from './reveal';
+import { Ribbons } from './ribbons';
+import { Traveller } from './traveller';
+import { Writings } from './writings';
+
+/** What the engine draws, as the game keeps it; read every frame, never written. */
+export interface World {
+  readonly stars: StarStore;
+  /** Where the eye stands and what it looks at. */
+  readonly eye: MutableVec;
+  readonly target: MutableVec;
+  /** The spark of the traveller and whether it is shown. */
+  readonly traveller: MutableVec;
+  readonly travellerShown: () => boolean;
+  /** The knowledge whose star the author stands at, or `null`: it is drawn in close-up. */
+  readonly standing: () => KnowledgeId | null;
+  /** The links on the sky (a new object whenever they change) and the light of the way under the cursor. */
+  readonly links: () => LinkSet;
+  readonly glow: LinkGlow;
+  /** The cards being written: each gets its ring, its strain and its burst (spec F002). */
+  readonly loaders?: CardLoaders;
+  /** The turn of the ways after a card changed them (spec F002): their visibility and the share of their length drawn. */
+  readonly waysTurn?: { readonly alpha: number; readonly grow: number };
+}
+
+export class SkyScene {
+  readonly scene = new Scene();
+  readonly nebula: Nebula;
+  private readonly reveals = new RevealBook();
+  private readonly backdrop: Backdrop;
+  private readonly stars: KnowledgeStars;
+  private readonly hero: HeroStar;
+  private readonly ribbons: Ribbons;
+  private readonly traveller = new Traveller();
+  private readonly writings = new Writings();
+  private readonly picker = new Picker();
+  private world: World | null = null;
+  /** The revision of the star store last drawn; `-1` — nothing drawn yet. */
+  private drawnRevision = -1;
+  private targets: readonly PickTarget[] = [];
+  private lightOn = true;
+
+  constructor(
+    look: TierLook,
+    private readonly camera: PerspectiveCamera,
+  ) {
+    this.scene.background = new Color(SPACE_COLOUR);
+    this.backdrop = new Backdrop(look.backdropStars);
+    this.stars = new KnowledgeStars(look.starSegments, this.reveals);
+    this.nebula = new Nebula(look);
+    this.hero = new HeroStar(look.heroSegments, this.reveals);
+    this.ribbons = new Ribbons(look.linkDashes);
+    this.scene.add(
+      this.hero.object,
+      this.backdrop.object,
+      this.nebula.object,
+      this.ribbons.object,
+      this.stars.object,
+      this.writings.ring.object,
+      this.traveller.object,
+    );
+  }
+
+  /** Make the nebula's volume: on the GPU when `gpu`. */
+  prepare(renderer: Renderer, gpu: boolean): Promise<void> {
+    return this.nebula.prepare(renderer, gpu);
+  }
+
+  /** The scene's shaders are built: the writing ring's one empty instance is not needed any more. */
+  built(): void {
+    this.writings.ring.release();
+  }
+
+  /** Draw `world` from now on. */
+  show(world: World): void {
+    this.world = world;
+    this.drawnRevision = -1;
+  }
+
+  /** The number of stars drawn. */
+  get starCount(): number {
+    return this.targets.length;
+  }
+
+  /** Switch the light of the star the author stands at, for comparing pictures (the meter's switch). */
+  setLight(on: boolean): void {
+    this.lightOn = on;
+  }
+
+  /** The knowledge whose star is under `x`, `y` (CSS pixels from the canvas's top left), or `null`. */
+  pick(screen: { width: number; height: number }, x: number, y: number): KnowledgeId | null {
+    // The star in close-up is hit where it is drawn, not where its instance is.
+    const standing = this.world?.standing() ?? null;
+    const grown = this.hero.radius;
+    const targets = this.targets.map((t) =>
+      t.star.id === standing ? { star: t.star, radius: Math.max(t.radius, grown) } : t,
+    );
+    return this.picker.pick(targets, this.camera, screen, x, y);
+  }
+
+  /**
+   * The radius, in pixels, the star in close-up is drawn with when `position` is its place; 0 for any
+   * other point: its label stands below the drawn ball, not below its instance.
+   */
+  closeUpRadius(position: Vec3, scale: number): number {
+    const hero = this.hero.object.position;
+    const atHero =
+      this.hero.radius > 0 && hero.x === position[0] && hero.y === position[1] && hero.z === position[2];
+    return atHero ? this.hero.radius * scale : 0;
+  }
+
+  /** The size of one screen pixel, as an angle and at one unit's distance: the thin parts keep their width. */
+  setPixelAngle(angle: number, unit: number): void {
+    this.backdrop.setPixelAngle(angle);
+    this.ribbons.setPixelAngle(unit);
+  }
+
+  /** Move the parts that run on their own: the sky's clock ticks on. */
+  advance(seconds: number): void {
+    this.backdrop.update(seconds, this.camera.position);
+    this.stars.update(seconds);
+    this.nebula.update(seconds);
+  }
+
+  /** Take the camera, the traveller and — when the sky changed — the stars and threads from the world. */
+  follow(seconds: number, renderer: Renderer): void {
+    this.reveals.now += seconds;
+    const world = this.world;
+    if (world === null) return;
+    this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
+    this.camera.lookAt(world.target.x, world.target.y, world.target.z);
+    this.camera.updateMatrixWorld();
+    const standing = world.standing();
+    const star = standing === null ? null : (world.stars.get(standing) ?? null);
+    this.hero.update(seconds, star, world.eye, this.camera.aspect, this.targets);
+    this.redraw(world);
+    this.writings.update(world, Date.now(), this.stars, this.hero); // the game's clock: presses survive a reload
+    this.shine(renderer, this.lightOn ? this.hero.lightStrength : 0);
+    this.traveller.update(
+      seconds,
+      world.traveller,
+      world.travellerShown(),
+      this.camera.position,
+      this.hero.radius,
+    );
+    this.ribbons.show(world.links());
+    this.ribbons.update(seconds, world.glow, world.waysTurn);
+  }
+
+  dispose(): void {
+    this.backdrop.dispose();
+    this.stars.dispose();
+    this.nebula.dispose();
+    this.hero.dispose();
+    this.ribbons.dispose();
+    this.traveller.dispose();
+    this.writings.dispose();
+  }
+
+  /** When the sky changed, lay its stars out again. */
+  private redraw(world: World): void {
+    const revision = world.stars.revision.peek();
+    if (revision === this.drawnRevision) return;
+    this.drawnRevision = revision;
+    const stars = world.stars.all();
+    this.stars.show(stars);
+    this.writings.rewritten();
+    this.targets = stars.map((each) => ({ star: each, radius: starRadius(each.generality) }));
+  }
+
+  /** The star the author stands at lights the gas (its light volume recomputed when due) and the stars near it. */
+  private shine(renderer: Renderer, strength: number): void {
+    this.nebula.light(this.hero.lightPosition, this.hero.lightColour, strength);
+    this.nebula.frame(renderer);
+    this.stars.light(this.hero.lightPosition, this.hero.lightColour, strength);
+  }
+}

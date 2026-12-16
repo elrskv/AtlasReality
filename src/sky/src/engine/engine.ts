@@ -1,60 +1,23 @@
-// The renderer, the scene and the frame loop. The engine draws what the game state says; it owns every
-// GPU object it creates and frees them in dispose() (frontend standard, section 4).
+// The renderer and the frame loop. The engine draws what the game state says; it owns every GPU object
+// it creates and frees them in dispose() (frontend standard, section 4). The scene and its parts are
+// `skyScene.ts`.
 
-import {
-  ACESFilmicToneMapping,
-  Color,
-  MathUtils,
-  PerspectiveCamera,
-  Scene,
-  type Renderer,
-} from 'three/webgpu';
-import type { MutableVec } from '../game/camera';
+import { ACESFilmicToneMapping, MathUtils, PerspectiveCamera, type Renderer } from 'three/webgpu';
 import type { Drawn, FrameCost, FrameStats } from '../game/frameStats';
 import type { ScreenPoint } from '../game/labels';
-import type { LinkGlow } from '../game/linkGlow';
-import type { CardLoaders } from '../game/loaderPose';
-import type { LinkSet } from '../game/linkSet';
 import type { KnowledgeId } from '../game/model';
 import type { FrameChainKind, QualityTier } from '../game/quality';
-import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
-import { Backdrop } from './backdrop';
 import { drawnSize } from './canvasSize';
 import { FrameChain } from './frame';
 import { releaseGpu } from './gpu';
-import { HeroStar } from './heroStar';
-import { KnowledgeStars, starRadius } from './knowledgeStars';
-import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, SPACE_COLOUR, TIER_LOOK } from './look';
+import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, TIER_LOOK } from './look';
 import type { FenceSource } from './glWait';
 import { FrameClock, frameCost, gpuWaiter, type GpuWait } from './meter';
-import { Nebula } from './nebula';
-import { Picker, type PickTarget } from './pick';
-import { RevealBook } from './reveal';
-import { Ribbons } from './ribbons';
 import { screenPoint } from './screenPoint';
-import { Traveller } from './traveller';
-import { Writings } from './writings';
+import { SkyScene, type World } from './skyScene';
 
-/** What the engine draws, as the game keeps it; read every frame, never written. */
-export interface World {
-  readonly stars: StarStore;
-  /** Where the eye stands and what it looks at. */
-  readonly eye: MutableVec;
-  readonly target: MutableVec;
-  /** The spark of the traveller and whether it is shown. */
-  readonly traveller: MutableVec;
-  readonly travellerShown: () => boolean;
-  /** The knowledge whose star the author stands at, or `null`: it is drawn in close-up. */
-  readonly standing: () => KnowledgeId | null;
-  /** The links on the sky (a new object whenever they change) and the light of the way under the cursor. */
-  readonly links: () => LinkSet;
-  readonly glow: LinkGlow;
-  /** The cards being written: each gets its ring, its strain and its burst (spec F002). */
-  readonly loaders?: CardLoaders;
-  /** The turn of the ways after a card changed them (spec F002): their visibility and the share of their length drawn. */
-  readonly waysTurn?: { readonly alpha: number; readonly grow: number };
-}
+export type { World } from './skyScene';
 
 export interface EngineHooks {
   /** Advance the game by `seconds`; called once per frame before drawing. */
@@ -85,24 +48,11 @@ export interface EngineOptions {
 }
 
 export class Engine {
-  private readonly scene = new Scene();
-  private readonly reveals = new RevealBook();
   private readonly camera = new PerspectiveCamera(FIELD_OF_VIEW_DEG, 1, NEAR_PLANE, FAR_PLANE);
   private readonly resizeObserver: ResizeObserver;
   private readonly clock: FrameClock;
   private readonly chain: FrameChain;
-  private readonly backdrop: Backdrop;
-  private readonly stars: KnowledgeStars;
-  private readonly nebula: Nebula;
-  private readonly hero: HeroStar;
-  private readonly ribbons: Ribbons;
-  private readonly traveller = new Traveller();
-  private readonly writings = new Writings();
-  private readonly picker = new Picker();
-  private world: World | null = null;
-  /** The revision of the star store last drawn; `-1` — nothing drawn yet. */
-  private drawnRevision = -1;
-  private targets: readonly PickTarget[] = [];
+  private readonly sky: SkyScene;
   private afterFrame: (() => void) | null = null;
   /** The canvas's size in CSS pixels, kept by `resize`: read every frame by the labels. */
   readonly viewport = { width: 1, height: 1 };
@@ -110,7 +60,6 @@ export class Engine {
   private disposed = false;
   /** The simple tier's WebGL context was lost: nothing is drawn again on this page. */
   private deviceLost = false;
-  private lightOn = true;
   private readonly onPixelRatioChange = (): void => {
     this.resize();
   };
@@ -131,22 +80,8 @@ export class Engine {
     const look = TIER_LOOK[tier];
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = EXPOSURE;
-    this.scene.background = new Color(SPACE_COLOUR);
-    this.backdrop = new Backdrop(look.backdropStars);
-    this.stars = new KnowledgeStars(look.starSegments, this.reveals);
-    this.nebula = new Nebula(look);
-    this.hero = new HeroStar(look.heroSegments, this.reveals);
-    this.ribbons = new Ribbons(look.linkDashes);
-    this.scene.add(
-      this.hero.object,
-      this.backdrop.object,
-      this.nebula.object,
-      this.ribbons.object,
-      this.stars.object,
-      this.writings.ring.object,
-      this.traveller.object,
-    );
-    this.chain = new FrameChain(renderer, this.scene, this.camera, look.msaaSamples, chain, look.bloom);
+    this.sky = new SkyScene(look, this.camera);
+    this.chain = new FrameChain(renderer, this.sky.scene, this.camera, look.msaaSamples, chain, look.bloom);
     this.clock = new FrameClock(hooks.reportFrame);
     // On WebGL 2 a lost context does not come back as it was: the loop stops and the page offers a reload
     // (plan F001 1.2, «Потеря видеокарты»). The full tier keeps three.js's own handler and freezes, as in 1.1.
@@ -183,28 +118,20 @@ export class Engine {
    * a frame: the scene's materials, then one frame through the whole chain for the post-processing passes.
    */
   async prepare(): Promise<void> {
-    await this.nebula.prepare(this.renderer, this.tier === 'full');
-    await this.renderer.compileAsync(this.scene, this.camera);
+    await this.sky.prepare(this.renderer, this.tier === 'full');
+    await this.renderer.compileAsync(this.sky.scene, this.camera);
     this.chain.render();
-    this.writings.ring.release(); // its shader was built above on one empty instance
+    this.sky.built();
   }
 
   /** Draw `world` from now on. */
   show(world: World): void {
-    this.world = world;
-    this.drawnRevision = -1;
+    this.sky.show(world);
   }
 
   /** The knowledge whose star is under `x`, `y` (CSS pixels from the canvas's top left), or `null`. */
   pick(x: number, y: number): KnowledgeId | null {
-    const screen = { width: this.canvas.clientWidth, height: this.canvas.clientHeight };
-    // The star in close-up is hit where it is drawn, not where its instance is.
-    const standing = this.world?.standing() ?? null;
-    const grown = this.hero.radius;
-    const targets = this.targets.map((t) =>
-      t.star.id === standing ? { star: t.star, radius: Math.max(t.radius, grown) } : t,
-    );
-    return this.picker.pick(targets, this.camera, screen, x, y);
+    return this.sky.pick({ width: this.canvas.clientWidth, height: this.canvas.clientHeight }, x, y);
   }
 
   /**
@@ -214,10 +141,7 @@ export class Engine {
   project(position: Vec3, into: ScreenPoint): boolean {
     if (!screenPoint(this.camera, this.viewport, position, into)) return false;
     // The star in close-up is drawn larger than its instance: its label stands below the drawn ball.
-    const hero = this.hero.object.position;
-    const atHero =
-      this.hero.radius > 0 && hero.x === position[0] && hero.y === position[1] && hero.z === position[2];
-    into.radius = atHero ? this.hero.radius * into.scale : 0;
+    into.radius = this.sky.closeUpRadius(position, into.scale);
     return true;
   }
 
@@ -237,7 +161,7 @@ export class Engine {
     const gpuWait = this.gpuWait;
     if (gpuWait === null) return null;
     void this.renderer.setAnimationLoop(null);
-    const nebula = this.nebula;
+    const nebula = this.sky.nebula;
     try {
       const draw = (): void => {
         this.step(performance.now());
@@ -257,16 +181,16 @@ export class Engine {
   get drawn(): Drawn {
     const look = TIER_LOOK[this.tier];
     return {
-      stars: this.targets.length,
+      stars: this.sky.starCount,
       rayMarchSteps: look.nebulaSteps,
       nebulaVoxels: look.nebulaVoxels,
-      lightVoxels: this.nebula.lightVoxels,
+      lightVoxels: this.sky.nebula.lightVoxels,
     };
   }
 
   /** Switch the light of the star the author stands at, for comparing pictures (the meter's switch). */
   setLight(on: boolean): void {
-    this.lightOn = on;
+    this.sky.setLight(on);
   }
 
   start(): void {
@@ -291,13 +215,7 @@ export class Engine {
     void this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.pixelRatioQuery?.removeEventListener('change', this.onPixelRatioChange);
-    this.backdrop.dispose();
-    this.stars.dispose();
-    this.nebula.dispose();
-    this.hero.dispose();
-    this.ribbons.dispose();
-    this.traveller.dispose();
-    this.writings.dispose();
+    this.sky.dispose();
     this.chain.dispose();
     releaseGpu(this.renderer, this.device);
   }
@@ -311,10 +229,8 @@ export class Engine {
   private step(startedAt: number): void {
     const seconds = this.clock.tick(startedAt);
     this.hooks.update(seconds);
-    this.follow(seconds);
-    this.backdrop.update(seconds, this.camera.position);
-    this.stars.update(seconds);
-    this.nebula.update(seconds);
+    this.sky.follow(seconds, this.renderer);
+    this.sky.advance(seconds);
     const before = performance.now();
     this.chain.render();
     this.clock.cost(startedAt, performance.now() - before);
@@ -324,45 +240,6 @@ export class Engine {
   /** The screen's width over its height. */
   get aspect(): number {
     return this.camera.aspect;
-  }
-
-  /** The star the author stands at lights the gas (its light volume recomputed when due) and the stars near it. */
-  private shine(strength: number): void {
-    this.nebula.light(this.hero.lightPosition, this.hero.lightColour, strength);
-    this.nebula.frame(this.renderer);
-    this.stars.light(this.hero.lightPosition, this.hero.lightColour, strength);
-  }
-
-  /** Take the camera, the traveller and — when the sky changed — the stars and threads from the world. */
-  private follow(seconds: number): void {
-    this.reveals.now += seconds;
-    const world = this.world;
-    if (world === null) return;
-    this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
-    this.camera.lookAt(world.target.x, world.target.y, world.target.z);
-    this.camera.updateMatrixWorld();
-    const standing = world.standing();
-    const star = standing === null ? null : (world.stars.get(standing) ?? null);
-    this.hero.update(seconds, star, world.eye, this.camera.aspect, this.targets);
-    const revision = world.stars.revision.peek();
-    if (revision !== this.drawnRevision) {
-      this.drawnRevision = revision;
-      const stars = world.stars.all();
-      this.stars.show(stars);
-      this.writings.rewritten();
-      this.targets = stars.map((each) => ({ star: each, radius: starRadius(each.generality) }));
-    }
-    this.writings.update(world, Date.now(), this.stars, this.hero); // the game's clock: presses survive a reload
-    this.shine(this.lightOn ? this.hero.lightStrength : 0);
-    this.traveller.update(
-      seconds,
-      world.traveller,
-      world.travellerShown(),
-      this.camera.position,
-      this.hero.radius,
-    );
-    this.ribbons.show(world.links());
-    this.ribbons.update(seconds, world.glow, world.waysTurn);
   }
 
   private resize(): void {
@@ -375,8 +252,8 @@ export class Engine {
     this.viewport.height = height;
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
-    this.backdrop.setPixelAngle(MathUtils.degToRad(FIELD_OF_VIEW_DEG) / height);
-    this.ribbons.setPixelAngle((2 * Math.tan(MathUtils.degToRad(FIELD_OF_VIEW_DEG) / 2)) / height);
+    const fov = MathUtils.degToRad(FIELD_OF_VIEW_DEG);
+    this.sky.setPixelAngle(fov / height, (2 * Math.tan(fov / 2)) / height);
     this.watchPixelRatio();
   }
 

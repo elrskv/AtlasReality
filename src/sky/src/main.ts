@@ -1,19 +1,15 @@
 // The assembly: the only module that knows every layer. It creates the parts, passes each its
 // dependencies and starts them (frontend standard, section 4). No logic lives here.
 
-import type { Renderer } from 'three/webgpu';
 import { createAtlasApi } from './api/client';
 import { sessionPending } from './api/pending';
 import { Asking } from './game/asking';
 import { CanvasInput } from './engine/canvasInput';
 import { browserClock, browserEntropy, browserHaptics } from './engine/device';
 import { exposeLinks } from './engine/debugLinks';
-import { exposeMemory } from './engine/debugMemory';
 import { exposeStarAt } from './engine/debugStars';
-import { Engine } from './engine/engine';
-import { webGpuRenderer } from './engine/gpu';
-import { launchRenderer, type LaunchRefusal } from './engine/launch';
-import { requestWebGl, webGlRenderer } from './engine/webgl';
+import type { Engine } from './engine/engine';
+import type { LaunchRefusal } from './engine/launch';
 import { Boot } from './game/boot';
 import { CameraRig } from './game/camera';
 import { CardViews } from './game/cardViews';
@@ -28,11 +24,12 @@ import { linksOff, SkyLinks } from './game/skyLinks';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
-import { chainFor, chooseTier, simpleTierUrl, type FrameChainKind, type QualityTier } from './game/quality';
+import { chooseTier, simpleTierUrl } from './game/quality';
 import { LabelPlacer } from './ui/labelPlacer';
 import { errorText, locale } from './ui/locale';
 import { watchPageInput } from './engine/pageInput';
 import { makeCard, type CardParts } from './makeCard';
+import { startEngine } from './startEngine';
 import type { MeterModel } from './ui/Meter';
 import { mountUi, type UiModel } from './ui/mount';
 import type { SkyWindowsModel } from './ui/SkyWindows';
@@ -48,66 +45,6 @@ const MEASURED_FRAMES = 30;
 
 /** The page's address options (`?dry`, `?meter`, `?tier`…), read once. */
 const query = new URLSearchParams(window.location.search);
-
-/**
- * Start the renderer for `tier` and build its shaders (plan F001 1.2, «Запуск»); when it cannot, say which
- * screen the sky ends on, with everything that was made freed. On the PC a renderer that starts and then
- * fails to build its shaders is a WebGPU refusal too; on WebGL 2 it is a failed start.
- */
-async function startEngine(
-  tier: QualityTier,
-  meter: FrameMeter,
-  timeGpu: boolean,
-  update: (seconds: number) => void,
-  requestedChain: string | null,
-  /** The simple tier lost its video card after the start. */
-  lost: () => void,
-): Promise<Engine | LaunchRefusal> {
-  const canvas = element('sky', HTMLCanvasElement);
-  // The full tier draws `hdr`; the simple tier's chain is chosen from the context it was given.
-  let chain: FrameChainKind = 'hdr';
-  // The simple tier's context: the meter waits on a fence in it where it has no time queries (T51).
-  let gl: WebGL2RenderingContext | null = null;
-  let timed = timeGpu;
-  const launched = await launchRenderer<GPUDevice, Renderer, WebGL2RenderingContext>(tier, {
-    gpu: () => ('gpu' in navigator ? navigator.gpu : undefined),
-    webGl: () => requestWebGl<WebGL2RenderingContext>(canvas),
-    fullRenderer: (device) => webGpuRenderer(canvas, device, timeGpu),
-    // Time queries only with the meter open: unread, they would only fill the pool.
-    simpleRenderer: (grant) => {
-      chain = chainFor(grant, { requested: requestedChain, development: !import.meta.env.PROD });
-      console.info(`The simple tier draws the ${chain} frame chain`);
-      gl = grant.context;
-      timed = timeGpu && grant.timer;
-      return webGlRenderer(canvas, grant, { chain, timeGpu });
-    },
-  });
-  if (!launched.ok) return launched.phase;
-  let engine: Engine | null = null;
-  try {
-    engine = Engine.create(
-      canvas,
-      { tier, renderer: launched.renderer, device: launched.device, timeGpu: timed, chain, gl },
-      {
-        update,
-        frameStarted: (at) => {
-          meter.frame(at);
-        },
-        reportFrame: (stats) => {
-          meter.report(stats);
-        },
-        lost,
-      },
-    );
-    await engine.prepare();
-    exposeMemory(launched.renderer, window.location.search);
-    return engine;
-  } catch (error: unknown) {
-    console.error('The renderer failed to start:', error);
-    engine?.dispose();
-    return tier === 'full' ? 'gpu-refused' : 'failed';
-  }
-}
 
 /** The game's parts, made before the renderer so that the first frame already has a camera. */
 function makeGame(book: KnowledgeBook): {
@@ -313,22 +250,24 @@ async function main(): Promise<void> {
   const skyLoaded = boot.loadSky();
   const choice = chooseTier({ secureContext: window.isSecureContext, requested: query.get('tier') });
   console.info(`The sky draws in the ${choice.tier} tier: ${choice.reason}`);
-  const started = await startEngine(
-    choice.tier,
+  const started = await startEngine({
+    canvas: element('sky', HTMLCanvasElement),
+    tier: choice.tier,
     meter,
-    query.has('meter') || query.has('debug'),
-    (seconds) => {
+    timeGpu: query.has('meter') || query.has('debug'),
+    update: (seconds) => {
       if (engine !== null) game.journey.fit(engine.aspect);
       game.card.sky.advance(seconds);
       game.journey.update(seconds);
       game.links.advance(seconds);
       gestures.tick(performance.now());
     },
-    query.get('chain'),
-    () => {
+    requestedChain: query.get('chain'),
+    lost: () => {
       boot.graphicsLost();
     },
-  );
+    note: console.info.bind(console),
+  });
   if (typeof started === 'string') {
     refuse(boot, started);
     return;
