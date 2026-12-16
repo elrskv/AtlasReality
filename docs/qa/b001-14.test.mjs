@@ -233,6 +233,16 @@ test('B1-134 (extra) a lone surrogate escape over HTTP is 400 (Q4)', async () =>
   assert.equal(r.status, 400, r.text.slice(0, 160));
 });
 
+test('B1-135 (extra, backend fix a80c8c3) U+FFFE inside a question is 200 with and without a key and is stored as U+FFFD', async () => {
+  const c = anon('write'); const t = tag();
+  const withKey = randomUUID();
+  const a = await ask(c, 'а￾б' + t, withKey);
+  assert.equal(a.status, 200, 'with key: ' + a.text.slice(0, 160)); assert.equal(a.json.question, 'а�б' + t);
+  assert.equal(await stored(c, withKey), 'а�б' + t, 'read back');
+  const b = await c('POST', '/api/questions', { question: 'в￾г' + t });
+  assert.equal(b.status, 200, 'without key: ' + b.text.slice(0, 160)); assert.equal(b.json.question, 'в�г' + t);
+});
+
 test('B1-110, B1-111 empty or over-long input is 400 invalid-input and never cut', async () => {
   const c = anon('write');
   for (const bad of ['', '   ', '\t\n', 'а'.repeat(1001), 'а'.repeat(10000)]) { const r = await ask(c, bad); assert.equal(r.status, 400, JSON.stringify(bad.slice(0, 12)) + ' ' + r.status); assert.equal(r.json.type, 'invalid-input'); }
