@@ -1,6 +1,6 @@
 # Atlas of Knowledge — where we are and where we are going
 
-- **Updated:** 13 December 2026
+- **Updated:** 16 December 2026
 - **Status:** the order of stages is proposed by the assistant, awaiting the author's approval
 - **Russian:** [`roadmap.ru.md`](roadmap.ru.md). The author reads and approves the Russian version; this one mirrors it.
 
@@ -10,13 +10,13 @@ This document answers three questions: which stage we are at, what we are doing 
 
 The author, at home with his iPhone on the home Wi-Fi, asks a question, flies the route and opens a card the AI wrote and checked itself. Then the author's daily trial decides what version 1 still needs.
 
-| Piece | Specs | State on 13 December |
+| Piece | Specs | State on 16 December |
 |---|---|---|
-| The sky on the phone | F001 1.2, then a version from the iPhone notes (§153, §156) | 1.3 accepted; the 1.2 phone tasks open; a probe for phone ways and sharp stars ahead |
+| The sky on the phone | F001 1.4.2 | **accepted** on the iPhone (§177, `v0.1.3`): the answer's fog and the constellation out of it, stars D, the finger gestures of §175 |
 | The phone over the home address | B002 1.1, stage 2 | code ready; the iPhone check on the test service; the working one after the decision on the PC's address (§157) |
-| The card with the AI's check | B003, F002 | specs approved, plans and tasks ready; F002 code started (card branch), B003 starting |
+| The card with the AI's check | B003, F002 | F002 1.1 **accepted** on the iPhone (§177, `v0.1.3`); the author sees the AI's check of a card on the working service — B002 T35а, then QA's re-run on 5090 (5a–c, 8b/8d) |
 
-Already behind: B001 accepted (1.4 is `v0.1.2`, 16 December: a dry run only on a database copy), F001 1.1 and 1.3 accepted.
+Already behind: B001 accepted (1.4 is `v0.1.2`, 16 December: a dry run only on a database copy), F001 1.1, 1.3 and 1.4.2 and F002 1.1 accepted (`v0.1.3`, 16 December, §177).
 
 ## Where we are now
 
