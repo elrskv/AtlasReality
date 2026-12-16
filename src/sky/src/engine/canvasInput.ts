@@ -44,6 +44,11 @@ export class CanvasInput {
     this.on('contextmenu', (e) => {
       e.preventDefault();
     });
+    // The browser's own click after a finger lifts comes too late: a tap may have opened the card by then, and
+    // the click would land on the card's link under the finger and fly (BUG-023). The sky's taps are its own.
+    this.on('touchend', (e) => {
+      e.preventDefault();
+    });
     // Not passive: the page must not scroll or zoom under the wheel.
     this.on('wheel', (e) => {
       e.preventDefault();
