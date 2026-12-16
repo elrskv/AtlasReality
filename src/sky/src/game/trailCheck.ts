@@ -15,7 +15,7 @@ import type { StarStore } from './stars';
 export interface Hold {
   readonly stand: ServiceTrail | null;
   readonly before: Before;
-  readonly notice: 'flight-not-written' | 'back-failed' | null;
+  readonly notice: 'back-failed' | 'flight-unwritten' | 'back-unwritten' | 'trail-elsewhere' | null;
   /** What the flight not written drew on the trail, to take off as a refused flight is. */
   readonly undraw: Drawing | null;
 }
@@ -134,11 +134,12 @@ export class TrailCheck {
         this.open = null;
         return null;
       }
-      if (!open.flight) return hold('back-failed', trail);
-      return hold('flight-not-written', trail, { star: open.star, from: open.before.at, drawn: open.drawn });
+      // The trail was read: the connection is fine, only the move is not written.
+      if (!open.flight) return hold('back-unwritten', trail);
+      return hold('flight-unwritten', trail, { star: open.star, from: open.before.at, drawn: open.drawn });
     }
     this.open = null;
-    return hold('back-failed', trail);
+    return hold('trail-elsewhere', trail);
   }
 
   /**

@@ -22,6 +22,12 @@ describe('the notice line of a flight or «Назад»', () => {
     expect(lineOf('back-failed')).toBe('«Назад» не подтверждён, нет связи с атласом');
   });
 
+  it('reads the notices of a trail that was read: no word of a lost connection', () => {
+    expect(lineOf('flight-unwritten')).toBe('перелёт не записан');
+    expect(lineOf('back-unwritten')).toBe('«Назад» не записан');
+    expect(lineOf('trail-elsewhere')).toBe('атлас стоит у другой звезды — небо встало туда');
+  });
+
   it('reads the notices of a service failure with no text and of a refused «Назад»', () => {
     expect(lineOf('flight-service-failed')).toBe('перелёт не подтверждён, атлас ответил ошибкой');
     expect(lineOf('back-service-failed')).toBe('«Назад» не подтверждён, атлас ответил ошибкой');

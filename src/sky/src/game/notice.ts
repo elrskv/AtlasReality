@@ -15,6 +15,10 @@ export type Notice =
   | 'back-failed'
   | 'back-refused'
   | 'back-service-failed'
+  // The trail was read (the connection is fine), and it says the move was not written or the atlas is elsewhere.
+  | 'flight-unwritten'
+  | 'back-unwritten'
+  | 'trail-elsewhere'
   | Unconfirmed;
 
 /** Text ends with no blanks, stops, commas or colons: it is followed by «, перелёт не подтверждён». */

@@ -54,7 +54,7 @@ describe('«Назад» after a flight of unknown outcome that was not written'
     expect(service.trail).toEqual([1, 3]);
     expect(service.journey.standingAt.value).toBe(3);
     expect(service.journey.cameFrom.value).toBe(1);
-    expect(service.journey.notice.value).toBe('flight-not-written');
+    expect(service.journey.notice.value).toBe('flight-unwritten');
   });
 
   it('is not sent when it was queued before the error came', async () => {
@@ -68,7 +68,7 @@ describe('«Назад» after a flight of unknown outcome that was not written'
     await flush();
     expect(service.backs).toBe(0);
     expect(service.journey.standingAt.value).toBe(3);
-    expect(service.journey.notice.value).toBe('flight-not-written');
+    expect(service.journey.notice.value).toBe('flight-unwritten');
   });
 
   it('is not sent after a 5xx either', async () => {
@@ -106,7 +106,7 @@ describe('«Назад» when the trail does not settle the flight', () => {
     expect(service.backs).toBe(0);
     expect(service.journey.standingAt.value).toBe(4);
     expect(service.journey.cameFrom.value).toBe(1);
-    expect(service.journey.notice.value).toBe('back-failed');
+    expect(service.journey.notice.value).toBe('trail-elsewhere');
   });
 
   it('is not sent when the trail could not be read: the traveller stays, told of the failure', async () => {

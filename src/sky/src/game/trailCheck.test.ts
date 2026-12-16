@@ -30,7 +30,7 @@ describe('TrailCheck', () => {
     const { check } = checkAt(1);
     await check.flight(2, began(1), drew, lost);
     const hold = await check.beforeBack(1, 2);
-    expect(hold?.notice).toBe('flight-not-written');
+    expect(hold?.notice).toBe('flight-unwritten');
     expect(hold?.stand?.standingAt).toBe(1);
     expect(check.unsettled).toBe(true);
   });
@@ -38,7 +38,7 @@ describe('TrailCheck', () => {
   it('lets a second «Назад» go once the author stands at the stop before (nothing was written)', async () => {
     const { check } = checkAt(1);
     await check.flight(2, began(1), drew, lost);
-    expect((await check.beforeBack(1, 2))?.notice).toBe('flight-not-written');
+    expect((await check.beforeBack(1, 2))?.notice).toBe('flight-unwritten');
     expect(await check.beforeBack(2, 1)).toBeNull();
     expect(check.unsettled).toBe(false);
     expect(await check.beforeBack(3, 1)).toBeNull();
@@ -54,6 +54,14 @@ describe('TrailCheck', () => {
     expect(check.unsettled).toBe(false);
   });
 
+  it('tells a «Назад» not written, not a lost connection, when the trail was read and stands where it began', async () => {
+    const { check } = checkAt(4);
+    check.backAnswered(fail('service', 'сбой', undefined, 500), 3, 4, began(4));
+    const hold = await check.beforeBack(2, 3);
+    expect(hold?.notice).toBe('back-unwritten');
+    expect(hold?.stand?.standingAt).toBe(4);
+  });
+
   it('does not settle a «Назад» the service refused or found nothing behind', () => {
     const { check } = checkAt(3);
     check.backAnswered(fail('service', 'нет', 'conflict', 409), 3, 4, began(4));
@@ -66,7 +74,7 @@ describe('TrailCheck', () => {
     const { check } = checkAt(9);
     await check.flight(2, began(1), drew, lost);
     const hold = await check.beforeBack(1, 2);
-    expect(hold?.notice).toBe('back-failed');
+    expect(hold?.notice).toBe('trail-elsewhere');
     expect(hold?.stand?.standingAt).toBe(9);
     expect(check.unsettled).toBe(false);
   });

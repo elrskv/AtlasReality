@@ -26,6 +26,9 @@ const TEXTS = {
   'back-failed': locale.strings.backFailed,
   'back-refused': locale.strings.backRefused,
   'back-service-failed': locale.strings.backServiceFailed,
+  'flight-unwritten': locale.strings.flightUnwritten,
+  'back-unwritten': locale.strings.backUnwritten,
+  'trail-elsewhere': locale.strings.trailElsewhere,
 } as const;
 
 function textOf(notice: Notice): string {

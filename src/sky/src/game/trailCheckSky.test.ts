@@ -9,7 +9,7 @@ describe('TrailCheck: the saved sky says whether a flight not written is kept', 
     await check.flight(2, began(1), drew, lost);
     const hold = await check.beforeBack(1, 2);
     expect(unvisited).toEqual([2]);
-    expect(hold?.notice).toBe('flight-not-written');
+    expect(hold?.notice).toBe('flight-unwritten');
     expect(hold?.undraw).toEqual({ star: 2, from: 1, drawn: drew });
   });
 
@@ -25,7 +25,7 @@ describe('TrailCheck: the saved sky says whether a flight not written is kept', 
     await check.flight(2, began(1), drew, lost);
     const hold = await check.beforeBack(1, 2);
     expect(unvisited).toEqual([]);
-    expect(hold?.notice).toBe('flight-not-written');
+    expect(hold?.notice).toBe('flight-unwritten');
   });
 
   it('takes nothing off the trail when the trail stands at a third star', async () => {
@@ -107,13 +107,13 @@ describe('TrailCheck: the stop before a flight is where the service was when it 
     moves.learned({ standingAt: 1, cameFrom: null });
     await check.flight(2, began(3), drew, lost);
     const hold = await check.beforeBack(1, 2);
-    expect(hold?.notice).toBe('flight-not-written');
+    expect(hold?.notice).toBe('flight-unwritten');
     expect(hold?.stand?.standingAt).toBe(1);
   });
 
   it('takes it from the screen when no answer has told where the service is', async () => {
     const { check } = checkAt(3);
     await check.flight(2, began(3), drew, lost);
-    expect((await check.beforeBack(1, 2))?.notice).toBe('flight-not-written');
+    expect((await check.beforeBack(1, 2))?.notice).toBe('flight-unwritten');
   });
 });

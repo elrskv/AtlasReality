@@ -29,7 +29,7 @@ describe('«Назад» held after a flight to a way star that is in no route',
     expect(bench.stars.get(4)?.visited).toBe(true);
     expect(threadTo(4)).toBe(true);
     await service.journey.back();
-    expect(service.journey.notice.value).toBe('flight-not-written');
+    expect(service.journey.notice.value).toBe('flight-unwritten');
     expect(service.journey.standingAt.value).toBe(3);
     expect(bench.stars.get(4)?.visited).toBe(false);
     expect(threadTo(4)).toBe(false);
@@ -95,7 +95,7 @@ describe('a flight lost behind a «Назад» that was queued before it', () =
     land(service.journey);
     expect(service.trail).toEqual([1]);
     await service.journey.back();
-    expect(service.journey.notice.value).toBe('flight-not-written');
+    expect(service.journey.notice.value).toBe('flight-unwritten');
     expect(service.journey.standingAt.value).toBe(1);
   });
 });
