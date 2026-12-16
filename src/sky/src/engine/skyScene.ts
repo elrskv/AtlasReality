@@ -20,6 +20,7 @@ import { Nebula } from './nebula';
 import { Picker, type PickTarget } from './pick';
 import { RevealBook } from './reveal';
 import { Ribbons } from './ribbons';
+import { SkyReveal } from './skyReveal';
 import { Traveller } from './traveller';
 import { Writings } from './writings';
 
@@ -46,6 +47,8 @@ export interface World {
 export class SkyScene {
   readonly scene = new Scene();
   readonly nebula: Nebula;
+  /** The answer's fog and the moments its stars and threads come out of it (the director's door). */
+  readonly reveal: SkyReveal;
   private readonly reveals = new RevealBook();
   private readonly backdrop: Backdrop;
   /** The simple tier's layer of gas and backdrop at a lower density; `null` in the full tier. */
@@ -59,6 +62,8 @@ export class SkyScene {
   private world: World | null = null;
   /** The revision of the star store last drawn; `-1` — nothing drawn yet. */
   private drawnRevision = -1;
+  /** The revision of the emergence moments last drawn: the stars and threads are written again when it moves. */
+  private drawnEmergence = -1;
   private targets: readonly PickTarget[] = [];
   private lightOn = true;
 
@@ -68,13 +73,14 @@ export class SkyScene {
     chain: FrameChainKind = 'hdr',
   ) {
     this.backdrop = new Backdrop(look.backdropStars);
-    this.stars = new KnowledgeStars(look.starSegments, this.reveals, look.starBody);
+    this.reveal = new SkyReveal(look.fogSteps);
+    this.stars = new KnowledgeStars(look.starSegments, this.reveals, look.starBody, this.reveal.emergence);
     this.nebula = new Nebula(look);
     this.hero = new HeroStar(look.heroSegments, this.reveals, look.starBody);
     this.ribbons = new Ribbons(look.linkDashes);
     this.back = look.layered ? new BackLayer(chain) : null;
-    // The gas and the backdrop go behind: in a layer of their own at a lower density, or in the one scene.
-    const behind = [this.backdrop.object, this.nebula.object];
+    // The gas, the fog and the backdrop go behind: in a layer of their own at a lower density, or in the one scene.
+    const behind = [this.backdrop.object, this.nebula.object, this.reveal.fog.object];
     if (this.back === null) {
       this.scene.background = new Color(SPACE_COLOUR);
       this.scene.add(...behind);
@@ -91,15 +97,27 @@ export class SkyScene {
     );
   }
 
-  /** Make the nebula's volume: on the GPU when `gpu`. */
-  prepare(renderer: Renderer, gpu: boolean): Promise<void> {
-    return this.nebula.prepare(renderer, gpu);
+  /** Make the nebula's volume: on the GPU when `gpu`; the answer's fog takes its noise from it. */
+  async prepare(renderer: Renderer, gpu: boolean): Promise<void> {
+    await this.nebula.prepare(renderer, gpu);
+    const volume = this.nebula.gasVolume;
+    if (volume !== null) this.reveal.fog.attach(volume);
   }
 
-  /** Build the shaders of both scenes now, the back layer's too. */
+  /** Build the shaders of both scenes now, the back layer's too, and the fog's, which is hidden until it is needed. */
   async compile(renderer: Renderer): Promise<void> {
-    await renderer.compileAsync(this.scene, this.camera);
-    if (this.back !== null) await renderer.compileAsync(this.back.scene, this.camera);
+    this.reveal.fog.warm(true);
+    try {
+      await renderer.compileAsync(this.scene, this.camera);
+      if (this.back !== null) await renderer.compileAsync(this.back.scene, this.camera);
+    } finally {
+      this.reveal.fog.warm(false);
+    }
+  }
+
+  /** The world drawn now, or `null` before the first `show`: the debug hooks read the eye and the stars from it. */
+  get currentWorld(): World | null {
+    return this.world;
   }
 
   /** Draw the back layer into its target; the frame chain's pass then shows it. Nothing without a back layer. */
@@ -121,6 +139,7 @@ export class SkyScene {
   show(world: World): void {
     this.world = world;
     this.drawnRevision = -1;
+    this.drawnEmergence = -1;
   }
 
   /** The number of stars drawn. */
@@ -171,6 +190,7 @@ export class SkyScene {
   /** Take the camera, the traveller and — when the sky changed — the stars and threads from the world. */
   follow(seconds: number, renderer: Renderer): void {
     this.reveals.now += seconds;
+    this.reveal.advance(seconds);
     const world = this.world;
     if (world === null) return;
     this.camera.position.set(world.eye.x, world.eye.y, world.eye.z);
@@ -189,7 +209,7 @@ export class SkyScene {
       this.camera.position,
       this.hero.radius,
     );
-    this.ribbons.show(world.links());
+    this.ribbons.show(world.links(), this.reveal.emergence);
     this.ribbons.update(seconds, world.glow, world.waysTurn);
   }
 
@@ -201,14 +221,17 @@ export class SkyScene {
     this.ribbons.dispose();
     this.traveller.dispose();
     this.writings.dispose();
+    this.reveal.dispose();
     this.back?.dispose();
   }
 
-  /** When the sky changed, lay its stars out again. */
+  /** When the sky changed, or the moments its stars come out of the fog, lay its stars out again. */
   private redraw(world: World): void {
     const revision = world.stars.revision.peek();
-    if (revision === this.drawnRevision) return;
+    const emergence = this.reveal.emergence.revision;
+    if (revision === this.drawnRevision && emergence === this.drawnEmergence) return;
     this.drawnRevision = revision;
+    this.drawnEmergence = emergence;
     const stars = world.stars.all();
     this.stars.show(stars);
     this.writings.rewritten();

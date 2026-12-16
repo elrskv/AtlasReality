@@ -8,29 +8,23 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-import type { AskFailure } from '../game/asking';
 import type { AnsweredQuestion } from '../game/model';
 import { MAX_QUESTION } from '../game/pending';
 import './question.css';
+import { AnswerButton, type AnswerButtonModel } from './AnswerButton';
 import { locale } from './locale';
+import { FailureLine, focusLater, type FailureModel } from './QuestionFailure';
 import { useModal } from './useModal';
 
-/** What the windows need of asking; `Asking` fits it. */
-export interface QuestionModel {
-  readonly fieldOpen: ReadonlySignal<boolean>;
-  readonly busy: ReadonlySignal<boolean>;
-  readonly answer: ReadonlySignal<AnsweredQuestion | null>;
-  readonly failure: ReadonlySignal<AskFailure | null>;
+/** What the windows need of asking; `Asking` fits it. The failure's part is in `QuestionFailure.tsx`. */
+export interface QuestionModel extends FailureModel {
   readonly draft: ReadonlySignal<string>;
-  readonly canRepeat: ReadonlySignal<boolean>;
   openField(): void;
   closeField(): void;
   setDraft(text: string): void;
   closeAnswer(): void;
-  dismissFailure(): void;
   ask(text: string): Promise<void>;
   askNext(n: 1 | 2 | 3): Promise<void>;
-  repeat(): Promise<void>;
 }
 
 /** What is on the screen now: the waiting first, then the answer, the field, and at last the button. */
@@ -40,33 +34,6 @@ function showing(model: QuestionModel): Showing {
   if (model.busy.value) return 'waiting';
   if (model.answer.value !== null) return 'answer';
   return model.fieldOpen.value ? 'field' : 'button';
-}
-
-const failureText = (failure: AskFailure): string =>
-  failure.reason === 'service' ? failure.message : locale.strings.askLost;
-
-/** Why the last question got no answer, when it did not; «Повторить» sends the same question again. */
-function FailureLine({ model }: { readonly model: QuestionModel }): JSX.Element | null {
-  const failure = model.failure.value;
-  if (failure === null) return null;
-  return (
-    <>
-      <p class="question__failure" role="alert">
-        {failureText(failure)}
-      </p>
-      {model.canRepeat.value && (
-        <button
-          type="button"
-          class="question-button"
-          onClick={() => {
-            void model.repeat();
-          }}
-        >
-          {locale.strings.askRepeat}
-        </button>
-      )}
-    </>
-  );
 }
 
 function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
@@ -87,7 +54,7 @@ function Field({ model }: { readonly model: QuestionModel }): JSX.Element {
         closeOnEscape(event, model);
       }}
     >
-      <FailureLine model={model} />
+      <FailureLine model={model} home="field" />
       <textarea
         ref={input}
         class="question__input"
@@ -136,6 +103,12 @@ function closeField(model: QuestionModel): void {
   setTimeout(() => {
     document.querySelector<HTMLElement>('.question__open')?.focus();
   }, 0);
+}
+
+/** Close the answer; the focus goes to «Ответ», which stands in the window's place once it is drawn. */
+function closeAnswer(model: QuestionModel): void {
+  model.closeAnswer();
+  focusLater('.question__answer-open');
 }
 
 /** The text of the sign that stands where «Спросить» was: the waiting, or «ответ готов» while the move waits. */
@@ -201,7 +174,7 @@ function Answer({
 }): JSX.Element {
   const root = useRef<HTMLDivElement | null>(null);
   const close = useCallback(() => {
-    model.closeAnswer();
+    closeAnswer(model);
   }, [model]);
   // The answer holds the keys while it is read; the sky stays alive and takes the pointer.
   useModal(root, close, { blocking: false, focus: 'self' });
@@ -226,15 +199,9 @@ function Answer({
       <p class="question__mark">{locale.verification[answer.verification]}</p>
       {/* A dry page: the service answers and keeps nothing (F001, item 11). */}
       {dryRun ? <p class="question__mark question__dry">{locale.strings.answerDry}</p> : null}
-      <FailureLine model={model} />
+      <FailureLine model={model} home="answer" />
       <NextQuestions model={model} next={answer.next} />
-      <button
-        type="button"
-        class="question-button question__close"
-        onClick={() => {
-          model.closeAnswer();
-        }}
-      >
+      <button type="button" class="question-button question__close" onClick={close}>
         {locale.strings.answerClose}
       </button>
     </div>
@@ -261,54 +228,18 @@ export function QuestionField({ model }: { readonly model: QuestionModel }): JSX
 }
 
 /**
- * The failure of the last question when the field and the answer are shut: its own line over the row of
- * buttons (the plan of 1.4), with «Повторить» and a way to close it. With the field or the answer open the
- * failure stands inside them, as before.
- */
-export function QuestionFailure({ model }: { readonly model: QuestionModel }): JSX.Element | null {
-  const failure = model.failure.value;
-  if (failure === null || showing(model) !== 'button') return null;
-  return (
-    <div class="question-window question__notice">
-      <p class="question__failure" role="alert">
-        {failureText(failure)}
-      </p>
-      <div class="question__notice-buttons">
-        {model.canRepeat.value && (
-          <button
-            type="button"
-            class="question-button question-button--main"
-            onClick={() => {
-              void model.repeat();
-            }}
-          >
-            {locale.strings.askRepeat}
-          </button>
-        )}
-        <button
-          type="button"
-          class="question-button"
-          onClick={() => {
-            model.dismissFailure();
-          }}
-        >
-          {locale.strings.askClose}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/**
  * «Спросить» in the bottom corner, or the waiting in its place while the AI answers. `ready` — the answer has
  * come but the move to it waits (a flight or the card): the sign says «ответ готов» instead of the waiting.
  */
 export function AskCorner({
   model,
   ready,
+  answerButton,
 }: {
   readonly model: QuestionModel;
   readonly ready?: ReadonlySignal<boolean>;
+  /** «Ответ» stands in the same left-hand group as «Спросить», so the two stay adjacent when the row wraps. */
+  readonly answerButton?: AnswerButtonModel;
 }): JSX.Element {
   const now = showing(model);
   const isReady = ready?.value ?? false;
@@ -318,18 +249,21 @@ export function AskCorner({
       <span class="question__status" role="status">
         {now === 'waiting' ? waitingText(isReady) : ''}
       </span>
-      {now === 'waiting' && <Waiting ready={isReady} />}
-      {now === 'button' && (
-        <button
-          type="button"
-          class="question-button question__open"
-          onClick={() => {
-            model.openField();
-          }}
-        >
-          {locale.strings.ask}
-        </button>
-      )}
+      <div class="question__left">
+        {now === 'waiting' && <Waiting ready={isReady} />}
+        {now === 'button' && (
+          <button
+            type="button"
+            class="question-button question__open"
+            onClick={() => {
+              model.openField();
+            }}
+          >
+            {locale.strings.ask}
+          </button>
+        )}
+        {answerButton !== undefined && <AnswerButton model={answerButton} />}
+      </div>
     </>
   );
 }

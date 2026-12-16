@@ -48,6 +48,8 @@ export interface TierLook {
   readonly lightVoxels: number;
   /** Ray-marching steps through the nebula. */
   readonly nebulaSteps: number;
+  /** Ray-marching steps through the answer's fog (clarification 27; the simple tier's are ten). */
+  readonly fogSteps: number;
   /** Fine noise at the edges of the gas, where it curls. */
   readonly nebulaCurl: boolean;
   /** The gas's glow and absorption are multiplied by this: the simple tier's coarse volume blurs the gas into
@@ -86,6 +88,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     nebulaVoxels: 192,
     lightVoxels: 128,
     nebulaSteps: 72,
+    fogSteps: 24,
     nebulaCurl: true,
     nebulaGain: 1,
     msaaSamples: 4,
@@ -104,6 +107,7 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     nebulaVoxels: 64,
     lightVoxels: 0,
     nebulaSteps: 26,
+    fogSteps: 10,
     nebulaCurl: false,
     nebulaGain: 0.4,
     msaaSamples: 0,
@@ -192,6 +196,26 @@ export const NEBULA = {
   /** Fine noise at the edges: frequency (cycles per box) and how much of the gas it eats (0–1). */
   curlFrequency: 22,
   curlDepth: 0.9,
+} as const;
+
+/**
+ * The answer's fog (F001 1.4, clarification 27): a small volume of gas around the parts the game keeps
+ * (`game/answerFog.ts` has where it stands and how thick; these are how it is drawn). The noise and the
+ * colours are the nebula's own volume and nodes, the tuning is the assistant's, judged by the picture.
+ */
+export const ANSWER_FOG = {
+  /** World units of the nebula's volume the fog's noise repeats over (mirrored): finer than the nebula's box. */
+  noiseSize: 150,
+  /** How much of the fog's density the noise leaves at its thinnest, 0-1. */
+  noiseFloor: 0.05,
+  /** Optical depth per unit of density across a cloud's diameter: at full density the fog is about as thick. */
+  extinction: 1.2,
+  /** How bright the fog glows, per unit of its optical depth. */
+  glow: 1.1,
+  /** The fog's colour keeps this share of white over the gas's own cold and warm tones. */
+  mist: 0.35,
+  /** Room round the parts the box leaves, share of a part's radius: the soft outer third falls to nothing inside it. */
+  boxMargin: 1.05,
 } as const;
 
 /** Knowledge stars. */

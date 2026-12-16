@@ -26,21 +26,21 @@ export class Framing {
 
   constructor(private readonly camera: CameraRig) {}
 
-  /** Send the camera to `wanted`, remembering it is a view of `level`. */
-  frame(level: Level, wanted: Orbit): void {
+  /** Send the camera to `wanted`, remembering it is a view of `level`; `seconds` times the glide (the reveal). */
+  frame(level: Level, wanted: Orbit, seconds?: number): void {
     // The camera never stands farther than it can: a very wide view is that far, still a view of `level`.
     const orbit = wanted.distance > MAX_DISTANCE ? { ...wanted, distance: MAX_DISTANCE } : wanted;
     this.aim = { level, distance: orbit.distance };
     this.levelNow.value = level;
-    this.camera.flyTo(orbit);
+    this.camera.flyTo(orbit, seconds);
   }
 
-  star(position: Vec3): void {
-    this.frame('star', starOrbit(position, this.camera.aspect));
+  star(position: Vec3, seconds?: number): void {
+    this.frame('star', starOrbit(position, this.camera.aspect), seconds);
   }
 
-  constellation(positions: readonly Vec3[]): void {
-    this.frame('constellation', constellationOrbit(positions, this.camera.aspect));
+  constellation(positions: readonly Vec3[], seconds?: number): void {
+    this.frame('constellation', constellationOrbit(positions, this.camera.aspect), seconds);
   }
 
   sky(positions: readonly Vec3[]): void {

@@ -10,6 +10,7 @@ import {
   normalLocal,
   normalView,
   normalWorld,
+  positionLocal,
   positionViewDirection,
   positionWorld,
   smoothstep,
@@ -17,6 +18,8 @@ import {
   vec4,
 } from 'three/tsl';
 import { MeshBasicNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
+import { STAR_EMERGE_SECONDS } from './emergence';
+import { emergeShare } from './emergenceNodes';
 import { KNOWLEDGE_STAR } from './look';
 import { plasma } from './plasma';
 import { catching, FLASH_COLOUR, FLASH_SURFACE } from './reveal';
@@ -49,6 +52,8 @@ export interface StarAttributes {
   readonly centre: Node<'vec4'>;
   readonly reveal: Node<'float'>;
   readonly strain: Node<'vec2'>;
+  /** The moment the star begins to come out of the fog (`emergence.ts`; `NO_EMERGE`: it is whole). */
+  readonly emerge: Node<'float'>;
 }
 
 /** Where on the ball a fragment is: the normal in the object's axes, in view space and in the world's, and the point. */
@@ -108,6 +113,7 @@ export function sphereMaterial(elapsed: UniformNode<'float'>, lamp: Lamp): MeshB
     centre: attribute<'vec4'>('centre', 'vec4'),
     reveal: attribute<'float'>('reveal', 'float'),
     strain: attribute<'vec2'>('strain', 'vec2'),
+    emerge: attribute<'float'>('emerge', 'float'),
   };
   const ball: BallPoint = {
     local: normalLocal,
@@ -116,6 +122,10 @@ export function sphereMaterial(elapsed: UniformNode<'float'>, lamp: Lamp): MeshB
     world: normalWorld,
     point: positionWorld,
   };
-  material.colorNode = vec4(starFace(star, ball, elapsed, lamp), 1);
+  // The ball comes out of the fog growing from its centre and from the dark. The instance's matrix is applied
+  // before `positionNode`: `positionLocal` is already the world point, so the ball is scaled about its centre.
+  const share = emergeShare(elapsed, star.emerge, STAR_EMERGE_SECONDS);
+  material.positionNode = star.centre.xyz.add(positionLocal.sub(star.centre.xyz).mul(share));
+  material.colorNode = vec4(starFace(star, ball, elapsed, lamp).mul(share), 1);
   return material;
 }

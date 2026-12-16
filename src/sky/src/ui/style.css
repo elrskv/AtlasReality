@@ -245,8 +245,18 @@ body {
 
 .meter__buttons {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   align-items: center;
+}
+
+/* A finger needs 44 px. */
+@media (pointer: coarse) {
+  .meter__button,
+  .meter__switch {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
 .meter__switch {

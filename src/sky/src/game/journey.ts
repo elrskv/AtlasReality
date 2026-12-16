@@ -5,6 +5,7 @@
 // draws back: star → constellation → sky. Writes to the trail go one at a time, in the order made:
 // the service keeps the trail as a stack in its session, and two writes at once could lose one.
 import { signal, type ReadonlySignal } from '@preact/signals-core';
+import type { FlightAnswer, FlightTiming } from './answerReveal';
 import { backMove, undraw, type BackHost } from './backMove';
 import type { CameraRig, MutableVec } from './camera';
 import { FlightEvents } from './flightEvents';
@@ -23,9 +24,11 @@ import type {
   QuestionId,
   SkySnapshot,
 } from './model';
+import { positionsOf } from './placing';
 import type { AtlasApi, Haptics } from './ports';
 import { standingSignals, type RouteChoice } from './standing';
 import { Spark } from './spark';
+import type { Vec3 } from './vec';
 import { isRefusal } from './result';
 import { settleVisit, type Star, type StarStore } from './stars';
 import { TrailCheck } from './trailCheck';
@@ -47,7 +50,6 @@ export class Journey {
   private readonly problem = signal<Notice | null>(null);
   private readonly waysView: WaysView;
   private readonly cardOf = signal<KnowledgeId | null>(null);
-  private readonly framing: Framing;
   private readonly spark = new Spark();
   private readonly marks: TrailMarks;
   private readonly hint: Hint;
@@ -55,6 +57,8 @@ export class Journey {
   private readonly check: TrailCheck;
   private readonly backHost: BackHost;
 
+  /** Where the camera is sent: the answer reveal frames the route and comes to a star through it. */
+  readonly framing: Framing;
   /** The flights the service confirmed, from the star left to the knowledge landed on. */
   readonly flights = new FlightEvents();
   /** Where the spark of the traveller is; read every frame. */
@@ -163,12 +167,34 @@ export class Journey {
   }
 
   /**
-   * Fly to the star of `id` (use cases 4, 8) and write the flight to the trail. A knowledge the sky does
-   * not show (an area) is placed beside the current star from what `known` tells.
+   * Lay the constellations of `sky` on the stars, without moving the camera (the answer reveal does that, in
+   * its own times): the places of the stars of `questionId`, in route order.
    */
-  async flyTo(id: KnowledgeId, known?: KnownStar): Promise<void> {
+  lay(sky: SkySnapshot, questionId: QuestionId): readonly Vec3[] {
+    this.routes.value = sky.constellations;
+    this.store.put(SKY_BATCH, skyBatch(sky));
+    const steps = sky.constellations.find((c) => c.questionId === questionId)?.steps ?? [];
+    return positionsOf(this.store, steps);
+  }
+
+  /** A flight or the camera's glide to a star is under way: the sky is not at rest. */
+  get flying(): boolean {
+    return this.spark.flying || this.framing.gliding;
+  }
+
+  /** Settles when the spark's run under way is over (it arrived, or another flight cut it): the visible arrival. */
+  landed(): Promise<void> {
+    return this.spark.ended();
+  }
+
+  /**
+   * Fly to the star of `id` (use cases 4, 8) and write the flight to the trail. A knowledge the sky does
+   * not show (an area) is placed beside the current star from what `known` tells. `timing` gives the spark
+   * and the camera their own time (the transfer of the answer reveal). The answer is the service's word.
+   */
+  async flyTo(id: KnowledgeId, known?: KnownStar, timing?: FlightTiming): Promise<FlightAnswer> {
     const star = this.store.get(id) ?? (known === undefined ? undefined : this.placeNear(known));
-    if (star !== undefined) await this.go(star);
+    return star === undefined ? 'refused' : this.go(star, timing);
   }
 
   /**
@@ -183,28 +209,28 @@ export class Journey {
   }
 
   /** The flight to `star`, which the sky may not have yet. */
-  private async go(star: Star): Promise<void> {
+  private async go(star: Star, timing?: FlightTiming): Promise<FlightAnswer> {
     const id = star.id;
     const created = this.store.get(id) === undefined;
     this.hint.name(null, null);
     if (id === this.standing.value) {
-      this.framing.star(star.position);
-      return;
+      this.framing.star(star.position, timing?.seconds);
+      return 'ok';
     }
     const by = this.moves.standingFlight;
     const move = this.moves.flight();
     const before = memory.remember(this.standing.value, this.came.value, by, this.spark, this.framing);
-    const threaded = this.travel(star, familyTo(this.view.value, id));
+    const threaded = this.travel(star, familyTo(this.view.value, id), timing?.seconds);
     this.store.expectVisit(id);
     const call = () => this.api.fly(id).then(settleVisit(this.store, id));
     const drawn = { created, threaded };
     const result = await this.moves.write(() => this.check.flight(id, before, drawn, call));
     if (result === null) {
       // A move made after this one is the author's latest wish: the screen is not changed for this.
-      if (!this.moves.isLatest(move)) return;
+      if (!this.moves.isLatest(move)) return 'ok';
       this.came.value = this.moves.serviceTrail?.cameFrom ?? null;
       if (this.standing.value === id) await this.look(id);
-      return;
+      return 'ok';
     }
     this.moves.flightAnswered(result, move);
     if (!result.ok) {
@@ -213,7 +239,7 @@ export class Journey {
       this.problem.value = refused ? 'flight-refused' : 'flight-not-written';
       if (refused) this.undo(id, before, move, drawn);
       else if (this.standing.value === id) await this.look(id);
-      return;
+      return refused ? 'refused' : 'unconfirmed';
     }
     const { trail, knowledge, firstVisit } = result.value;
     // The trail takes the knowledge landed on even when the author has moved on since.
@@ -222,10 +248,11 @@ export class Journey {
     // «Назад» queued behind goes on from the knowledge landed on.
     if (landed.id !== id && this.standing.value === id) this.standing.value = landed.id;
     this.flights.report(before.at, landed.id); // confirmed: the route walked moves only now
-    if (!this.moves.isLatest(move)) return;
+    if (!this.moves.isLatest(move)) return 'ok';
     if (landed.id !== id) memory.moveOn(landed, star, this.spark, this.store, this.framing);
     this.came.value = trail.cameFrom;
     this.show(knowledge);
+    return 'ok';
   }
 
   /**
@@ -343,10 +370,10 @@ export class Journey {
   }
 
   /** Leave the current star for `star`: the spark, the camera, the thread behind. Whether a new thread was drawn. */
-  private travel(star: Star, family: LinkFamily | null): boolean {
+  private travel(star: Star, family: LinkFamily | null, seconds?: number): boolean {
     const fromId = this.standing.value;
     const from = fromId === null ? undefined : this.store.get(fromId);
-    const cut = this.spark.start(from?.position ?? this.camera.lookingAt(), star.position, star.id);
+    const cut = this.spark.start(from?.position ?? this.camera.lookingAt(), star.position, star.id, seconds);
     // A flight cut short by another still arrived: the visit is written.
     if (cut !== null) this.store.kindle(cut);
     this.standing.value = star.id;
@@ -355,7 +382,7 @@ export class Journey {
     this.problem.value = null;
     const threaded = this.marks.pass(fromId, star, family);
     this.waysView.clear();
-    this.framing.star(star.position);
+    this.framing.star(star.position, seconds);
     return threaded;
   }
 

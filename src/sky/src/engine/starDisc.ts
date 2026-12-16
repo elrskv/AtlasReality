@@ -22,6 +22,8 @@ import {
   viewZToPerspectiveDepth,
 } from 'three/tsl';
 import { SpriteNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
+import { STAR_EMERGE_SECONDS } from './emergence';
+import { emergeShare } from './emergenceNodes';
 import type { HaloBuffers } from './starHalo';
 import { starFace, type Lamp, type StarAttributes } from './starSphere';
 
@@ -112,12 +114,17 @@ export function discShape(): DiscShape {
 export function discMaterial(
   place: DiscPlace,
   colourOf: (shape: DiscShape) => Node<'vec3'>,
+  /** How much of the disc shows, 0-1: a star coming out of the fog fades in; whole without it. */
+  opacity?: Node<'float'>,
 ): SpriteNodeMaterial {
   const shape = discShape();
   const material = new SpriteNodeMaterial();
   material.positionNode = place.position;
   material.scaleNode = place.scale;
-  material.colorNode = vec4(colourOf(shape), shape.coverage);
+  material.colorNode = vec4(
+    colourOf(shape),
+    opacity === undefined ? shape.coverage : shape.coverage.mul(opacity),
+  );
   // The plane stands TOWARDS_EYE radii in front of the centre; the ball's face at this pixel stands `facing`
   // radii in front of it. A thread to a nearer star thus goes behind the ball's silhouette, not into its face.
   const viewZ = positionView.z.add(shape.facing.sub(TOWARDS_EYE).mul(place.radius));
@@ -139,20 +146,26 @@ export function discStarMaterial(
     centre: instancedBufferAttribute<'vec4'>(buffers.centres, 'vec4'),
     reveal: instancedBufferAttribute<'float'>(buffers.reveals, 'float'),
     strain: instancedBufferAttribute<'vec2'>(buffers.strains, 'vec2'),
+    emerge: instancedBufferAttribute<'float'>(buffers.emerges, 'float'),
   };
-  const place = discPlace(star.centre.xyz, star.centre.w);
-  return discMaterial(place, (shape) =>
-    starFace(
-      star,
-      {
-        local: shape.normalWorld,
-        view: shape.normalView,
-        toCamera: vec3(0, 0, 1),
-        world: shape.normalWorld,
-        point: star.centre.xyz.add(shape.normalWorld.mul(star.centre.w)),
-      },
-      elapsed,
-      lamp,
-    ),
+  // A star coming out of the fog grows from nothing and fades in; one whole has a share of 1.
+  const share = emergeShare(elapsed, star.emerge, STAR_EMERGE_SECONDS);
+  const place = discPlace(star.centre.xyz, star.centre.w.mul(share));
+  return discMaterial(
+    place,
+    (shape) =>
+      starFace(
+        star,
+        {
+          local: shape.normalWorld,
+          view: shape.normalView,
+          toCamera: vec3(0, 0, 1),
+          world: shape.normalWorld,
+          point: star.centre.xyz.add(shape.normalWorld.mul(star.centre.w)),
+        },
+        elapsed,
+        lamp,
+      ),
+    share,
   );
 }

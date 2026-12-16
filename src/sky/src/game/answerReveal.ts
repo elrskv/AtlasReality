@@ -6,10 +6,13 @@
 // The answer comes in two calls: `received` keeps the record at once (before the sky is read), `laid` starts
 // the reveal when the sky has the route (or holds it while a flight or a card is in the way).
 
+import { signal, type ReadonlySignal } from '@preact/signals-core';
 import { FOG_DISPERSE_SECONDS, paceFor } from './answerFog';
 import type { AnswerFog } from './answerFog';
 import type { LastAnswer, AnswerStore } from './lastAnswer';
 import type { AnsweredQuestion, KnowledgeId, QuestionId } from './model';
+import { emergenceOf } from './revealEngine';
+import type { RevealEngine } from './revealEngine';
 import { frontAt, revealTimeline } from './revealTimeline';
 import type { RevealTimeline, TimelineOptions } from './revealTimeline';
 import type { Vec3 } from './vec';
@@ -68,11 +71,19 @@ export interface RevealRoute {
   readonly steps: readonly KnowledgeId[];
   /** The stars to hide until the fog reaches them (`veiledStars`); asked when the gather starts, not before. */
   veiled(): readonly KnowledgeId[];
+  /** The number the constellation lies on the sky under, when it is not the answer's own (a dry run's). */
+  readonly questionId?: QuestionId;
+  /** The threads of its steps the sky did not have before (plan item 9): they come out with their steps. */
+  readonly fresh?: readonly (readonly [KnowledgeId, KnowledgeId])[];
 }
 
 export interface RevealOptions extends TimelineOptions {
   /** The page is a dry run: the record holds the answer itself, as the service keeps nothing. */
   readonly keepAnswer?: boolean;
+  /** The engine's side: the fog drawn or not, the moments the stars and threads come out. */
+  readonly engine?: RevealEngine;
+  /** The transfer begins: the author opens the route of `questionId` at its first star (`answerOpened`). */
+  readonly opened?: (questionId: QuestionId) => void;
 }
 
 interface Emergence {
@@ -97,9 +108,12 @@ function makeRun(answer: AnsweredQuestion, route: RevealRoute): Run {
 }
 
 export class AnswerReveal {
-  phase: RevealPhase = 'idle';
+  private readonly now = signal<RevealPhase>('idle');
+  /** The phase as a signal, for the input gate and the views. */
+  readonly phases: ReadonlySignal<RevealPhase> = this.now;
 
   private clock = 0;
+  private fogOn = false;
   private timeline: RevealTimeline = revealTimeline(0);
   private run: Run | null = null;
   private queued: Run | null = null;
@@ -119,16 +133,24 @@ export class AnswerReveal {
     private readonly options: RevealOptions = {},
   ) {}
 
+  get phase(): RevealPhase {
+    return this.now.value;
+  }
+
+  set phase(phase: RevealPhase) {
+    this.now.value = phase;
+  }
+
   /** A question went out: the fog stands at `at` and waits (over a held answer too, which the new one replaces). */
   waiting(at: Vec3): void {
     if (this.phase === 'held') {
       this.newQuestion = true;
       this.fog.standAt(at);
-      return;
+    } else if (!this.active) {
+      this.fog.standAt(at);
+      this.phase = 'waiting';
     }
-    if (this.active) return;
-    this.fog.standAt(at);
-    this.phase = 'waiting';
+    this.showFog();
   }
 
   /** The answer came (also a late one, found by its number): the record is kept as received at once. */
@@ -173,12 +195,12 @@ export class AnswerReveal {
     if (this.phase === 'held' && this.newQuestion) {
       this.newQuestion = false;
       this.fog.disperse();
-      return;
+    } else if (this.phase === 'waiting' || this.phase === 'idle') {
+      this.fog.disperse();
+      this.disperseLeft = FOG_DISPERSE_SECONDS;
+      this.phase = 'dispersing';
     }
-    if (this.phase !== 'waiting' && this.phase !== 'idle') return;
-    this.fog.disperse();
-    this.disperseLeft = FOG_DISPERSE_SECONDS;
-    this.phase = 'dispersing';
+    this.showFog();
   }
 
   /** Jumps to the approach; false when there is nothing to skip (not in the gather or the parting). */
@@ -186,8 +208,10 @@ export class AnswerReveal {
     if (this.phase !== 'gather' && this.phase !== 'parting') return false;
     this.unveilUpTo(this.route.steps.length);
     this.fog.finish();
+    this.options.engine?.finish();
     this.clock = this.timeline.gatherSeconds + this.timeline.spreadSeconds;
     this.enterApproach();
+    this.showFog();
     return true;
   }
 
@@ -200,6 +224,15 @@ export class AnswerReveal {
       this.clock += seconds;
       this.step();
     }
+    this.showFog();
+  }
+
+  /** The engine is told when the fog starts to be drawn and when it stops; not every frame. */
+  private showFog(): void {
+    const shown = this.fog.shown;
+    if (shown === this.fogOn) return;
+    this.fogOn = shown;
+    this.options.engine?.fogShown(shown);
   }
 
   private get active(): boolean {
@@ -228,11 +261,21 @@ export class AnswerReveal {
     this.startGather();
   }
 
+  /** The number the constellation of the running answer lies under on the sky. */
+  private get constellation(): QuestionId {
+    return this.route.questionId ?? this.run?.answer.id ?? 0;
+  }
+
   private startGather(): void {
-    const questionId = this.run?.answer.id ?? 0;
+    const questionId = this.constellation;
     const standing = this.stage.standingAt;
     const veiled = this.route.veiled().filter((id) => id !== standing);
     this.timeline = revealTimeline(this.route.steps.length, this.options);
+    const { engine } = this.options;
+    if (engine !== undefined) {
+      const scheduled = { steps: this.route.steps, hidden: veiled, fresh: this.route.fresh ?? [] };
+      engine.emerge(emergenceOf(scheduled, this.timeline, engine.now()));
+    }
     this.schedule = veiled
       .map((id) => ({ id, step: Math.max(0, this.route.steps.indexOf(id)) }))
       .sort((a, b) => a.step - b.step);
@@ -278,6 +321,7 @@ export class AnswerReveal {
     const seconds = this.timeline.approachSeconds;
     this.landed = true;
     if (first === undefined) return;
+    this.options.opened?.(this.constellation);
     if (first === this.stage.standingAt) {
       this.stage.lookAt(first, seconds);
       return;

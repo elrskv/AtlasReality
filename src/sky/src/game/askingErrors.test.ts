@@ -29,7 +29,8 @@ describe('errors of the service, told as they are', () => {
     });
     expect(s.pending.held).toBeNull();
     expect(s.asking.canRepeat.value).toBe(false);
-    expect(s.asking.fieldOpen.value).toBe(true);
+    // The failure stands in its own line: the field is not reopened, the text is kept.
+    expect(s.asking.fieldOpen.value).toBe(false);
     expect(s.asking.draft.value).toBe('вопрос');
     await s.asking.repeat();
     expect(tries).toBe(1);
@@ -62,7 +63,7 @@ describe('errors of the service, told as they are', () => {
       expect(s.asking.canRepeat.value).toBe(false);
       expect(s.pending.held).toBeNull();
       expect(looked).toBe(false);
-      expect(s.asking.fieldOpen.value).toBe(true);
+      expect(s.asking.fieldOpen.value).toBe(false);
     }
   });
 

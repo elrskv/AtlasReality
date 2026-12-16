@@ -39,6 +39,9 @@ const MAX_PITCH = 1.45;
 /** How fast coasting dies down, per second; how fast a flight converges, radians per second. */
 const COAST_DAMPING = 7;
 const FLIGHT_FREQUENCY = 4.5;
+/** A timed glide: the spring's frequency is this over its time (the pull is under a tenth of a percent by then). */
+const TIMED_STIFFNESS = 10;
+const MIN_TIMED_SECONDS = 0.05;
 /** A flight is over when every part of the pose is this close to its goal and this slow. */
 const ARRIVE_GAP = 0.02;
 const ARRIVE_SPEED = 0.05;
@@ -63,6 +66,9 @@ export class CameraRig {
   /** What the hand moved since the last frame, by part. */
   private readonly handMoved = new Float64Array(PARTS);
   private flying = false;
+  /** The spring of the glide under way: its frequency, and the seconds a timed glide still has (else infinite). */
+  private frequency = FLIGHT_FREQUENCY;
+  private timeLeft = Infinity;
   private held = false;
   private anchor: Orbit | null = null;
   /** The star in close-up the eye may not enter by zooming (BUG-003): its centre, or none; how near it may come. */
@@ -240,11 +246,14 @@ export class CameraRig {
     return c === null ? Infinity : Math.hypot(x - c[0], y - c[1], z - c[2]);
   }
 
-  /** Glide to `orbit`; it becomes the view «⌖» returns to. */
-  flyTo(orbit: Orbit): void {
+  /**
+   * Glide to `orbit`; it becomes the view «⌖» returns to. With `seconds` the glide is timed (the answer
+   * reveal): the spring is stiffened to it and the camera is at the pose when the time is up.
+   */
+  flyTo(orbit: Orbit, seconds?: number): void {
     this.anchor = orbit;
     this.shifted.value = false;
-    this.glide(orbit);
+    this.glide(orbit, seconds);
   }
 
   /**
@@ -289,8 +298,10 @@ export class CameraRig {
     this.velocity.fill(0);
   }
 
-  private glide(orbit: Orbit): void {
+  private glide(orbit: Orbit, seconds?: number): void {
     this.selfTurn.disturb();
+    this.timeLeft = seconds === undefined ? Infinity : Math.max(seconds, MIN_TIMED_SECONDS);
+    this.frequency = seconds === undefined ? FLIGHT_FREQUENCY : TIMED_STIFFNESS / this.timeLeft;
     this.setPose(this.goal, orbit);
     // The shorter way round.
     const yaw = this.pose[YAW] ?? 0;
@@ -323,7 +334,8 @@ export class CameraRig {
   }
 
   private followSpring(seconds: number): void {
-    const w = FLIGHT_FREQUENCY;
+    const w = this.frequency;
+    this.timeLeft -= seconds;
     let settled = true;
     for (let i = 0; i < PARTS; i++) {
       const gap = (this.pose[i] ?? 0) - (this.goal[i] ?? 0);
@@ -332,7 +344,8 @@ export class CameraRig {
       this.pose[i] = (this.pose[i] ?? 0) + v * seconds;
       if (Math.abs(gap) > ARRIVE_GAP || Math.abs(v) > ARRIVE_SPEED) settled = false;
     }
-    if (settled) {
+    // A timed glide is at its pose when its time is up, however far the spring still was.
+    if (settled || this.timeLeft <= 0) {
       this.pose.set(this.goal);
       this.velocity.fill(0);
       this.flying = false;

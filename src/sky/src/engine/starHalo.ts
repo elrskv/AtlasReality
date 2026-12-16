@@ -8,6 +8,8 @@ import {
   type InstancedBufferAttribute,
   type UniformNode,
 } from 'three/webgpu';
+import { STAR_EMERGE_SECONDS } from './emergence';
+import { emergeShare } from './emergenceNodes';
 import { KNOWLEDGE_STAR } from './look';
 import { catching, FLASH_HALO, FLASH_RAYS, RING_GAIN, RING_RUN, RING_WIDTH } from './reveal';
 import { strained } from './strain';
@@ -39,6 +41,8 @@ export interface HaloBuffers {
   readonly centres: InstancedBufferAttribute;
   readonly reveals: InstancedBufferAttribute;
   readonly strains: InstancedBufferAttribute;
+  /** The moment each star begins to come out of the fog (`emergence.ts`). */
+  readonly emerges: InstancedBufferAttribute;
 }
 
 /** The halo's material over `buffers`, on the sky's clock `elapsed`. */
@@ -77,11 +81,17 @@ export function haloMaterial(buffers: HaloBuffers, elapsed: UniformNode<'float'>
     .mul(s.halo)
     .add(rays)
     .add(wave);
+  // A star coming out of the fog: its halo grows with it and fades in.
+  const share = emergeShare(
+    elapsed,
+    instancedBufferAttribute<'float'>(buffers.emerges, 'float'),
+    STAR_EMERGE_SECONDS,
+  );
   const m = new SpriteNodeMaterial();
   m.positionNode = centre.xyz;
-  m.scaleNode = centre.w.mul(KNOWLEDGE_STAR.haloRadii);
+  m.scaleNode = centre.w.mul(KNOWLEDGE_STAR.haloRadii).mul(share);
   // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.
-  m.colorNode = vec4(vec3(tint.xyz).mul(light).mul(HALO_GAIN), 1);
+  m.colorNode = vec4(vec3(tint.xyz).mul(light).mul(HALO_GAIN).mul(share), 1);
   m.transparent = true;
   m.depthWrite = false;
   m.blending = AdditiveBlending;

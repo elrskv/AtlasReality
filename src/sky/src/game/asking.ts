@@ -5,18 +5,21 @@
 // (`findAnswer`); not found in time, «Повторить» sends the same number again. The same question asked twice
 // is two constellations: the service makes two (B001, clarification 6), and each has its own number.
 
-import { signal, type ReadonlySignal } from '@preact/signals-core';
+import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
+import { openingAtOnce } from './openingStage';
 import { findAnswer, type PendingQuestion, type PendingStore, type Sent } from './pending';
 import type { AtlasApi, Clock, Entropy } from './ports';
 import type { Failure } from './result';
 import { uuidV4 } from './submission';
-import { UnsavedRoutes } from './unsavedRoutes';
+import { UnsavedRoutes, type Laid } from './unsavedRoutes';
 
 /** The service is still writing this very send: look for it by its number. */
 const IN_PROGRESS = 'question-in-progress';
 /** Bytes of a UUID. */
 const UUID_BYTES = 16;
+/** A sky that could not be read after an answer is read again after this long (as on the loading screen). */
+export const SKY_RETRY_MS = 5_000;
 
 /** The service, or a gateway before it, failed (5xx): what became of the request is not known. */
 const serverFailed = (error: Failure): boolean => error.status !== undefined && error.status >= 500;
@@ -28,20 +31,58 @@ export type AskFailure =
   /** The question left, but no answer was found in time: «ответ не найден». */
   | { readonly reason: 'lost' };
 
-/** What asking needs from the sky: to put an answered route on it. */
+/**
+ * What asking needs from the sky before 1.4: to put an answered route on it, the answer window opening by
+ * itself. Still accepted, as the stage of that old order (`openingAtOnce`); the assembly of 1.4 (T77) drops it.
+ */
 export interface Constellations {
   layRoute(sky: SkySnapshot, questionId: QuestionId): void;
+}
+
+/** What a page that was reloaded finds of the last answer. */
+export interface Restoration {
+  readonly answer: AnsweredQuestion;
+  /** The reveal was not shown to the end: it begins again with `laid`. */
+  readonly unfinished: boolean;
+}
+
+/**
+ * What asking needs from the answer reveal (F001 1.4, clarification 27): it is told every step of a send and
+ * the stage plays the rest. `laid` is fulfilled when the constellation has shown itself.
+ */
+export interface AnswerStage {
+  /** The old order: the answer window opens by itself when the answer is laid (see `Constellations`). */
+  readonly opensAtOnce?: true;
+  /** The answer has come but the move to it waits for a flight or a card. */
+  readonly ready: ReadonlySignal<boolean>;
+  /** The constellation is showing itself (gather, parting, approach): only a skip acts. */
+  readonly revealing: ReadonlySignal<boolean>;
+  /** A question went out. */
+  waiting(): void;
+  /** The answer came (also a late one): the record of it is kept before the sky is read. */
+  received(answer: AnsweredQuestion): void;
+  /** The sky was read and has the constellation `questionId` of the answer received. */
+  laid(sky: SkySnapshot, questionId: QuestionId): Promise<void>;
+  /** There is no answer. */
+  failed(): void;
+  /** A page that was reloaded: the last answer of the record, `null` when there is none. */
+  restore(sky: SkySnapshot): Promise<Restoration | null>;
 }
 
 export class Asking {
   private readonly open = signal(false);
   private readonly working = signal(false);
   private readonly reply = signal<AnsweredQuestion | null>(null);
+  /** The last answer received and revealed (or only received, when the sky cannot be read): the button opens it. */
+  private readonly newest = signal<AnsweredQuestion | null>(null);
+  private readonly stage: AnswerStage;
   private readonly trouble = signal<AskFailure | null>(null);
   private readonly typed = signal('');
   private readonly again = signal(false);
   /** The answer that was read when a suggested question of it was asked: it comes back if that fails. */
   private readBefore: AnsweredQuestion | null = null;
+  /** The answer the failure shown belongs to (a suggested question failed over it); `null` — the field's own. */
+  private failedOver: AnsweredQuestion | null = null;
   /** The send that has no outcome yet, with its number: «Повторить» sends it again. */
   private held: PendingQuestion | null = null;
   /** The last answer shown that is not on the sky yet: the sky could not be read after it. */
@@ -60,28 +101,55 @@ export class Asking {
   readonly draft: ReadonlySignal<string> = this.typed;
   /** The failure shown can be answered with «Повторить»: the same send goes again with the same number. */
   readonly canRepeat: ReadonlySignal<boolean> = this.again;
+  /** The last answer, as the button «Ответ» offers it; `null` before the first and while none is kept. */
+  readonly lastAnswer: ReadonlySignal<AnsweredQuestion | null> = this.newest;
+  /** The window of the answer is on the screen. */
+  readonly windowOpen: ReadonlySignal<boolean> = computed(() => this.reply.value !== null);
+  /** «Ответ готов»: the answer has come and the move to it waits. */
+  readonly ready: ReadonlySignal<boolean>;
+  /** «Ответ» can be pressed: there is a last answer and no reveal is running (clarification 27). */
+  readonly answerAvailable: ReadonlySignal<boolean>;
 
   constructor(
     private readonly api: AtlasApi,
     private readonly clock: Clock,
     private readonly pending: PendingStore,
-    private readonly sky: Constellations,
+    stage: AnswerStage | Constellations,
     private readonly entropy: Entropy,
   ) {
     this.unsaved = new UnsavedRoutes(api);
+    this.stage = 'laid' in stage ? stage : openingAtOnce(stage);
+    const { ready, revealing } = this.stage;
+    this.ready = computed(() => this.working.value && ready.value);
+    this.answerAvailable = computed(() => this.newest.value !== null && !revealing.value);
   }
 
   /**
-   * The sky is on the screen. On an empty sky the field is open at once (clarification 6); a question the
-   * page was reloaded on is looked for by its number.
+   * The sky is on the screen. On an empty sky the field is open at once (clarification 6); the last answer
+   * of the tab comes back as the button, and one not shown to the end is shown again; a question the page
+   * was reloaded on is looked for by its number.
    */
   async start(sky: SkySnapshot): Promise<void> {
     if (sky.constellations.length === 0) this.open.value = true;
     const waiting = this.pending.load();
-    if (waiting === null) return;
-    this.begin(null);
-    this.held = waiting;
-    await this.recover(waiting);
+    const back = await this.stage.restore(sky);
+    if (back !== null) this.newest.value = back.answer;
+    if (waiting !== null) {
+      this.begin(null);
+      this.held = waiting;
+      await this.recover(waiting);
+    } else if (back?.unfinished === true) {
+      this.begin(null);
+      await this.reveal(back.answer);
+    }
+  }
+
+  /**
+   * The button «Ответ»: the window of the last answer opens, never by itself. It opens while a new question is
+   * out too; only a reveal in progress shuts it, and that is the input gate's business, not asking's.
+   */
+  openAnswer(): void {
+    if (this.newest.value !== null) this.reply.value = this.newest.value;
   }
 
   openField(): void {
@@ -99,9 +167,9 @@ export class Asking {
   }
 
   closeAnswer(): void {
+    // A failure told over this answer (of its suggested question) goes with it; another question's stays.
+    if (this.failedOver !== null && this.failedOver === this.reply.value) this.trouble.value = null;
     this.reply.value = null;
-    // A failure told over the answer goes with it.
-    this.trouble.value = null;
   }
 
   dismissFailure(): void {
@@ -156,6 +224,7 @@ export class Asking {
     this.again.value = false;
     this.trouble.value = null;
     this.reply.value = null;
+    this.stage.waiting();
   }
 
   /** A new send: always a new number, even for the text just asked. */
@@ -206,34 +275,58 @@ export class Asking {
     this.pending.clear();
   }
 
+  /**
+   * The answer came. Its record is kept and the number of the send forgotten in one synchronous step, before
+   * the sky is read (plan item 3): a reload from here on finds the answer by the record. The field is
+   * busy until the constellation has shown itself; the window of the answer opens only by the button.
+   */
   private async finish(answer: AnsweredQuestion): Promise<void> {
-    // The whole sky is read again: the stars of the new route come with their kinds and areas, and the
-    // sky decides where each lies. If it cannot be read, the answer is still shown; the route lies on the
-    // sky after the next reload. The note of the question is kept until then: a reload while the sky is
-    // read finds the answer again.
-    await this.lay(answer);
+    this.stage.received(answer);
     this.forget();
     this.typed.value = '';
     this.open.value = false;
-    this.working.value = false;
     this.readBefore = null;
-    this.reply.value = answer;
+    await this.reveal(answer);
+  }
+
+  /** The sky is read and the constellation laid, then shown by the stage; the answer is the last one at its end. */
+  private async reveal(answer: AnsweredQuestion): Promise<void> {
+    const laid = await this.read(answer);
+    if (laid !== null) await this.stage.laid(laid.sky, laid.questionId);
+    this.working.value = false;
+    this.newest.value = answer;
+    if (this.stage.opensAtOnce === true) this.reply.value = answer;
   }
 
   /**
-   * Read the sky and lay `answer` on it; an answer the service did not keep (a dry run) is drawn from its
-   * own route (BUG-017). The failure when the sky cannot be read: the answer then waits to be laid, as
-   * whether it was kept decides how its suggested questions are sent.
+   * Read the sky the answer lies on; an answer the service did not keep (a dry run) is drawn from its own
+   * route (BUG-017). A sky that cannot be read is read again every few seconds and the reveal waits; the
+   * answer is offered by the button at once meanwhile. The old order gives up and shows the answer: `null`.
    */
+  private async read(answer: AnsweredQuestion): Promise<Laid | null> {
+    const old = this.stage.opensAtOnce === true;
+    for (;;) {
+      const sky = await this.api.sky();
+      if (sky.ok) {
+        if (this.unlaid === answer) this.unlaid = null;
+        return this.unsaved.onto(sky.value, answer);
+      }
+      if (old) {
+        this.unlaid = answer;
+        return null;
+      }
+      this.newest.value = answer;
+      await this.clock.wait(SKY_RETRY_MS);
+    }
+  }
+
+  /** `askNext` of an answer the sky could not be read after: the route is laid now, or the failure tells why not. */
   private async lay(answer: AnsweredQuestion): Promise<Failure | null> {
     const sky = await this.api.sky();
-    if (!sky.ok) {
-      this.unlaid = answer;
-      return sky.error;
-    }
-    if (this.unlaid === answer) this.unlaid = null;
+    if (!sky.ok) return sky.error;
+    this.unlaid = null;
     const laid = await this.unsaved.onto(sky.value, answer);
-    this.sky.layRoute(laid.sky, laid.questionId);
+    await this.stage.laid(laid.sky, laid.questionId);
     return null;
   }
 
@@ -248,8 +341,11 @@ export class Asking {
     this.again.value = repeatable;
     this.trouble.value = failure;
     this.working.value = false;
-    this.reply.value = this.readBefore;
-    this.open.value = this.readBefore === null;
+    this.stage.failed();
+    // The failure stands in its own line; it does not reopen the field or an answer window. Only the failure
+    // of a suggested question may show inside the answer it came from, which is open again as it was.
+    this.failedOver = this.readBefore;
+    if (this.readBefore !== null && this.reply.value === null) this.reply.value = this.readBefore;
     this.readBefore = null;
   }
 }

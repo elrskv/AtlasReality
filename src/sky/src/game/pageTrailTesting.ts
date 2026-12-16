@@ -7,8 +7,7 @@ import { answered } from './askingTesting';
 import type { Journey } from './journey';
 import { Bench, land } from './journeyTesting';
 import type { AnsweredQuestion, Arrival, KnowledgeId, SkySnapshot, Trail } from './model';
-import { withPageStars } from './pageStars';
-import type { AtlasApi } from './ports';
+import { withPageStars, type PageApi } from './pageStars';
 import { fail, ok, type Result } from './result';
 import type { StarStore } from './stars';
 import { knowledgeView, starInfo, stubApi } from './testing';
@@ -24,7 +23,7 @@ export const Q = 78;
 /** An old number of A, merged into it. */
 export const OLD_A = 9;
 
-const dry: AnsweredQuestion = {
+export const dry: AnsweredQuestion = {
   ...answered(900, 'q', 1_000),
   route: [
     { knowledge: P, name: 'P', why: '' },
@@ -90,7 +89,7 @@ export class FakeService {
     return true;
   }
 
-  readonly api: AtlasApi = withPageStars(
+  readonly api: PageApi = withPageStars(
     stubApi({
       sky: () => Promise.resolve(ok(theSky)),
       ask: () => Promise.resolve(ok(dry)),

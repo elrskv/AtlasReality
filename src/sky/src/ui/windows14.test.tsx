@@ -2,14 +2,15 @@
 // lines. They are called as functions (no DOM here), each with a model made of signals.
 
 import { signal } from '@preact/signals-core';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AskFailure } from '../game/asking';
 import type { Drawn as DrawnFrame } from '../game/frameStats';
 import type { AnsweredQuestion } from '../game/model';
 import { AnswerButton } from './AnswerButton';
 import { FlyButton, type ChosenWay } from './FlyButton';
 import { Meter, type MeterModel } from './Meter';
-import { AskCorner, QuestionFailure, type QuestionModel } from './QuestionWindow';
+import { QuestionFailure } from './QuestionFailure';
+import { AskCorner, type QuestionModel } from './QuestionWindow';
 import { click, draw, withClass } from './uiTesting';
 
 const answered: AnsweredQuestion = {
@@ -23,9 +24,14 @@ const answered: AnsweredQuestion = {
 };
 
 describe('AnswerButton', () => {
-  const make = (last: AnsweredQuestion | null, open: boolean) => {
+  const make = (last: AnsweredQuestion | null, open: boolean, available = true) => {
     const openAnswer = vi.fn();
-    const model = { lastAnswer: signal(last), windowOpen: signal(open), openAnswer };
+    const model = {
+      lastAnswer: signal(last),
+      windowOpen: signal(open),
+      available: signal(available),
+      openAnswer,
+    };
     return { model, openAnswer };
   };
 
@@ -39,7 +45,7 @@ describe('AnswerButton', () => {
 
   it('says which question it opens, for a screen reader', () => {
     const drawn = draw(AnswerButton({ model: make(answered, false).model }));
-    expect(drawn.hosts[0]?.props['aria-label']).toContain(answered.question);
+    expect(drawn.hosts[0]?.props['aria-label']).toBe(`Открыть ответ: ${answered.question}`);
   });
 
   it('is not drawn without an answer or with the window open', () => {
@@ -47,11 +53,10 @@ describe('AnswerButton', () => {
     expect(draw(AnswerButton({ model: make(answered, true).model })).hosts).toHaveLength(0);
   });
 
-  it('comes back when the window is closed', () => {
-    const windowOpen = signal(true);
-    const model = { lastAnswer: signal(answered), windowOpen, openAnswer: vi.fn() };
+  it('is not drawn while the game does not offer the answer (a reveal is running)', () => {
+    const { model } = make(answered, false, false);
     expect(draw(AnswerButton({ model })).hosts).toHaveLength(0);
-    windowOpen.value = false;
+    model.available.value = true;
     expect(draw(AnswerButton({ model })).hosts).toHaveLength(1);
   });
 });
@@ -66,6 +71,7 @@ describe('FlyButton', () => {
     expect(withClass(drawn, 'fly__kind')[0]?.text).toBe('теория');
     const button = withClass(drawn, 'fly__button')[0];
     expect(button?.text).toBe('Лететь');
+    expect(button?.props['aria-label']).toBe('Лететь: Рассеяние Рэлея');
     click(button);
     expect(fly).toHaveBeenCalledOnce();
   });
@@ -83,14 +89,23 @@ describe('FlyButton', () => {
   });
 });
 
-function questionModel(over: Partial<{ busy: boolean; failure: AskFailure | null; repeat: boolean }>) {
+function questionModel(
+  over: Partial<{
+    busy: boolean;
+    failure: AskFailure | null;
+    repeat: boolean;
+    answer: AnsweredQuestion;
+    ofAnswer: boolean;
+  }>,
+) {
   const repeat = vi.fn(() => Promise.resolve());
   const dismissFailure = vi.fn();
   const model: QuestionModel = {
     fieldOpen: signal(false),
     busy: signal(over.busy ?? false),
-    answer: signal(null),
+    answer: signal(over.answer ?? null),
     failure: signal(over.failure ?? null),
+    failureOfAnswer: signal(over.ofAnswer ?? false),
     draft: signal(''),
     canRepeat: signal(over.repeat ?? false),
     openField: vi.fn(),
@@ -131,6 +146,33 @@ describe('AskCorner', () => {
 });
 
 describe('QuestionFailure', () => {
+  // The sky's tests have no DOM: the focus goes through a stand-in `document`, a moment later.
+  const focused = vi.fn<(selector: string) => void>();
+  beforeEach(() => {
+    vi.useFakeTimers();
+    focused.mockClear();
+    vi.stubGlobal('document', {
+      querySelector: (selector: string) => ({
+        focus: () => {
+          focused(selector);
+        },
+      }),
+    });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('gives the focus back to «Спросить» after «Повторить» and after the close', () => {
+    const { model } = questionModel({ failure: { reason: 'lost' }, repeat: true });
+    const buttons = draw(QuestionFailure({ model })).hosts.filter((host) => host.tag === 'button');
+    click(buttons[0]);
+    click(buttons[1]);
+    vi.runAllTimers();
+    expect(focused.mock.calls).toEqual([['.question__open'], ['.question__open']]);
+  });
+
   it('is its own line with «Повторить» and a close button; both act', () => {
     const { model, repeat, dismissFailure } = questionModel({
       failure: { reason: 'lost' },
@@ -160,6 +202,33 @@ describe('QuestionFailure', () => {
     const open = questionModel({ failure: { reason: 'lost' } });
     const withField: QuestionModel = { ...open.model, fieldOpen: signal(true) };
     expect(draw(QuestionFailure({ model: withField })).hosts).toHaveLength(0);
+  });
+
+  it('stays in its own line while an old answer is open, when the failed question was a new one', () => {
+    const { model } = questionModel({ failure: { reason: 'lost' }, answer: answered, ofAnswer: false });
+    const drawn = draw(QuestionFailure({ model }));
+    expect(withClass(drawn, 'question__failure')).toHaveLength(1);
+    expect(withClass(drawn, 'question__notice')).toHaveLength(1);
+  });
+
+  it('leaves the failure to the open answer when its own suggested question failed', () => {
+    const { model } = questionModel({ failure: { reason: 'lost' }, answer: answered, ofAnswer: true });
+    expect(draw(QuestionFailure({ model })).hosts).toHaveLength(0);
+  });
+});
+
+describe('AskCorner with «Ответ»', () => {
+  it('keeps «Спросить» and «Ответ» in one left-hand group', () => {
+    const { model } = questionModel({});
+    const answerButton = {
+      lastAnswer: signal<AnsweredQuestion | null>(answered),
+      windowOpen: signal(false),
+      available: signal(true),
+      openAnswer: vi.fn(),
+    };
+    const drawn = draw(AskCorner({ model, answerButton }));
+    const group = withClass(drawn, 'question__left')[0];
+    expect(group?.text).toBe('СпроситьОтвет');
   });
 });
 

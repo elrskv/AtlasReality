@@ -9,12 +9,14 @@ import type { KnowledgeId } from '../game/model';
 import type { FrameChainKind, QualityTier } from '../game/quality';
 import type { Vec3 } from '../game/vec';
 import { drawnSize, layerReadout, layerSizes, type LayerReadout, type LayerSizes } from './canvasSize';
+import { exposeFogDemo } from './debugFog';
 import { FrameChain } from './frame';
 import { releaseGpu } from './gpu';
 import { EXPOSURE, FAR_PLANE, FIELD_OF_VIEW_DEG, NEAR_PLANE, TIER_LOOK } from './look';
 import type { FenceSource } from './glWait';
 import { FrameClock, frameCost, gpuWaiter, type GpuWait } from './meter';
 import { screenPoint } from './screenPoint';
+import type { SkyReveal } from './skyReveal';
 import { SkyScene, type World } from './skyScene';
 
 export type { World } from './skyScene';
@@ -83,6 +85,7 @@ export class Engine {
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = EXPOSURE;
     this.sky = new SkyScene(look, this.camera, chain);
+    exposeFogDemo(this.sky.reveal, () => this.sky.currentWorld, window.location.search);
     this.chain = new FrameChain(renderer, this.sky.scene, this.camera, look.msaaSamples, chain, look.bloom);
     this.clock = new FrameClock(hooks.reportFrame);
     // On WebGL 2 a lost context does not come back as it was: the loop stops and the page offers a reload
@@ -130,6 +133,14 @@ export class Engine {
   /** Draw `world` from now on. */
   show(world: World): void {
     this.sky.show(world);
+  }
+
+  /**
+   * The answer's fog and the moments its stars and threads come out of it (spec F001 1.4, clarification 27):
+   * `showFog`, `hideFog`, `schedule`, `clear` and the sky's `now` (`skyReveal.ts`).
+   */
+  get reveal(): SkyReveal {
+    return this.sky.reveal;
   }
 
   /** The knowledge whose star is under `x`, `y` (CSS pixels from the canvas's top left), or `null`. */
