@@ -22,6 +22,26 @@ export interface MeterModel {
   /** «Замер 15 с». */
   readonly startSteady: () => void;
   readonly toggleLight: () => void;
+  /** «Туман ответа» (`?debug`): the fog stands without a question and is held. Absent until the game offers it. */
+  readonly fog?: FogSwitch;
+  /** The size of each layer's buffer and its pixel density (clarification 28, criterion 10). */
+  readonly layers?: ReadonlySignal<readonly LayerDensity[]>;
+}
+
+/** The button that puts the answer's fog on the sky and holds it, for measuring its price. */
+export interface FogSwitch {
+  readonly held: ReadonlySignal<boolean>;
+  readonly toggle: () => void;
+}
+
+/** One layer of the frame: the back (nebula, fog, background stars) or the front (stars, halos, ribbons). */
+export interface LayerDensity {
+  readonly layer: 'back' | 'front';
+  /** The buffer in pixels. */
+  readonly width: number;
+  readonly height: number;
+  /** Pixels of the buffer per CSS pixel. */
+  readonly density: number;
 }
 
 const strings = locale.strings;
@@ -73,6 +93,30 @@ function DrawnLine({ drawn }: { readonly drawn: Drawn | null }): JSX.Element | n
   );
 }
 
+/** «слой: W×H · плотность D» for each layer; nothing before the engine reports them. */
+function LayersLine({ layers }: { readonly layers: readonly LayerDensity[] }): JSX.Element | null {
+  if (layers.length === 0) return null;
+  return (
+    <span>
+      {layers.map((one, i) => (
+        <span key={one.layer}>
+          {i > 0 && ' · '}
+          {strings.meterLayer[one.layer]} {String(one.width)}×{String(one.height)} · {strings.meterDensity}{' '}
+          {one.density.toFixed(2)}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function FogButton({ fog }: { readonly fog: FogSwitch }): JSX.Element {
+  return (
+    <button type="button" class="meter__button" aria-pressed={fog.held.value} onClick={fog.toggle}>
+      {strings.meterFog}
+    </button>
+  );
+}
+
 export function Meter({
   model,
   tier,
@@ -96,6 +140,7 @@ export function Meter({
         </span>
       )}
       <DrawnLine drawn={model.drawn.value} />
+      {model.layers !== undefined && <LayersLine layers={model.layers.value} />}
       <SteadyLines steady={model.steady.value} />
       <CostLine measurement={model.measurement.value} />
       <div class="meter__buttons">
@@ -105,6 +150,7 @@ export function Meter({
         <button type="button" class="meter__button" onClick={model.measure}>
           {strings.meterMeasure}
         </button>
+        {model.fog !== undefined && <FogButton fog={model.fog} />}
         <label class="meter__switch">
           <input type="checkbox" checked={model.light.value} onChange={model.toggleLight} />
           {strings.meterLight}

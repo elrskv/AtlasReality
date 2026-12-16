@@ -61,7 +61,7 @@ export const STARS: readonly Star[] = ROWS.map(([id, name, kind, generality, pos
 
 export const WAY_LIST: readonly Way[] = WAYS.map(([to, family, label]) => {
   const star = STARS.find((s) => s.id === to);
-  return { to, name: star?.name ?? '', kind: star?.kind ?? null, family, label };
+  return { to, name: star?.name ?? '', kind: star?.kind ?? null, family, label, claim: null, status: null };
 });
 
 export function starOf(id: KnowledgeId): Star | undefined {

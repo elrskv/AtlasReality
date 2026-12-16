@@ -97,12 +97,29 @@ def run_check(a):
         sys.exit("codex CLI not found")
     cmd = [codex, "exec", "--sandbox", "read-only", "--ephemeral", "--skip-git-repo-check",
            "-C", str(ROOT), "--json", "--output-schema", str(SCHEMA), "-o", str(answer),
-           "-c", f"model_reasoning_effort={a.effort}"]
+           "-c", f"model_reasoning_effort={a.effort}",
+           "-c", "approval_policy=\"never\""]  # sandbox stays read-only; never pause for an approval nobody can give
     if a.model:
         cmd += ["-m", a.model]
     cmd.append("-")
     t0 = datetime.datetime.now()
-    run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    # One Codex run at a time: parallel runs (the commit hook starts one per document) clash over Codex's cache files.
+    OUT.mkdir(parents=True, exist_ok=True)
+    with (OUT / "codex.lock").open("a+b") as lock:
+        import msvcrt, time
+        lock.seek(0)
+        while True:
+            try:
+                msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
+                break
+            except OSError:
+                time.sleep(2)
+        t0 = datetime.datetime.now()
+        try:
+            run = subprocess.run(cmd, input=prompt, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        finally:
+            lock.seek(0)
+            msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
     secs = round((datetime.datetime.now() - t0).total_seconds(), 1)
 
     usage, model = {}, None

@@ -12,7 +12,6 @@ import '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { render, type JSX } from 'preact';
 import type { BootPhase } from '../game/boot';
-import type { Notice } from '../game/journey';
 import type { QualityTier } from '../game/quality';
 import type { AreaLabel, Plate } from '../game/labels';
 import type { LabelCandidate } from '../game/starLabels';
@@ -20,7 +19,7 @@ import { BootScreen } from './BootScreen';
 import { locale } from './locale';
 import { Meter, type MeterModel } from './Meter';
 import type { LabelPlacer } from './labelPlacer';
-import { NoticeLine } from './NoticeLine';
+import { NoticeLine, type NoticeModel } from './NoticeLine';
 import { SkyCard, type SkyWindowsModel } from './SkyWindows';
 import { Layer } from './Layer';
 import { Reticle } from './Reticle';
@@ -38,9 +37,8 @@ export interface UiModel {
   /** The service's text while the phase is `broken`. */
   readonly problem: ReadonlySignal<string | null>;
   readonly tier: ReadonlySignal<QualityTier | null>;
-  /** What did not reach the atlas; touching the line hides it. */
-  readonly notice: ReadonlySignal<Notice | null>;
-  readonly dismissNotice: () => void;
+  /** The line of messages: what did not reach the atlas, and the end of a writing; touching the line hides it. */
+  readonly notices: NoticeModel;
   /** The question: field, waiting, answer. */
   readonly question: QuestionModel;
   /** The page is a dry run (`?dry`): the answer window says the answer was not kept (F001, item 11). */
@@ -66,10 +64,10 @@ export interface UiModel {
  * buttons at the star, and the corner row — «Спросить» (or the waiting) and the switch of modes. They stand
  * in one column, so none can cover another whatever the width of the screen.
  */
-function Dock({ model }: { readonly model: UiModel }): JSX.Element {
+function Dock({ model, line }: { readonly model: UiModel; readonly line: boolean }): JSX.Element {
   return (
     <div class="dock">
-      <NoticeLine notice={model.notice} dismiss={model.dismissNotice} />
+      {line && <NoticeLine model={model.notices} />}
       <QuestionField model={model.question} />
       <WaysButtons model={model.sky} />
       <div class="dock__corner">
@@ -81,6 +79,12 @@ function Dock({ model }: { readonly model: UiModel }): JSX.Element {
 }
 
 function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
+  const phase = model.phase.value;
+  const cardOpen = model.sky.card.value.status !== 'closed';
+  // The card and the line of messages outlive the video card (F002, clarification 20): with the sky lost they
+  // stand over its message. With the card open the line leaves the switched-off layer, so «Читать» still works.
+  const lost = phase === 'lost';
+  const floating = lost || (phase === 'ready' && cardOpen);
   return (
     <>
       <BootScreen
@@ -92,10 +96,10 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
       {/* The meter is a tool beside the game: the answer and the card, drawn later, lie above it. */}
       {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
       {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}
-      {model.phase.value === 'ready' && (
+      {phase === 'ready' && (
         <>
           {/* The card holds the touches and the keys: what is under it is switched off. */}
-          <Layer inert={model.sky.card.value.status !== 'closed'}>
+          <Layer inert={cardOpen}>
             <SkyLabels
               plate={model.plate}
               areas={model.areas}
@@ -104,11 +108,16 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
               placer={model.placer}
             />
             <TopBar journey={model.sky.journey} resetView={model.sky.resetView} />
-            <Dock model={model} />
+            <Dock model={model} line={!floating} />
             <QuestionWindow model={model.question} dryRun={model.dryRun} />
           </Layer>
-          <SkyCard model={model.sky} />
         </>
+      )}
+      {(phase === 'ready' || lost) && <SkyCard model={model.sky} />}
+      {floating && (
+        <div class="notice-float">
+          <NoticeLine model={model.notices} />
+        </div>
       )}
       <Reticle canvas={model.canvas} closed={model.onWay} />
     </>

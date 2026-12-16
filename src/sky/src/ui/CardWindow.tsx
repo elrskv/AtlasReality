@@ -1,126 +1,131 @@
-// The card window (task T24): a modal over the sky for the star whose card the author asked for. It shows
-// the description or, where there is no card, the start of the article; the links in the colour of their
-// family; the areas that are knowledge as buttons. Opening it never flies anywhere (spec F001, «Поведение»).
+// The card window (task T24, split in F002 T10): a modal over the sky for the star whose card the author asked
+// for. It shows the description or, where there is no card, the start of the article; the button, the wait
+// or the error of a writing; the links; the areas that are knowledge as buttons. Opening it never flies
+// anywhere (spec F001, «Поведение»). The content changes in place: the window and its scroll are never rebuilt.
 
 import type { JSX } from 'preact';
-import { useCallback, useRef } from 'preact/hooks';
+import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { CardState } from '../game/cardViews';
-import type { KnowledgeView, KnownStar, Way } from '../game/model';
-import { cssColour, FAMILY_COLOURS } from '../game/palette';
+import { cardOffer, type SavedBase } from '../game/cardText';
+import type { CardWriting as WritingMachine } from '../game/cardWriting';
+import type { KnowledgeId, KnowledgeView, KnownStar } from '../game/model';
+import { Areas, Links } from './CardLinks';
+import { ArticleStart, CardText } from './CardText';
+import { CardWriting } from './CardWriting';
+import { textLayout, waitOf } from './cardView';
 import type { SkyJourney } from './SkyWindows';
 import { locale } from './locale';
 import { useModal } from './useModal';
 import './card.css';
+
+/** What the window needs of the writing of cards, and of the clock for its counter. */
+export interface CardDeps {
+  readonly writing: Pick<WritingMachine, 'entries' | 'keyOf' | 'writingInput' | 'write' | 'more' | 'retry'>;
+  /** What a trial «more» keeps of the saved card under it (`KnowledgeBook.savedBaseOf`). */
+  readonly savedBaseOf: (id: KnowledgeId) => SavedBase | null;
+  /** The game's clock, ms since the epoch (the press is stamped by it). */
+  readonly now: () => number;
+}
 
 interface Fly {
   /** Fly to a star; what is known of it places it if the sky does not show it. */
   readonly fly: (to: KnownStar) => void;
 }
 
-function Links({ links, fly }: Fly & { readonly links: readonly Way[] }): JSX.Element {
+interface Dealing {
+  readonly deps: CardDeps | undefined;
+}
+
+function Writing({ view, deps }: Dealing & { readonly view: KnowledgeView }): JSX.Element | null {
+  if (deps === undefined) return null;
+  const id = view.star.id;
+  const { writing } = deps;
+  const offer = cardOffer(view, writing.writingInput(id));
   return (
-    <section class="card__section">
-      <h3 class="card__heading">{locale.strings.cardLinks}</h3>
-      <ul class="card__list">
-        {links.map((link, i) => (
-          // Two links may lead to the same knowledge under different captions.
-          <li key={`${String(link.to)}:${String(i)}`}>
-            <button
-              type="button"
-              class="card__link"
-              style={`--family: ${link.family === null ? 'var(--ink-dim)' : cssColour(FAMILY_COLOURS[link.family])}`}
-              onClick={() => {
-                fly({ id: link.to, name: link.name, kind: link.kind });
-              }}
-            >
-              <span class="card__link-name">{link.name}</span>
-              {link.label !== null && <span class="card__link-label">{link.label}</span>}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <CardWriting
+      offer={offer}
+      now={deps.now}
+      waitFor={(now) =>
+        waitOf(
+          offer.offer === 'waiting' ? offer.kind : 'card',
+          writing.entries.value.get(writing.keyOf(id)),
+          now,
+          view.cardWritingP50Seconds,
+        )
+      }
+      actions={{
+        write: () => void writing.write(id),
+        more: () => void writing.more(id),
+        retry: () => void writing.retry(id),
+      }}
+    />
   );
 }
 
-function Areas({ areas, fly }: Fly & { readonly areas: KnowledgeView['areaNodes'] }): JSX.Element {
-  return (
-    <section class="card__section">
-      <h3 class="card__heading">{locale.strings.cardAreas}</h3>
-      <ul class="card__list card__list--areas">
-        {areas.map((area) => (
-          <li key={area.id}>
-            <button
-              type="button"
-              class="card__area"
-              onClick={() => {
-                fly({ id: area.id, name: area.name, kind: null });
-              }}
-            >
-              {area.name}
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Text({ view }: { readonly view: KnowledgeView }): JSX.Element {
-  const { card } = view;
-  if (card === null) {
-    return (
-      <section class="card__section">
-        <p class="card__dim">{locale.strings.cardNoCard}</p>
-        {view.origin === 'wikipedia' && view.articleStart !== null && (
-          <>
-            <h3 class="card__heading">{locale.strings.cardArticle}</h3>
-            <p class="card__text">{view.articleStart}</p>
-          </>
-        )}
-      </section>
-    );
-  }
-  return (
-    <section class="card__section">
-      {card.description.split(/\n{2,}/).map((paragraph, index) => (
-        <p key={index} class="card__text">
-          {paragraph}
-        </p>
-      ))}
-      <p class="card__mark">{locale.verification[card.verification]}</p>
-    </section>
-  );
-}
-
-function Shown({ view, fly }: Fly & { readonly view: KnowledgeView }): JSX.Element {
+function Shown({ view, fly, deps }: Fly & Dealing & { readonly view: KnowledgeView }): JSX.Element {
   const area = view.largeAreas[0];
   // Only a knowledge the AI or the author made has no article; a Wikipedia one the service cannot read says nothing.
   const noArticle = view.origin !== 'wikipedia';
+  const { card } = view;
+  const layout = textLayout(view, view.trial === 'more' ? (deps?.savedBaseOf(view.star.id) ?? null) : null);
   return (
     <>
       <header class="card__head">
         {area !== undefined && <div class="card__area-name">{locale.largeAreas[area]}</div>}
-        <h2 id="card-title" class="card__title">
+        <h2 id="card-title" class="card__title" tabIndex={-1}>
           {view.star.name}
         </h2>
       </header>
-      <Text view={view} />
-      {noArticle && <p class="card__dim">{locale.strings.cardNoArticle}</p>}
-      {view.card !== null && view.card.links.length > 0 && <Links links={view.card.links} fly={fly} />}
+      {card === null || layout === null ? (
+        <ArticleStart articleStart={view.origin === 'wikipedia' ? view.articleStart : null} />
+      ) : (
+        <CardText card={card} layout={layout} fly={fly} />
+      )}
+      {card === null && noArticle && <p class="card__dim">{locale.strings.cardNoArticle}</p>}
+      <Writing view={view} deps={deps} />
+      {card !== null && card.links.length > 0 && <Links links={card.links} fly={fly} />}
       {view.areaNodes.length > 0 && <Areas areas={view.areaNodes} fly={fly} />}
     </>
   );
 }
 
-function Content({ state, fly }: Fly & { readonly state: CardState }): JSX.Element | null {
-  if (state.status === 'shown') return <Shown view={state.view} fly={fly} />;
+function Content({ state, fly, deps }: Fly & Dealing & { readonly state: CardState }): JSX.Element | null {
+  if (state.status === 'shown') return <Shown view={state.view} fly={fly} deps={deps} />;
   const text = state.status === 'failed' ? locale.strings.cardFailed : locale.strings.cardLoading;
   return (
-    <p id="card-title" class={state.status === 'failed' ? 'card__problem' : 'card__dim'}>
+    <p id="card-title" tabIndex={-1} class={state.status === 'failed' ? 'card__problem' : 'card__dim'}>
       {text}
     </p>
   );
+}
+
+/**
+ * The focus of the keyboard stays on the title when what held it leaves the window (a button that became a
+ * wait, a text that replaced it): otherwise it would fall to the page behind (spec F002, clarification 13).
+ */
+function useFocusKeeper(root: { current: HTMLElement | null }): void {
+  const held = useRef<Element | null>(null);
+  useEffect(() => {
+    const element = root.current;
+    if (element === null) return undefined;
+    const onIn = (event: FocusEvent): void => {
+      held.current = event.target instanceof Element ? event.target : null;
+    };
+    element.addEventListener('focusin', onIn);
+    // A part of the window redraws by itself (a signal), not through this component: watch the DOM.
+    const watch = new MutationObserver(() => {
+      const gone = held.current;
+      if (gone === null || gone.isConnected) return;
+      held.current = null;
+      // The reader keeps their place in the text: the content changes in place (clarification 13).
+      element.querySelector<HTMLElement>('#card-title')?.focus({ preventScroll: true });
+    });
+    watch.observe(element, { childList: true, subtree: true });
+    return () => {
+      element.removeEventListener('focusin', onIn);
+      watch.disconnect();
+    };
+  }, [root]);
 }
 
 interface FrameProps {
@@ -134,6 +139,7 @@ function Frame({ close, children }: FrameProps): JSX.Element {
   // Whether the press now under way began on the backdrop: dragging a selection out of the card does not close it.
   const pressedOnBackdrop = useRef(false);
   useModal(root, close, { blocking: true, focus: 'first' });
+  useFocusKeeper(root);
   return (
     <div
       class="card-backdrop"
@@ -165,9 +171,12 @@ function Frame({ close, children }: FrameProps): JSX.Element {
 export function CardWindow({
   state,
   journey,
+  cardDeps,
 }: {
   readonly state: CardState;
   readonly journey: SkyJourney;
+  /** The writing of cards; without it the window only reads. */
+  readonly cardDeps?: CardDeps;
 }): JSX.Element | null {
   const close = useCallback(() => {
     journey.closeCard();
@@ -181,7 +190,7 @@ export function CardWindow({
   if (state.status === 'closed') return null;
   return (
     <Frame close={close}>
-      <Content state={state} fly={fly} />
+      <Content state={state} fly={fly} deps={cardDeps} />
     </Frame>
   );
 }

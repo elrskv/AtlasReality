@@ -29,13 +29,16 @@ import {
   SphereGeometry,
   Sprite,
   SpriteNodeMaterial,
+  type Node,
   type Object3D,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
+import type { KnowledgeId } from '../game/model';
 import { burns, type Star } from '../game/stars';
 import { CLOSE_UP_MAX, closeUpLight, closeUpSize, roomAround } from '../game/views';
-import { KNOWLEDGE_STAR, type Rgb } from './look';
+import { KNOWLEDGE_STAR, type Rgb, type StarBody } from './look';
 import { starRadius, surfaceSeed } from './knowledgeStars';
+import { discMaterial, discOffset, discScale } from './starDisc';
 import { starColour } from './starColour';
 import { plasma } from './plasma';
 import {
@@ -50,6 +53,7 @@ import {
   RING_WIDTH,
   type RevealBook,
 } from './reveal';
+import { gasBoost, strained } from './strain';
 
 /** How the close-up is framed and how it moves. */
 const HERO = {
@@ -101,12 +105,22 @@ export class HeroStar {
   /** 1 when the star is visited, 0 when not yet; the moment it began to catch fire (NO_REVEAL: it did not). */
   private readonly burning = uniform(1);
   private readonly revealAt = uniform(NO_REVEAL);
+  /** The strain of a card being written and the flash of its ending (strain.ts), 0 for a star not written. */
+  private readonly strainLevel = uniform(0);
+  private readonly strainFlash = uniform(0);
+  /** How much brighter it lights the gas while it strains or flashes: 1 for none (strain.ts, `gasBoost`). */
+  private boost = 1;
   /** How much of its corona the star shows: as much as it has grown into its close-up (BUG-006), 0–1. */
   private readonly coronaShare = uniform(0);
-  private readonly sphereMaterial = new MeshBasicNodeMaterial();
+  /** Where the disc stands from the star's centre (towards the eye) and how large its quad is (`discScale`). */
+  private readonly discAt = uniform(new Vector3());
+  private readonly discScale = uniform(1);
+  private readonly discRadius = uniform(1);
+  private readonly bodyMaterial: MeshBasicNodeMaterial | SpriteNodeMaterial;
   private readonly coronaMaterial = new SpriteNodeMaterial();
-  private readonly geometry: SphereGeometry;
-  private readonly sphere: Mesh;
+  /** The ball's triangles; `null` where the star is a disc. */
+  private readonly geometry: SphereGeometry | null;
+  private readonly body: Mesh | Sprite;
   private readonly corona: Sprite;
   private at: Star | null = null;
   private drawn = 0;
@@ -126,27 +140,50 @@ export class HeroStar {
   constructor(
     segments: number,
     private readonly reveals: RevealBook,
+    /** A ball of triangles, or a disc whose shader paints the ball (`TIER_LOOK[..].starBody`). */
+    private readonly shape: StarBody = 'sphere',
   ) {
-    this.geometry = new SphereGeometry(1, segments, segments / 2);
-    const { burn, flash } = catching(this.elapsed, this.burning, this.revealAt);
+    if (shape === 'sphere') {
+      this.geometry = new SphereGeometry(1, segments, segments / 2);
+      const material = new MeshBasicNodeMaterial();
+      material.colorNode = vec4(this.face(normalLocal, normalView, positionViewDirection), 1);
+      this.bodyMaterial = material;
+      this.body = new Mesh(this.geometry, material);
+    } else {
+      this.geometry = null;
+      this.bodyMaterial = discMaterial(
+        { position: this.discAt, scale: this.discScale, radius: this.discRadius },
+        (s) => this.face(s.normalWorld, s.normalView, vec3(0, 0, 1)),
+      );
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
+      this.body = new Sprite(this.bodyMaterial);
+      // The disc's size and place live in uniforms; three's bounds know neither.
+      this.body.frustumCulled = false;
+    }
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
+    this.corona = new Sprite(this.makeCorona());
+    this.corona.renderOrder = CORONA_ORDER;
+    this.group.add(this.body, this.corona);
+    this.group.visible = false;
+  }
+
+  /** The colour of the ball where its normal is `normal` (the object's axes) and `view` (view space), seen along `toCamera`. */
+  private face(normal: Node<'vec3'>, view: Node<'vec3'>, toCamera: Node<'vec3'>): Node<'vec3'> {
+    const caught = catching(this.elapsed, this.burning, this.revealAt);
+    const { burn } = caught;
+    const s = strained(this.strainLevel, this.strainFlash, this.elapsed, caught.flash);
     const surface = plasma({
-      normal: normalLocal,
-      normalView,
-      toCamera: positionViewDirection,
+      normal,
+      normalView: view,
+      toCamera,
       flow: this.elapsed.mul(KNOWLEDGE_STAR.plasmaSpeed),
       seed: this.seed,
       colour: this.tint,
       contrast: mix(float(DIM_CONTRAST), float(1), burn),
     });
-    const gain = mix(float(DIM_SHARE), float(1), burn).mul(HERO.gain);
-    const flashed = vec3(...FLASH_COLOUR).mul(flash.mul(FLASH_SURFACE));
-    this.sphereMaterial.colorNode = vec4(surface.mul(gain).add(flashed), 1);
-    this.sphere = new Mesh(this.geometry, this.sphereMaterial);
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
-    this.corona = new Sprite(this.makeCorona());
-    this.corona.renderOrder = CORONA_ORDER;
-    this.group.add(this.sphere, this.corona);
-    this.group.visible = false;
+    const gain = mix(float(DIM_SHARE), float(1), burn).mul(HERO.gain).mul(s.core);
+    const flashed = vec3(...FLASH_COLOUR).mul(s.flash.mul(FLASH_SURFACE));
+    return surface.mul(gain).add(flashed);
   }
 
   get object(): Object3D {
@@ -158,12 +195,25 @@ export class HeroStar {
     return this.at === null ? 0 : this.drawn;
   }
 
+  /** The knowledge of the star drawn in close-up now (not the one stood at while the close-up passes over), or `null`. */
+  get starId(): KnowledgeId | null {
+    return this.at?.id ?? null;
+  }
+
+  /** The strain and the flash of the writing of this star's card (strain.ts); 0, 0 for none. */
+  strain(level: number, flash: number): void {
+    this.strainLevel.value = level;
+    this.strainFlash.value = flash;
+    this.boost = gasBoost(level, flash);
+  }
+
   /**
    * How strongly it lights the gas around it, 0–1: as much as it would grow towards the close-up with no
    * neighbour in the way (a crowded star lights the gas as much as a lone one), and none from the whole sky.
+   * While its card is written it shines more (`gasBoost`): above 1 then.
    */
   get lightStrength(): number {
-    return this.at === null ? 0 : this.light;
+    return this.at === null ? 0 : this.light * this.boost;
   }
 
   /**
@@ -206,7 +256,7 @@ export class HeroStar {
     this.coronaShare.value = full > base ? (this.drawn - base) / (full - base) : 0;
     this.group.visible = this.drawn > base * SHOWN_FROM;
     this.group.position.set(x, y, z);
-    this.sphere.scale.setScalar(this.drawn);
+    this.fitBody(eye, star.position, away);
     this.corona.scale.setScalar(this.drawn * HERO.coronaRadii);
     this.lightPosition.x = x;
     this.lightPosition.y = y;
@@ -214,10 +264,23 @@ export class HeroStar {
   }
 
   dispose(): void {
-    this.geometry.dispose();
-    this.sphereMaterial.dispose();
+    this.geometry?.dispose();
+    this.bodyMaterial.dispose();
     this.coronaMaterial.dispose();
     this.group.clear();
+  }
+
+  /** Make the ball `drawn` large: the sphere is scaled; the disc stands towards the eye at the size that shows the true silhouette. */
+  private fitBody(eye: MutableVec, at: readonly [number, number, number], away: number): void {
+    if (this.shape === 'sphere') {
+      this.body.scale.setScalar(this.drawn);
+      return;
+    }
+    const scale = discScale(away, this.drawn);
+    const reach = away > 0 ? discOffset(this.drawn) / away : 0;
+    this.discAt.value.set((eye.x - at[0]) * reach, (eye.y - at[1]) * reach, (eye.z - at[2]) * reach);
+    this.discScale.value = scale;
+    this.discRadius.value = this.drawn;
   }
 
   /** How large `star` may grow before it covers a neighbour; worked out again when the star or the sky changes. */
@@ -273,16 +336,18 @@ export class HeroStar {
     const m = this.coronaMaterial;
     // Additive blending weighs the colour by alpha: alpha 1 keeps the falloff as written.
     const breath = sin(this.elapsed.mul(CORONA_BREATH_SPEED)).mul(CORONA_BREATH).add(1);
-    const { burn, flash, ring } = catching(this.elapsed, this.burning, this.revealAt);
-    const fire = mix(float(DIM_CORONA), float(1), burn).add(flash.mul(FLASH_RAYS));
+    const caught = catching(this.elapsed, this.burning, this.revealAt);
+    const { burn, ring } = caught;
+    const s = strained(this.strainLevel, this.strainFlash, this.elapsed, caught.flash);
+    const fire = mix(float(DIM_CORONA), float(1), burn).add(s.flash.mul(FLASH_RAYS)).mul(s.rays);
     // The ring of catching fire runs from the rim to the corona's edge as it fades (q: 0 centre, 1 edge).
     const rim = 1 / half;
     const ringAt = float(rim).add(ring.oneMinus().mul(RING_RUN - rim + RING_WIDTH));
     const wave = exp(q.length().sub(ringAt).div(RING_WIDTH).pow(2).negate()).mul(ring).mul(RING_GAIN);
     // The flash adds FLASH_RAYS to the rays and, apart, FLASH_HALO to a round glow at the rim that falls off
     // like the longest ray: its light stays round this star (clarification 22).
-    const halo = float(1).div(fromRim.mul(CORONA_TIGHTNESS).pow(2).add(1)).mul(flash.mul(FLASH_HALO));
-    const lit = glow.mul(breath).mul(fire).add(halo).mul(shown).add(wave);
+    const halo = float(1).div(fromRim.mul(CORONA_TIGHTNESS).pow(2).add(1)).mul(s.flash.mul(FLASH_HALO));
+    const lit = glow.mul(breath).mul(s.halo).mul(fire).add(halo).mul(shown).add(wave);
     m.colorNode = vec4(colour.mul(lit).mul(float(CORONA_GAIN)).mul(this.coronaShare), 1);
     m.transparent = true;
     m.depthWrite = false;

@@ -4,6 +4,7 @@ import { gameControls } from './controls';
 import { Gestures, type PointerSample } from './input';
 import { Journey } from './journey';
 import { ok } from './result';
+import { RouteChoice } from './routeChoice';
 import { StarStore } from './stars';
 import { knowledgeView, starInfo, stubApi } from './testing';
 import { skyOrbit } from './views';
@@ -25,6 +26,7 @@ describe('gameControls', () => {
       new StarStore(),
       camera,
       { arrive: () => undefined },
+      new RouteChoice(),
     );
     journey.enter({ constellations: [], stars: [starInfo(1)], standingAt: null });
     const controls = gameControls(journey, camera, { pick: (x) => (x > 50 ? 1 : null) });
@@ -57,7 +59,13 @@ describe('gameControls', () => {
 
   it('a mouse click acts on the star that was under it when let go, though the camera moved since', () => {
     const camera = new CameraRig(skyOrbit([]));
-    const journey = new Journey(stubApi(), new StarStore(), camera, { arrive: () => undefined });
+    const journey = new Journey(
+      stubApi(),
+      new StarStore(),
+      camera,
+      { arrive: () => undefined },
+      new RouteChoice(),
+    );
     journey.enter({ constellations: [], stars: [starInfo(1), starInfo(2)], standingAt: null });
     let under = 1;
     const controls = gameControls(journey, camera, { pick: () => under });
@@ -84,6 +92,7 @@ describe('gameControls', () => {
       new StarStore(),
       camera,
       { arrive: () => undefined },
+      new RouteChoice(),
     );
     journey.enter({ constellations: [], stars: [starInfo(1)], standingAt: null });
     const gestures = new Gestures(gameControls(journey, camera, { pick: () => 1 }));

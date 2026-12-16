@@ -1,5 +1,6 @@
 using System.Net;
 using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
 
@@ -25,14 +26,24 @@ public sealed class SubmissionReadFailureTests(TestDatabase database, GatedFacto
         Hooks.AfterStatus = (_, look) => look == 1 ? reading.PassAsync() : Task.CompletedTask;
 
         Task<HttpResponseMessage> asking = AskAsync(text, key);
-        await reading.ReachedAsync();
-        Hooks.AfterStatus = null;
-        Hooks.Commit = CommitMode.Real;
-        Hooks.AfterFind = (_, _) => Down();
-        HttpResponseMessage same = await AskAsync(text, key);
-        HttpResponseMessage other = await AskAsync(Fresh("Другой"), key);
-        Hooks.AfterFind = null;
-        reading.Open();
+        HttpResponseMessage same;
+        HttpResponseMessage other;
+        // The gate is opened whatever happens: a request left stopped would outlive the test.
+        try
+        {
+            await reading.ReachedAsync();
+            Hooks.AfterStatus = null;
+            Hooks.Commit = CommitMode.Real;
+            Hooks.AfterFind = (_, _) => Down();
+            same = await AskAsync(text, key);
+            other = await AskAsync(Fresh("Другой"), key);
+        }
+        finally
+        {
+            Hooks.AfterFind = null;
+            reading.Open();
+        }
+
         HttpResponseMessage failed = await asking;
 
         await Expect.AssertAsync(same, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
@@ -51,11 +62,19 @@ public sealed class SubmissionReadFailureTests(TestDatabase database, GatedFacto
         Hooks.AiBefore = (_, ct) => asked.PassAsync(ct);
 
         Task<HttpResponseMessage> asking = AskAsync(text, key);
-        await asked.ReachedAsync();
-        Hooks.AfterFind = (_, _) => Down();
-        HttpResponseMessage repeat = await AskAsync(text, key);
-        Hooks.AfterFind = null;
-        asked.Open();
+        HttpResponseMessage repeat;
+        try
+        {
+            await asked.ReachedAsync();
+            Hooks.AfterFind = (_, _) => Down();
+            repeat = await AskAsync(text, key);
+        }
+        finally
+        {
+            Hooks.AfterFind = null;
+            asked.Open();
+        }
+
         await OkAsync(await asking);
 
         await Expect.AssertAsync(repeat, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
@@ -78,20 +97,41 @@ public sealed class SubmissionReadFailureTests(TestDatabase database, GatedFacto
             _ => Task.CompletedTask,
         };
         Hooks.AiBefore = (_, ct) => asked.PassAsync(ct);
+        // The repeat's failed read has found the number "checking": only then is the holder let on.
+        var peeked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void Seen(Guid id, SubmissionHold? hold)
+        {
+            if (hold?.Phase == SubmissionPhase.Checking)
+            {
+                peeked.TrySetResult();
+            }
+        }
+
+        Hooks.AfterPeek = Seen;
 
         Task<HttpResponseMessage> holder = AskAsync(text, key);
-        await checking.ReachedAsync();
-        Task<HttpResponseMessage> repeat = AskAsync(text, key);
-        await Task.Delay(300, Ct);
-        Assert.False(repeat.IsCompleted, "the repeat did not wait for the holder that was only checking");
-        checking.Open();
-        await asked.ReachedAsync();
-        HttpResponseMessage answered = await repeat;
-        Hooks.AfterFind = null;
-        asked.Open();
+        HttpResponseMessage answered;
+        try
+        {
+            await checking.ReachedAsync();
+            // Another text: a 422 tells "decided by the holder that now executes" from a 409 of a wait that ran out.
+            Task<HttpResponseMessage> repeat = AskAsync(Fresh("Другой"), key);
+            await peeked.Task.WaitAsync(TimeSpan.FromSeconds(10), Ct);
+            Assert.False(repeat.IsCompleted, "the repeat did not wait for the holder that was only checking");
+            checking.Open();
+            await asked.ReachedAsync();
+            answered = await repeat;
+        }
+        finally
+        {
+            Hooks.AfterFind = null;
+            checking.Open();
+            asked.Open();
+        }
+
         await OkAsync(await holder);
 
-        await Expect.AssertAsync(answered, HttpStatusCode.Conflict, "question-in-progress", "Ответ ещё пишется", Expect.Any);
+        await Expect.AssertAsync(answered, (HttpStatusCode)422, "submission-mismatch", "Номер отправки занят", Expect.Any);
         Assert.Equal(1, Hooks.AiCalls);
         Assert.Equal(1, await CountAsync("question", $"submission_id = '{key}'"));
     }

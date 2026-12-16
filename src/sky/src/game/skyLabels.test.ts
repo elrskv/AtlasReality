@@ -2,6 +2,7 @@ import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { Bench, land } from './journeyTesting';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
+import { RouteChoice } from './routeChoice';
 import { SkyLabels } from './skyLabels';
 import { LabelKind } from './starLabels';
 import { StarStore, type Star } from './stars';
@@ -50,6 +51,7 @@ function bench(): {
       standingAt: signal(1),
       cameFrom: signal(null),
       ways,
+      choice: new RouteChoice(),
     },
     store,
   );
@@ -83,7 +85,20 @@ describe('SkyLabels', () => {
       standingAt: null,
     });
     land(journey);
-    const labels = new SkyLabels(journey, testBench.stars);
+    const labels = new SkyLabels(
+      {
+        choice: testBench.choice,
+        knowledge: journey.knowledge,
+        constellations: journey.constellations,
+        hinted: journey.hinted,
+        hintedArea: journey.hintedArea,
+        level: journey.level,
+        standingAt: journey.standingAt,
+        cameFrom: journey.cameFrom,
+        ways: journey.ways,
+      },
+      testBench.stars,
+    );
     // The eye stands so far that the distance alone says «the whole sky»; the view is a constellation.
     expect(levelAt(testBench.camera.distance, testBench.camera.aspect)).toBe('sky');
     expect(journey.level.value).toBe('constellation');

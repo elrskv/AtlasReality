@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ConstellationInfo, KnowledgeId } from './model';
+import { RouteChoice } from './routeChoice';
 import type { Star } from './stars';
 import {
   LABEL_CAPACITY,
@@ -38,6 +39,7 @@ function input(extra: Partial<LabelInput> = {}, count = 30): LabelInput {
     cameFrom: null,
     hinted: null,
     constellations: [route(1, [1, 2, 3])],
+    choice: new RouteChoice(),
     ways: [way(10), way(11), way(12)],
     stars: { get: (id) => stars.get(id) },
     ...extra,
@@ -132,21 +134,63 @@ describe('labelCandidates', () => {
   });
 });
 
+describe('the second line of a label (spec F002)', () => {
+  const notes = (...pairs: [number, string][]): ReadonlyMap<number, string> => new Map(pairs);
+
+  it('goes with the current star, a route star and a way, and the others have none', () => {
+    const set = labelCandidates(input({ notes: notes([1, 'no ways'], [2, 'writing'], [10, 'writing']) }));
+    expect(set.map((c) => [c.id, c.note])).toEqual([
+      [1, 'no ways'],
+      [2, 'writing'],
+      [3, undefined],
+      [10, 'writing'],
+      [11, undefined],
+      [12, undefined],
+    ]);
+  });
+
+  it('names a star being written that nothing else names, last, after the ways', () => {
+    const set = labelCandidates(input({ notes: notes([20, 'writing'], [21, 'writing']) }));
+    expect(kinds(set).slice(-2)).toEqual([
+      [20, LabelKind.Writing],
+      [21, LabelKind.Writing],
+    ]);
+    expect(LabelKind.Writing).toBeGreaterThan(LabelKind.Way);
+    expect(set.at(-1)?.note).toBe('writing');
+    expect(set.at(-1)?.name).toBe('star 21');
+  });
+
+  it('does not name a star twice, and skips a star the sky does not show', () => {
+    const set = labelCandidates(input({ notes: notes([10, 'writing'], [999, 'writing']) }));
+    expect(set.filter((c) => c.id === 10)).toHaveLength(1);
+    expect(set.some((c) => c.id === 999)).toBe(false);
+  });
+
+  it('names nothing at the whole sky: only the circle is left', () => {
+    expect(labelCandidates(input({ level: 'sky', notes: notes([20, 'writing']) }))).toEqual([]);
+  });
+
+  it('leaves a set without notes as it was', () => {
+    expect(labelCandidates(input()).every((c) => !('note' in c))).toBe(true);
+  });
+});
+
 describe('routeOf', () => {
   it('takes the route the author came along', () => {
     const routes = [route(1, [1, 2, 3]), route(2, [5, 4, 1, 6])];
-    expect(routeOf(routes, 1, 4)?.questionId).toBe(2);
-    expect(routeOf(routes, 1, null)?.questionId).toBe(2);
+    expect(routeOf(routes, 1, 4, new RouteChoice())?.questionId).toBe(2);
+    expect(routeOf(routes, 1, null, new RouteChoice())?.questionId).toBe(2);
   });
 
   it('takes the last route that goes on, else the last that holds the star', () => {
-    expect(routeOf([route(1, [1, 2]), route(2, [1, 3])], 1, null)?.questionId).toBe(2);
-    expect(routeOf([route(1, [1, 2]), route(2, [3, 1])], 1, null)?.questionId).toBe(1);
-    expect(routeOf([route(1, [2, 1]), route(2, [3, 1])], 1, null)?.questionId).toBe(2);
+    const choice = new RouteChoice();
+    expect(routeOf([route(1, [1, 2]), route(2, [1, 3])], 1, null, choice)?.questionId).toBe(2);
+    expect(routeOf([route(1, [1, 2]), route(2, [3, 1])], 1, null, choice)?.questionId).toBe(1);
+    expect(routeOf([route(1, [2, 1]), route(2, [3, 1])], 1, null, choice)?.questionId).toBe(2);
   });
 
   it('has none for a star on no route', () => {
-    expect(routeOf([route(1, [2, 3])], 1, null)).toBeNull();
+    expect(routeOf([route(1, [2, 3])], 1, null, new RouteChoice())).toBeNull();
   });
 });
 

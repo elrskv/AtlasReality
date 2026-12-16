@@ -141,6 +141,48 @@ public sealed class HomeNetworkCommandTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_repository, "elsewhere")));
     }
 
+    // TD-33: a folder that is inside data by its path but is a junction (or a symbolic link) to a folder outside is refused, and nothing
+    // is written where the link leads; a link higher up, between data and the folder, is refused the same way.
+    [Theory]
+    [InlineData("network", "../../data/network")]
+    [InlineData("deep", "../../data/deep/network")]
+    public void A_folder_inside_data_that_is_a_link_outside_is_a_refusal_and_nothing_is_written(string link, string path)
+    {
+        string outside = Path.Combine(_repository, "elsewhere");
+        Directory.CreateDirectory(outside);
+        Directory.CreateDirectory(Path.Combine(_repository, "data"));
+        if (!SkyFolderTools.TryLinkFolder(Path.Combine(_repository, "data", link), outside))
+        {
+            Assert.Skip("Neither a junction nor a symbolic link to a folder could be created by this account.");
+        }
+
+        int exit = Command(FileIn(path)).Run(_output);
+
+        Assert.Equal(1, exit);
+        Assert.Contains("Atlas:Network:Path", _output.ToString(), StringComparison.Ordinal);
+        Assert.Empty(Directory.EnumerateFileSystemEntries(outside, "*", SearchOption.AllDirectories));
+        Assert.Throws<InvalidOperationException>(() => FileIn(path).Read());
+    }
+
+    // data itself may be a link: in a git worktree it is a junction to the data folder of the main working copy.
+    [Fact]
+    public void A_data_folder_that_is_itself_a_link_is_accepted_and_the_file_is_written_where_it_leads()
+    {
+        string target = Path.Combine(_repository, "real-data");
+        Directory.CreateDirectory(target);
+        if (!SkyFolderTools.TryLinkFolder(Path.Combine(_repository, "data"), target))
+        {
+            Assert.Skip("Neither a junction nor a symbolic link to a folder could be created by this account.");
+        }
+
+        HomeRouterFile file = FileIn();
+        int exit = Command(file).Run(_output);
+
+        Assert.Equal(0, exit);
+        Assert.True(File.Exists(Path.Combine(target, "network", HomeRouterFile.FileName)));
+        Assert.Equal(TestNetwork.Router, file.Read());
+    }
+
     [Fact]
     public void A_folder_outside_data_is_a_refusal_for_a_silent_router_too()
     {

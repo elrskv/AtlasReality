@@ -6,21 +6,28 @@
 // an unknown code is drawn as unknown rather than failing the whole answer.
 
 import {
+  CARD_CHECKS,
   KNOWLEDGE_KINDS,
   KNOWLEDGE_ORIGINS,
   LARGE_AREAS,
   LINK_FAMILIES,
+  LINK_STATUSES,
   VERIFICATIONS,
   type AnsweredQuestion,
   type Arrival,
   type Card,
+  type CardCheck,
+  type CardLink,
   type ConstellationInfo,
   type KnowledgeView,
+  type LinkStatus,
+  type Mention,
   type RouteStep,
   type SkySnapshot,
   type StarInfo,
   type Trail,
   type Way,
+  type WrittenKnowledge,
   type KnowledgeKind,
   type KnowledgeOrigin,
   type Verification,
@@ -34,6 +41,7 @@ import {
   instant,
   known,
   nullable,
+  num,
   str,
   noneOrThree,
   oneOf,
@@ -42,6 +50,17 @@ import {
 import type { components } from './types.gen';
 
 type Wire = components['schemas'];
+// The B003 schemas (spec F002, task T12: generated, the interim hand-written types are gone).
+type WireCardCheck = Wire['CardCheck'];
+type WireLinkStatus = Wire['EpistemicStatus'];
+type WireWay = Wire['Way'];
+type WireMention = Wire['Mention'];
+type WireCardView = Wire['CardView'];
+type WireKnowledgeView = Wire['KnowledgeView'];
+type WrittenWay = Wire['WrittenWay'];
+type WrittenMention = Wire['WrittenMention'];
+type WrittenCardView = Wire['WrittenCardView'];
+type WrittenKnowledgeView = Wire['WrittenKnowledgeView'];
 
 /** `true` only when two sets of codes are the same, both ways. */
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
@@ -50,6 +69,8 @@ type Holds<T extends true> = T;
 export type KindsAgree = Holds<Same<KnowledgeKind, Wire['KnowledgeKind']>>;
 export type OriginsAgree = Holds<Same<KnowledgeOrigin, Wire['KnowledgeOrigin']>>;
 export type VerificationsAgree = Holds<Same<Verification, Wire['Verification']>>;
+export type ChecksAgree = Holds<Same<CardCheck, WireCardCheck>>;
+export type StatusesAgree = Holds<Same<LinkStatus, WireLinkStatus>>;
 
 const kind = nullable(known(KNOWLEDGE_KINDS));
 const largeArea = nullable(known(LARGE_AREAS));
@@ -84,25 +105,90 @@ export const decodeSky: Decoder<SkySnapshot, Wire['SkySnapshot']> = (value, path
   };
 };
 
-const way: Decoder<Way, Wire['Way']> = (value, path) => {
-  const f = fields<Wire['Way']>(value, path);
+// The read and the written schemas agree on every field but the ones that may lack a target. The shared
+// fields are decoded once against the read schema; these checks keep that honest for the written one.
+export type WaysAgree = Holds<Same<Omit<WireWay, 'to'>, Omit<WrittenWay, 'to'>>>;
+export type MentionsAgree = Holds<Same<Omit<WireMention, 'to'>, Omit<WrittenMention, 'to'>>>;
+export type CardsAgree = Holds<
+  Same<Omit<WireCardView, 'links' | 'mentions'>, Omit<WrittenCardView, 'links' | 'mentions'>>
+>;
+export type ViewsAgree = Holds<
+  Same<Omit<WireKnowledgeView, 'ways' | 'card'>, Omit<WrittenKnowledgeView, 'ways' | 'card' | 'dry'>>
+>;
+
+/** A way with its target `to`, already decoded against its own schema. */
+function linkOf<To extends number | null>(
+  value: unknown,
+  path: string,
+  to: To,
+): CardLink & { readonly to: To } {
+  const f = fields<Omit<WireWay, 'to'>>(value, path);
   return {
-    to: f.get('to', id),
+    to,
     name: f.get('name', str),
     kind: f.get('kind', kind),
     family: f.get('family', nullable(known(LINK_FAMILIES))),
     label: f.get('label', nullable(str)),
+    claim: f.get('claim', nullable(str)),
+    status: f.get('status', nullable(known(LINK_STATUSES))),
   };
-};
+}
 
-const card: Decoder<Card, Wire['CardView']> = (value, path) => {
-  const f = fields<Wire['CardView']>(value, path);
+const way: Decoder<Way, WireWay> = (value, path) =>
+  linkOf(value, path, fields<WireWay>(value, path).get('to', id));
+
+/** The target of a written answer: empty only in a trial (B003: `to` is null only when `dry`). */
+const writtenTarget = (dry: boolean): Decoder<number | null, WrittenWay['to']> => (dry ? nullable(id) : id);
+
+const writtenLink =
+  (dry: boolean): Decoder<CardLink, WrittenWay> =>
+  (value, path) =>
+    linkOf(value, path, fields<WrittenWay>(value, path).get('to', writtenTarget(dry)));
+
+/** A mention with its target `to`, already decoded against its own schema. */
+function mentionOf(value: unknown, path: string, to: number | null): Mention {
+  const f = fields<Omit<WireMention, 'to'>>(value, path);
+  return { start: f.get('start', count), length: f.get('length', count), to };
+}
+
+const mention: Decoder<Mention, WireMention> = (value, path) =>
+  mentionOf(value, path, fields<WireMention>(value, path).get('to', id));
+
+const writtenMention =
+  (dry: boolean): Decoder<Mention, WrittenMention> =>
+  (value, path) =>
+    mentionOf(value, path, fields<WrittenMention>(value, path).get('to', writtenTarget(dry)));
+
+/** A card with its links and mentions, already decoded against their own schema. */
+function cardOf(value: unknown, path: string, parts: Pick<Card, 'links' | 'mentions'>): Card {
+  const f = fields<Omit<WireCardView, 'links' | 'mentions'>>(value, path);
   return {
     description: f.get('description', str),
     verification: f.get('verification', oneOf(VERIFICATIONS)),
-    links: f.get('links', array(way)),
+    check: f.get('check', oneOf(CARD_CHECKS)),
+    extended: f.get('extended', bool),
+    corrections: f.get('corrections', array(str)),
+    ...parts,
   };
+}
+
+const card: Decoder<Card, WireCardView> = (value, path) => {
+  const f = fields<WireCardView>(value, path);
+  return cardOf(value, path, {
+    links: f.get('links', array(way)),
+    mentions: f.get('mentions', array(mention)),
+  });
 };
+
+const writtenCard =
+  (dry: boolean): Decoder<Card, WrittenCardView> =>
+  (value, path) => {
+    const f = fields<WrittenCardView>(value, path);
+    return cardOf(value, path, {
+      links: f.get('links', array(writtenLink(dry))),
+      mentions: f.get('mentions', array(writtenMention(dry))),
+    });
+  };
 
 const areaNode: Decoder<{ readonly id: number; readonly name: string }, Wire['AreaNodeView']> = (
   value,
@@ -112,8 +198,9 @@ const areaNode: Decoder<{ readonly id: number; readonly name: string }, Wire['Ar
   return { id: f.get('id', id), name: f.get('name', str) };
 };
 
-export const decodeKnowledge: Decoder<KnowledgeView, Wire['KnowledgeView']> = (value, path) => {
-  const f = fields<Wire['KnowledgeView']>(value, path);
+/** A knowledge with its ways and card, already decoded against their own schema. */
+function viewOf(value: unknown, path: string, parts: Pick<KnowledgeView, 'ways' | 'card'>): KnowledgeView {
+  const f = fields<Omit<WireKnowledgeView, 'ways' | 'card'>>(value, path);
   const largeAreas = f.get('largeAreas', array(known(LARGE_AREAS))).filter((area) => area !== null);
   return {
     star: {
@@ -127,10 +214,30 @@ export const decodeKnowledge: Decoder<KnowledgeView, Wire['KnowledgeView']> = (v
     largeAreas,
     areaNodes: f.get('areaNodes', array(areaNode)),
     articleStart: f.get('articleStart', nullable(str)),
-    ways: f.get('ways', array(way)),
+    ways: parts.ways,
     fogCount: f.get('fogCount', count),
-    card: f.get('card', nullable(card)),
+    card: parts.card,
+    cardWriting: f.get('cardWriting', bool),
+    cardWritingP50Seconds: f.get('cardWritingP50Seconds', num),
+    trial: null,
   };
+}
+
+export const decodeKnowledge: Decoder<KnowledgeView, WireKnowledgeView> = (value, path) => {
+  const f = fields<WireKnowledgeView>(value, path);
+  return viewOf(value, path, { ways: f.get('ways', array(way)), card: f.get('card', nullable(card)) });
+};
+
+/**
+ * The answer of writing a card or extending it: the knowledge as a read would give it, and whether it was a
+ * trial. It always carries a card; an empty target is allowed only in a trial. The game's ways are the links
+ * that lead somewhere; the card keeps all its links.
+ */
+export const decodeWritten: Decoder<WrittenKnowledge, WrittenKnowledgeView> = (value, path) => {
+  const f = fields<WrittenKnowledgeView>(value, path);
+  const dry = f.get('dry', bool);
+  const ways = f.get('ways', array(writtenLink(dry))).filter((link): link is Way => link.to !== null);
+  return { view: viewOf(value, path, { ways, card: f.get('card', writtenCard(dry)) }), dry };
 };
 
 const routeStep: Decoder<RouteStep, Wire['RouteStepView']> = (value, path) => {

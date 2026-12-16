@@ -1,7 +1,9 @@
 using System.Net;
 using Atlas.Application.Features.Questions;
+using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Tests.Infrastructure;
 using Atlas.Tests.Infrastructure.Gates;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Atlas.Tests.Features;
 
@@ -12,6 +14,19 @@ namespace Atlas.Tests.Features;
 public sealed class SubmissionTests(TestDatabase database, GatedFactory factory)
     : SubmissionScenario(database, factory), IClassFixture<GatedFactory>
 {
+    // TD-36, probe 031: for a number the server has not given out yet pg_xact_status raises "is in the future" (after a crash, the
+    // number of a lost transaction is such one); the reader answers that the server does not know it.
+    [Fact]
+    public async Task A_transaction_number_in_the_future_is_unknown_to_the_server_and_not_an_error()
+    {
+        long future = await ScalarAsync<long>("SELECT txid_current()") + 1_000_000;
+        using IServiceScope scope = Factory.Services.CreateScope();
+
+        CommitState state = await scope.ServiceProvider.GetRequiredService<ISubmissionReader>().StatusAsync(future, Ct);
+
+        Assert.Equal(CommitState.Unknown, state);
+    }
+
     [Fact]
     public async Task A_numbered_question_is_written_with_its_number_and_fingerprint_and_found_by_the_number()
     {

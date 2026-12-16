@@ -21,7 +21,6 @@ import {
   positionWorld,
   pow,
   screenCoordinate,
-  sin,
   smoothstep,
   texture3D,
   uniform,
@@ -44,25 +43,17 @@ import {
   type Renderer,
 } from 'three/webgpu';
 import type { MutableVec } from '../game/camera';
+import { gasColour, gasSway } from './gasNodes';
 import { NEBULA, type Rgb, type TierLook } from './look';
 import { NebulaLight } from './nebulaLight';
 import { volumeOnCpu, volumeOnGpu } from './nebulaVolume';
 
 /** The ray stops once this little of what lies behind the gas still shows through. */
 const CLEAR = 0.015;
-/** Flow: how far (box units) and how finely the gas sways. */
-const SWAY_REACH = 0.012;
-const SWAY_FREQUENCY = 6;
-/** Phase speeds of the sway and of the curl, per unit of `NEBULA.flow`. */
-const SWAY_SPEED = 10;
+/** Phase speed of the curl, per unit of `NEBULA.flow`. */
 const CURL_SPEED = 4;
 /** Transparent objects draw by `renderOrder`: the backdrop (−2) first, then the gas, then the stars. */
 const NEBULA_ORDER = -1;
-/** Density where the pale core colour takes over. */
-const CORE_FROM = 0.6;
-/** Hue between these blends cold into warm (probe 021: a smooth mix, no hard regions). */
-const HUE_LOW = 0.2;
-const HUE_HIGH = 0.8;
 /** Curl works on gas thinner than `CURL_BELOW`, most strongly around `CURL_FROM`. */
 const CURL_FROM = 0.1;
 const CURL_BELOW = 0.6;
@@ -210,7 +201,7 @@ export class Nebula {
 
   /** The glow without a light volume: the gas's own colour, by density. The star does not light the gas here. */
   private plainGlow(gas: Node<'vec3'>): Node<'vec3'> {
-    return this.colour(gas.x, gas.y).mul(gas.x);
+    return gasColour(gas.x, gas.y).mul(gas.x);
   }
 
   /**
@@ -219,13 +210,13 @@ export class Nebula {
    * by gas and, a little, by dust is shaded by the light volume and shaped by the Henyey-Greenstein phase.
    */
   private litGlow(p: Node<'vec3'>, gas: Node<'vec3'>, ray: Node<'vec3'>, lightVolume: Texture): Node<'vec3'> {
-    const transmittance = texture3D(lightVolume, p.add(this.sway(p))).level(float(0)).x;
+    const transmittance = texture3D(lightVolume, p.add(gasSway(p, this.elapsed))).level(float(0)).x;
     // The star lights the gas around it, as far as `lightReach`: gas farther out glows as it does without it.
     const away = p.sub(this.lightAt);
     const reach = NEBULA.lightReach * NEBULA.lightReach;
     const fade = smoothstep(NEBULA.lightFadeFrom, NEBULA.lightEnd, away.length()).oneMinus();
     const near = float(reach).div(dot(away, away).add(reach)).mul(fade).mul(this.lightStrength);
-    const own = this.colour(gas.x, gas.y)
+    const own = gasColour(gas.x, gas.y)
       .mul(gas.x)
       .mul(mix(float(1), transmittance, near.mul(NEBULA.emitShadow)));
     const toLight = normalize(this.lightAt.sub(p));
@@ -245,16 +236,10 @@ export class Nebula {
     return own.add(scattered);
   }
 
-  /** How far the gas has swayed at box point `p`. */
-  private sway(p: Node<'vec3'>): Node<'vec3'> {
-    const t = this.elapsed.mul(NEBULA.flow * SWAY_FREQUENCY * SWAY_SPEED);
-    return sin(p.yzx.mul(SWAY_FREQUENCY).add(t)).mul(SWAY_REACH);
-  }
-
   /** Density (x), hue (y) and dust (z) at box point `p`, swaying; curling at thin edges in full tier. */
   private sample(volume: Texture, p: Node<'vec3'>): Node<'vec3'> {
     // An explicit level: implicit derivatives are undefined in the divergent loop and made black specks.
-    const texel = texture3D(volume, p.add(this.sway(p))).level(float(0));
+    const texel = texture3D(volume, p.add(gasSway(p, this.elapsed))).level(float(0));
     if (!this.look.nebulaCurl) return texel.xyz;
     const thin = smoothstep(0, CURL_FROM, texel.x).mul(smoothstep(CURL_FROM, CURL_BELOW, texel.x).oneMinus());
     const curl = mx_noise_float(
@@ -264,11 +249,5 @@ export class Nebula {
     const bite = curl.mul(0.5).add(0.5);
     const eaten = clamp(texel.x.sub(thin.mul(bite).mul(NEBULA.curlDepth)), 0, 1);
     return vec3(eaten, texel.y, texel.z);
-  }
-
-  /** Cold teal blending into warm rose by hue, a pale core where the gas is thick. */
-  private colour(density: Node<'float'>, hue: Node<'float'>): Node<'vec3'> {
-    const edge = mix(vec3(...NEBULA.cold), vec3(...NEBULA.warm), smoothstep(HUE_LOW, HUE_HIGH, hue));
-    return mix(edge, vec3(...NEBULA.core), smoothstep(CORE_FROM, 1, density));
   }
 }

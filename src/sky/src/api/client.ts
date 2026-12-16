@@ -3,7 +3,14 @@
 
 import type { AnsweredQuestion, KnowledgeId, QuestionId } from '../game/model';
 import type { AtlasApi } from '../game/ports';
-import { decodeAnswer, decodeArrival, decodeKnowledge, decodeSky, decodeTrail } from './contract';
+import {
+  decodeAnswer,
+  decodeArrival,
+  decodeKnowledge,
+  decodeSky,
+  decodeTrail,
+  decodeWritten,
+} from './contract';
 import type { Result } from '../game/result';
 import type { Decoder } from './decode';
 import { call, type HttpOptions } from './http';
@@ -19,6 +26,7 @@ export function createAtlasApi(options: HttpOptions): AtlasApi {
     call(options, { method: 'GET', path, decode, timeoutMs: Math.min(timeoutMs, CALL_TIMEOUT_MS) });
   const post = <T>(path: string, decode: Decoder<T, unknown>, body?: unknown, timeoutMs = CALL_TIMEOUT_MS) =>
     call(options, { method: 'POST', path, decode, body, timeoutMs });
+  const write = (path: string) => post(path, decodeWritten, undefined, AI_CALL_TIMEOUT_MS); // the AI writes a card
   // A question goes with the number of its send: a retry of the same send gets the written question back.
   const postQuestion = (
     path: string,
@@ -47,5 +55,7 @@ export function createAtlasApi(options: HttpOptions): AtlasApi {
     trail: () => get('/api/trail', decodeTrail),
     fly: (to: KnowledgeId) => post('/api/trail/flights', decodeArrival, { to }),
     back: () => post('/api/trail/back', decodeArrival),
+    writeCard: (knowledge: KnowledgeId) => write(`/api/knowledge/${at(knowledge)}/card`),
+    writeMore: (knowledge: KnowledgeId) => write(`/api/knowledge/${at(knowledge)}/card/more`),
   };
 }

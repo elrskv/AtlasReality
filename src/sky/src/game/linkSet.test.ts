@@ -19,6 +19,8 @@ const way = (to: number): Way => ({
   kind: null,
   family: 'structure',
   label: null,
+  claim: null,
+  status: null,
 });
 const thread = (from: number, to: number, family: StarThread['family'] = null): StarThread => ({
   from,

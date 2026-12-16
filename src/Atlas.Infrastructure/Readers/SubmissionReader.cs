@@ -2,6 +2,7 @@ using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Questions.Submissions;
 using Atlas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Atlas.Infrastructure.Readers;
 
@@ -35,10 +36,22 @@ internal sealed class SubmissionReader(AtlasDbContext db) : ISubmissionReader
     // as a parameter (bigint) and is turned into xid8 through text.
     public async Task<CommitState> StatusAsync(long transactionId, CancellationToken ct)
     {
-        string status = await db.Database
-            .SqlQuery<string>(
-                $"SELECT coalesce(pg_xact_status(({transactionId})::text::xid8)::text, 'unknown') AS \"Value\"")
-            .SingleAsync(ct);
+        string status;
+        try
+        {
+            status = await db.Database
+                .SqlQuery<string>(
+                    $"SELECT coalesce(pg_xact_status(({transactionId})::text::xid8)::text, 'unknown') AS \"Value\"")
+                .SingleAsync(ct);
+        }
+        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.InvalidParameterValue)
+        {
+            // "transaction ID ... is in the future": the server crashed before the WAL of the transaction was flushed and gives the
+            // number out again (probe 031, TD-36). The server does not know it: nothing of it is stored. The text of the message may be
+            // in the server's language, so the code decides; in this query nothing else raises it.
+            return CommitState.Unknown;
+        }
+
         return status switch
         {
             "in progress" => CommitState.InProgress,

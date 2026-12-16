@@ -4,6 +4,7 @@
 
 import type { ConstellationInfo, KnowledgeId, Way } from './model';
 import type { QualityTier } from './quality';
+import type { RouteChoice } from './routeChoice';
 import type { Star } from './stars';
 import type { Vec3 } from './vec';
 import type { Level } from './views';
@@ -18,6 +19,8 @@ export const LabelKind = {
   Route: 2,
   /** A way of the current star, by how near it is on the screen. */
   Way: 3,
+  /** A star whose card is being written, named by nothing above: it is named for its second line. */
+  Writing: 4,
 } as const;
 
 export type LabelKindValue = (typeof LabelKind)[keyof typeof LabelKind];
@@ -31,6 +34,8 @@ export interface LabelCandidate {
   readonly kind: LabelKindValue;
   /** The step of a route star; `0` for the others. */
   readonly order: number;
+  /** The second line under the name (spec F002): «пишется…», «путей нет…»; none when absent. */
+  readonly note?: string;
 }
 
 /** What depends on the mode (clarification 12), not on the device. */
@@ -59,27 +64,27 @@ export interface LabelInput {
   readonly cameFrom: KnowledgeId | null;
   readonly hinted: KnowledgeId | null;
   readonly constellations: readonly ConstellationInfo[];
+  /** The route the author walks, the one «дальше по маршруту» reads. */
+  readonly choice: RouteChoice;
   /** The ways shown now (`WaysView.shown`). */
   readonly ways: readonly Way[];
+  /** The second line of the stars that have one; a star with one and no other name is named last. */
+  readonly notes?: ReadonlyMap<KnowledgeId, string>;
   readonly stars: { get(id: KnowledgeId): Star | undefined };
 }
 
 /**
- * The route the author is on at `current`: the one he came along (the star before is `cameFrom`), else the
- * last one that goes on from the star, else the last that holds it; `null` on no route. The same choice as
- * «дальше по маршруту» (`nextOnRoute`), so the stars named are the ones that button leads through.
+ * The route the author is on at `current` (the star before is `cameFrom`); `null` on no route. It is
+ * `choice`'s, the same that decides «дальше по маршруту», so the stars named are the ones that button leads
+ * through (BUG-018).
  */
 export function routeOf(
   constellations: readonly ConstellationInfo[],
   current: KnowledgeId,
   cameFrom: KnowledgeId | null,
+  choice: RouteChoice,
 ): ConstellationInfo | null {
-  const places = constellations.flatMap((c) =>
-    c.steps.flatMap((id, i) => (id === current ? [{ c, i }] : [])),
-  );
-  const followed = cameFrom === null ? undefined : places.find(({ c, i }) => c.steps[i - 1] === cameFrom);
-  const going = places.filter(({ c, i }) => i + 1 < c.steps.length).at(-1);
-  return (followed ?? going ?? places.at(-1))?.c ?? null;
+  return choice.route(constellations, current, cameFrom);
 }
 
 /** The stars to name, in the order of their kind; empty at the whole sky (clarification 25). */
@@ -87,6 +92,10 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
   const { standing, stars } = input;
   const current = standing === null ? undefined : stars.get(standing);
   if (input.level === 'sky' || standing === null || current === undefined) return [];
+  const noteOf = (id: KnowledgeId): { note?: string } => {
+    const note = input.notes?.get(id);
+    return note === undefined ? {} : { note };
+  };
   const set: LabelCandidate[] = [
     {
       id: standing,
@@ -94,6 +103,7 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
       position: current.position,
       kind: LabelKind.Current,
       order: 0,
+      ...noteOf(standing),
     },
   ];
   const taken = new Set<KnowledgeId>([standing]);
@@ -101,13 +111,17 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
     const star = stars.get(id);
     if (star === undefined || taken.has(id)) return;
     taken.add(id);
-    set.push({ id, name: name ?? star.name, position: star.position, kind, order });
+    set.push({ id, name: name ?? star.name, position: star.position, kind, order, ...noteOf(id) });
   };
   if (input.hinted !== null) add(input.hinted, LabelKind.Named, 0);
-  const steps = routeOf(input.constellations, standing, input.cameFrom)?.steps ?? [];
+  const steps = routeOf(input.constellations, standing, input.cameFrom, input.choice)?.steps ?? [];
   steps.forEach((id, step) => {
     add(id, LabelKind.Route, step);
   });
   for (const way of input.ways) add(way.to, LabelKind.Way, 0, way.name);
+  // A star being written and named by nothing above is named last, for its second line.
+  input.notes?.forEach((_note, id) => {
+    add(id, LabelKind.Writing, set.length);
+  });
   return set.slice(0, LABEL_CAPACITY);
 }

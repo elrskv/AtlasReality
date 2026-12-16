@@ -138,12 +138,23 @@ function closeField(model: QuestionModel): void {
   }, 0);
 }
 
+/** The text of the sign that stands where «Спросить» was: the waiting, or «ответ готов» while the move waits. */
+function waitingText(ready: boolean): string {
+  return ready ? locale.strings.answerReady : `${locale.strings.waiting} ${locale.strings.waitingHint}`;
+}
+
 /** Stands in the corner of the button it replaces; read aloud by the status line of `AskCorner`. */
-function Waiting(): JSX.Element {
+function Waiting({ ready }: { readonly ready: boolean }): JSX.Element {
   return (
     <div class="question-window question__waiting" aria-hidden="true">
-      <span class="question__pulse">{locale.strings.waiting}</span>
-      <span class="question__hint">{locale.strings.waitingHint}</span>
+      {ready ? (
+        <span>{locale.strings.answerReady}</span>
+      ) : (
+        <>
+          <span class="question__pulse">{locale.strings.waiting}</span>
+          <span class="question__hint">{locale.strings.waitingHint}</span>
+        </>
+      )}
     </div>
   );
 }
@@ -249,16 +260,65 @@ export function QuestionField({ model }: { readonly model: QuestionModel }): JSX
   return showing(model) === 'field' ? <Field model={model} /> : null;
 }
 
-/** «Спросить» in the bottom corner, or the waiting in its place while the AI answers. */
-export function AskCorner({ model }: { readonly model: QuestionModel }): JSX.Element {
+/**
+ * The failure of the last question when the field and the answer are shut: its own line over the row of
+ * buttons (the plan of 1.4), with «Повторить» and a way to close it. With the field or the answer open the
+ * failure stands inside them, as before.
+ */
+export function QuestionFailure({ model }: { readonly model: QuestionModel }): JSX.Element | null {
+  const failure = model.failure.value;
+  if (failure === null || showing(model) !== 'button') return null;
+  return (
+    <div class="question-window question__notice">
+      <p class="question__failure" role="alert">
+        {failureText(failure)}
+      </p>
+      <div class="question__notice-buttons">
+        {model.canRepeat.value && (
+          <button
+            type="button"
+            class="question-button question-button--main"
+            onClick={() => {
+              void model.repeat();
+            }}
+          >
+            {locale.strings.askRepeat}
+          </button>
+        )}
+        <button
+          type="button"
+          class="question-button"
+          onClick={() => {
+            model.dismissFailure();
+          }}
+        >
+          {locale.strings.askClose}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * «Спросить» in the bottom corner, or the waiting in its place while the AI answers. `ready` — the answer has
+ * come but the move to it waits (a flight or the card): the sign says «ответ готов» instead of the waiting.
+ */
+export function AskCorner({
+  model,
+  ready,
+}: {
+  readonly model: QuestionModel;
+  readonly ready?: ReadonlySignal<boolean>;
+}): JSX.Element {
   const now = showing(model);
+  const isReady = ready?.value ?? false;
   return (
     <>
       {/* Always in the page: a screen reader tells a status line only when its text changes. */}
       <span class="question__status" role="status">
-        {now === 'waiting' ? `${locale.strings.waiting} ${locale.strings.waitingHint}` : ''}
+        {now === 'waiting' ? waitingText(isReady) : ''}
       </span>
-      {now === 'waiting' && <Waiting />}
+      {now === 'waiting' && <Waiting ready={isReady} />}
       {now === 'button' && (
         <button
           type="button"

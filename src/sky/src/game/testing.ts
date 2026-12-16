@@ -1,7 +1,7 @@
 // Test doubles for the game's ports. Only tests import this module.
 
-import type { Card, KnowledgeView, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
-import type { AtlasApi, Clock } from './ports';
+import type { Card, CardLink, KnowledgeView, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
+import type { AtlasApi, Clock, PageSight, WritingNote, WritingNotes } from './ports';
 import { fail, type Result } from './result';
 
 /** A clock whose waits resolve at once and are counted. */
@@ -20,6 +20,81 @@ export class InstantClock implements Clock {
   }
 }
 
+/** A clock that moves only when a test says so; waits resolve in order of their time. */
+export class ManualClock implements Clock {
+  time = 0;
+  private readonly sleepers: { at: number; resolve: () => void }[] = [];
+
+  now(): number {
+    return this.time;
+  }
+
+  wait(ms: number): Promise<void> {
+    return new Promise((resolve) => this.sleepers.push({ at: this.time + ms, resolve }));
+  }
+
+  /** Moves `ms` forward, waking the waits as their time comes, letting the woken code run between them. */
+  async advance(ms: number): Promise<void> {
+    const end = this.time + ms;
+    for (;;) {
+      await flush();
+      const due = this.sleepers.filter((s) => s.at <= end).sort((a, b) => a.at - b.at)[0];
+      if (due === undefined) break;
+      this.sleepers.splice(this.sleepers.indexOf(due), 1);
+      this.time = Math.max(this.time, due.at);
+      due.resolve();
+    }
+    this.time = end;
+    await flush();
+  }
+}
+
+/** Lets the pending promise callbacks run. */
+export const flush = async (): Promise<void> => {
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+};
+
+/** A page whose visibility a test sets. */
+export class FakeSight implements PageSight {
+  shown = true;
+  private readonly listeners = new Set<() => void>();
+
+  visible(): boolean {
+    return this.shown;
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  set(shown: boolean): void {
+    this.shown = shown;
+    for (const listener of [...this.listeners]) listener();
+  }
+}
+
+/** Writing notes kept in memory. */
+export class MemoryNotes implements WritingNotes {
+  readonly held = new Map<number, WritingNote>();
+
+  load(): readonly WritingNote[] {
+    return [...this.held.values()];
+  }
+
+  save(note: WritingNote): void {
+    this.held.set(note.id, note);
+  }
+
+  update(note: WritingNote): void {
+    if (this.held.get(note.id)?.op === note.op) this.held.set(note.id, note);
+  }
+
+  remove(id: number, op: string): void {
+    if (this.held.get(id)?.op === op) this.held.delete(id);
+  }
+}
+
 const notStubbed = <T>(): Promise<Result<T>> =>
   Promise.resolve(fail<T>('service', 'not stubbed in this test'));
 
@@ -35,6 +110,8 @@ export function stubApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
     trail: notStubbed,
     fly: notStubbed,
     back: notStubbed,
+    writeCard: notStubbed,
+    writeMore: notStubbed,
     ...overrides,
   };
 }
@@ -58,6 +135,20 @@ export const way = (to: number, family: LinkFamily | null = null): Way => ({
   kind: null,
   family,
   label: family === null ? null : 'связано',
+  claim: null,
+  status: null,
+});
+
+/** A card with the fields a test does not care about filled in. */
+export const cardOf = (links: readonly CardLink[] = [], overrides: Partial<Card> = {}): Card => ({
+  description: 'text',
+  verification: 'ai_created',
+  check: 'none',
+  extended: false,
+  corrections: [],
+  mentions: [],
+  links,
+  ...overrides,
 });
 
 /** Knowledge `id` as the service shows it on arrival. */
@@ -74,4 +165,7 @@ export const knowledgeView = (
   ways,
   fogCount: 0,
   card,
+  cardWriting: false,
+  cardWritingP50Seconds: 8,
+  trial: null,
 });

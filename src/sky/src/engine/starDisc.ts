@@ -1,0 +1,158 @@
+// A star as a disc (spec F001 1.4, clarification 28; variant D of probe 029, our own code — article 27). In
+// place of a sphere of 32 or 64 segments, each star is a quad turned to the camera; the fragment shader
+// rebuilds the sphere's normal from the quad's uv, draws the same plasma on it and cuts a round, anti-aliased
+// limb by the screen-space slope of the radius. The limb is round at any zoom (a mesh's is a polygon), the
+// vertex work is four vertices per star, and the disc keeps what the sphere had: the reveal's flash, the
+// strain, the author's star's light on its side, the plasma turning, the close-up up to nearly the screen.
+
+import {
+  cameraFar,
+  cameraNear,
+  cameraPosition,
+  cameraWorldMatrix,
+  float,
+  fwidth,
+  instancedBufferAttribute,
+  max,
+  positionView,
+  sqrt,
+  uv,
+  vec3,
+  vec4,
+  viewZToPerspectiveDepth,
+} from 'three/tsl';
+import { SpriteNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
+import type { HaloBuffers } from './starHalo';
+import { starFace, type Lamp, type StarAttributes } from './starSphere';
+
+/** The quad reaches this far past the limb, in radii, so the anti-aliased rim has room. */
+const EXTENT = 1.12;
+/** The disc stands this share of a radius towards the eye: where a sphere's face would be, under the halo. */
+const TOWARDS_EYE = 0.5;
+/** Pixels of the rim that fade out, and the least coverage that is drawn (and writes depth). */
+const RIM_PIXELS = 1.5;
+const LEAST_COVERAGE = 0.02;
+/** The tangent's square is never less than this share of the radius's: an eye at the surface is no division by 0. */
+const LEAST_TANGENT = 0.1;
+
+/** Where a disc stands (from the sprite's own position) and how large its quad is: nodes. */
+export interface DiscPlace {
+  readonly position: Node<'vec3'>;
+  readonly scale: Node<'float'>;
+  /** The ball's radius, world units: how far the ball's face lies in front of its rim, for the depth. */
+  readonly radius: Node<'float'>;
+}
+
+/**
+ * The disc stands `TOWARDS_EYE` radii nearer the eye than the star's centre, so a halo at the centre goes
+ * behind it; there its flat face must show the ball's silhouette at its true size. A ball of radius r seen
+ * from `away` has a silhouette of tangent length sqrt(away² − r²); a plane at axial distance a holds it with
+ * radius a·r / tangent. Without this a close-up star would be drawn a tenth too large.
+ */
+export function discScale(away: number, radius: number): number {
+  const tangent = Math.sqrt(Math.max(away * away - radius * radius, LEAST_TANGENT * radius * radius));
+  return (2 * EXTENT * radius * Math.max(away - radius * TOWARDS_EYE, 0)) / tangent;
+}
+
+/** How far towards the eye the disc stands from the centre of a ball of `radius`, world units. */
+export function discOffset(radius: number): number {
+  return radius * TOWARDS_EYE;
+}
+
+/** The same in nodes, for the instances: the centre, the radius, and the eye (`cameraPosition`). */
+export function discPlace(centre: Node<'vec3'>, radius: Node<'float'>): DiscPlace {
+  const toEye = cameraPosition.sub(centre);
+  const away = toEye.length();
+  const offset = radius.mul(TOWARDS_EYE);
+  const rr = radius.mul(radius);
+  const tangent = sqrt(max(away.mul(away).sub(rr), rr.mul(LEAST_TANGENT)));
+  return {
+    radius,
+    position: centre.add(toEye.div(max(away, 1e-3)).mul(offset)),
+    scale: radius
+      .mul(2 * EXTENT)
+      .mul(max(away.sub(offset), 0))
+      .div(tangent),
+  };
+}
+
+/** What a disc's fragment knows of the ball it shows. */
+export interface DiscShape {
+  /** The unit normal of the ball at the fragment, in view space and in the world's axes. */
+  readonly normalView: Node<'vec3'>;
+  readonly normalWorld: Node<'vec3'>;
+  /** The normal's share towards the eye, 0 at the rim and 1 at the middle. */
+  readonly facing: Node<'float'>;
+  /** How much of the pixel the ball covers, 0–1: the rim's anti-aliasing. */
+  readonly coverage: Node<'float'>;
+}
+
+/** The quad as a patch of the sphere seen from the eye: x, y across, z towards the eye (view space). */
+export function discShape(): DiscShape {
+  const across = uv()
+    .sub(0.5)
+    .mul(2 * EXTENT);
+  const r = across.length();
+  const facing = sqrt(max(float(1).sub(r.mul(r)), 0));
+  const normalView = vec3(across.x, across.y, facing);
+  return {
+    normalView,
+    facing,
+    // The plasma is painted on the ball in the world's axes, as on the instanced sphere.
+    normalWorld: cameraWorldMatrix.mul(vec4(normalView, 0)).xyz,
+    // The distance to the limb over the radius's change per pixel.
+    coverage: float(1).sub(r).div(fwidth(r).mul(RIM_PIXELS)).clamp(0, 1),
+  };
+}
+
+/**
+ * A sprite material that draws a disc at `place`, the ball's colour from `colourOf`. It writes depth, so the
+ * halo, the threads and the neighbours stand behind or before it as they do round a sphere.
+ */
+export function discMaterial(
+  place: DiscPlace,
+  colourOf: (shape: DiscShape) => Node<'vec3'>,
+): SpriteNodeMaterial {
+  const shape = discShape();
+  const material = new SpriteNodeMaterial();
+  material.positionNode = place.position;
+  material.scaleNode = place.scale;
+  material.colorNode = vec4(colourOf(shape), shape.coverage);
+  // The plane stands TOWARDS_EYE radii in front of the centre; the ball's face at this pixel stands `facing`
+  // radii in front of it. A thread to a nearer star thus goes behind the ball's silhouette, not into its face.
+  const viewZ = positionView.z.add(shape.facing.sub(TOWARDS_EYE).mul(place.radius));
+  material.depthNode = viewZToPerspectiveDepth(viewZ, cameraNear, cameraFar);
+  material.transparent = true;
+  material.depthWrite = true;
+  material.alphaTest = LEAST_COVERAGE;
+  return material;
+}
+
+/** The disc of the instanced stars: the sphere's own colour over the buffers of the star set. */
+export function discStarMaterial(
+  buffers: HaloBuffers,
+  elapsed: UniformNode<'float'>,
+  lamp: Lamp,
+): SpriteNodeMaterial {
+  const star: StarAttributes = {
+    tint: instancedBufferAttribute<'vec4'>(buffers.tints, 'vec4'),
+    centre: instancedBufferAttribute<'vec4'>(buffers.centres, 'vec4'),
+    reveal: instancedBufferAttribute<'float'>(buffers.reveals, 'float'),
+    strain: instancedBufferAttribute<'vec2'>(buffers.strains, 'vec2'),
+  };
+  const place = discPlace(star.centre.xyz, star.centre.w);
+  return discMaterial(place, (shape) =>
+    starFace(
+      star,
+      {
+        local: shape.normalWorld,
+        view: shape.normalView,
+        toCamera: vec3(0, 0, 1),
+        world: shape.normalWorld,
+        point: star.centre.xyz.add(shape.normalWorld.mul(star.centre.w)),
+      },
+      elapsed,
+      lamp,
+    ),
+  );
+}

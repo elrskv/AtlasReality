@@ -1,12 +1,12 @@
 // Vite plugin for `npm run dev:stub`: answers `/api/*` from StubService instead of forwarding to the
-// product service. Writing answers wait a little, as the AI does, so the waiting screens can be seen.
+// product service. Writing answers wait a little, as the AI does, so the waiting screens can be seen:
+// 2.5 s, or what the page address asks (`?delay=0|3|15|error|error15`, see stubScenes.ts).
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Plugin } from 'vite';
+import { aiWait } from './stubScenes.ts';
 import { routeKey, StubService, type StubReply } from './stubService.ts';
 
-/** How long a question «thinks», ms: long enough to see the waiting, short enough to work. */
-const AI_DELAY_MS = 2_500;
 /** How long any other call takes on the wire, ms. */
 const NETWORK_DELAY_MS = 120;
 
@@ -32,6 +32,12 @@ const send = (response: ServerResponse, reply: StubReply): void => {
   response.end(JSON.stringify(reply.body));
 };
 
+/** The AI fails after the wait the page asked for (`?delay=error`), as B001 `ai-bad-answer`. */
+const aiFails: StubReply = {
+  status: 502,
+  body: { type: 'ai-bad-answer', title: 'ai-bad-answer', status: 502, detail: 'ИИ не ответил (сцена)' },
+};
+
 async function answer(service: StubService, request: IncomingMessage, url: URL): Promise<StubReply> {
   const method = request.method ?? 'GET';
   const body = method === 'POST' ? await readBody(request) : {};
@@ -44,10 +50,16 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
   const sent = service.sentAs(method, url, body);
   const busy = service.startWriting(submission, sent);
   if (busy !== null) return busy;
+  const wait = aiWait(new URL(request.headers.referer ?? 'http://stub').searchParams);
+  const fails = asksTheAi && wait.fails;
+  if (fails && submission !== null) service.failingAi.add(submission);
   try {
-    await delay(asksTheAi ? AI_DELAY_MS : NETWORK_DELAY_MS);
-    return service.dispatch(method, url, body, submission);
+    await delay(asksTheAi ? wait.ms : NETWORK_DELAY_MS);
+    // A send with no number has no written question to come back to: it fails at once.
+    if (fails && submission === null) return aiFails;
+    return await service.dispatchAsync(method, url, body, submission);
   } finally {
+    if (fails && submission !== null) service.failingAi.delete(submission);
     service.stopWriting(submission, sent);
   }
 }

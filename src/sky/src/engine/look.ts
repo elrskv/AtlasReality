@@ -35,6 +35,9 @@ export interface BloomLook {
   readonly threshold: number;
 }
 
+/** What a knowledge star is drawn as: a ball of triangles, or a flat disc whose shader paints the ball. */
+export type StarBody = 'sphere' | 'disc';
+
 /** What each quality tier can afford (spec F001, item 9: full ≤ 16.6 ms on the PC, simple ≤ 33 ms). */
 export interface TierLook {
   /** Stars of the backdrop. */
@@ -60,8 +63,18 @@ export interface TierLook {
   readonly heroSegments: number;
   /** Bloom: strength, radius 0–1, and the HDR luminance it starts from. */
   readonly bloom: BloomLook;
-  /** The highest device pixel ratio drawn: above it the cost grows and the eye gains little. */
+  /** The highest device pixel ratio drawn (the stars' layer when `layered`): above it the cost grows and the eye gains little. */
   readonly maxPixelRatio: number;
+  /**
+   * Two layers (spec F001 1.4, clarification 28): the backdrop and the gas in a target of their own at
+   * `backPixelRatio`, shown on the main scene by a background quad; the stars, halos, ribbons and labels over
+   * it at `maxPixelRatio`. `false` draws one scene.
+   */
+  readonly layered: boolean;
+  /** The pixel ratio of the back layer's target (never above the device's own). */
+  readonly backPixelRatio: number;
+  /** What a knowledge star is drawn as, the close-up star too. */
+  readonly starBody: StarBody;
   /** Whether the ways of the current star carry running dashes; without them they are a still ribbon. */
   readonly linkDashes: boolean;
 }
@@ -81,6 +94,9 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     heroSegments: 64,
     bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
     maxPixelRatio: 2,
+    layered: false,
+    backPixelRatio: 2,
+    starBody: 'sphere',
     linkDashes: true,
   },
   simple: {
@@ -95,7 +111,11 @@ export const TIER_LOOK: Readonly<Record<QualityTier, TierLook>> = {
     starSegments: 32,
     heroSegments: 64,
     bloom: { strength: 0.6, radius: 0.5, threshold: 0.85 },
-    maxPixelRatio: 1.25,
+    // Variant D of probe 029 (§167): the gas at 1.25, the stars at the device's own density (3 on an iPhone).
+    maxPixelRatio: 3,
+    layered: true,
+    backPixelRatio: 1.25,
+    starBody: 'disc',
     linkDashes: false,
   },
 };
@@ -277,24 +297,68 @@ export const LINK = {
   still: { falloff: 10, gain: 0.09 },
   /** The route of a question: a warm line with running lights. */
   route: {
-    gain: 0.55,
+    gain: 0.7,
     /** Share of light left at the far end of a step. */
-    farShare: 0.6,
+    farShare: 0.8,
     glow: 0.45,
     glowFalloff: 6,
     core: 0.85,
     coreFalloff: 50,
     coreWhite: 0.5,
     /**
-     * Lights: world units between them and steps of the spacing per second (spec F001 1.3: 26 and 0.55),
-     * their length and brightness (T63, by the shots).
+     * Lights: world units between them and steps of the spacing per second, their length and brightness:
+     * calm (spec F001 1.4, clarification 26; probe 030, `?lights=calm`). Before: 26, 0.55, 5, 1.
      */
-    spacing: 26,
-    speed: 0.55,
-    beadLength: 5,
+    spacing: 52,
+    speed: 0.22,
+    beadLength: 8,
     /** Where in its spacing step a light is brightest, as a share of the step. */
     beadAt: 0.5,
-    beadGain: 1,
+    beadGain: 0.45,
     beadFalloff: 2.5,
   },
+} as const;
+
+/**
+ * The ring round a star whose card is being written (F002, clarification 12; probe 028, variant G). Sizes are in
+ * star radii; gains are HDR light added to the frame (the bloom lifts it).
+ */
+export const WRITING_RING = {
+  /** The sprite spans this many star radii from the star's centre to an edge: the ring starts at 3 and its glow needs room. */
+  halfRadii: 3.8,
+  /** The arc's body: thickness (star radii, the Gaussian's width), the soft glow round it and its share. */
+  arcWidth: 0.03,
+  arcGlowWidth: 0.12,
+  arcGlow: 0.4,
+  /** The arc's head (its leading end) tapers over this share of the circle, down to this share of the width. */
+  arcTaper: 0.14,
+  arcHeadWidth: 0.25,
+  /** How bright, in HDR (the bloom lifts it): the arc, the shock ring, the sparks, the white glow. */
+  arcGain: 1.9,
+  shockGain: 2.2,
+  sparkGain: 3.2,
+  popGain: 0.9,
+  /** The shock ring's width (star radii) at its start and how much wider it gets; the glow's falloff. */
+  shockWidth: 0.05,
+  shockSpread: 1.2,
+  popFalloff: 3,
+  /** A spark's size (star radii), how far each flies (star radii: nearest and the spread of the others), its jitter in its cell. */
+  sparkSize: 0.075,
+  sparkReachFrom: 2.2,
+  sparkReachSpread: 0.9,
+  sparkJitter: 0.5,
+  /** The arc's colour (glows), and the white of the burst. */
+  arcColour: [1.0, 0.72, 0.36] satisfies Rgb,
+  flashWhite: [1.0, 0.93, 0.82] satisfies Rgb,
+} as const;
+
+/** The strain of a star whose card is being written (F002, clarification 12, 19; probe 028, variant G). */
+export const STRAIN = {
+  /** The halo's glow shivers by this share of itself at full strain. */
+  haloJitter: 0.12,
+  /** The rays' and the halo's flicker: unrelated frequencies (rad/s) so that it never settles into a beat. */
+  flickerFast: 23.1,
+  flickerSlow: 9.1,
+  jitterFast: 31.7,
+  jitterSlow: 7.3,
 } as const;

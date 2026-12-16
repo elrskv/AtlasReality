@@ -61,6 +61,9 @@ public sealed class GateHooks
     /// <summary>Runs after each look of the service for a number of submission: the number and the count of looks for it.</summary>
     public Func<Guid, int, Task>? AfterFind { get; set; }
 
+    /// <summary>Runs after each look into the lock of the numbers that takes nothing (<c>Peek</c>): the number and what was seen.</summary>
+    internal Action<Guid, SubmissionHold?>? AfterPeek { get; set; }
+
     /// <summary>Runs when a write transaction is about to be opened.</summary>
     public Func<Task>? BeforeBegin { get; set; }
 
@@ -228,6 +231,7 @@ public sealed class GateHooks
         AiBefore = null;
         Duration = null;
         AfterFind = null;
+        AfterPeek = null;
         BeforeBegin = null;
         BeforeCommit = null;
         AfterSave = null;

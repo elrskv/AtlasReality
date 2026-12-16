@@ -27,6 +27,10 @@ export const ru = {
     readLabel: 'Читать карточку этой звезды',
     nextOnRoute: 'Дальше по маршруту',
     moreWays: 'Другие пути',
+    /** The second line under a star's name (F002): its card is being written; it has no way. */
+    cardWritingNote: 'пишется…',
+    noWaysNote: 'путей нет — «Назад»',
+    noWaysMoreNote: 'путей нет — «Назад» или «Ещё» в карточке',
     waysLeft: 'ещё',
     mode: 'Как показывать пути',
     modeExplorer: 'исследователь',
@@ -41,6 +45,25 @@ export const ru = {
     cardArticle: 'Начало статьи',
     cardNoCard: 'карточки пока нет',
     cardNoArticle: 'статьи в Википедии нет',
+    /** The window's writing controls (F002, items 1, 2, 6, 8). */
+    cardWrite: 'Написать карточку',
+    cardUnsaved: 'знание из пробного ответа — карточку не написать',
+    cardMore: 'Ещё',
+    cardRetry: 'Повторить',
+    cardWaitingCard: 'ИИ пишет карточку…',
+    cardWaitingMore: 'ИИ дописывает карточку…',
+    cardWaitTypical: 'обычно около',
+    cardWritingFailed: 'карточка не написана',
+    cardMoreFailed: 'карточка не дописана',
+    /** The line of notices at the end of a writing; `{name}` is the knowledge, `{text}` the reason (F002, item 15). */
+    noticeWritten: 'Карточка «{name}» написана',
+    noticeExtended: 'Карточка «{name}» дописана',
+    noticeFailed: 'Карточка «{name}» не написана: {text}',
+    noticeMoreFailed: 'Карточка «{name}» не дописана: {text}',
+    cardCorrections: 'Проверка ИИ поправила',
+    /** The trial run's lines (F002, item 9, clarification 14). */
+    cardTrialCard: 'пробный прогон — карточка не сохранена',
+    cardTrialMore: 'пробный прогон — продолжение не сохранено',
     ask: 'Спросить',
     askLabel: 'Ваш вопрос',
     askPlaceholder: 'О чём хочется узнать?',
@@ -53,6 +76,17 @@ export const ru = {
     answerDry: 'пробный прогон — ответ не сохранён',
     askLost: 'ответ не найден',
     askRepeat: 'Повторить',
+    /** The answer is in, the move to it waits for a flight or the card (F001 1.4, clarification 27). */
+    answerReady: 'ответ готов',
+    /** The button that opens the last answer. */
+    answerOpen: 'Ответ',
+    answerOpenLabel: 'Открыть ответ',
+    /** The panel of the way chosen by a touch (clarification 28). */
+    fly: 'Лететь',
+    flyPanel: 'Выбранный путь',
+    meterFog: 'Туман ответа',
+    meterLayer: { back: 'задний слой', front: 'слой звёзд' },
+    meterDensity: 'плотность',
     meterFrame: 'кадр',
     meterCost: 'процессор',
     meterMeasure: 'Цена кадра',
@@ -126,6 +160,17 @@ export const ru = {
     has_source: 'создано ИИ, есть источник',
     human_verified: 'создано ИИ, проверено человеком',
   } satisfies Record<Verification, string>,
+  /** The marks of a card while its second pass is not done (F002, item 5); the others are in `verification`. */
+  cardMark: {
+    checking: 'создано ИИ · ждёт проверки',
+    queued: 'создано ИИ · в очереди на проверку',
+  },
+  /** The status words of a link that is not an established fact (F002, clarification 9). */
+  linkWord: {
+    theory: 'теория',
+    hypothesis: 'гипотеза',
+    interpretation: 'толкование',
+  } satisfies Record<'theory' | 'hypothesis' | 'interpretation', string>,
   /** Texts of the service's error codes (ProblemDetails `type`, ADR 0008); a code not listed here has none. */
   errors: {
     'invalid-input': 'атлас не понял запрос',

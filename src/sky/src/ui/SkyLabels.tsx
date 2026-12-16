@@ -57,6 +57,7 @@ function starNames(
         aria-hidden="true"
       >
         {star.name}
+        {star.note !== undefined && <span class="star-label__note">{star.note}</span>}
       </div>
     );
   });

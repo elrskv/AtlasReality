@@ -1,0 +1,155 @@
+// The text of a card window, as pure functions: paragraphs with star words, the marks under the text and
+// what the window offers (spec F002, clarifications 2, 8, 10, 14, 21). The window maps the codes to locale strings.
+
+import type { Card, CardCheck, KnowledgeId, KnowledgeView, KnownStar, Mention, Verification } from './model';
+
+/**
+ * A piece of a paragraph: plain text; a word that is a star itself (a button that flies there); or a word of a
+ * star a trial invented, which has no number to fly to (dim, not a button — clarification 14).
+ */
+export type Segment =
+  | { readonly kind: 'text'; readonly text: string }
+  | { readonly kind: 'star'; readonly text: string; readonly to: KnowledgeId; readonly mention: Mention }
+  | { readonly kind: 'dim'; readonly text: string; readonly mention: Mention };
+
+/** A paragraph is a list of segments; the paragraphs of a description are divided by a blank line, as in F001. */
+export type Paragraph = readonly Segment[];
+
+const PARAGRAPH_BREAK = /\n{2,}/g;
+
+/** The `[start, end)` ranges of the paragraphs of a text, in UTF-16 units. */
+function paragraphRanges(text: string): [number, number][] {
+  const ranges: [number, number][] = [];
+  let start = 0;
+  for (const match of text.matchAll(PARAGRAPH_BREAK)) {
+    ranges.push([start, match.index]);
+    start = match.index + match[0].length;
+  }
+  ranges.push([start, text.length]);
+  return ranges;
+}
+
+/**
+ * The paragraphs of a description with its star words. A mention outside the text, overlapping another one
+ * or crossing a paragraph is skipped (the text stays plain); a mention with no target is a dim word.
+ */
+export function paragraphs(description: string, mentions: readonly Mention[]): readonly Paragraph[] {
+  const usable = mentions.filter((mention) => mention.length > 0).sort((a, b) => a.start - b.start);
+  return paragraphRanges(description).map(([from, to]) => {
+    const segments: Segment[] = [];
+    let at = from;
+    for (const mention of usable) {
+      const end = mention.start + mention.length;
+      if (mention.start < at || end > to) continue; // before the cursor: overlap or an earlier paragraph; past the end: outside
+      if (mention.start > at) segments.push({ kind: 'text', text: description.slice(at, mention.start) });
+      const text = description.slice(mention.start, end);
+      segments.push(
+        mention.to === null
+          ? { kind: 'dim', text, mention }
+          : { kind: 'star', text, to: mention.to, mention },
+      );
+      at = end;
+    }
+    if (at < to) segments.push({ kind: 'text', text: description.slice(at, to) });
+    return segments;
+  });
+}
+
+/**
+ * The mark line under a text. `checking` and `queued` are «created by AI · waiting for check» and
+ * «· in the queue for check»; `ai_verified` and `ai_created` are the plain marks of F001; the two others
+ * keep the F001 marks of a source and of a person.
+ */
+export type CardMark = 'checking' | 'queued' | Verification;
+
+/** The mark of a text of the given verification and second pass (clarification 8). */
+export function markOf(verification: Verification, check: CardCheck): CardMark {
+  if (verification !== 'ai_created') return verification;
+  if (check === 'pending') return 'checking';
+  if (check === 'deferred') return 'queued';
+  return 'ai_created'; // `failed` and `none`: no addition
+}
+
+export const checkMark = (card: Card): CardMark => markOf(card.verification, card.check);
+
+/** What the knowledge book keeps of a saved card while a trial «more» is shown over it (clarification 21). */
+export interface SavedBase {
+  readonly verification: Verification;
+  readonly check: CardCheck;
+  readonly corrections: readonly string[];
+  /** The length of the saved description (UTF-16 units): where the saved paragraph ends. */
+  readonly savedLength: number;
+}
+
+/** The marks of a card window: under the first part, and the trial one (above a trial card, under a trial «more»). */
+export interface CardMarks {
+  /** The mark of the saved (or only) text. */
+  readonly first: CardMark;
+  /** The corrections of the second pass that go under `first`. */
+  readonly corrections: readonly string[];
+  /** `card`: the whole card is trial, the line stands above the mark; `more`: the line stands under the second paragraph. */
+  readonly trial: 'card' | 'more' | null;
+}
+
+/**
+ * The marks of a window. A trial «more» over a saved card keeps the saved paragraph's own mark (from
+ * `savedBase`) and adds the trial one; a trial card has no second pass, its mark is the plain one.
+ */
+export function cardMarks(view: KnowledgeView, savedBase: SavedBase | null = null): CardMarks | null {
+  const card = view.card;
+  if (card === null) return null;
+  if (view.trial === 'more' && savedBase !== null) {
+    return {
+      first: markOf(savedBase.verification, savedBase.check),
+      corrections: savedBase.corrections,
+      trial: 'more',
+    };
+  }
+  return { first: checkMark(card), corrections: card.corrections, trial: view.trial };
+}
+
+/** The star a word of the card flies to: the name is the word itself, the kind is the link's with the same target. */
+export function mentionStar(card: Card, mention: Mention): KnownStar | null {
+  if (mention.to === null) return null;
+  const link = card.links.find((candidate) => candidate.to === mention.to);
+  return {
+    id: mention.to,
+    name: card.description.slice(mention.start, mention.start + mention.length),
+    kind: link?.kind ?? null,
+  };
+}
+
+/** What a writing of the knowledge is doing, as the state machine of the game reports it. */
+export interface WritingInput {
+  readonly phase: 'none' | 'writing' | 'failed';
+  readonly kind: 'card' | 'more';
+  /** The text of the service for a failed writing. */
+  readonly error: string | null;
+}
+
+/** What the window offers in the place of the button (clarifications 2 and 21). */
+export type CardOffer =
+  | { readonly offer: 'write' }
+  | { readonly offer: 'more' }
+  | { readonly offer: 'waiting'; readonly kind: 'card' | 'more' }
+  | { readonly offer: 'failed'; readonly kind: 'card' | 'more'; readonly error: string | null }
+  | { readonly offer: 'nothing' }
+  /** A star only the page knows: the line «знание из пробного ответа — карточку не написать» (F002 1.1). */
+  | { readonly offer: 'unsaved' };
+
+/**
+ * The offer of the window: «write» for a knowledge with no card (with an article, without it, a foreign
+ * star), «waiting» while a writing is on (here or on another device), «failed» with a retry of what failed,
+ * «more» for a saved card that is not extended, nothing for a trial or an extended card, and «unsaved» for
+ * a star the service does not know.
+ */
+export function cardOffer(view: KnowledgeView, writing: WritingInput): CardOffer {
+  if (view.pageOnly === true) return { offer: 'unsaved' };
+  if (writing.phase === 'writing') return { offer: 'waiting', kind: writing.kind };
+  // A writing begun elsewhere after a local failure wins: wait, no «Повторить» (clarification 7).
+  if (view.cardWriting) return { offer: 'waiting', kind: view.card === null ? 'card' : 'more' };
+  if (writing.phase === 'failed') return { offer: 'failed', kind: writing.kind, error: writing.error };
+  if (view.card === null) return { offer: 'write' };
+  if (view.trial !== null || view.card.extended) return { offer: 'nothing' };
+  return { offer: 'more' };
+}

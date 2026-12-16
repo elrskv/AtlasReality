@@ -74,6 +74,23 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
         Assert.Equal(second, (await ReadAsync<TrailView>(await Client.GetAsync("/api/trail", Ct))).StandingAt);
     }
 
+    // The card addresses of B003 take dry too (clarification 29: every address that takes it). The refusal comes before the command, so
+    // a knowledge without a card is refused 403 here, not answered 404 card-missing or, for the check, 409 verification-off.
+    [Theory]
+    [InlineData("card")]
+    [InlineData("card/more")]
+    [InlineData("card/verification")]
+    public async Task A_card_address_with_dry_is_refused_and_nothing_happens(string address)
+    {
+        int knowledge = await UnvisitedAsync();
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+
+        HttpResponseMessage response = await Client.PostAsync($"/api/knowledge/{knowledge}/{address}?dry=true", null, Ct);
+
+        await AssertRefusedAsync(response);
+        await AssertNothingHappenedAsync(before, null);
+    }
+
     [Theory]
     [InlineData("?dry=TRUE")]
     [InlineData("?dry=True")]
@@ -94,16 +111,18 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
         string other = Fresh("Другой");
         await InsertQuestionAsync(taken, FingerprintOf(other), other);
         var running = Guid.NewGuid();
+        // One text for the question in work and its repeat: without the refusal the repeat would be a 409, not a 422.
+        string inWork = Fresh("В работе");
         var gate = new Gate();
         Hooks.AiBefore = (_, ct) => gate.PassAsync(ct);
-        Task<HttpResponseMessage> first = AskAsync(Fresh("В работе"), running);
+        Task<HttpResponseMessage> first = AskAsync(inWork, running);
         await gate.ReachedAsync();
 
         // A number already recorded with this text, a number taken by another text, a number in work, a text over the limit and a
         // number that is no UUID: all of them the same 403, not a 200, 422, 409 or 400.
         HttpResponseMessage again = await AskAsync(text, recorded, "?dry=true");
         HttpResponseMessage mismatch = await AskAsync(Fresh("Третий"), taken, "?dry=true");
-        HttpResponseMessage busy = await AskAsync(Fresh("В работе"), running, "?dry=true");
+        HttpResponseMessage busy = await AskAsync(inWork, running, "?dry=true");
         HttpResponseMessage tooLong = await AskAsync(new string('а', QuestionOptions.DefaultMaxLength + 1), null, "?dry=true");
         HttpResponseMessage notUuid = await AskAsync(Fresh(), null, "?dry=true", header: "not-a-uuid");
         gate.Open();
@@ -125,12 +144,33 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    [Fact]
-    public async Task A_value_of_dry_that_is_no_boolean_is_a_bad_request_before_the_refusal()
+    // The checks of the body's attributes ([Required] on the question) are part of reading the request, like the JSON itself (plan 1.4,
+    // answer Q1): a body without a question is a 400 before the refusal.
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"question\":null}")]
+    public async Task A_body_without_a_question_is_a_bad_request_before_the_refusal(string body)
     {
-        HttpResponseMessage response = await AskAsync(Fresh(), null, "?dry=1");
+        using var content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        HttpResponseMessage response = await Client.PostAsync("/api/questions?dry=true", content, Ct);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // Plan 1.4, answer Q2: only true and false bind; an empty or other value is a 400 of binding, and nothing is written.
+    [Theory]
+    [InlineData("?dry=1")]
+    [InlineData("?dry")]
+    [InlineData("?dry=")]
+    public async Task A_value_of_dry_that_is_no_boolean_is_a_bad_request_before_the_refusal(string query)
+    {
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+
+        HttpResponseMessage response = await AskAsync(Fresh(), null, query);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal(before, await AtlasRowsAsync());
     }
 
     [Theory]
@@ -164,74 +204,5 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
         {
             Assert.Equal(HttpStatusCode.NotFound, (await FindAsync(number)).StatusCode);
         }
-    }
-}
-
-/// <summary>
-/// Criterion 21, the instance side (spec B001 1.4, clarification 28; plan 1.4, answer Q10): a failed read of the mark is a 500 and not
-/// remembered, the next request reads again and decides; the answer read is remembered until restart, "a copy" and "not a copy" alike.
-/// Each test has an instance of its own: the answer is kept per instance.
-/// </summary>
-public sealed class DryRunMarkReadTests
-{
-    private static CancellationToken Ct => TestContext.Current.CancellationToken;
-
-    [Fact]
-    public async Task A_failed_read_is_500_the_next_request_reads_again_and_the_answer_is_then_remembered()
-    {
-        await using var factory = new NoMarkFactory();
-        factory.Mark.FailNext(1);
-        using HttpClient client = factory.CreateClient();
-
-        HttpResponseMessage failed = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
-        HttpResponseMessage decided = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
-        HttpResponseMessage remembered = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
-
-        await Expect.AssertAsync(failed, HttpStatusCode.InternalServerError, "unexpected", "Неожиданная ошибка", Expect.Any);
-        await Expect.AssertAsync(decided, HttpStatusCode.Forbidden, "dry-run-forbidden", "Пробный прогон запрещён", Expect.Any);
-        await Expect.AssertAsync(remembered, HttpStatusCode.Forbidden, "dry-run-forbidden", "Пробный прогон запрещён", Expect.Any);
-        Assert.Equal(2, factory.Mark.Reads);
-    }
-
-    [Fact]
-    public async Task A_copy_is_read_once_and_the_dry_run_goes_on()
-    {
-        await using var factory = new NoMarkFactory();
-        factory.Mark.Comment = "copy of atlas_seed made by New-Copy.ps1";
-        using HttpClient client = factory.CreateClient();
-
-        HttpResponseMessage first = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
-        HttpResponseMessage second = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
-
-        // Past the refusal the command runs: an empty trail has nothing behind it.
-        await Expect.AssertAsync(first, HttpStatusCode.Conflict, "nothing-behind", "Позади ничего нет", Expect.Any);
-        await Expect.AssertAsync(second, HttpStatusCode.Conflict, "nothing-behind", "Позади ничего нет", Expect.Any);
-        Assert.Equal(1, factory.Mark.Reads);
-    }
-
-    [Theory]
-    [InlineData("copy of atlas_seed made by New-Copy.ps1 ")]
-    [InlineData("Copy of atlas_seed made by New-Copy.ps1")]
-    public async Task A_comment_that_differs_in_a_space_or_in_case_is_not_a_copy(string comment)
-    {
-        await using var factory = new NoMarkFactory();
-        factory.Mark.Comment = comment;
-        using HttpClient client = factory.CreateClient();
-
-        HttpResponseMessage response = await client.PostAsync("/api/trail/back?dry=true", null, Ct);
-
-        await Expect.AssertAsync(response, HttpStatusCode.Forbidden, "dry-run-forbidden", "Пробный прогон запрещён", Expect.Any);
-    }
-
-    [Fact]
-    public async Task A_request_without_dry_never_reads_the_mark()
-    {
-        await using var factory = new NoMarkFactory();
-        using HttpClient client = factory.CreateClient();
-
-        HttpResponseMessage response = await client.PostAsync("/api/trail/back", null, Ct);
-
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
-        Assert.Equal(0, factory.Mark.Reads);
     }
 }

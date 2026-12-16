@@ -59,6 +59,17 @@ describe('sessionLastAnswer', () => {
     expect(trial.load()).toBeNull();
   });
 
+  it('reads the laid mark, an old record without it, and refuses a laid that is not a boolean', () => {
+    const storage = memory();
+    const store = sessionLastAnswer(storage);
+    store.save({ questionId: 7, revealed: false, laid: true });
+    expect(store.load()).toEqual({ questionId: 7, revealed: false, laid: true });
+    storage.items.set('atlas.last-answer.v1', JSON.stringify({ questionId: 7, revealed: false }));
+    expect(store.load()).toEqual({ questionId: 7, revealed: false });
+    storage.items.set('atlas.last-answer.v1', JSON.stringify({ questionId: 7, revealed: false, laid: 1 }));
+    expect(store.load()).toBeNull();
+  });
+
   it('reads an answer with no next questions', () => {
     const store = sessionLastAnswer(memory(), true);
     const old: LastAnswer = { ...dry, answer: { ...answer, next: [] } };

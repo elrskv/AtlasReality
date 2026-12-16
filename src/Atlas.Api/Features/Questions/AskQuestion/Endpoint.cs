@@ -38,6 +38,7 @@ internal sealed class Endpoint : IEndpoint
     /// <param name="copy">Tells whether the database is a copy: a dry run is allowed only on a copy.</param>
     /// <param name="sender">MediatR's sender: runs the command through the pipeline into the handler (ADR 0002).</param>
     /// <param name="lifetime">Gives the token of the application stopping, used instead of the request's.</param>
+    /// <param name="ct">The request's token: it cancels only the read of the copy mark, before any command starts.</param>
     /// <response code="200">The question with its answer, route and next questions.</response>
     /// <response code="400">The question is empty or too long.</response>
     /// <response code="403">
@@ -54,9 +55,10 @@ internal sealed class Endpoint : IEndpoint
         WriteMode mode,
         IDatabaseCopy copy,
         ISender sender,
-        IHostApplicationLifetime lifetime)
+        IHostApplicationLifetime lifetime,
+        CancellationToken ct)
     {
-        await mode.RequestAsync(dry, copy, lifetime.ApplicationStopping);
+        await mode.RequestAsync(dry, copy, ct);
         Guid? submissionId = SubmissionHeader.Parse(idempotencyKey);
         // Not the request's token: the client may leave, the answer is still written (section 60).
         return TypedResults.Ok(await sender.Send(new Command(request.Question, submissionId), lifetime.ApplicationStopping));

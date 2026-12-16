@@ -56,7 +56,15 @@ export function placedNear(
   basics: KnownStar | KnowledgeBasics,
   store: StarStore,
 ): Star | undefined {
-  const way = { to: basics.id, name: basics.name, kind: basics.kind, family: null, label: null };
+  const way: Way = {
+    to: basics.id,
+    name: basics.name,
+    kind: basics.kind,
+    family: null,
+    label: null,
+    claim: null,
+    status: null,
+  };
   const taken = store.all().map((s) => s.position);
   const here: Star = {
     ...basics,

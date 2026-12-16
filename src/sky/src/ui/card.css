@@ -122,9 +122,9 @@
 
 .card__link {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.2rem 0.6rem;
+  flex-direction: column;
+  gap: 0.15rem;
+  box-sizing: border-box;
   width: 100%;
   min-height: 44px;
   padding: 0.4rem 0.8rem;
@@ -138,9 +138,131 @@
   cursor: pointer;
 }
 
+.card__link-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+
 .card__link-label {
   color: var(--family);
   font-size: 0.85rem;
+}
+
+.card__link-word {
+  padding: 0 0.45rem;
+  border: 1px solid rgb(142 150 184 / 35%);
+  border-radius: 999px;
+  color: var(--ink-dim);
+  font-size: 0.75rem;
+}
+
+/* How the two knowledges are bound: dim, one or two lines. */
+.card__link-claim {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  line-height: 1.35;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+/* A link with no target (a trial's invented knowledge): seen, not pressable. */
+.card__link--dim {
+  min-height: 0;
+  background: none;
+  color: var(--ink-dim);
+  cursor: default;
+}
+
+.card__link--dim .card__link-label {
+  color: var(--ink-dim);
+}
+
+/* A word of the description that is a star: pressable, thin underline in the text's colour. */
+.card__word {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+
+.card__word--dim {
+  color: var(--ink-dim);
+  text-decoration: none;
+  cursor: default;
+}
+
+.card__trial {
+  margin: 0 0 0.25rem;
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.card__corrections {
+  margin-top: 0.6rem;
+}
+
+.card__correction-list {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+}
+
+.card__offer {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.card__button {
+  min-height: 44px;
+  padding: 0 1.2rem;
+  border: 1px solid rgb(255 207 138 / 55%);
+  border-radius: 999px;
+  background: rgb(255 207 138 / 10%);
+  color: var(--warm);
+  font: inherit;
+  cursor: pointer;
+}
+
+.card__wait {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.2rem 0.8rem;
+  margin: 0;
+}
+
+.card__wait-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.card__wait-typical {
+  color: var(--ink-dim);
+  font-size: 0.85rem;
+}
+
+.card__problem--inline {
+  padding-right: 0;
+}
+
+.card__title:focus,
+#card-title:focus {
+  outline: none;
 }
 
 .card__area {
@@ -156,6 +278,8 @@
 
 .card__close:focus-visible,
 .card__link:focus-visible,
+.card__word:focus-visible,
+.card__button:focus-visible,
 .card__area:focus-visible {
   outline: 2px solid var(--warm);
   outline-offset: 2px;

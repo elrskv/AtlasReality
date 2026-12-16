@@ -63,6 +63,26 @@ export function setWayCrowd(crowd: WayCrowd, many: boolean): void {
   crowd.gain.value = look.gain;
 }
 
+/** The turn of the ways (spec F002): how visible they are and how much of each one's length is drawn. */
+export interface WayTurn {
+  readonly alpha: FloatUniform;
+  /** Share of the length drawn, 0 to `1 + WAY_GROW_EDGE`: the front of a growing way is soft, and gone at the top. */
+  readonly reach: FloatUniform;
+}
+
+/** The softness of the front of a growing way, as a share of its length. */
+export const WAY_GROW_EDGE = 0.1;
+
+export function makeWayTurn(): WayTurn {
+  return { alpha: uniform(1), reach: uniform(1 + WAY_GROW_EDGE) };
+}
+
+/** How much of the way shows at a point `along` it: the turn's fade, and the front of its growth; the trail is not turned. */
+function turned(s: RibbonShape, turn: WayTurn): Float {
+  const front = float(1).sub(smoothstep(turn.reach.sub(WAY_GROW_EDGE), turn.reach, s.along));
+  return mix(turn.alpha.mul(front), float(1), s.still);
+}
+
 /** How lit the ribbon of slot `slot` is by the cursor, 0–1: the lighting way and the fading one add up. */
 function glowAmount(slot: Float, glow: WayGlow): Float {
   const near = (target: FloatUniform, amount: FloatUniform): Float =>
@@ -119,13 +139,14 @@ function still(s: RibbonShape): Float {
  * Draws: the ways of the current star and the trail. Under the cursor a way is the hover filament, in the
  * colour of the neighbour whitened at its core. Otherwise, with `dashes` on, a way is a line of dashes
  * running from the star; with them off (the simple tier), and always for the trail, a faint still ribbon
- * with no dimming near the star. Fades with distance.
+ * with no dimming near the star. Fades with distance, and with the turn of the ways (not the trail's).
  */
 export function wayLook(
   time: FloatUniform,
   glow: WayGlow,
   crowd: WayCrowd,
   withDashes: boolean,
+  turn: WayTurn,
 ): Node<'vec4'> {
   const s = ribbonShape();
   const lit = glowAmount(s.slot, glow).mul(filament(s, time));
@@ -136,5 +157,5 @@ export function wayLook(
   const hushed = float(1).sub(glowAmount(s.slot, glow));
   // Dashes are whitened; a still ribbon (the simple tier, the trail) keeps the star's hue in both tiers.
   const resting = withDashes ? mix(mix(s.hue, WHITE, LINK.dash.white), s.hue, s.still) : s.hue;
-  return vec4(lightColour.add(resting.mul(moving).mul(hushed)).mul(distanceShare()), 1);
+  return vec4(lightColour.add(resting.mul(moving).mul(hushed)).mul(distanceShare()).mul(turned(s, turn)), 1);
 }

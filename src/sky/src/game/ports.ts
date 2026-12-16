@@ -9,10 +9,11 @@ import type {
   QuestionId,
   SkySnapshot,
   Trail,
+  WrittenKnowledge,
 } from './model';
 import type { Result } from './result';
 
-/** The service of the atlas: the nine addresses of spec B001. Writing calls honour the dry run themselves. */
+/** The service of the atlas: the addresses of specs B001 and B003. Writing calls honour the dry run themselves. */
 export interface AtlasApi {
   /** The author's sky: constellations, stars, where the author stands. */
   sky(): Promise<Result<SkySnapshot>>;
@@ -42,6 +43,66 @@ export interface AtlasApi {
   fly(to: KnowledgeId): Promise<Result<Arrival>>;
   /** Back to the previous star. Writes only the session trail. */
   back(): Promise<Result<Arrival>>;
+  /** Write the card of a knowledge (B003); the answer is the knowledge with its card. Slow: the AI writes. */
+  writeCard(id: KnowledgeId): Promise<Result<WrittenKnowledge>>;
+  /** Extend the card with one more paragraph («ещё», B003). Slow: the AI writes. */
+  writeMore(id: KnowledgeId): Promise<Result<WrittenKnowledge>>;
+}
+
+/** What the browser remembers of a press of «Написать карточку» or «Ещё», to find the card after a reload. */
+export interface WritingNote {
+  readonly id: KnowledgeId;
+  readonly kind: 'card' | 'more';
+  /** When it was pressed, ms by the device's clock. */
+  readonly pressedAt: number;
+  /** The sky has seen the service say the card is being written. */
+  readonly seenWriting: boolean;
+  /** A random mark of the press: a tab changes or erases only the note it wrote. */
+  readonly op: string;
+}
+
+/** The notes of the writings in progress, one per knowledge. A store that does not work holds no notes, silently. */
+export interface WritingNotes {
+  /** Every note found. */
+  load(): readonly WritingNote[];
+  /** A press: writes the note, replacing any note of the same knowledge. */
+  save(note: WritingNote): void;
+  /** Changes the note of `note.id` only if the stored one has the same `op`. */
+  update(note: WritingNote): void;
+  /** Erases the note of `id` only if the stored one has the same `op`. */
+  remove(id: KnowledgeId, op: string): void;
+}
+
+/** Whether the page is in front of the author (a hidden tab does not poll). */
+export interface PageSight {
+  visible(): boolean;
+  /** Calls `listener` when the page is shown or hidden; returns the way to stop. */
+  onChange(listener: () => void): () => void;
+}
+
+/** The device's buzz when a card is ready (spec F002); does nothing where there is none. */
+export interface CardBuzz {
+  buzz(): void;
+}
+
+/** Where the writing of a card shows as the ring and the burst around its star (implemented by `CardLoaders`). */
+export interface LoaderSink {
+  /** The writing began: `pressedAt` by the device's clock, `p50Seconds` the service's median. */
+  begin(id: KnowledgeId, pressedAt: number, p50Seconds: number): void;
+  /** The card is ready at `atMs`. */
+  ready(id: KnowledgeId, atMs: number): void;
+  /** The writing failed at `atMs`. */
+  failed(id: KnowledgeId, atMs: number): void;
+}
+
+/** The short messages about the end of a writing (implemented by `Notices`). */
+export interface NoticeSink {
+  written(id: KnowledgeId, name: string): void;
+  extended(id: KnowledgeId, name: string): void;
+  failed(id: KnowledgeId, name: string, text: string): void;
+  moreFailed(id: KnowledgeId, name: string, text: string): void;
+  /** «Повторить» of that knowledge was pressed: its failure no longer stands. */
+  retried(id: KnowledgeId): void;
 }
 
 /** The device's short buzz on arrival (spec F001: on the phone); does nothing where there is none. */

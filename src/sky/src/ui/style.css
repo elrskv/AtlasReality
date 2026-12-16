@@ -133,6 +133,12 @@ body {
   cursor: pointer;
 }
 
+/* «Туман ответа» held on the sky. */
+.meter__button[aria-pressed='true'] {
+  background: rgb(255 207 138 / 18%);
+  color: var(--warm);
+}
+
 @keyframes breathe {
   50% {
     opacity: 0.45;
@@ -180,6 +186,16 @@ body {
 
 /* The line of notices sticks to the top of the dock's scroll: a notice that arrives while the column is
    scrolled down is still seen. */
+/* The line of messages over the open card and over the lost sky's message (F002, clarifications 6, 15, 20). */
+.notice-float {
+  position: fixed;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  left: 50%;
+  z-index: 3;
+  max-width: calc(100% - 2rem);
+  transform: translateX(-50%);
+}
+
 .notice-area {
   position: sticky;
   top: 0;
@@ -201,6 +217,32 @@ body {
   pointer-events: auto;
   cursor: pointer;
 }
+/* A message about a card: the text, which dismisses it, and «Читать». The pill is the same as `.notice`. */
+.notice--card {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+  width: fit-content;
+  padding: 0.2rem 0.4rem 0.2rem 0.4rem;
+  cursor: default;
+}
+
+.notice__text,
+.notice__read {
+  padding: 0.4rem 0.7rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.notice__read {
+  border: 1px solid rgba(255, 207, 138, 0.5);
+  font-weight: 500;
+}
+
 .meter__buttons {
   display: flex;
   gap: 0.5rem;
