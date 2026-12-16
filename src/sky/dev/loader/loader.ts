@@ -18,14 +18,14 @@ import {
 import { CardLoaders, LoaderPose } from '../../src/game/loaderPose';
 import type { Star } from '../../src/game/stars';
 import { FIELD_OF_VIEW_DEG } from '../../src/game/views';
-import { FrameChain } from '../../src/engine/frame';
-import { KnowledgeStars, starRadius } from '../../src/engine/knowledgeStars';
-import { EXPOSURE, SPACE_COLOUR, TIER_LOOK, type TierLook } from '../../src/engine/look';
-import { FrameClock } from '../../src/engine/meter';
-import { RevealBook } from '../../src/engine/reveal';
-import { strainFlash, strainLevel } from '../../src/engine/strain';
-import { requestWebGl, webGlRenderer } from '../../src/engine/webgl';
-import { WritingRing, type Locate } from '../../src/engine/writingRing';
+import { FrameChain } from '../../src/engine/scene/frame';
+import { KnowledgeStars, starRadius } from '../../src/engine/stars/knowledgeStars';
+import { EXPOSURE, SPACE_COLOUR, TIER_LOOK, type TierLook } from '../../src/engine/core/look';
+import { FrameClock } from '../../src/engine/meter/meter';
+import { RevealBook } from '../../src/engine/core/reveal';
+import { strainFlash, strainLevel } from '../../src/engine/core/strain';
+import { requestWebGl, webGlRenderer } from '../../src/engine/platform/webgl';
+import { WritingRing, type Locate } from '../../src/engine/card/writingRing';
 
 const ID = 1;
 const MS = 1000;

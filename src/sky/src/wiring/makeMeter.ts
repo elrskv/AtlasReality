@@ -2,7 +2,7 @@
 // layers' buffers. Like main.ts, no rules of its own.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { LayerReadout } from '../engine/canvasSize';
+import type { LayerReadout } from '../engine/platform/canvasSize';
 import type { FrameMeter } from '../game/frameStats';
 import type { FogSwitch, LayerDensity, MeterModel } from '../ui/meter/Meter';
 

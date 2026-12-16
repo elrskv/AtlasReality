@@ -44,9 +44,9 @@ import {
   type Node,
   type UniformNode,
 } from 'three/webgpu';
-import { FrameChain } from '../../src/sky/src/engine/frame';
-import { EXPOSURE, KNOWLEDGE_STAR, SPACE_COLOUR, STAR_TEMPERATURE } from '../../src/sky/src/engine/look';
-import { plasma } from '../../src/sky/src/engine/plasma';
+import { FrameChain } from '../../src/sky/src/engine/scene/frame';
+import { EXPOSURE, KNOWLEDGE_STAR, SPACE_COLOUR, STAR_TEMPERATURE } from '../../src/sky/src/engine/core/look';
+import { plasma } from '../../src/sky/src/engine/stars/plasma';
 
 // ---- numbers of the product's stars (knowledgeStars.ts) and of probe 025 --------------------------------
 const GLOW_FALLOFF = 11;

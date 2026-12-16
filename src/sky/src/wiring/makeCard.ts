@@ -4,8 +4,8 @@
 
 import { effect } from '@preact/signals-core';
 import { localCardNotes } from '../api/cardNotes';
-import { browserCardBuzz, browserPageSight } from '../engine/cardDevice';
-import { browserClock } from '../engine/device';
+import { browserCardBuzz, browserPageSight } from '../engine/card/cardDevice';
+import { browserClock } from '../engine/platform/device';
 import { CardSky } from '../game/cardSky';
 import { CardWatch } from '../game/cardWatch';
 import { CardWriting } from '../game/cardWriting';

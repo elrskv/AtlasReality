@@ -5,7 +5,7 @@
 import { signal } from '@preact/signals-core';
 import { sessionLastAnswer } from '../api/lastAnswer';
 import type { SessionStorageLike } from '../api/pending';
-import { engineReveal, type RevealSurface } from '../engine/revealAdapter';
+import { engineReveal, type RevealSurface } from '../engine/reveal/revealAdapter';
 import { AnswerFog } from '../game/answerFog';
 import { AnswerReveal } from '../game/answerReveal';
 import type { CameraRig } from '../game/camera';
