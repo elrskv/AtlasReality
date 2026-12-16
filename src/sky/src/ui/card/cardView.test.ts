@@ -2,12 +2,12 @@
 // test environment, so what to draw is tested here as pure functions; the drawing is checked in the browser (T11).
 
 import { describe, expect, it } from 'vitest';
-import { cardOffer, type SavedBase, type WritingInput } from '../game/cardText';
-import type { Writing } from '../game/cardWriting';
-import type { CardLink } from '../game/model';
-import { cardOf, knowledgeView } from '../game/testing';
+import { cardOffer, type SavedBase, type WritingInput } from '../../game/cardText';
+import type { Writing } from '../../game/cardWriting';
+import type { CardLink } from '../../game/model';
+import { cardOf, knowledgeView } from '../../game/testing';
 import { linkParts, textLayout, waitOf } from './cardView';
-import { locale } from './locale';
+import { locale } from '../locales/locale';
 
 const link = (overrides: Partial<CardLink> = {}): CardLink => ({
   to: 2,

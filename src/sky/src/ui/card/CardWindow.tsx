@@ -5,17 +5,17 @@
 
 import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-import type { CardState } from '../game/cardViews';
-import { cardOffer, type SavedBase } from '../game/cardText';
-import type { CardWriting as WritingMachine } from '../game/cardWriting';
-import type { KnowledgeId, KnowledgeView, KnownStar } from '../game/model';
+import type { CardState } from '../../game/cardViews';
+import { cardOffer, type SavedBase } from '../../game/cardText';
+import type { CardWriting as WritingMachine } from '../../game/cardWriting';
+import type { KnowledgeId, KnowledgeView, KnownStar } from '../../game/model';
 import { Areas, Links } from './CardLinks';
 import { ArticleStart, CardText } from './CardText';
 import { CardWriting } from './CardWriting';
 import { textLayout, waitOf } from './cardView';
 import type { SkyJourney } from './SkyWindows';
-import { locale } from './locale';
-import { useModal } from './useModal';
+import { locale } from '../locales/locale';
+import { useModal } from '../core/useModal';
 import './card.css';
 
 /** What the window needs of the writing of cards, and of the clock for its counter. */

@@ -2,9 +2,9 @@
 // colour of its family with a line «how they are bound» and a status word; a link with no target is dim text.
 
 import type { JSX } from 'preact';
-import type { CardLink, KnowledgeView, KnownStar } from '../game/model';
-import { cssColour, FAMILY_COLOURS } from '../game/palette';
-import { locale } from './locale';
+import type { CardLink, KnowledgeView, KnownStar } from '../../game/model';
+import { cssColour, FAMILY_COLOURS } from '../../game/palette';
+import { locale } from '../locales/locale';
 import { linkParts } from './cardView';
 
 interface Fly {

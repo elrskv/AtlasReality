@@ -5,30 +5,30 @@ import '@fontsource/inter/cyrillic-400.css';
 import '@fontsource/inter/cyrillic-500.css';
 import '@fontsource/inter/latin-400.css';
 import '@fontsource/inter/latin-500.css';
-import './style.css';
+import '../core/style.css';
 // Loading this module hooks signals into Preact: a component that reads `signal.value` re-renders when it
 // changes. The components import only its types, which are erased, so the hook must be loaded here.
 import '@preact/signals';
 import type { ReadonlySignal } from '@preact/signals';
 import { render, type JSX } from 'preact';
-import type { BootPhase } from '../game/boot';
-import type { QualityTier } from '../game/quality';
-import type { AreaLabel, Plate } from '../game/labels';
-import type { LabelCandidate } from '../game/starLabels';
-import type { AnswerButtonModel } from './AnswerButton';
+import type { BootPhase } from '../../game/boot';
+import type { QualityTier } from '../../game/quality';
+import type { AreaLabel, Plate } from '../../game/labels';
+import type { LabelCandidate } from '../../game/starLabels';
+import type { AnswerButtonModel } from '../answer/AnswerButton';
 import { BootScreen } from './BootScreen';
-import { QuestionFailure, type FailureModel } from './QuestionFailure';
-import { locale } from './locale';
-import { Meter, type MeterModel } from './Meter';
-import type { LabelPlacer } from './labelPlacer';
+import { QuestionFailure, type FailureModel } from '../answer/QuestionFailure';
+import { locale } from '../locales/locale';
+import { Meter, type MeterModel } from '../meter/Meter';
+import type { LabelPlacer } from '../sky/labelPlacer';
 import { NoticeLine, type NoticeModel } from './NoticeLine';
-import { SkyCard, type SkyWindowsModel } from './SkyWindows';
-import { Layer } from './Layer';
-import { Reticle } from './Reticle';
-import { SkyLabels } from './SkyLabels';
-import { AskCorner, QuestionField, QuestionWindow, type QuestionModel } from './QuestionWindow';
+import { SkyCard, type SkyWindowsModel } from '../card/SkyWindows';
+import { Layer } from '../core/Layer';
+import { Reticle } from '../sky/Reticle';
+import { SkyLabels } from '../sky/SkyLabels';
+import { AskCorner, QuestionField, QuestionWindow, type QuestionModel } from '../answer/QuestionWindow';
 import { TopBar } from './TopBar';
-import { ModeSwitch, WaysButtons } from './WaysButtons';
+import { ModeSwitch, WaysButtons } from '../sky/WaysButtons';
 
 export interface UiModel {
   readonly phase: ReadonlySignal<BootPhase>;

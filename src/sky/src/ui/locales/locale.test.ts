@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { errorText, locale, type Locale } from './locale';
-import { ru } from './locales/ru';
+import { ru } from './ru';
 
 describe('locale', () => {
   it('a locale is the shape of ru: a missing key does not compile', () => {

@@ -8,13 +8,13 @@
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
-import type { AnsweredQuestion } from '../game/model';
-import { MAX_QUESTION } from '../game/pending';
+import type { AnsweredQuestion } from '../../game/model';
+import { MAX_QUESTION } from '../../game/pending';
 import './question.css';
 import { AnswerButton, type AnswerButtonModel } from './AnswerButton';
-import { locale } from './locale';
+import { locale } from '../locales/locale';
 import { FailureLine, focusLater, type FailureModel } from './QuestionFailure';
-import { useModal } from './useModal';
+import { useModal } from '../core/useModal';
 
 /** What the windows need of asking; `Asking` fits it. The failure's part is in `QuestionFailure.tsx`. */
 export interface QuestionModel extends FailureModel {

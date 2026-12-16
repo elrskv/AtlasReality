@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
-import type { Notice } from '../game/notice';
+import type { Notice } from '../../game/notice';
 import { NoticeLine, type NoticeModel } from './NoticeLine';
-import { draw } from './uiTesting';
+import { draw } from '../core/uiTesting';
 
 function lineOf(notice: Notice | null): string {
   const model: NoticeModel = {

@@ -6,12 +6,12 @@ import './hover.css';
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect } from 'preact/hooks';
-import type { AreaLabel, Plate } from '../game/labels';
-import { FAMILY_COLOURS, cssColour } from '../game/palette';
-import type { QualityTier } from '../game/quality';
-import { LABEL_RULES, LabelKind, type LabelCandidate, type LabelRules } from '../game/starLabels';
+import type { AreaLabel, Plate } from '../../game/labels';
+import { FAMILY_COLOURS, cssColour } from '../../game/palette';
+import type { QualityTier } from '../../game/quality';
+import { LABEL_RULES, LabelKind, type LabelCandidate, type LabelRules } from '../../game/starLabels';
 import type { LabelPlacer } from './labelPlacer';
-import { locale } from './locale';
+import { locale } from '../locales/locale';
 
 interface Props {
   readonly plate: ReadonlySignal<Plate | null>;

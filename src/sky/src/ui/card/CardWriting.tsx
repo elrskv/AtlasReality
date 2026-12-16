@@ -3,8 +3,8 @@
 
 import type { JSX } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
-import type { CardOffer } from '../game/cardText';
-import { locale } from './locale';
+import type { CardOffer } from '../../game/cardText';
+import { locale } from '../locales/locale';
 import type { Wait } from './cardView';
 
 export interface WritingActions {

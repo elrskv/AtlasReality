@@ -2,9 +2,9 @@
 // (spec F002, items 4, 5, 9; clarifications 8, 10, 14, 21). Layout comes from `textLayout`.
 
 import type { JSX } from 'preact';
-import { mentionStar, type Paragraph } from '../game/cardText';
-import type { Card, KnownStar } from '../game/model';
-import { locale } from './locale';
+import { mentionStar, type Paragraph } from '../../game/cardText';
+import type { Card, KnownStar } from '../../game/model';
+import { locale } from '../locales/locale';
 import type { TextLayout } from './cardView';
 
 interface Fly {

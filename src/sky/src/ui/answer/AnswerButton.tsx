@@ -5,8 +5,8 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { AnsweredQuestion } from '../game/model';
-import { locale } from './locale';
+import type { AnsweredQuestion } from '../../game/model';
+import { locale } from '../locales/locale';
 import './question.css';
 
 /** What the button needs of asking; `Asking` fits it (task T75). */

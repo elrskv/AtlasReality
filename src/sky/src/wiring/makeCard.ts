@@ -17,9 +17,9 @@ import type { WritingNotes } from '../game/ports';
 import type { RouteChoice } from '../game/routeChoice';
 import { SkyLabels } from '../game/skyLabels';
 import type { StarStore } from '../game/stars';
-import type { CardDeps } from '../ui/CardWindow';
-import { locale } from '../ui/locale';
-import type { NoticeModel } from '../ui/NoticeLine';
+import type { CardDeps } from '../ui/card/CardWindow';
+import { locale } from '../ui/locales/locale';
+import type { NoticeModel } from '../ui/shell/NoticeLine';
 
 /** What the rest of the assembly takes from the card. */
 export interface CardParts {

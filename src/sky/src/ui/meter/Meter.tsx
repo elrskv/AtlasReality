@@ -4,9 +4,9 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { Drawn, FrameStats, Measurement, Steady } from '../game/frameStats';
-import type { QualityTier } from '../game/quality';
-import { locale } from './locale';
+import type { Drawn, FrameStats, Measurement, Steady } from '../../game/frameStats';
+import type { QualityTier } from '../../game/quality';
+import { locale } from '../locales/locale';
 
 /** What the panel reads of the game's meter and calls on it. */
 export interface MeterModel {

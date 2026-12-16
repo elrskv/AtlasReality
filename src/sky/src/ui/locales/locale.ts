@@ -2,7 +2,7 @@
 // `locales/` of type `Locale` and a choice here. The assembly (main.ts) hands the error texts to the api layer,
 // which does not import the interface.
 
-import { ru, type Locale } from './locales/ru';
+import { ru, type Locale } from './ru';
 
 export type { Locale };
 

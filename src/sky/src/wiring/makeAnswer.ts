@@ -22,8 +22,8 @@ import { RevealGate } from '../game/revealGate';
 import type { StarStore } from '../game/stars';
 import type { Vec3 } from '../game/vec';
 import type { Asking } from '../game/asking';
-import type { AnswerButtonModel } from '../ui/AnswerButton';
-import type { FogSwitch } from '../ui/Meter';
+import type { AnswerButtonModel } from '../ui/answer/AnswerButton';
+import type { FogSwitch } from '../ui/meter/Meter';
 
 /** What the reveal needs of the page. */
 export interface AnswerDeps {

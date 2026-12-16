@@ -26,7 +26,7 @@ import { answerButton, makeAnswer, storageOf, type AnswerAssembly } from './wiri
 import type { PageApi } from './game/pageStars';
 import { exposeAtlasFog } from './engine/debugFog';
 import { meterModel, layerDensities, sameLayers } from './wiring/makeMeter';
-import type { LayerDensity } from './ui/Meter';
+import type { LayerDensity } from './ui/meter/Meter';
 import { signal } from '@preact/signals-core';
 import type { SkyLabels } from './game/skyLabels';
 import type { WayAim } from './game/wayAim';
@@ -35,14 +35,14 @@ import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
 import { skyOrbit } from './game/views';
 import { chooseTier, simpleTierUrl } from './game/quality';
-import { LabelPlacer } from './ui/labelPlacer';
-import { errorText, locale } from './ui/locale';
+import { LabelPlacer } from './ui/sky/labelPlacer';
+import { errorText, locale } from './ui/locales/locale';
 import { watchPageInput } from './engine/pageInput';
 import { makeCard, type CardParts } from './wiring/makeCard';
 import { makeAim, makeRouteChoice } from './wiring/makeRoute';
 import { startEngine } from './wiring/startEngine';
-import { mountUi, type UiModel } from './ui/mount';
-import type { SkyWindowsModel } from './ui/SkyWindows';
+import { mountUi, type UiModel } from './ui/shell/mount';
+import type { SkyWindowsModel } from './ui/card/SkyWindows';
 
 const element = <T extends HTMLElement>(id: string, type: new () => T): T => {
   const found = document.getElementById(id);
