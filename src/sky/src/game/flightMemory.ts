@@ -1,8 +1,10 @@
 // What stood before a flight began, to put back if the service refuses the flight (spec F001, clarification 10).
 
+import type { CameraRig } from './camera';
 import type { Framing, ViewMemory } from './framing';
-import type { ConstellationInfo, KnowledgeId } from './model';
-import { positionsOf } from './placing';
+import { skyBatch } from './layout';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar } from './model';
+import { placedNear, positionsOf } from './placing';
 import type { Spark } from './spark';
 import type { Star, StarStore } from './stars';
 import type { Vec3 } from './vec';
@@ -84,6 +86,43 @@ export function placeStart(
   const last = routes.at(-1);
   if (last === undefined) framing.sky([]);
   else framing.constellation(positionsOf(store, last.steps));
+}
+
+/** The star the trail stands at when the sky does not show it. */
+const RESTORED_BATCH = 'restored';
+
+/** The knowledge the trail stands at is not on the sky: its star is laid, the spark and the camera come to it. */
+export function placeRestored(
+  view: KnowledgeView,
+  store: StarStore,
+  spark: Spark,
+  framing: Framing,
+): Star | undefined {
+  const lone = { constellations: [], stars: [{ ...view.star, visited: true }], standingAt: null };
+  store.put(RESTORED_BATCH, skyBatch(lone));
+  const star = store.get(view.star.id);
+  if (star === undefined) return undefined;
+  spark.place(star.position);
+  framing.star(star.position);
+  return star;
+}
+
+/**
+ * A star for `basics` as a way would stand beside the first of the stars `near` that the sky shows, else the spark (when
+ * drawn), else where the `camera` looks. `basics` may be a loaded knowledge: `placedNear` then
+ * keeps its generality (§143).
+ */
+export function placeBeside(
+  near: readonly (KnowledgeId | null)[],
+  basics: KnownStar,
+  store: StarStore,
+  spark: Spark,
+  camera: Pick<CameraRig, 'lookingAt'>,
+): Star | undefined {
+  const { x, y, z } = spark.at;
+  const fallback: Vec3 = spark.shown ? [x, y, z] : camera.lookingAt();
+  const stars = near.map((id) => (id === null ? undefined : store.get(id)));
+  return placedNear(stars.find((s) => s !== undefined)?.position ?? fallback, basics, store);
 }
 
 /** The service landed on `landed` in place of `asked`: the spark and the camera move on if it stands elsewhere. */
