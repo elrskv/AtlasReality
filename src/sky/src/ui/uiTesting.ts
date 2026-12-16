@@ -1,6 +1,7 @@
 // Test support for the windows: the sky's tests run without a DOM, so a window is called as a function and the
-// tree it returns is walked. A function component inside is called the same way (the windows under test use no
-// hooks). Used by the tests of `ui/` only.
+// tree it returns is walked. A function component inside is called the same way, as a plain function outside
+// any render: a component that uses hooks (useRef, useEffect, useModal…) cannot be walked here, and neither
+// can what it draws (the open answer, the field). Used by the tests of `ui/` only.
 
 export interface Host {
   readonly tag: string;

@@ -15,17 +15,19 @@ export interface AnswerButtonModel {
   readonly lastAnswer: ReadonlySignal<AnsweredQuestion | null>;
   /** The answer window is open: the button gives way to it. */
   readonly windowOpen: ReadonlySignal<boolean>;
+  /** The game lets the answer be opened: a last answer exists and no reveal of an answer is running. */
+  readonly available: ReadonlySignal<boolean>;
   openAnswer(): void;
 }
 
 export function AnswerButton({ model }: { readonly model: AnswerButtonModel }): JSX.Element | null {
   const last = model.lastAnswer.value;
-  if (last === null || model.windowOpen.value) return null;
+  if (last === null || !model.available.value || model.windowOpen.value) return null;
   return (
     <button
       type="button"
       class="question-button question__answer-open"
-      aria-label={`${locale.strings.answerOpenLabel}: ${last.question}`}
+      aria-label={locale.strings.answerOpenLabel(last.question)}
       onClick={() => {
         model.openAnswer();
       }}

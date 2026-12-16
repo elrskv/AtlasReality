@@ -37,6 +37,7 @@ export function FlyButton({ model }: { readonly model: FlyModel }): JSX.Element 
       <button
         type="button"
         class="fly__button"
+        aria-label={locale.strings.flyLabel(way.name)}
         onClick={() => {
           model.fly();
         }}

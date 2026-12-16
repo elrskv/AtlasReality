@@ -96,7 +96,15 @@
   margin-left: auto;
 }
 
-/* «Ответ» in the corner row, between «Спросить» and the switch of modes. */
+/* «Спросить» (or the waiting) and «Ответ» in one left-hand group: they stay adjacent when the row wraps. */
+.question__left {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+/* «Ответ» in the corner row, next to «Спросить» and the switch of modes. */
 .question__answer-open {
   border-color: rgb(255 207 138 / 55%);
   color: var(--warm);

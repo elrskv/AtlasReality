@@ -5,7 +5,11 @@
 import type { LargeArea, Verification } from '../../game/model';
 
 /** Every text widened to `string`: another locale must have the same keys, but its own text. */
-type Widen<T> = T extends string ? string : { readonly [K in keyof T]: Widen<T[K]> };
+type Widen<T> = T extends string
+  ? string
+  : T extends (...args: infer A) => string
+    ? (...args: A) => string
+    : { readonly [K in keyof T]: Widen<T[K]> };
 
 export const ru = {
   /** Windows and lines of the sky. */
@@ -80,9 +84,10 @@ export const ru = {
     answerReady: 'ответ готов',
     /** The button that opens the last answer. */
     answerOpen: 'Ответ',
-    answerOpenLabel: 'Открыть ответ',
+    answerOpenLabel: (question: string): string => `Открыть ответ: ${question}`,
     /** The panel of the way chosen by a touch (clarification 28). */
     fly: 'Лететь',
+    flyLabel: (name: string): string => `Лететь: ${name}`,
     flyPanel: 'Выбранный путь',
     meterFog: 'Туман ответа',
     meterLayer: { back: 'задний слой', front: 'слой звёзд' },
