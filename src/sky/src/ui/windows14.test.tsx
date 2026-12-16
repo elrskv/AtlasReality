@@ -8,7 +8,10 @@ import type { Drawn as DrawnFrame } from '../game/frameStats';
 import type { AnsweredQuestion } from '../game/model';
 import { AnswerButton } from './AnswerButton';
 import { FlyButton, type ChosenWay } from './FlyButton';
+import type { Notice } from '../game/journey';
 import { Meter, type MeterModel } from './Meter';
+import { FloatingLine } from './mount';
+import type { NoticeModel } from './NoticeLine';
 import { QuestionFailure } from './QuestionFailure';
 import { AskCorner, type QuestionModel } from './QuestionWindow';
 import { click, draw, withClass } from './uiTesting';
@@ -214,6 +217,38 @@ describe('QuestionFailure', () => {
   it('leaves the failure to the open answer when its own suggested question failed', () => {
     const { model } = questionModel({ failure: { reason: 'lost' }, answer: answered, ofAnswer: true });
     expect(draw(QuestionFailure({ model })).hosts).toHaveLength(0);
+  });
+});
+
+describe('the floating line over an open card', () => {
+  const notices: NoticeModel = {
+    notice: signal<Notice | null>('flight-refused'),
+    dismiss: vi.fn(),
+    card: signal(null),
+    read: vi.fn(),
+    dismissCard: vi.fn(),
+  };
+
+  it('carries the failure of a question after the notices, as the one alert, reachable', () => {
+    const { model, repeat } = questionModel({ failure: { reason: 'lost' }, repeat: true });
+    const drawn = draw(FloatingLine({ notices, question: model, failure: true }));
+    expect(withClass(drawn, 'notice-float')).toHaveLength(1);
+    expect(drawn.hosts.filter((host) => host.props['role'] === 'alert')).toHaveLength(1);
+    expect(drawn.text.indexOf('атлас не записал перелёт')).toBeLessThan(
+      drawn.text.indexOf('ответ не найден'),
+    );
+    // The click also schedules a focus move; no document here, so the timer is dropped unrun.
+    vi.useFakeTimers();
+    click(drawn.hosts.find((host) => host.text === 'Повторить'));
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    expect(repeat).toHaveBeenCalledOnce();
+  });
+
+  it('leaves the failure out when it is not floating, so the dock keeps its own', () => {
+    const { model } = questionModel({ failure: { reason: 'lost' }, repeat: true });
+    const drawn = draw(FloatingLine({ notices, question: model, failure: false }));
+    expect(drawn.hosts.filter((host) => host.props['role'] === 'alert')).toHaveLength(0);
   });
 });
 

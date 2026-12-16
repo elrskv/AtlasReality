@@ -18,7 +18,7 @@ import type { LabelCandidate } from '../game/starLabels';
 import type { AnswerButtonModel } from './AnswerButton';
 import { BootScreen } from './BootScreen';
 import { FlyButton, type FlyModel } from './FlyButton';
-import { QuestionFailure } from './QuestionFailure';
+import { QuestionFailure, type FailureModel } from './QuestionFailure';
 import { locale } from './locale';
 import { Meter, type MeterModel } from './Meter';
 import type { LabelPlacer } from './labelPlacer';
@@ -72,19 +72,48 @@ export interface UiModel {
  * buttons at the star, and the corner row — «Спросить» (or the waiting) and the switch of modes. They stand
  * in one column, so none can cover another whatever the width of the screen.
  */
-function Dock({ model, line }: { readonly model: UiModel; readonly line: boolean }): JSX.Element {
+function Dock({
+  model,
+  line,
+  failure,
+}: {
+  readonly model: UiModel;
+  readonly line: boolean;
+  readonly failure: boolean;
+}): JSX.Element {
   return (
     <div class="dock">
       {line && <NoticeLine model={model.notices} />}
       <QuestionField model={model.question} />
       {/* The failure of a question stands in its own line over the row of buttons (clarification 27). */}
-      <QuestionFailure model={model.question} />
+      {failure && <QuestionFailure model={model.question} />}
       <FlyButton model={model.fly} />
       <WaysButtons model={model.sky} />
       <div class="dock__corner">
         <AskCorner model={model.question} ready={model.answerReady} answerButton={model.answerButton} />
         <ModeSwitch model={model.sky} />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The line over the open card (and over the lost sky's message): the notices, and under them the failure of a
+ * question when it floats too. Outside the switched-off layer, so «Читать» and «Повторить» still work.
+ */
+export function FloatingLine({
+  notices,
+  question,
+  failure,
+}: {
+  readonly notices: NoticeModel;
+  readonly question: FailureModel;
+  readonly failure: boolean;
+}): JSX.Element {
+  return (
+    <div class="notice-float">
+      <NoticeLine model={notices} />
+      {failure && <QuestionFailure model={question} />}
     </div>
   );
 }
@@ -96,6 +125,9 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   // stand over its message. With the card open the line leaves the switched-off layer, so «Читать» still works.
   const lost = phase === 'lost';
   const floating = lost || (phase === 'ready' && cardOpen);
+  // The failure of a question floats with it while the card is open: under the switched-off layer it would be
+  // hidden and out of reach (clarification 27). With the card shut it stays in the dock.
+  const failureFloats = phase === 'ready' && cardOpen;
   return (
     <>
       <BootScreen
@@ -119,17 +151,13 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
               placer={model.placer}
             />
             <TopBar journey={model.sky.journey} resetView={model.sky.resetView} />
-            <Dock model={model} line={!floating} />
+            <Dock model={model} line={!floating} failure={!failureFloats} />
             <QuestionWindow model={model.question} dryRun={model.dryRun} />
           </Layer>
         </>
       )}
       {(phase === 'ready' || lost) && <SkyCard model={model.sky} />}
-      {floating && (
-        <div class="notice-float">
-          <NoticeLine model={model.notices} />
-        </div>
-      )}
+      {floating && <FloatingLine notices={model.notices} question={model.question} failure={failureFloats} />}
       <Reticle canvas={model.canvas} closed={model.onWay} />
     </>
   );

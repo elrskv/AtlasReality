@@ -1,15 +1,16 @@
-// A star as a disc (spec F001 1.4, clarification 28; variant D of probe 029, our own code — article 27). In
-// place of a sphere of 32 or 64 segments, each star is a quad turned to the camera; the fragment shader
-// rebuilds the sphere's normal from the quad's uv, draws the same plasma on it and cuts a round, anti-aliased
-// limb by the screen-space slope of the radius. The limb is round at any zoom (a mesh's is a polygon), the
-// vertex work is four vertices per star, and the disc keeps what the sphere had: the reveal's flash, the
-// strain, the author's star's light on its side, the plasma turning, the close-up up to nearly the screen.
+// A star as a disc (spec F001 1.4, clarification 28; the idea comes from probe 029, the code is written here —
+// article 27). Instead of a 32- or 64-segment sphere each star is one camera-facing quad. Its fragments
+// reconstruct the surface normal of a ball from the texture coordinates, paint the plasma onto that normal, and
+// fade the outline out over about a pixel and a half, so the edge stays circular however close the camera is
+// (a mesh's edge is a polygon). Four vertices per star are drawn, and the disc still carries everything the
+// sphere had: the reveal flash, the strain, the light of the author's star, the turning plasma, the close-up.
 
 import {
   cameraFar,
   cameraNear,
   cameraPosition,
   cameraWorldMatrix,
+  clamp,
   float,
   fwidth,
   instancedBufferAttribute,
@@ -27,11 +28,11 @@ import { emergeShare } from './emergenceNodes';
 import type { HaloBuffers } from './starHalo';
 import { starFace, type Lamp, type StarAttributes } from './starSphere';
 
-/** The quad reaches this far past the limb, in radii, so the anti-aliased rim has room. */
+/** The quad is this many radii wide from the centre to its side, leaving room for the soft rim. */
 const EXTENT = 1.12;
-/** The disc stands this share of a radius towards the eye: where a sphere's face would be, under the halo. */
+/** The quad is moved this fraction of a radius nearer the eye, about where the ball's face lies, below the halo. */
 const TOWARDS_EYE = 0.5;
-/** Pixels of the rim that fade out, and the least coverage that is drawn (and writes depth). */
+/** How many pixels wide the fading rim is; below the least coverage a pixel is dropped and writes no depth. */
 const RIM_PIXELS = 1.5;
 const LEAST_COVERAGE = 0.02;
 /** The tangent's square is never less than this share of the radius's: an eye at the surface is no division by 0. */
@@ -89,21 +90,20 @@ export interface DiscShape {
   readonly coverage: Node<'float'>;
 }
 
-/** The quad as a patch of the sphere seen from the eye: x, y across, z towards the eye (view space). */
+/** Reads the quad as the visible half of a ball: in view space x and y lie in the quad, z points at the eye. */
 export function discShape(): DiscShape {
-  const across = uv()
-    .sub(0.5)
-    .mul(2 * EXTENT);
-  const r = across.length();
-  const facing = sqrt(max(float(1).sub(r.mul(r)), 0));
-  const normalView = vec3(across.x, across.y, facing);
+  const offset = uv().sub(0.5).mul(2.0).mul(EXTENT);
+  const distance = sqrt(offset.dot(offset));
+  const facing = sqrt(max(float(1).sub(offset.dot(offset)), 0));
+  const normalView = vec3(offset, facing);
+  // Pixels between this one and the rim, from how fast the distance changes across the screen.
+  const rimSlope = fwidth(distance).mul(RIM_PIXELS);
   return {
     normalView,
     facing,
-    // The plasma is painted on the ball in the world's axes, as on the instanced sphere.
+    // The plasma is indexed by the world-space normal, so the camera's matrix turns the view normal back.
     normalWorld: cameraWorldMatrix.mul(vec4(normalView, 0)).xyz,
-    // The distance to the limb over the radius's change per pixel.
-    coverage: float(1).sub(r).div(fwidth(r).mul(RIM_PIXELS)).clamp(0, 1),
+    coverage: clamp(float(1).sub(distance).div(rimSlope), 0, 1),
   };
 }
 

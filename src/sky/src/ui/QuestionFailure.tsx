@@ -1,7 +1,7 @@
 // The failure of a question (spec F001 1.4, clarification 27): told in one place at a time, so there is one
 // `role="alert"` for it — inside the field (a typed question), inside the open answer (its own suggested
-// question), or in its own line over the row of buttons (everything else, also a new question that failed while
-// an old answer is open).
+// question), or in its own line (everything else, also a new question that failed while an old answer is open):
+// over the row of buttons, or, with a card open, in the floating line over the card (`FloatingLine`, mount.tsx).
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
