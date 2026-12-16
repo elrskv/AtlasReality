@@ -3,27 +3,27 @@
 // holds no rules: they are in `game/answerReveal.ts`, `game/revealDirector.ts`, `game/revealGate.ts`.
 
 import { signal } from '@preact/signals-core';
-import { sessionLastAnswer } from './api/lastAnswer';
-import type { SessionStorageLike } from './api/pending';
-import { engineReveal, type RevealSurface } from './engine/revealAdapter';
-import { AnswerFog } from './game/answerFog';
-import { AnswerReveal } from './game/answerReveal';
-import type { CameraRig } from './game/camera';
-import { fogReading, type FogReading } from './game/fogReading';
-import { GestureGate } from './game/inputGate';
-import type { Journey } from './game/journey';
-import { JourneyStage } from './game/journeyStage';
-import type { AnswerStore, LastAnswer } from './game/lastAnswer';
-import type { PageApi } from './game/pageStars';
-import type { RouteChoice } from './game/routeChoice';
-import { answerOpened } from './game/routeSteps';
-import { RevealDirector } from './game/revealDirector';
-import { RevealGate } from './game/revealGate';
-import type { StarStore } from './game/stars';
-import type { Vec3 } from './game/vec';
-import type { Asking } from './game/asking';
-import type { AnswerButtonModel } from './ui/AnswerButton';
-import type { FogSwitch } from './ui/Meter';
+import { sessionLastAnswer } from '../api/lastAnswer';
+import type { SessionStorageLike } from '../api/pending';
+import { engineReveal, type RevealSurface } from '../engine/revealAdapter';
+import { AnswerFog } from '../game/answerFog';
+import { AnswerReveal } from '../game/answerReveal';
+import type { CameraRig } from '../game/camera';
+import { fogReading, type FogReading } from '../game/fogReading';
+import { GestureGate } from '../game/inputGate';
+import type { Journey } from '../game/journey';
+import { JourneyStage } from '../game/journeyStage';
+import type { AnswerStore, LastAnswer } from '../game/lastAnswer';
+import type { PageApi } from '../game/pageStars';
+import type { RouteChoice } from '../game/routeChoice';
+import { answerOpened } from '../game/routeSteps';
+import { RevealDirector } from '../game/revealDirector';
+import { RevealGate } from '../game/revealGate';
+import type { StarStore } from '../game/stars';
+import type { Vec3 } from '../game/vec';
+import type { Asking } from '../game/asking';
+import type { AnswerButtonModel } from '../ui/AnswerButton';
+import type { FogSwitch } from '../ui/Meter';
 
 /** What the reveal needs of the page. */
 export interface AnswerDeps {

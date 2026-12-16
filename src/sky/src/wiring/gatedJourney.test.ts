@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { CameraRig } from './game/camera';
-import { Journey } from './game/journey';
-import type { RevealPhase } from './game/answerReveal';
-import { RevealGate } from './game/revealGate';
-import { RouteChoice } from './game/routeChoice';
-import { StarStore } from './game/stars';
-import { knowledgeView, starInfo, stubApi } from './game/testing';
-import { ok } from './game/result';
-import { skyOrbit } from './game/views';
+import { CameraRig } from '../game/camera';
+import { Journey } from '../game/journey';
+import type { RevealPhase } from '../game/answerReveal';
+import { RevealGate } from '../game/revealGate';
+import { RouteChoice } from '../game/routeChoice';
+import { StarStore } from '../game/stars';
+import { knowledgeView, starInfo, stubApi } from '../game/testing';
+import { ok } from '../game/result';
+import { skyOrbit } from '../game/views';
 import { gatedJourney } from './gatedJourney';
 
 function bench(phase: RevealPhase) {

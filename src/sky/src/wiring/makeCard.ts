@@ -3,23 +3,23 @@
 // layer and holds no logic.
 
 import { effect } from '@preact/signals-core';
-import { localCardNotes } from './api/cardNotes';
-import { browserCardBuzz, browserPageSight } from './engine/cardDevice';
-import { browserClock } from './engine/device';
-import { CardSky } from './game/cardSky';
-import { CardWatch } from './game/cardWatch';
-import { CardWriting } from './game/cardWriting';
-import type { Journey } from './game/journey';
-import type { KnowledgeBook } from './game/knowledgeBook';
-import { CardLoaders } from './game/loaderPose';
-import { Notices } from './game/notices';
-import type { WritingNotes } from './game/ports';
-import type { RouteChoice } from './game/routeChoice';
-import { SkyLabels } from './game/skyLabels';
-import type { StarStore } from './game/stars';
-import type { CardDeps } from './ui/CardWindow';
-import { locale } from './ui/locale';
-import type { NoticeModel } from './ui/NoticeLine';
+import { localCardNotes } from '../api/cardNotes';
+import { browserCardBuzz, browserPageSight } from '../engine/cardDevice';
+import { browserClock } from '../engine/device';
+import { CardSky } from '../game/cardSky';
+import { CardWatch } from '../game/cardWatch';
+import { CardWriting } from '../game/cardWriting';
+import type { Journey } from '../game/journey';
+import type { KnowledgeBook } from '../game/knowledgeBook';
+import { CardLoaders } from '../game/loaderPose';
+import { Notices } from '../game/notices';
+import type { WritingNotes } from '../game/ports';
+import type { RouteChoice } from '../game/routeChoice';
+import { SkyLabels } from '../game/skyLabels';
+import type { StarStore } from '../game/stars';
+import type { CardDeps } from '../ui/CardWindow';
+import { locale } from '../ui/locale';
+import type { NoticeModel } from '../ui/NoticeLine';
 
 /** What the rest of the assembly takes from the card. */
 export interface CardParts {

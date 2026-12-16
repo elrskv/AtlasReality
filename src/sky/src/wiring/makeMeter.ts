@@ -2,9 +2,9 @@
 // layers' buffers. Like main.ts, no rules of its own.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { LayerReadout } from './engine/canvasSize';
-import type { FrameMeter } from './game/frameStats';
-import type { FogSwitch, LayerDensity, MeterModel } from './ui/Meter';
+import type { LayerReadout } from '../engine/canvasSize';
+import type { FrameMeter } from '../game/frameStats';
+import type { FogSwitch, LayerDensity, MeterModel } from '../ui/Meter';
 
 /** Draw the frames of the meter's «замерить» and say so if the browser cannot. */
 function measureNow(meter: FrameMeter): void {

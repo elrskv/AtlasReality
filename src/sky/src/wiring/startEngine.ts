@@ -2,13 +2,13 @@
 // over it (plan F001 1.2, «Запуск»). Like `main.ts` it knows every layer and holds no game logic.
 
 import type { Renderer } from 'three/webgpu';
-import { exposeMemory } from './engine/debugMemory';
-import { Engine } from './engine/engine';
-import { webGpuRenderer } from './engine/gpu';
-import { launchRenderer, type LaunchRefusal } from './engine/launch';
-import { requestWebGl, webGlRenderer } from './engine/webgl';
-import type { FrameMeter } from './game/frameStats';
-import { chainFor, type FrameChainKind, type QualityTier } from './game/quality';
+import { exposeMemory } from '../engine/debugMemory';
+import { Engine } from '../engine/engine';
+import { webGpuRenderer } from '../engine/gpu';
+import { launchRenderer, type LaunchRefusal } from '../engine/launch';
+import { requestWebGl, webGlRenderer } from '../engine/webgl';
+import type { FrameMeter } from '../game/frameStats';
+import { chainFor, type FrameChainKind, type QualityTier } from '../game/quality';
 
 /** What the start needs from the page. */
 export interface EngineStart {

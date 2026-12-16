@@ -11,12 +11,12 @@ const SKY = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(SKY, 'src');
 
 // Parts whose files have not been moved into their folders yet; each move takes its part off.
-const PENDING = new Set<string>(['wiring', 'ui', 'engine', 'game']);
+const PENDING = new Set<string>(['ui', 'engine', 'game']);
 
 const entries = (dir: string) => readdirSync(dir, { withFileTypes: true });
 const folders = (dir: string) =>
   entries(dir)
-    .filter((entry) => entry.isDirectory())
+    .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
     .map((entry) => entry.name);
 const files = (dir: string) =>
   entries(dir)
