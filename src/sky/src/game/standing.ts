@@ -4,8 +4,10 @@
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
 import { areaOnSky, nameOnSky } from './placing';
+import { RouteChoice } from './routeChoice';
 import type { StarStore } from './stars';
-import { nextOnRoute } from './ways';
+
+export type { RouteChoice };
 
 /** Where the author stands, as the journey keeps it. */
 export interface Standing {
@@ -24,13 +26,21 @@ export interface StandingSignals {
   readonly next: ReadonlySignal<KnowledgeId | null>;
 }
 
-export function standingSignals(store: StarStore, s: Standing): StandingSignals {
+/**
+ * `choice`: the route the author walks, shared with the labels (BUG-018); a choice of its own when none is
+ * given, which remembers nothing between page loads.
+ */
+export function standingSignals(
+  store: StarStore,
+  s: Standing,
+  choice: RouteChoice = new RouteChoice(),
+): StandingSignals {
   return {
     name: computed(() => s.knowledge.value?.star.name ?? nameOnSky(store, s.standingAt.value)),
     area: computed(() => s.knowledge.value?.largeAreas[0] ?? areaOnSky(store, s.standingAt.value)),
     next: computed(() => {
       const at = s.standingAt.value;
-      return at === null ? null : nextOnRoute(s.constellations.value, at, s.cameFrom.value);
+      return at === null ? null : choice.next(s.constellations.value, at, s.cameFrom.value);
     }),
   };
 }

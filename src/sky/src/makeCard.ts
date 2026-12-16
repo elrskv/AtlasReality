@@ -14,6 +14,7 @@ import type { KnowledgeBook } from './game/knowledgeBook';
 import { CardLoaders } from './game/loaderPose';
 import { Notices } from './game/notices';
 import type { WritingNotes } from './game/ports';
+import type { RouteChoice } from './game/routeChoice';
 import { SkyLabels } from './game/skyLabels';
 import type { StarStore } from './game/stars';
 import type { CardDeps } from './ui/CardWindow';
@@ -81,9 +82,10 @@ function noticeModel(journey: Journey, notices: Notices): NoticeModel {
 }
 
 /** The labels follow the journey's signals and the second lines of the card. */
-function skyLabels(journey: Journey, sky: CardSky, stars: StarStore): SkyLabels {
+function skyLabels(journey: Journey, sky: CardSky, stars: StarStore, choice: RouteChoice): SkyLabels {
   return new SkyLabels(
     {
+      choice,
       knowledge: journey.knowledge,
       constellations: journey.constellations,
       hinted: journey.hinted,
@@ -106,8 +108,31 @@ function stopAtPageEnd(...stops: (() => void)[]): void {
   });
 }
 
-/** @param dry the page is a trial page (`?dry`): nothing is saved, so no notes are kept */
-export function makeCard(book: KnowledgeBook, journey: Journey, dry: boolean): CardParts {
+/** The sky's reaction to the card: the turn of the ways and the second line under the names. */
+function makeSky(book: KnowledgeBook, journey: Journey, writing: CardWriting): CardSky {
+  const { strings } = locale;
+  return new CardSky({
+    book,
+    journey,
+    writing,
+    texts: {
+      writing: strings.cardWritingNote,
+      noWays: strings.noWaysNote,
+      noWaysMore: strings.noWaysMoreNote,
+    },
+  });
+}
+
+/**
+ * @param dry the page is a trial page (`?dry`): nothing is saved, so no notes are kept
+ * @param choice the route the author walks: the labels name the route «Дальше по маршруту» leads along
+ */
+export function makeCard(
+  book: KnowledgeBook,
+  journey: Journey,
+  dry: boolean,
+  choice: RouteChoice,
+): CardParts {
   const clock = browserClock;
   const { strings } = locale;
   const loaders = new CardLoaders();
@@ -133,16 +158,7 @@ export function makeCard(book: KnowledgeBook, journey: Journey, dry: boolean): C
   });
   const checks = new CardWatch(book, writing, clock, browserPageSight, journey.standingAt, journey.card);
   watch = checks;
-  const sky = new CardSky({
-    book,
-    journey,
-    writing,
-    texts: {
-      writing: strings.cardWritingNote,
-      noWays: strings.noWaysNote,
-      noWaysMore: strings.noWaysMoreNote,
-    },
-  });
+  const sky = makeSky(book, journey, writing);
   // A message of a flight takes the line from a message about a card.
   const stopFlightNotice = effect(() => {
     if (journey.notice.value !== null) notices.dismiss();
@@ -153,7 +169,7 @@ export function makeCard(book: KnowledgeBook, journey: Journey, dry: boolean): C
     loaders,
     notices: noticeModel(journey, notices),
     window: { writing, savedBaseOf: (id) => book.savedBaseOf(id), now: () => clock.now() },
-    labels: (stars) => skyLabels(journey, sky, stars),
+    labels: (stars) => skyLabels(journey, sky, stars, choice),
     resume: writing.resume.bind(writing),
   };
 }

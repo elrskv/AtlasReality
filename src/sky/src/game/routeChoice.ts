@@ -3,6 +3,7 @@
 // step, or is carried to a new answer; a flight to the side does not reset it. «Дальше по маршруту» asks
 // this memory first and falls back to the route the author came along, then to the last route going on.
 
+import { signal } from '@preact/signals-core';
 import type { ConstellationInfo, KnowledgeId, QuestionId } from './model';
 
 /** The remembered route: a question and the step of its route the author stands at (from 0). */
@@ -28,7 +29,8 @@ const continues = ({ route, index }: Place): boolean => index + 1 < route.steps.
 const stepAfter = ({ route, index }: Place): KnowledgeId | null => route.steps[index + 1] ?? null;
 
 export class RouteChoice {
-  private remembered: RememberedRoute | null = null;
+  /** A signal: what is computed from the choice (the button, the labels) follows it. */
+  private readonly kept = signal<RememberedRoute | null>(null);
 
   /** `dry`: the store is a dry page's, whose questions the sky does not list until the dry answer is adopted. */
   constructor(
@@ -38,13 +40,14 @@ export class RouteChoice {
 
   /** The remembered route, or `null` before the first choice. */
   get current(): RememberedRoute | null {
-    return this.remembered;
+    return this.kept.value;
   }
 
   /** Remember the route of question `questionId`, the author standing at its step `step`. */
   choose(questionId: QuestionId, step: number): void {
-    this.remembered = { questionId, step };
-    this.store?.save(this.remembered);
+    const route = { questionId, step };
+    this.kept.value = route;
+    this.store?.save(route);
   }
 
   /**
@@ -60,44 +63,62 @@ export class RouteChoice {
     if (kept === null) return;
     const route = constellations.find(({ questionId }) => questionId === kept.questionId);
     if (route !== undefined && kept.step < route.steps.length) {
-      this.remembered = kept;
+      this.kept.value = kept;
       return;
     }
-    this.remembered = null;
+    this.kept.value = null;
     if (route === undefined && this.dry) return;
     this.store?.clear();
   }
 
   /**
    * The next step on the route the author walks from `at`, `cameFrom` being the star before (or `null`).
-   * `null` on the last step of the route chosen, or off routes. The route is, in order: the remembered
-   * one when `at` stands on it; the route the author came along (`cameFrom` is the step before `at`) —
-   * of several, the last given among those going on from here; the last given of the routes going on.
+   * `null` on the last step of the route chosen, or off routes. The route is `route(…)`'s.
    */
   next(
     constellations: readonly ConstellationInfo[],
     at: KnowledgeId,
     cameFrom: KnowledgeId | null,
   ): KnowledgeId | null {
+    const place = this.placeOf(constellations, at, cameFrom);
+    return place === undefined ? null : stepAfter(place);
+  }
+
+  /**
+   * The route the author walks at `at`, `cameFrom` being the star before (or `null`); `null` off routes.
+   * It is, in order: the remembered one when `at` stands on it; the route the author came along (`cameFrom`
+   * is the step before `at`) — of several, the last given among those going on from here, else the last
+   * given; the last given of the routes going on from `at`, else the last that holds it. The button and the
+   * labels both ask this, so they always show the same route.
+   */
+  route(
+    constellations: readonly ConstellationInfo[],
+    at: KnowledgeId,
+    cameFrom: KnowledgeId | null,
+  ): ConstellationInfo | null {
+    return this.placeOf(constellations, at, cameFrom)?.route ?? null;
+  }
+
+  private placeOf(
+    constellations: readonly ConstellationInfo[],
+    at: KnowledgeId,
+    cameFrom: KnowledgeId | null,
+  ): Place | undefined {
     const places = constellations.flatMap((route) =>
       route.steps.flatMap((id, index) => (id === at ? [{ route, index }] : [])),
     );
     const held = this.heldPlace(places);
-    if (held !== undefined) return stepAfter(held);
+    if (held !== undefined) return held;
     // Even when it ends here, a route the author came along decides: no button, not another route's step.
     const followed =
       cameFrom === null ? [] : places.filter(({ route, index }) => route.steps[index - 1] === cameFrom);
-    if (followed.length > 0) {
-      const going = followed.filter(continues).at(-1);
-      return going === undefined ? null : stepAfter(going);
-    }
-    const last = places.filter(continues).at(-1);
-    return last === undefined ? null : stepAfter(last);
+    const among = followed.length > 0 ? followed : places;
+    return among.filter(continues).at(-1) ?? among.at(-1);
   }
 
   /** The place of the star on the remembered route; the one nearest the remembered step if it repeats. */
   private heldPlace(places: readonly Place[]): Place | undefined {
-    const route = this.remembered;
+    const route = this.kept.value;
     if (route === null) return undefined;
     const own = places.filter((place) => place.route.questionId === route.questionId);
     return own.reduce<Place | undefined>(

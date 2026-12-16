@@ -19,7 +19,11 @@ import { Gestures } from './game/input';
 import { Journey } from './game/journey';
 import { KnowledgeBook } from './game/knowledgeBook';
 import { withPageStars } from './game/pageStars';
+import type { Projector } from './game/labels';
+import type { RouteChoice } from './game/routeChoice';
+import { choosingAnswers, watchFlights } from './game/routeSteps';
 import type { SkyLabels } from './game/skyLabels';
+import type { WayAim } from './game/wayAim';
 import { linksOff, SkyLinks } from './game/skyLinks';
 import { StarStore } from './game/stars';
 import type { SkySnapshot } from './game/model';
@@ -29,6 +33,7 @@ import { LabelPlacer } from './ui/labelPlacer';
 import { errorText, locale } from './ui/locale';
 import { watchPageInput } from './engine/pageInput';
 import { makeCard, type CardParts } from './makeCard';
+import { makeAim, makeRouteChoice } from './makeRoute';
 import { startEngine } from './startEngine';
 import type { MeterModel } from './ui/Meter';
 import { mountUi, type UiModel } from './ui/mount';
@@ -47,7 +52,10 @@ const MEASURED_FRAMES = 30;
 const query = new URLSearchParams(window.location.search);
 
 /** The game's parts, made before the renderer so that the first frame already has a camera. */
-function makeGame(book: KnowledgeBook): {
+function makeGame(
+  book: KnowledgeBook,
+  projector: () => Projector | null,
+): {
   stars: StarStore;
   camera: CameraRig;
   journey: Journey;
@@ -56,11 +64,17 @@ function makeGame(book: KnowledgeBook): {
   asking: Asking;
   links: SkyLinks;
   card: CardParts;
+  /** The route the author walks: «Дальше по маршруту» and the labels read it; `restore` it once the sky is read. */
+  route: RouteChoice;
+  /** The choice of a way by a touch; the touch scheme calls it in T77. */
+  aim: WayAim;
 } {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
-  const journey = new Journey(book, stars, camera, browserHaptics);
-  const card = makeCard(book, journey, query.has('dry'));
+  const route = makeRouteChoice(query.has('dry'));
+  const journey = new Journey(book, stars, camera, browserHaptics, route);
+  watchFlights(route, journey); // lives as long as the page
+  const card = makeCard(book, journey, query.has('dry'), route);
   const links = new SkyLinks(
     {
       store: stars,
@@ -76,11 +90,13 @@ function makeGame(book: KnowledgeBook): {
     book,
     browserClock,
     sessionPending(window.sessionStorage, query.has('dry')),
-    journey,
+    // An answer laid is the answer opened: its route is the one walked, from step 0 (T75's transfer: `answerOpened`).
+    choosingAnswers(route, journey),
     browserEntropy,
   );
   const labels = card.labels(stars);
-  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links, card };
+  const aim = makeAim(journey, stars, projector);
+  return { stars, camera, journey, labels, placer: new LabelPlacer(), asking, links, card, route, aim };
 }
 
 /** Draw the frames of the meter's «замерить» and say so if the browser cannot. */
@@ -183,6 +199,8 @@ function begin(
 /** Show the author's sky and take up a question the page was reloaded on. */
 async function enterSky(game: ReturnType<typeof makeGame>, sky: SkySnapshot): Promise<void> {
   game.journey.enter(sky);
+  // The sky is read: the route kept by a reload is taken if its question and step are still on the sky.
+  game.route.restore(sky.constellations);
   await game.asking.start(sky);
 }
 
@@ -238,14 +256,14 @@ async function main(): Promise<void> {
   // Stars an unkept answer made are flown to and left on the page only (BUG-017). One wrapped port for all:
   // Asking, the journey and the card read and write through the book over it.
   const book = new KnowledgeBook(withPageStars(api));
-  const game = makeGame(book);
+  let engine: Engine | null = null;
+  const game = makeGame(book, () => engine);
   const gestures = new Gestures(
     // A name drawn over the sky is its star's (BUG-016): it is looked for first.
     gameControls(game.journey, game.camera, {
       pick: (x, y) => game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine?.pick(x, y) ?? null,
     }),
   );
-  let engine: Engine | null = null;
   mountWindows(book, boot, meter, game, query);
   const skyLoaded = boot.loadSky();
   const choice = chooseTier({ secureContext: window.isSecureContext, requested: query.get('tier') });

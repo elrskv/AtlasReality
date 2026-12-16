@@ -23,7 +23,7 @@ import type {
 } from './model';
 import type { AtlasApi, Haptics } from './ports';
 import { positionsOf, standAtFirst } from './placing';
-import { standingSignals } from './standing';
+import { standingSignals, type RouteChoice } from './standing';
 import { Spark } from './spark';
 import { isRefusal } from './result';
 import { settleVisit, type Star, type StarStore } from './stars';
@@ -83,6 +83,7 @@ export class Journey {
     private readonly store: StarStore,
     private readonly camera: CameraRig,
     private readonly haptics: Haptics,
+    choice?: RouteChoice, // the route «Дальше по маршруту» follows; the labels read the same (BUG-018)
   ) {
     this.marks = new TrailMarks(store, this.spark);
     this.check = new TrailCheck(api, this.moves);
@@ -94,7 +95,7 @@ export class Journey {
     this.hint = new Hint(api);
     this.hinted = this.hint.star;
     this.hintedArea = this.hint.largeArea;
-    const said = standingSignals(store, this);
+    const said = standingSignals(store, this, choice);
     this.standingName = said.name;
     this.standingArea = said.area;
     this.nextStep = said.next;

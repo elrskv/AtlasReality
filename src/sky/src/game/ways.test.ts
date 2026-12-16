@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CardLink } from './model';
 import { fail, ok } from './result';
 import { cardOf, knowledgeView, stubApi, way } from './testing';
-import { AreaMemory, nextOnRoute, waysShown } from './ways';
+import { AreaMemory, waysShown } from './ways';
 
 const view = knowledgeView(1, [way(2), way(3), way(4), way(5), way(6), way(7), way(8)]);
 
@@ -59,37 +59,6 @@ describe('waysShown', () => {
 
   it('falls back to the explorer without a card', () => {
     expect(waysShown(view, 'atlas', 0).ways).toHaveLength(3);
-  });
-});
-
-describe('nextOnRoute', () => {
-  const routes = [
-    { questionId: 1, question: 'a', steps: [1, 2, 3] },
-    { questionId: 2, question: 'b', steps: [5, 2, 6] },
-  ];
-
-  it('follows the route the author came along', () => {
-    expect(nextOnRoute(routes, 2, 1)).toBe(3);
-    expect(nextOnRoute(routes, 2, 5)).toBe(6);
-  });
-
-  it('takes the latest route when the author came from elsewhere', () => {
-    expect(nextOnRoute(routes, 2, null)).toBe(6);
-    expect(nextOnRoute(routes, 2, 99)).toBe(6);
-  });
-
-  it('ends with the route the author came along, even where another route goes on', () => {
-    const shared = [
-      { questionId: 1, question: 'a', steps: [1, 2] },
-      { questionId: 2, question: 'b', steps: [3, 2, 4] },
-    ];
-    expect(nextOnRoute(shared, 2, 1)).toBeNull();
-    expect(nextOnRoute(shared, 2, 3)).toBe(4);
-  });
-
-  it('has no next step at the end of a route or off routes', () => {
-    expect(nextOnRoute(routes, 3, 2)).toBeNull();
-    expect(nextOnRoute(routes, 42, null)).toBeNull();
   });
 });
 

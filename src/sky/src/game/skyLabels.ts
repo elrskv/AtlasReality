@@ -6,6 +6,7 @@
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 import { areaLabels, plateFor, type AreaLabel, type Plate } from './labels';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
+import type { RouteChoice } from './routeChoice';
 import { labelCandidates, type LabelCandidate } from './starLabels';
 import type { StarStore } from './stars';
 import type { Level } from './views';
@@ -24,6 +25,8 @@ export interface LabelSources {
   readonly standingAt: ReadonlySignal<KnowledgeId | null>;
   readonly cameFrom: ReadonlySignal<KnowledgeId | null>;
   readonly ways: ReadonlySignal<WaysShown | null>;
+  /** The route the author walks, the one «дальше по маршруту» reads (`RouteChoice`); none: a choice of its own. */
+  readonly choice?: RouteChoice;
   /** The second line under the names of the stars that have one (`CardSky.notes`); none without the card. */
   readonly notes?: ReadonlySignal<ReadonlyMap<KnowledgeId, string>>;
 }
@@ -75,6 +78,7 @@ export class SkyLabels {
         cameFrom: sources.cameFrom.value,
         hinted: sources.hinted.value,
         constellations: sources.constellations.value,
+        ...(sources.choice === undefined ? {} : { choice: sources.choice }),
         ways: sources.ways.value?.ways ?? [],
         ...(sources.notes === undefined ? {} : { notes: sources.notes.value }),
         stars: byId,

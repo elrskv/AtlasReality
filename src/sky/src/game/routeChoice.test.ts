@@ -1,3 +1,4 @@
+import { computed } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
 
@@ -182,6 +183,35 @@ describe('RouteChoice memory across a reload', () => {
     const empty = new RouteChoice(memoryStore());
     empty.restore([route(1, [1])]);
     expect(empty.current).toBeNull();
+  });
+});
+
+describe('RouteChoice.route: the route the labels name', () => {
+  const abc = route(1, [10, 11, 12]);
+  const abd = route(2, [10, 11, 13]);
+
+  it('is the route whose step `next` gives, at every place of the rules', () => {
+    const shared = [abc, abd];
+    const held = new RouteChoice();
+    held.choose(1, 1);
+    expect(held.route(shared, 11, 10)?.questionId).toBe(1);
+    expect(new RouteChoice().route(shared, 11, 10)?.questionId).toBe(2);
+    expect(new RouteChoice().route(shared, 11, null)?.questionId).toBe(2);
+  });
+
+  it('names the route the author came along even where it ends, else the last that holds the star', () => {
+    const ends = [route(1, [1, 2]), route(2, [3, 2, 4])];
+    expect(new RouteChoice().route(ends, 2, 1)?.questionId).toBe(1);
+    expect(new RouteChoice().route([route(1, [2, 1]), route(2, [3, 1])], 1, null)?.questionId).toBe(2);
+    expect(new RouteChoice().route(ends, 99, null)).toBeNull();
+  });
+
+  it('changes with the choice, so what is computed from it follows', () => {
+    const choice = new RouteChoice();
+    const seen = computed(() => choice.route([abc, abd], 11, 10)?.questionId);
+    expect(seen.value).toBe(2);
+    choice.choose(1, 1);
+    expect(seen.value).toBe(1);
   });
 });
 

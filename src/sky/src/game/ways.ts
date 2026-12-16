@@ -1,18 +1,9 @@
 // The ways of the current star (task T20; game design, section 8; §45). The explorer sees three ways at
 // a time and pages through the rest, the counter falling; the atlas mode shows every link of the card at
-// once. One step of a route is always offered on its own: «дальше по маршруту». The area of a way from
-// the fog is asked once per knowledge and remembered until the page reloads (spec F001, clarification 4).
+// once. One step of a route is always offered on its own: «дальше по маршруту» (`RouteChoice` picks it).
+// The area of a way from the fog is asked once per knowledge and remembered until the page reloads (spec F001, clarification 4).
 
-import type {
-  Card,
-  CardLink,
-  ConstellationInfo,
-  KnowledgeId,
-  KnowledgeView,
-  LargeArea,
-  LinkFamily,
-  Way,
-} from './model';
+import type { Card, CardLink, KnowledgeId, KnowledgeView, LargeArea, LinkFamily, Way } from './model';
 import type { AtlasApi } from './ports';
 
 /** How many ways the explorer sees at a time. */
@@ -75,24 +66,6 @@ export function waysShown(view: KnowledgeView, mode: WaysMode, page: number): Wa
     remaining: Math.max(all.length - start - WAYS_PER_PAGE, 0),
     canPage: pages > 1,
   };
-}
-
-/**
- * The next step of the route the author is on: the route that holds `current` and, when the author came
- * from a star, the one where that star is the step before. `null` at the end of a route or off routes.
- */
-export function nextOnRoute(
-  constellations: readonly ConstellationInfo[],
-  current: KnowledgeId,
-  cameFrom: KnowledgeId | null,
-): KnowledgeId | null {
-  const places = constellations.flatMap((c) =>
-    c.steps.flatMap((id, i) => (id === current ? [{ c, i }] : [])),
-  );
-  // The route the author came along decides, even when it ends here; only then a route going on.
-  const followed = cameFrom === null ? undefined : places.find(({ c, i }) => c.steps[i - 1] === cameFrom);
-  const chosen = followed ?? places.filter(({ c, i }) => i + 1 < c.steps.length).at(-1);
-  return chosen === undefined ? null : (chosen.c.steps[chosen.i + 1] ?? null);
 }
 
 /** The family of the way from the star of `view` to `id`, among its links that have a target and its ways. */
