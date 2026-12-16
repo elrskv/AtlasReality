@@ -160,6 +160,16 @@ describe('a finger on the current star', () => {
     expect(double.journey.card.value).toBeNull();
     expect(double.journey.standingAt.value).toBe(1);
   });
+
+  it('opens nothing while the camera still comes up to it: the approach is part of the flight', () => {
+    const { journey, gestures, tap } = setup(() => 1);
+    // Just entered: the spark stands, the camera is still gliding to the star.
+    expect(journey.flying).toBe(true);
+    tap('touch', ELSEWHERE, 0);
+    gestures.tick(2_000);
+    expect(journey.card.value).toBeNull();
+    expect(journey.hinted.value).toBe(1);
+  });
 });
 
 describe('the mouse and the pen', () => {
