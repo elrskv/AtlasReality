@@ -117,6 +117,12 @@ export class FakeEngine implements RevealEngine {
     this.emerged.push(emergence);
   }
 
+  readonly held: (readonly (readonly [number, number])[])[] = [];
+
+  hold(threads: readonly (readonly [number, number])[]): void {
+    this.held.push(threads);
+  }
+
   finish(): void {
     this.finishes += 1;
   }

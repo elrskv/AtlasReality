@@ -37,6 +37,8 @@ export class SkyLabels {
   /** The stars of the sky, taken again whenever the store says it changed. */
   private readonly shown = computed(() => ({
     revision: this.store.revision.value,
+    // The fog passing a star moves this, not the revision: a label comes with its star, not at the end.
+    concealment: this.store.concealment.value,
     // A star lifted for the reveal but not passed by the fog yet carries no label (`StarStore.lift`).
     stars: this.store.all().filter((star) => !this.store.isConcealed(star.id)),
   }));

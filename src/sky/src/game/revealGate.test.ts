@@ -108,6 +108,29 @@ describe('RevealGate.begin and end', () => {
     expect(gate.end('key-other')).toBe('pass');
   });
 
+  it('latches a key by its code: another key of the same kind is its own press', () => {
+    const gate = gateAt('gather');
+    expect(gate.begin('key-other', 'KeyW')).toBe('block');
+    gate.set('parting');
+    gate.set('approach');
+    gate.set('done');
+    expect(gate.begin('key-other', 'KeyA')).toBe('pass');
+    expect(gate.end('key-other', 'KeyA')).toBe('pass');
+    expect(gate.begin('key-other', 'KeyW')).toBe('block');
+    expect(gate.end('key-other', 'KeyW')).toBe('block');
+    expect(gate.end('key-other', 'KeyW')).toBe('pass');
+  });
+
+  it('lets every key go at once', () => {
+    const gate = gateAt('gather');
+    gate.begin('key-other', 'KeyW');
+    gate.begin('key-skip', 'Space');
+    gate.releaseKeys();
+    gate.set('done');
+    expect(gate.end('key-other', 'KeyW')).toBe('pass');
+    expect(gate.end('key-skip', 'Space')).toBe('pass');
+  });
+
   it('a repeat of the skip key skips once only', () => {
     const gate = gateAt('parting');
     expect(gate.begin('key-skip')).toBe('skip');

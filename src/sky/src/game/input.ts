@@ -5,7 +5,10 @@
 // A mouse click acts only when no second click follows: a double click on another star opens its card
 // without flying there (spec F001, «Что входит», 6). On the phone two taps name and fly (criterion 10).
 
+import { DOUBLE_TAP_MS, follows } from './doubleTap';
 import type { GestureGate } from './inputGate';
+
+export { DOUBLE_TAP_MS };
 
 export type PointerKind = 'mouse' | 'touch' | 'pen';
 
@@ -33,6 +36,8 @@ export interface Controls {
   dolly(amount: number): void;
   /** A click or tap at a point: fly there, or (touch) name the way first. */
   tap(x: number, y: number, kind: PointerKind): void;
+  /** Whether a finger's tap at a point would fly now (off scheme 3, the star there is named already). */
+  flies?(x: number, y: number): boolean;
   /** The mouse is over a point with no button held. */
   hover(x: number, y: number): void;
   /** The mouse left the sky (onto a panel or out of the page): it is over nothing. */
@@ -66,9 +71,6 @@ const MOUSE_SLOP = 5;
 const TOUCH_SLOP = 10;
 /** A press held this long without moving opens the card (probe 015). */
 export const LONG_PRESS_MS = 500;
-/** Two clicks this close in time and place are a double click; a single click waits this long to act. */
-export const DOUBLE_TAP_MS = 320;
-const DOUBLE_TAP_PIXELS = 24;
 /** Pixels of wheel per unit of dolly; one wheel event moves at most this many units. */
 const WHEEL_PIXELS = 100;
 const WHEEL_MAX = 3;
@@ -118,7 +120,8 @@ export class Gestures {
   private mode: Mode = 'idle';
   private longPressDone = false;
   /** A click that waits to see whether a second one follows. */
-  private pendingClick: { x: number; y: number; time: number; token: number } | null = null;
+  private pendingClick: { x: number; y: number; time: number; token: number; kind: PointerKind } | null =
+    null;
   private pinchSpan = 0;
   /**
    * A pinch moves the camera once per round of both fingers (BUG-005): the browser tells one finger's step
@@ -152,7 +155,7 @@ export class Gestures {
     this.flushClick(e.time);
     this.contacts.set(e.id, { kind: e.kind, startX: e.x, startY: e.y, startTime: e.time, x: e.x, y: e.y });
     if (this.contacts.size === 1) {
-      this.gate?.pressBegan();
+      this.gate?.pressBegan(e.kind !== 'mouse' || e.button === LEFT_BUTTON);
       this.mode = 'press';
       this.longPressDone = false;
       this.controls.hold(true);
@@ -286,6 +289,11 @@ export class Gestures {
     return this.gate?.keyUp(code) ?? false;
   }
 
+  /** The key was pressed in the reveal and is still down: its repeats are the reveal's, not a button's. */
+  holds(code: string): boolean {
+    return this.gate?.holds(code) ?? false;
+  }
+
   /** The reveal is on: the keys and the buttons of the page are not the sky's to leave alone. */
   get revealing(): boolean {
     return this.gate?.revealing ?? false;
@@ -310,35 +318,36 @@ export class Gestures {
       return;
     }
     const last = this.pendingClick;
-    if (
-      last !== null &&
-      e.time - last.time <= DOUBLE_TAP_MS &&
-      Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS
-    ) {
+    if (last !== null && follows(last, e)) {
       this.pendingClick = null;
       this.controls.doubleTap(last.x, last.y);
       return;
     }
     this.flushClick(Infinity);
     this.controls.mark(e.x, e.y);
-    this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0 };
+    this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'mouse' };
   }
 
-  /** A finger's tap acts at once; a second one close to it opens the card of what the first was on (§171). */
+  /**
+   * A finger's tap names at once; a second one close to it opens the card of what the first was on (§171). A
+   * tap that would fly (the star under it is named already) waits as a mouse click does, so that a double tap
+   * opens the card without the flight.
+   */
   private touchTap(e: PointerSample): void {
-    this.flushClick(Infinity);
     const last = this.lastTouch;
-    if (
-      last !== null &&
-      e.time - last.time <= DOUBLE_TAP_MS &&
-      Math.hypot(e.x - last.x, e.y - last.y) <= DOUBLE_TAP_PIXELS
-    ) {
+    if (last !== null && follows(last, e)) {
       this.lastTouch = null;
+      this.pendingClick = null;
       this.controls.doubleTap(last.x, last.y);
       return;
     }
+    this.flushClick(Infinity);
     this.lastTouch = { x: e.x, y: e.y, time: e.time };
-    this.controls.tap(e.x, e.y, e.kind);
+    if (this.controls.flies?.(e.x, e.y) === true) {
+      this.pendingClick = { x: e.x, y: e.y, time: e.time, token: this.gate?.token() ?? 0, kind: 'touch' };
+    } else {
+      this.controls.tap(e.x, e.y, e.kind);
+    }
   }
 
   /** The waiting click acts, once no second click can follow it by `now`; one the reveal has passed over is dropped. */
@@ -347,7 +356,7 @@ export class Gestures {
     if (click === null || now - click.time <= DOUBLE_TAP_MS) return;
     this.pendingClick = null;
     if (this.gate?.stale(click.token) === true) return;
-    this.controls.tap(click.x, click.y, 'mouse');
+    this.controls.tap(click.x, click.y, click.kind);
   }
 
   /** After a finger lifts: the hand lets go, or the one finger left goes on turning without a jump. */

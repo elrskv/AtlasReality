@@ -14,7 +14,8 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { RevealPhase } from './answerReveal';
 
-export type InputKind = 'tap' | 'key-skip' | 'key-other' | 'drag' | 'pinch' | 'wheel' | 'button' | 'card';
+export type InputKind =
+  'tap' | 'aside' | 'key-skip' | 'key-other' | 'drag' | 'pinch' | 'wheel' | 'button' | 'card';
 
 /** `pass`: act as usual; `skip`: skip the reveal and absorb the input; `block`: absorb the input. */
 export type GateVerdict = 'pass' | 'skip' | 'block';
@@ -24,7 +25,8 @@ const blocks = (phase: RevealPhase): boolean =>
 
 export class RevealGate {
   private readonly now = signal<RevealPhase>('idle');
-  private readonly absorbed = new Set<InputKind>();
+  /** The inputs absorbed until their release, by kind and (for keys) by key code. */
+  private readonly absorbed = new Set<string>();
   private count = 0;
 
   /** The phase, for the views. */
@@ -59,16 +61,27 @@ export class RevealGate {
    * An input of this kind begins (a press, a touch, a key down, also a key repeat). A verdict other than `pass`
    * latches the kind: it is absorbed (`block`, the skip acting once) until `end`, whatever the phase becomes.
    */
-  begin(kind: InputKind): GateVerdict {
-    if (this.absorbed.has(kind)) return 'block';
+  begin(kind: InputKind, code = ''): GateVerdict {
+    const latch = `${kind}:${code}`;
+    if (this.absorbed.has(latch)) return 'block';
     const verdict = this.input(kind);
-    if (verdict !== 'pass') this.absorbed.add(kind);
+    if (verdict !== 'pass') this.absorbed.add(latch);
     return verdict;
   }
 
   /** The input of this kind ends (a release, a key up, a cancel): `block` when it was absorbed, else `pass`. */
-  end(kind: InputKind): GateVerdict {
-    return this.absorbed.delete(kind) ? 'block' : 'pass';
+  end(kind: InputKind, code = ''): GateVerdict {
+    return this.absorbed.delete(`${kind}:${code}`) ? 'block' : 'pass';
+  }
+
+  /** Whether this input is still absorbed from its beginning (a key held on past the end of the reveal). */
+  held(kind: InputKind, code = ''): boolean {
+    return this.absorbed.has(`${kind}:${code}`);
+  }
+
+  /** Every key is let go (the page lost focus). */
+  releaseKeys(): void {
+    for (const latch of [...this.absorbed]) if (latch.startsWith('key-')) this.absorbed.delete(latch);
   }
 
   /** Whether the reveal was entered or left since `token` (the counter taken when a delayed click began). */

@@ -172,4 +172,28 @@ describe('gameControls with scheme 3', () => {
     expect(journey.card.value).toBe(1);
     expect(journey.standingAt.value).toBeNull();
   });
+
+  it('off scheme 3, a double tap on a star already named opens the card and flies nowhere', async () => {
+    const { journey, gestures } = world(null);
+    journey.hover(1);
+    gestures.down(touch(1, 0));
+    gestures.up(touch(1, 40));
+    gestures.down(touch(2, 100));
+    gestures.up(touch(2, 140));
+    gestures.tick(2_000);
+    await Promise.resolve();
+    expect(journey.card.value).toBe(1);
+    expect(journey.standingAt.value).toBeNull();
+  });
+
+  it('off scheme 3, one tap on a named star flies once the double tap is out of the question', async () => {
+    const { journey, gestures } = world(null);
+    journey.hover(1);
+    gestures.down(touch(1, 0));
+    gestures.up(touch(1, 40));
+    expect(journey.standingAt.value).toBeNull();
+    gestures.tick(2_000);
+    await Promise.resolve();
+    expect(journey.standingAt.value).toBe(1);
+  });
 });

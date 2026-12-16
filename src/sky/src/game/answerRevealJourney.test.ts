@@ -99,11 +99,21 @@ describe('the reveal over the real journey, camera and spark', () => {
     const api = writingApi([], { fly: () => Promise.resolve(fail('service', 'нет', 'not-found', 404)) });
     const b = new RevealBench(api);
     b.journey.enter(emptySky);
+    await b.frames(8);
+    const where = b.bench.camera.orbit();
     const done = track(b.arrive());
     await b.frames(5);
     expect(done.done).toBe(true);
     expect(b.journey.notice.value).toBe('flight-refused');
     expect(b.store.record?.revealed).toBe(true);
+    // The camera goes back to where the author was when the answer came, not to the framing of the gather.
+    await b.frames(12);
+    expect(b.journey.standingAt.value).toBeNull();
+    const back = b.bench.camera.orbit();
+    expect(back.distance).toBeCloseTo(where.distance, 0);
+    expect(back.target[0]).toBeCloseTo(where.target[0], 0);
+    expect(back.target[1]).toBeCloseTo(where.target[1], 0);
+    expect(back.target[2]).toBeCloseTo(where.target[2], 0);
   });
 
   it('is done when the service does not confirm the flight (no connection): the flight stays, the notice tells', async () => {

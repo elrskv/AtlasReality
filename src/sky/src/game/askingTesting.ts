@@ -124,6 +124,8 @@ export function layingStage(
     },
     failed: () => undefined,
     restore: () => Promise.resolve(null),
+    reread: () => Promise.resolve(null),
+    forget: () => undefined,
   };
 }
 

@@ -39,7 +39,20 @@ class FakeAnswerStage implements AnswerStage {
   }
 
   restore(): Promise<Restoration | null> {
-    return Promise.resolve(this.restoration);
+    return this.restoring ?? Promise.resolve(this.restoration);
+  }
+
+  /** Set by a test to hold the restoration back. */
+  restoring: Promise<Restoration | null> | null = null;
+  rereads: (AnsweredQuestion | null)[] = [];
+
+  reread(): Promise<AnsweredQuestion | null> {
+    this.log.push('reread');
+    return Promise.resolve(this.rereads.shift() ?? null);
+  }
+
+  forget(): void {
+    this.log.push('forget');
   }
 }
 

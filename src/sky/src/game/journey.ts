@@ -217,9 +217,11 @@ export class Journey {
       this.framing.star(star.position, timing?.seconds);
       return 'ok';
     }
-    const by = this.moves.standingFlight;
-    const move = this.moves.flight();
-    const before = memory.remember(this.standing.value, this.came.value, by, this.spark, this.framing);
+    // The flight that put the author here is read before this one begins.
+    const [by, move] = [this.moves.standingFlight, this.moves.flight()];
+    // The reveal's transfer goes back to the view from before its gather (`timing.view`), not the route's framing.
+    const { view } = timing ?? {};
+    const before = memory.remember(this.standing.value, this.came.value, by, this.spark, this.framing, view);
     const threaded = this.travel(star, familyTo(this.view.value, id), timing?.seconds);
     this.store.expectVisit(id);
     const call = () => this.api.fly(id).then(settleVisit(this.store, id));

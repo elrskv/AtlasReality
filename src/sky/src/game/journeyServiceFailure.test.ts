@@ -41,9 +41,9 @@ describe('a 5xx answer to a flight', () => {
     expect(service.journey.standingAt.value).toBe(2);
   });
 
-  it('with no text is told as no answer at all', async () => {
+  it('with no detail is told by the text the client made of it, not as «no connection»', async () => {
     const service = await lostFlight(bench, true, noDetail);
-    expect(service.journey.notice.value).toBe('flight-not-written');
+    expect(service.journey.notice.value).toEqual({ kind: 'flight-unconfirmed', detail: 'generic text' });
   });
 
   it('is reconciled with the trail before the next write', async () => {
@@ -72,9 +72,9 @@ describe.each([true, false])('a 5xx answer to «Назад» (written: %s)', (la
     });
   });
 
-  it('with no text is told as no answer at all', async () => {
+  it('with no detail is told by the text the client made of it, not as «no connection»', async () => {
     const service = await lostBack(noDetail, lands);
-    expect(service.journey.notice.value).toBe('back-failed');
+    expect(service.journey.notice.value).toEqual({ kind: 'back-unconfirmed', detail: 'generic text' });
   });
 
   it('leaves the camera and the trail exactly where no answer leaves them', async () => {
@@ -85,10 +85,11 @@ describe.each([true, false])('a 5xx answer to «Назад» (written: %s)', (la
     expect(service.trail).toEqual(silent.trail);
   });
 
-  it('then puts the traveller at the previous star on the next «Назад», as with no answer', async () => {
+  it('is at the previous star at once; the next «Назад» goes on if it was written, else stands at 4', async () => {
     const service = await lostBack(withDetail, lands);
-    await service.journey.back();
     expect(service.journey.standingAt.value).toBe(3);
+    await service.journey.back();
+    expect(service.journey.standingAt.value).toBe(lands ? 1 : 4);
   });
 
   it('is reconciled with the trail before the next write', async () => {

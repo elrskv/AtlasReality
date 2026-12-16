@@ -4,17 +4,18 @@
 // the rest of the input is absorbed; in `approach` all of it is. A press or a key begun in such a phase stays
 // absorbed until it is let go, even if the phase has passed (`RevealGate.begin` and `end`).
 
-import type { GateVerdict, InputKind, RevealGate } from './revealGate';
+import type { GateVerdict, RevealGate } from './revealGate';
 
 /** What the gesture rules take of the gate. */
-export type PhaseGate = Pick<RevealGate, 'begin' | 'end' | 'input' | 'stale' | 'phaseChanged'>;
+export type PhaseGate = Pick<
+  RevealGate,
+  'begin' | 'end' | 'input' | 'stale' | 'phaseChanged' | 'releaseKeys' | 'held'
+>;
 
 /** The keys that skip the reveal. */
 const SKIP_KEYS: ReadonlySet<string> = new Set(['Space', 'Enter', 'NumpadEnter', 'Escape']);
 /** The keys that act in the game; the others belong to the page (Tab, the arrows…) and are never absorbed. */
 const GAME_KEYS: ReadonlySet<string> = new Set(['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyR', 'KeyF']);
-/** The input kinds a key latches. */
-const KEY_KINDS: readonly InputKind[] = ['key-skip', 'key-other'];
 
 export class GestureGate {
   /** The verdict of the press that is on now (`pass` when none, or when it began outside the reveal). */
@@ -38,14 +39,16 @@ export class GestureGate {
   }
 
   /** The first finger or button went down. */
-  pressBegan(): void {
-    this.press = this.gate.begin('tap');
+  pressBegan(primary = true): void {
+    // Only the primary button (or a finger) skips: a right or a middle button is absorbed like any other input.
+    this.press = this.gate.begin(primary ? 'tap' : 'aside');
     this.skipped = false;
   }
 
   /** The last finger or button came up. */
   pressEnded(): void {
     this.gate.end('tap');
+    this.gate.end('aside');
     this.press = 'pass';
   }
 
@@ -83,21 +86,26 @@ export class GestureGate {
   keyDown(code: string): boolean {
     const skips = SKIP_KEYS.has(code);
     if (!skips && !GAME_KEYS.has(code)) return false;
-    const verdict = this.gate.begin(skips ? 'key-skip' : 'key-other');
+    const verdict = this.gate.begin(skips ? 'key-skip' : 'key-other', code);
     if (verdict === 'skip') this.skip();
     return verdict !== 'pass';
+  }
+
+  /** The key `code` began in the reveal and is still down: it is the gate's until it comes up. */
+  holds(code: string): boolean {
+    return this.gate.held(SKIP_KEYS.has(code) ? 'key-skip' : 'key-other', code);
   }
 
   /** A key came up; `true` when its press was absorbed, so that the page must not act on its release either. */
   keyUp(code: string): boolean {
     const skips = SKIP_KEYS.has(code);
     if (!skips && !GAME_KEYS.has(code)) return false;
-    return this.gate.end(skips ? 'key-skip' : 'key-other') === 'block';
+    return this.gate.end(skips ? 'key-skip' : 'key-other', code) === 'block';
   }
 
   /** The page lost focus: nothing is held any more. */
   releaseAll(): void {
     this.pressEnded();
-    for (const kind of KEY_KINDS) this.gate.end(kind);
+    this.gate.releaseKeys();
   }
 }

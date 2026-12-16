@@ -169,8 +169,12 @@ function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestu
   placer.attach(engine);
   exposeStarAt({ projector: engine, stars }, window.location.search);
   exposeAtlasFog(game.answer.reading, window.location.search);
+  // The panel's layers are read only when the meter is on: nothing is built per frame for the others.
+  const query = new URLSearchParams(window.location.search);
+  const metered = query.has('meter') || query.has('debug');
   engine.onFrame(() => {
     placer.place();
+    if (!metered) return;
     // The panel's layers redraw only when a buffer changed.
     const now = layerDensities(engine.layers);
     if (!sameLayers(layers.peek(), now)) layers.value = now;
@@ -273,7 +277,11 @@ function makeGestures(game: Game, engine: () => Engine | null): Gestures {
       game.journey,
       game.camera,
       {
-        pick: (x, y) => game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine()?.pick(x, y) ?? null,
+        pick: (x, y) => {
+          const id = game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine()?.pick(x, y) ?? null;
+          // A star the fog has not reached is not there to be named or flown to.
+          return id !== null && game.stars.isHidden(id) ? null : id;
+        },
       },
       game.choice,
     ),

@@ -8,6 +8,7 @@ import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar, LinkFami
 import { NOTHING_BEHIND, type Moves, type ServiceTrail } from './moves';
 import { unconfirmed, type Notice } from './notice';
 import type { AtlasApi } from './ports';
+import { isRefusal } from './result';
 import type { Spark } from './spark';
 import type { Star, StarStore } from './stars';
 import type { Drawing, TrailCheck } from './trailCheck';
@@ -40,6 +41,22 @@ export function undraw(marks: Pick<TrailMarks, 'forget' | 'unpass'>, drawing: Dr
   else if (drawing.drawn.threaded) marks.unpass(drawing.from, drawing.star);
 }
 
+/**
+ * «Назад» got no word (clarification 10): the author is at the previous star on the screen, as the move is shown
+ * as done; the trail settles it before the next write (`TrailCheck.backAnswered`). With no previous star known the
+ * author stays, and is told.
+ */
+function goBackLocally(host: BackHost, previous: KnowledgeId | null, notice: Notice): void {
+  const star = previous === null ? undefined : host.store.get(previous);
+  if (star !== undefined) {
+    host.moves.settled();
+    host.travel(star, null);
+    // What is behind the previous star is not known until the trail is read.
+    host.came.value = null;
+  }
+  host.problem.value = notice;
+}
+
 /** «Назад» `move`, pressed on flight `on`, when its turn comes. */
 export async function backMove(host: BackHost, move: number, on: number): Promise<void> {
   const { moves, check } = host;
@@ -68,7 +85,8 @@ export async function backMove(host: BackHost, move: number, on: number): Promis
     if (result.error.code === 'nothing-behind') {
       host.came.value = null;
       host.framing.drawBack('star', host.standing.value, host.routes.value, host.store);
-    } else host.problem.value = unconfirmed('back', result.error);
+    } else if (isRefusal(result.error)) host.problem.value = 'back-refused';
+    else goBackLocally(host, came, unconfirmed('back', result.error));
     // A flight answered while this waited was not shown: it was not the latest move.
     const at = host.standing.value;
     if (host.view.value === null && at !== null) void host.look(at);

@@ -32,7 +32,8 @@ export type AskFailure =
 
 /** What a page that was reloaded finds of the last answer. */
 export interface Restoration {
-  readonly answer: AnsweredQuestion;
+  /** The answer; `null` when the service could not give it now: `reread` asks again, the button waits for it. */
+  readonly answer: AnsweredQuestion | null;
   /** The reveal was not shown to the end: it begins again with `laid`. */
   readonly unfinished: boolean;
 }
@@ -56,6 +57,10 @@ export interface AnswerStage {
   failed(): void;
   /** A page that was reloaded: the last answer of the record, `null` when there is none. */
   restore(sky: SkySnapshot): Promise<Restoration | null>;
+  /** The answer of a restoration that had none: asked again; `null` when it is not there yet. */
+  reread(): Promise<AnsweredQuestion | null>;
+  /** The answer restored will not be shown now (a question was out when the page came): what it held is let go. */
+  forget(): void;
 }
 
 export class Asking {
@@ -73,6 +78,8 @@ export class Asking {
   private readonly failedOver = signal<AnsweredQuestion | null>(null);
   /** The send that has no outcome yet, with its number: «Повторить» sends it again. */
   private held: PendingQuestion | null = null;
+  /** The last answer is being read back (`start`): no question leaves until it is done. */
+  private starting = false;
   /** The answers of this page the service did not keep, drawn from their routes. */
   private readonly unsaved: UnsavedRoutes;
 
@@ -123,17 +130,46 @@ export class Asking {
    */
   async start(sky: SkySnapshot): Promise<void> {
     if (sky.constellations.length === 0) this.open.value = true;
+    // No question leaves while the last answer is being read back: it would race with the recovery below.
+    this.starting = true;
+    let back: Restoration | null;
+    try {
+      back = await this.stage.restore(sky);
+    } finally {
+      this.starting = false;
+    }
     const waiting = this.pending.load();
-    const back = await this.stage.restore(sky);
-    if (back !== null) this.newest.value = back.answer;
+    const unfinished = back?.unfinished === true;
+    // A question out (a send was waiting, or one went out meanwhile) is the newer: the old reveal is let go.
+    if ((waiting !== null || this.working.value) && unfinished) this.stage.forget();
+    const known = back?.answer ?? null;
+    const showsItself = unfinished && waiting === null && !this.working.value;
+    if (known !== null) this.newest.value = known;
+    else if (back !== null && !showsItself) void this.rereadForButton();
+    if (this.working.value) return;
     if (waiting !== null) {
       this.begin(null);
       this.held = waiting;
       await this.recover(waiting);
-    } else if (back?.unfinished === true) {
+    } else if (back !== null && unfinished) {
       this.begin(null);
-      await this.reveal(back.answer);
+      await this.reveal(known ?? (await this.rereadAnswer()));
     }
+  }
+
+  /** The answer of a restoration the service could not give: asked every few seconds until it is there. */
+  private async rereadAnswer(): Promise<AnsweredQuestion> {
+    for (;;) {
+      const answer = await this.stage.reread();
+      if (answer !== null) return answer;
+      await this.clock.wait(SKY_RETRY_MS);
+    }
+  }
+
+  /** The button of an answer that had to be read again: it shows when the answer is there, unless a newer one is. */
+  private async rereadForButton(): Promise<void> {
+    const answer = await this.rereadAnswer();
+    if (this.newest.value === null) this.newest.value = answer;
   }
 
   /**
@@ -171,7 +207,7 @@ export class Asking {
   /** Ask a question of the author's own. */
   async ask(text: string): Promise<void> {
     const question = text.trim();
-    if (question === '' || this.working.value) return;
+    if (question === '' || this.working.value || this.starting) return;
     await this.send({ kind: 'own', text: question }, null);
   }
 
@@ -183,7 +219,7 @@ export class Asking {
   async askNext(n: 1 | 2 | 3): Promise<void> {
     const from = this.reply.value;
     const text = from?.next[n - 1];
-    if (from === null || text === undefined || this.working.value) return;
+    if (from === null || text === undefined || this.working.value || this.starting) return;
     const sent: Sent = this.unsaved.holds(from) ? { kind: 'own', text } : { kind: 'next', from: from.id, n };
     await this.send(sent, from);
   }
@@ -195,7 +231,7 @@ export class Asking {
    */
   async repeat(): Promise<void> {
     const held = this.held;
-    if (held === null || !this.again.value || this.working.value) return;
+    if (held === null || !this.again.value || this.working.value || this.starting) return;
     this.begin(held.sent.kind === 'next' ? this.reply.value : null);
     await this.post({ ...held, sentAt: this.clock.now() });
   }

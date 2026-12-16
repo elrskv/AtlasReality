@@ -43,13 +43,8 @@ export const remember = (
   by: number,
   spark: Spark,
   framing: Framing,
-): Before => ({
-  at,
-  came,
-  by,
-  spark: spark.shown ? spark.position() : null,
-  view: framing.remember(),
-});
+  view: ViewMemory = framing.remember(),
+): Before => ({ at, came, by, spark: spark.shown ? spark.position() : null, view });
 
 /** There was no star to return to (a fresh sky, a card): the spark and the camera are as they were. */
 export const putBack = (before: Before, spark: Spark, framing: Framing): void => {

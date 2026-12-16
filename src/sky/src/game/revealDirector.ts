@@ -7,9 +7,9 @@ import type { AnswerStage, Restoration } from './asking';
 import type { AnswerReveal, StarVeil } from './answerReveal';
 import type { JourneyStage } from './journeyStage';
 import { restore, type AnswerStore } from './lastAnswer';
-import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
+import type { AnsweredQuestion, KnowledgeId, QuestionId, SkySnapshot } from './model';
 import type { AtlasApi } from './ports';
-import { freshThreads } from './revealEngine';
+import { freshThreads, type RevealEngine } from './revealEngine';
 import type { RevealGate } from './revealGate';
 import type { Vec3 } from './vec';
 import { veiledStars } from './veil';
@@ -20,6 +20,8 @@ export interface DirectorParts {
   readonly veil: StarVeil;
   readonly store: AnswerStore;
   readonly api: AtlasApi;
+  /** The engine's side of the reveal (the same the reveal has): threads held after a reload are told to it. */
+  readonly engine?: RevealEngine;
   /** Where the fog waits while a question is out: the current star, else where the camera looks. */
   readonly fogPlace: () => Vec3;
   /** The input gate that learns every phase of the reveal. */
@@ -87,22 +89,48 @@ export class RevealDirector implements AnswerStage {
 
   private early: Promise<Restoration | null> | null = null;
 
+  /** The stars veiled at the reading; they are let go if the answer is not shown (`forget`). */
+  private veiled: readonly KnowledgeId[] = [];
+
   private async read(sky: SkySnapshot): Promise<Restoration | null> {
     const { store, reveal, veil, api } = this.parts;
     const record = store.load();
     const restored = await restore(sky, record, api);
-    if (restored === null || restored.answer === null) {
-      if (record !== null && restored === null) store.clear();
+    if (restored === null) {
+      if (record !== null) store.clear();
       return null;
     }
     const { answer } = restored;
-    if (restored.record.answer !== undefined) this.parts.adoptDry?.(answer);
-    const unfinished = reveal.resume(answer);
-    // A kept answer is on the sky already: its stars stay out of sight from the first frame of the page.
-    if (unfinished && sky.constellations.some((c) => c.questionId === answer.id)) {
-      veil.veil(veiledStars(sky, answer.id));
+    const id = restored.record.questionId;
+    if (answer !== null && restored.record.answer !== undefined) this.parts.adoptDry?.(answer);
+    // The service may not give the answer now: the reveal is still due (the record says so), `reread` asks again.
+    const unfinished = answer === null ? !restored.record.revealed : reveal.resume(answer);
+    // A kept answer is on the sky already: its stars stay out of sight from the first frame of the page, and
+    // its fresh threads are not out yet either.
+    if (unfinished && sky.constellations.some((c) => c.questionId === id)) {
+      this.veiled = veiledStars(sky, id);
+      veil.veil(this.veiled);
+      const fresh = freshThreads(sky.constellations, id);
+      if (fresh.length > 0) this.parts.engine?.hold(fresh);
     }
     return { answer, unfinished };
+  }
+
+  async reread(): Promise<AnsweredQuestion | null> {
+    const { store, reveal, api } = this.parts;
+    const record = store.load();
+    if (record === null) return null;
+    const found = await api.question(record.questionId);
+    if (!found.ok) return null;
+    reveal.resume(found.value);
+    return found.value;
+  }
+
+  /** A question is out: the answer that was to be shown again is not, and its stars and threads come out whole. */
+  forget(): void {
+    for (const id of this.veiled) this.parts.veil.unveil(id);
+    this.veiled = [];
+    this.parts.engine?.finish();
   }
 
   /** The author skips the reveal (a tap on the sky, Space, Enter, Escape); whether there was something to skip. */

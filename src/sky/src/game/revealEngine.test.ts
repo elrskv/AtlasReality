@@ -38,6 +38,20 @@ describe('freshThreads', () => {
     expect(freshThreads([route(1, [10, 11, 10, 11, 11])], 1)).toEqual([[10, 11]]);
   });
 
+  it('keeps a thread walked twice as its first walk, in order and at its first step', () => {
+    const steps = [10, 11, 12, 11, 10];
+    const fresh = freshThreads([route(1, steps)], 1);
+    expect(fresh).toEqual([
+      [10, 11],
+      [11, 12],
+    ]);
+    const { edges } = emergenceOf({ steps, hidden: [], fresh }, revealTimeline(5));
+    expect(edges).toEqual([
+      { from: 10, to: 11, at: 1.5 },
+      { from: 11, to: 12, at: 2 },
+    ]);
+  });
+
   it('is empty for a constellation the sky lacks', () => {
     expect(freshThreads([route(1, [10, 11])], 5)).toEqual([]);
   });

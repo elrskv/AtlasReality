@@ -52,7 +52,7 @@ describe('a flight to a made-up star that the service does not take', () => {
     journey.enter(sky);
     await journey.flyTo(1);
     await journey.flyTo(99, { id: 99, name: 'Область', kind: null });
-    expect(journey.notice.value).toBe('flight-not-written');
+    expect(journey.notice.value).toEqual({ kind: 'flight-unconfirmed', detail: 'сбой' });
     expect(bench.stars.get(99)).toBeDefined();
     expect(journey.standingAt.value).toBe(99);
   });

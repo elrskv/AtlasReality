@@ -109,11 +109,12 @@ export function makeAnswer(deps: AnswerDeps): AnswerAssembly {
   const gate = new RevealGate();
   const store = deps.storage === null ? memoryRecord() : sessionLastAnswer(deps.storage, deps.dry);
   const stage = new JourneyStage(journey, stars);
+  const engine = engineReveal(deps.surface, fog);
   const reveal = new AnswerReveal(stage, fog, stars, store, {
     keepAnswer: deps.dry,
     slow: deps.debug,
     reduced: deps.reducedMotion,
-    engine: engineReveal(deps.surface, fog),
+    engine,
     opened: (questionId) => {
       answerOpened(deps.route, questionId);
     },
@@ -129,6 +130,7 @@ export function makeAnswer(deps: AnswerDeps): AnswerAssembly {
     veil: stars,
     store,
     api: deps.api,
+    engine,
     fogPlace,
     gate,
     adoptDry: (answer) => {

@@ -45,14 +45,14 @@ class Recorder implements Controls {
   }
 }
 
-const mouse = (x: number, time: number, buttons = 1): PointerSample => ({
+const mouse = (x: number, time: number, buttons = 1, button = 0): PointerSample => ({
   id: 1,
   kind: 'mouse',
   x,
   y: 0,
   time,
   buttons,
-  button: 0,
+  button,
 });
 const finger = (id: number, x: number, time: number): PointerSample => ({
   id,
@@ -117,8 +117,22 @@ describe('the gestures during the reveal', () => {
     gestures.move(finger(2, -50, 51));
     gestures.up(finger(3, 150, 60));
     gestures.up(finger(2, -50, 61));
+    // A right click and a middle click.
+    gestures.down(mouse(10, 70, 2, 2));
+    gestures.up(mouse(10, 80, 0, 2));
+    gestures.down(mouse(10, 90, 4, 1));
+    gestures.up(mouse(10, 100, 0, 1));
     expect(skips).toBe(0);
     expect(controls.actions).toEqual([]);
+  });
+
+  it('a right click does not use up the skip of the left click after it', () => {
+    phase('gather');
+    gestures.down(mouse(10, 0, 2, 2));
+    gestures.up(mouse(10, 10, 0, 2));
+    gestures.down(mouse(10, 20));
+    gestures.up(mouse(10, 30, 0));
+    expect(skips).toBe(1);
   });
 
   it('in the approach even a tap is absorbed and skips nothing', () => {
@@ -134,7 +148,8 @@ describe('the gestures during the reveal', () => {
     expect(gestures.key('Space')).toBe(true);
     expect(gestures.key('Enter')).toBe(true);
     expect(gestures.key('Escape')).toBe(true);
-    expect(skips).toBe(1);
+    // Each key is its own press (the latch is by code); the real skip does nothing once the reveal has moved on.
+    expect(skips).toBe(3);
     expect(gestures.key('KeyW')).toBe(true);
     expect(gestures.key('Tab')).toBe(false);
     expect(controls.actions).toEqual([]);

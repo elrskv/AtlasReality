@@ -15,7 +15,11 @@ export interface StarsOnScreen {
     readonly viewport: { readonly width: number; readonly height: number };
     project(position: Vec3, into: ScreenPoint): boolean;
   };
-  readonly stars: { get(id: KnowledgeId): { readonly position: Vec3 } | undefined };
+  readonly stars: {
+    get(id: KnowledgeId): { readonly position: Vec3 } | undefined;
+    /** A star the sky does not show yet (veiled, or in the fog) has no point to click. */
+    isHidden?(id: KnowledgeId): boolean;
+  };
 }
 
 /** Puts `atlasStarAt` on the page with `?debug`; returns the reader it put there, or null. */
@@ -28,7 +32,8 @@ export function exposeStarAt(
   const point: ScreenPoint = { x: 0, y: 0, depth: 0, scale: 0, radius: 0 };
   const read = (id: KnowledgeId): { x: number; y: number } | null => {
     const star = source.stars.get(id);
-    if (star === undefined || !source.projector.project(star.position, point)) return null;
+    if (star === undefined || source.stars.isHidden?.(id) === true) return null;
+    if (!source.projector.project(star.position, point)) return null;
     const { width, height } = source.projector.viewport;
     // `+ 0` turns the -0 that rounding a point just left of the edge gives into 0.
     const x = Math.round(point.x) + 0;

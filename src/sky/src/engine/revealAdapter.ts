@@ -10,6 +10,9 @@ import type { SkyReveal } from './skyReveal';
 /** What the adapter uses of the engine's reveal. */
 export type RevealSurface = Pick<SkyReveal, 'showFog' | 'hideFog' | 'schedule' | 'clear'>;
 
+/** A held thread's moment: far ahead, so that it is not out before the reveal lays its own moments. */
+const HELD_SECONDS = 1e5;
+
 export function engineReveal(reveal: () => RevealSurface | null, fog: FogSource): RevealEngine {
   return {
     fogShown: (shown) => {
@@ -23,6 +26,13 @@ export function engineReveal(reveal: () => RevealSurface | null, fog: FogSource)
       reveal()?.schedule({
         stars: stars.map((star) => ({ id: star.id, after: star.at })),
         threads: edges.map((edge) => ({ from: edge.from, to: edge.to, after: edge.at })),
+      });
+    },
+    // Not out yet: the moment is so far ahead that the thread stays out of sight until `emerge` or `finish`.
+    hold: (threads) => {
+      reveal()?.schedule({
+        stars: [],
+        threads: threads.map(([from, to]) => ({ from, to, after: HELD_SECONDS })),
       });
     },
     finish: () => {

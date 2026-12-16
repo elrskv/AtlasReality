@@ -13,12 +13,11 @@ describe('around the page’s stars, when something goes wrong', () => {
     await fly(B);
     expect(journey.standingAt.value).toBe(B);
     expect(journey.notice.value).toBe('flight-not-written');
-    // The page's star needs nothing of the service; A must be read to be shown: while it cannot, the
-    // author stays at P.
+    // The «Назад» was written, but A could not be read: the author is at P at once (the star before B on the
+    // screen). The next «Назад» reads the trail first and stands where the service is: at A.
     expect(await back()).toBe(P);
-    expect(await back()).toBe(P);
-    service.knowledgeDown = false;
     expect(await back()).toBe(A);
+    service.knowledgeDown = false;
     expect(service.trail).toEqual([A]);
   });
 
@@ -112,8 +111,11 @@ describe('around the page’s stars, when something goes wrong', () => {
     await fly(B);
     service.trailDown = true;
     await fly(P);
-    expect(await back()).toBe(P);
+    // The trail cannot be read, the «Назад» is not confirmed: the author is at the star before P at once.
+    expect(await back()).toBe(B);
     service.trailDown = false;
+    // The trail is read now: the author is put where the service has them, and no stop is popped by that.
+    expect(await back()).toBe(P);
     expect(await back()).toBe(A);
     expect(await back()).toBe(X);
     expect(service.trail).toEqual([X]);

@@ -22,7 +22,10 @@ export interface NoticeModel {
 const TEXTS = {
   'flight-not-written': locale.strings.flightNotWritten,
   'flight-refused': locale.strings.flightRefused,
+  'flight-service-failed': locale.strings.flightServiceFailed,
   'back-failed': locale.strings.backFailed,
+  'back-refused': locale.strings.backRefused,
+  'back-service-failed': locale.strings.backServiceFailed,
 } as const;
 
 function textOf(notice: Notice): string {

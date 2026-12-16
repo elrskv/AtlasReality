@@ -152,7 +152,8 @@ describe('«Назад»', () => {
     land(journey);
     await journey.back();
     expect(journey.notice.value).toBe('back-failed');
-    expect(journey.standingAt.value).toBe(2);
+    // At once at the star before (the trail's `cameFrom`, 4), as the move is shown as done.
+    expect(journey.standingAt.value).toBe(4);
   });
 
   it('draws back locally offline when the trail showed nothing behind and nothing was flown since', async () => {
@@ -187,7 +188,7 @@ describe('«Назад»', () => {
     land(journey);
     await journey.back();
     expect(journey.notice.value).toBe('back-failed');
-    expect(journey.standingAt.value).toBe(3);
+    expect(journey.standingAt.value).toBe(4);
   });
 
   it('places the previous star beside the current one when the sky lacks it', async () => {

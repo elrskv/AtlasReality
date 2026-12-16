@@ -38,7 +38,7 @@ export function gameControls(
   journey: Journey,
   camera: CameraRig,
   picker: Picker,
-  choice?: Pick<TouchChoice, 'tap'>,
+  choice?: Pick<TouchChoice, 'tap' | 'takes'>,
 ): Controls {
   // The star under a mouse click, taken when the button was let go: the click acts a moment later, when
   // the camera may have moved on (`undefined` — nothing marked).
@@ -56,6 +56,11 @@ export function gameControls(
     tap: (x: number, y: number, kind: PointerKind) => {
       if (choice?.tap(x, y, kind) === true) return;
       journey.tap(kind === 'mouse' ? take(x, y) : picker.pick(x, y), kind);
+    },
+    flies: (x, y) => {
+      if (choice?.takes(x, y, 'touch') === true) return false;
+      const id = picker.pick(x, y);
+      return id !== null && journey.hinted.value === id;
     },
     doubleTap: (x, y) => {
       const id = take(x, y);

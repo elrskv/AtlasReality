@@ -35,6 +35,18 @@ const source: StarsOnScreen = {
   },
 };
 
+describe('atlasStarAt over a sky with a star in the fog', () => {
+  it('has no point for a star the sky does not show yet', () => {
+    const read = exposeStarAt(
+      { ...source, stars: { ...source.stars, isHidden: (id: KnowledgeId) => id === 1 } },
+      '?debug',
+      {},
+    );
+    expect(read?.(1)).toBeNull();
+    expect(read?.(8)).toEqual({ x: 799, y: 599 });
+  });
+});
+
 describe('atlasStarAt', () => {
   it('is not on the page without ?debug', () => {
     const page = {};

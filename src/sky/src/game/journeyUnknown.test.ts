@@ -191,30 +191,31 @@ describe.each([
     return service;
   }
 
-  it('that was written: the next «Назад» does not pop a second stop', async () => {
+  it('that was written: the author is at the previous star at once, and the next «Назад» pops one stop', async () => {
     const service = await lostBack(true);
-    expect(service.journey.notice.value).toBe('back-failed');
-    await service.journey.back();
-    expect(service.backs).toBe(1);
-    expect(service.trail).toEqual([1, 3]);
     expect(service.journey.standingAt.value).toBe(3);
-  });
-
-  it('that was not written: the next «Назад» is sent and goes back one stop', async () => {
-    const service = await lostBack(false);
     await service.journey.back();
     expect(service.backs).toBe(2);
-    expect(service.trail).toEqual([1, 3]);
+    expect(service.trail).toEqual([1]);
+    expect(service.journey.standingAt.value).toBe(1);
+  });
+
+  it('that was not written: the next «Назад» stands where the service is and pops nothing', async () => {
+    const service = await lostBack(false);
     expect(service.journey.standingAt.value).toBe(3);
+    await service.journey.back();
+    expect(service.backs).toBe(1);
+    expect(service.trail).toEqual([1, 3, 4]);
+    expect(service.journey.standingAt.value).toBe(4);
   });
 
   it('that was written: a flight after it is written from where the service is', async () => {
     const service = await lostBack(true);
     const reads = service.reads;
-    await service.journey.flyTo(3);
+    await service.journey.flyTo(2);
     expect(service.reads).toBe(reads + 1);
-    expect(service.flights).toEqual([1, 3, 4]);
-    expect(service.journey.standingAt.value).toBe(3);
+    expect(service.flights).toEqual([1, 3, 4, 2]);
+    expect(service.journey.standingAt.value).toBe(2);
   });
 });
 

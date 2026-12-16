@@ -76,7 +76,7 @@ describe('gameControls', () => {
     expect(journey.standingAt.value).toBeNull();
   });
 
-  it('on the phone two quick taps on a way name it, then fly: no card', () => {
+  it('on the phone two taps on a way name it, then fly (once no double tap can follow): no card', async () => {
     const camera = new CameraRig(skyOrbit([]));
     const journey = new Journey(
       stubApi({
@@ -112,6 +112,9 @@ describe('gameControls', () => {
     // Not a double tap (§171): that opens the card.
     gestures.down(finger(2, 1_000));
     gestures.up(finger(2, 1_040));
+    // A tap that flies waits as a click does, so that a double tap can open the card instead.
+    gestures.tick(2_000);
+    await Promise.resolve();
     expect(journey.standingAt.value).toBe(1);
     expect(journey.card.value).toBeNull();
   });

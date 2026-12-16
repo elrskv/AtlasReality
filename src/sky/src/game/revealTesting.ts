@@ -56,6 +56,7 @@ export class RevealBench {
       veil: this.bench.stars,
       store,
       api,
+      ...(options.engine === undefined ? {} : { engine: options.engine }),
       fogPlace: () => this.bench.camera.lookingAt(),
       gate: this.gate,
       ...(adoptDry === undefined ? {} : { adoptDry }),

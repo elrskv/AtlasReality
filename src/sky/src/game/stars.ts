@@ -75,6 +75,9 @@ export class StarStore {
 
   /** Moves whenever what the sky shows changes. */
   readonly revision: ReadonlySignal<number> = this.counter;
+  private readonly concealing = signal(0);
+  /** Moves when a star is lifted concealed and at each star the fog passes: no buffer is rewritten for it. */
+  readonly concealment: ReadonlySignal<number> = this.concealing;
 
   /** Put batch `id` on the sky, replacing what it showed before. Known stars keep their place. */
   put(id: BatchId, batch: Batch): void {
@@ -129,11 +132,22 @@ export class StarStore {
       changed = true;
     }
     if (changed) this.counter.value += 1;
+    if (changed && conceal) this.concealing.value += 1;
   }
 
-  /** The fog has passed `id`: it is no longer concealed. The revision moves once, for the last of them. */
+  /**
+   * The fog has passed `id`: it is no longer concealed. The revision moves once, for the last of them; the
+   * concealment signal at every star, for the labels, which follow the fog.
+   */
   settle(id: KnowledgeId): void {
-    if (this.concealed.delete(id) && this.concealed.size === 0) this.counter.value += 1;
+    if (!this.concealed.delete(id)) return;
+    this.concealing.value += 1;
+    if (this.concealed.size === 0) this.counter.value += 1;
+  }
+
+  /** The sky does not show this star now: veiled, or lifted and not passed by the fog yet. Not to be named or picked. */
+  isHidden(id: KnowledgeId): boolean {
+    return this.veiled.has(id) || this.concealed.has(id);
   }
 
   /** The star is lifted but the fog has not passed it yet: no label, no pick. */

@@ -93,7 +93,9 @@ export class CanvasInput {
   private key(e: KeyboardEvent): void {
     if (e.defaultPrevented) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!skyTakesKey(this.targetOf(e.target), e.code, this.gestures.revealing)) return;
+    // A key that began in the reveal stays the gate's after `done` too: its repeats must not click a button.
+    const gates = this.gestures.revealing || this.gestures.holds(e.code);
+    if (!skyTakesKey(this.targetOf(e.target), e.code, gates)) return;
     if (this.gestures.key(e.code, e.repeat)) e.preventDefault();
   }
 

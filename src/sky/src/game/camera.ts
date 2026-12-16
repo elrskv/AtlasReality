@@ -6,6 +6,7 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import { SelfTurn } from './selfTurn';
+import { SPRING_STEP, stepSpring } from './spring';
 import type { Vec3 } from './vec';
 
 /** A pose of the rig: the point looked at, how far the eye stands, from which side (radians). */
@@ -43,8 +44,7 @@ const FLIGHT_FREQUENCY = 4.5;
 const TIMED_STIFFNESS = 10;
 const MIN_TIMED_SECONDS = 0.05;
 /** A flight is over when every part of the pose is this close to its goal and this slow. */
-const ARRIVE_GAP = 0.02;
-const ARRIVE_SPEED = 0.05;
+const ARRIVED = { gap: 0.02, speed: 0.05 };
 /** A sample of the hand's speed weighs this much against the previous ones (smoothing). */
 const SPEED_SMOOTHING = 0.5;
 
@@ -336,13 +336,13 @@ export class CameraRig {
   private followSpring(seconds: number): void {
     const w = this.frequency;
     this.timeLeft -= seconds;
+    // Semi-implicit Euler holds only while w·dt is small: a short timed glide has a stiff spring, so a frame
+    // is cut into steps of w·dt <= SPRING_STEP, and the gap never grows.
+    const steps = Math.max(1, Math.ceil((w * seconds) / SPRING_STEP));
+    const dt = seconds / steps;
     let settled = true;
-    for (let i = 0; i < PARTS; i++) {
-      const gap = (this.pose[i] ?? 0) - (this.goal[i] ?? 0);
-      const v = (this.velocity[i] ?? 0) + (-w * w * gap - 2 * w * (this.velocity[i] ?? 0)) * seconds;
-      this.velocity[i] = v;
-      this.pose[i] = (this.pose[i] ?? 0) + v * seconds;
-      if (Math.abs(gap) > ARRIVE_GAP || Math.abs(v) > ARRIVE_SPEED) settled = false;
+    for (let s = 0; s < steps; s++) {
+      settled = stepSpring(this.pose, this.velocity, this.goal, w, dt, ARRIVED);
     }
     // A timed glide is at its pose when its time is up, however far the spring still was.
     if (settled || this.timeLeft <= 0) {

@@ -137,7 +137,7 @@ describe('a star the service does not know (BUG-017)', () => {
     expect(flights).toEqual([1]);
   });
 
-  it('keeps its place when the star behind it cannot be read: the next «Назад» tries the same again', async () => {
+  it('goes to the star behind it at once when no answer comes; the next «Назад» reads the trail first', async () => {
     const journey = bench.make(api);
     journey.enter(laid);
     await journey.flyTo(1);
@@ -147,11 +147,12 @@ describe('a star the service does not know (BUG-017)', () => {
     offline = true;
     await journey.back();
     land(journey);
-    expect(journey.standingAt.value).toBe(77);
+    expect(journey.standingAt.value).toBe(1);
     offline = false;
+    // The service's trail says nothing of the page's star: the author is put back where the move began.
     await journey.back();
     land(journey);
-    expect(journey.standingAt.value).toBe(1);
+    expect(journey.standingAt.value).toBe(77);
     expect(backs).toBe(0);
   });
 

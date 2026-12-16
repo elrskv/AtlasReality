@@ -9,6 +9,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import { FOG_DISPERSE_SECONDS, paceFor } from './answerFog';
 import type { AnswerFog } from './answerFog';
+import type { ViewMemory } from './framing';
 import type { LastAnswer, AnswerStore } from './lastAnswer';
 import type { AnsweredQuestion, KnowledgeId, QuestionId } from './model';
 import { emergenceOf } from './revealEngine';
@@ -26,6 +27,8 @@ export const LANDING_MARGIN_SECONDS = 2;
 /** How the carried flight is timed: the reveal sets it, so that the flight ends with the approach. */
 export interface FlightTiming {
   readonly seconds: number;
+  /** The camera's view from before the gather framed the route: a refused flight puts the camera back to it. */
+  readonly view?: ViewMemory;
 }
 
 /** How the service took the flight, as it is known later: not the reveal's business any more. */

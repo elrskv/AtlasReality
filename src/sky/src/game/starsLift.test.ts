@@ -49,6 +49,28 @@ describe('StarStore.lift and settle (plan item 10)', () => {
     expect(store.revision.value).toBe(lifted + 1);
   });
 
+  it('moves the concealment signal at each star the fog passes, so the labels follow it in time', () => {
+    const store = veiledSky();
+    store.lift([2, 3], true);
+    const lifted = store.concealment.value;
+    store.settle(2);
+    expect(store.concealment.value).toBe(lifted + 1);
+    store.settle(2);
+    expect(store.concealment.value).toBe(lifted + 1);
+    store.settle(3);
+    expect(store.concealment.value).toBe(lifted + 2);
+  });
+
+  it('tells a star the sky does not show yet (veiled, or lifted and not passed) from one it shows', () => {
+    const store = veiledSky();
+    expect(store.isHidden(2)).toBe(true);
+    store.lift([2, 3], true);
+    expect(store.isHidden(2)).toBe(true);
+    store.settle(2);
+    expect(store.isHidden(2)).toBe(false);
+    expect(store.isHidden(1)).toBe(false);
+  });
+
   it('conceals nothing when not asked to, and ignores a star that is not concealed', () => {
     const store = veiledSky();
     store.lift([2, 3], false);

@@ -3,6 +3,7 @@
 // director's time, and the transfer to the first star is the journey's own flight, only timed.
 
 import type { FlightTiming, RevealFlight, RevealStage } from './answerReveal';
+import type { ViewMemory } from './framing';
 import type { Journey } from './journey';
 import type { KnowledgeId, QuestionId, SkySnapshot } from './model';
 import type { StarStore } from './stars';
@@ -12,6 +13,7 @@ export class JourneyStage implements RevealStage {
   /** The skies offered for laying, by the number of the constellation they carry. */
   private readonly skies = new Map<QuestionId, SkySnapshot>();
   private places: readonly Vec3[] = [];
+  private before: ViewMemory | null = null;
 
   constructor(
     private readonly journey: Journey,
@@ -31,11 +33,16 @@ export class JourneyStage implements RevealStage {
   }
 
   frameRoute(_questionId: QuestionId, seconds: number): void {
-    if (this.places.length > 0) this.journey.framing.constellation(this.places, seconds);
+    if (this.places.length === 0) return;
+    // Where the author was when the answer came: a refused transfer goes back there, not to this framing.
+    this.before = this.journey.framing.remember();
+    this.journey.framing.constellation(this.places, seconds);
   }
 
   flyTo(id: KnowledgeId, timing: FlightTiming): RevealFlight {
-    const answered = this.journey.flyTo(id, undefined, timing);
+    const view = this.before ?? undefined;
+    this.before = null;
+    const answered = this.journey.flyTo(id, undefined, view === undefined ? timing : { ...timing, view });
     return { arrived: this.journey.landed(), answered };
   }
 

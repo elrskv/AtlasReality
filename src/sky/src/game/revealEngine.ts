@@ -30,6 +30,8 @@ export interface RevealEngine {
   fogShown(shown: boolean): void;
   /** The moments of the route about to be shown, in seconds from now: one unit on both sides. Replaces the last. */
   emerge(emergence: Emergence): void;
+  /** These threads are not out yet (a reload mid-reveal): they stay out of sight until `emerge` or `finish`. */
+  hold(threads: readonly (readonly [KnowledgeId, KnowledgeId])[]): void;
   /** The reveal ends early: whatever has not come out comes out now. */
   finish(): void;
 }
@@ -62,7 +64,9 @@ export function emergenceOf(route: ScheduledRoute, timeline: RevealTimeline): Em
   });
   const edges: EdgeMoment[] = [];
   for (const [from, to] of route.fresh) {
-    const step = route.steps.findIndex((id, i) => id === to && route.steps[i - 1] === from);
+    const step = route.steps.findIndex(
+      (id, i) => (id === to && route.steps[i - 1] === from) || (id === from && route.steps[i - 1] === to),
+    );
     if (step >= 0) edges.push({ from, to, at: at(step) });
   }
   return { stars, edges };
@@ -92,7 +96,8 @@ export function freshThreads(
   route.forEach((id, i) => {
     const before = route[i - 1];
     if (before === undefined || before === id || old.has(key(before, id))) return;
-    fresh.set(key(before, id), [before, id]);
+    // A thread walked twice keeps its first walk: its orientation and the step it comes out at.
+    if (!fresh.has(key(before, id))) fresh.set(key(before, id), [before, id]);
   });
   return [...fresh.values()];
 }

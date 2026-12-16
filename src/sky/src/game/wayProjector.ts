@@ -51,7 +51,7 @@ export interface WaySky {
  */
 export function wayProjector(
   sky: WaySky,
-  stars: { get(id: KnowledgeId): Star | undefined },
+  stars: { get(id: KnowledgeId): Star | undefined; isHidden?(id: KnowledgeId): boolean },
   projector: () => Projector | null,
 ): WayProjector {
   const standing = (): Star | undefined => {
@@ -74,6 +74,8 @@ export function wayProjector(
       if (eye === null || from === undefined) return [];
       const ends: WayEnd[] = [];
       for (const { to } of sky.ways.value?.ways ?? []) {
+        // A star the fog has not reached is not a way to choose yet.
+        if (stars.isHidden?.(to) === true) continue;
         const star = stars.get(to);
         const at = star === undefined ? null : wayEndOnScreen(eye, from.position, star.position);
         if (at !== null) ends.push({ to, at });

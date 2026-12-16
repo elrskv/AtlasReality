@@ -61,11 +61,24 @@ describe('engineReveal', () => {
     expect(book.pending).toBe(false);
   });
 
+  it('keeps held threads out of sight until the moments come or the reveal ends', () => {
+    const { surface: made, book } = surface(3);
+    const engine = engineReveal(() => made, new AnswerFog());
+    engine.hold([[10, 11]]);
+    expect(book.threadAt(10, 11)).toBeGreaterThan(book.now + 1000);
+    engine.emerge({ stars: [], edges: [{ from: 10, to: 11, at: 1 }] });
+    expect(book.threadAt(10, 11)).toBeCloseTo(4);
+    engine.hold([[10, 11]]);
+    engine.finish();
+    expect(book.pending).toBe(false);
+  });
+
   it('does nothing before the renderer is up', () => {
     const engine = engineReveal(() => null, new AnswerFog());
     expect(() => {
       engine.fogShown(true);
       engine.emerge({ stars: [], edges: [] });
+      engine.hold([[1, 2]]);
       engine.finish();
     }).not.toThrow();
   });

@@ -52,6 +52,11 @@ export class TouchChoice {
     });
   }
 
+  /** Whether the scheme takes a tap there (a way or a clear): no flight of the journey's own follows it. */
+  takes(x: number, y: number, kind: PointerKind): boolean {
+    return kind === 'touch' && this.aim.at({ x, y }) !== null;
+  }
+
   /**
    * A tap at `x`, `y` of a finger. `true` — the scheme took it (a way was chosen or the choice cleared), the
    * journey's own two taps do not follow; `false` — the author is not at a star, the touch is the old one.

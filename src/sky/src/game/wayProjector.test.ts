@@ -101,6 +101,12 @@ describe('wayProjector', () => {
     expect(wayProjector(sky(null), stars, () => eye).wayEnds()).toEqual([]);
   });
 
+  it('leaves out a way to a star the fog has not reached yet', () => {
+    const hiding = { get: (id: number) => stars.get(id), isHidden: (id: number) => id === 3 };
+    const ends = wayProjector(sky([2, 3]), hiding, () => eye).wayEnds();
+    expect(ends.map(({ to }) => to)).toEqual([2]);
+  });
+
   it('lists an end behind the eye by where its thread leaves the screen', () => {
     const [end] = wayProjector(sky([4]), stars, () => eye).wayEnds();
     expect(end?.to).toBe(4);
