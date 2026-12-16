@@ -78,6 +78,7 @@ src/sky/
 | `engine`, `ui` | `game` |
 | `api` | `game` — types and the `AtlasApi` port it implements (the linter so far forbids `api` only `engine` and `ui`; it does not catch value imports from `game` — TD-25) |
 | `main.ts` | everything: assembles the parts and passes dependencies; nobody imports `main.ts` itself (the linter does not forbid it yet — TD-25) |
+| `make*.ts`, `startEngine.ts`, `gatedJourney.ts` (next to `main.ts`) | everything, as `main.ts`: they are its parts, split out for size — each assembles one piece (the answer, the card, the route, the meter, the engine); only `main.ts` imports them |
 
 - `game` declares what it needs from the service as an interface (`AtlasApi`); `api` implements it; `main.ts` wires them. No global objects and no singletons except the assembly in `main.ts`.
 - One module, one responsibility. A module longer than 300 lines or a function longer than 50 is a reason to split; an exception is explained by a comment.
