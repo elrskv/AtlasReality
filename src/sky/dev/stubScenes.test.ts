@@ -85,3 +85,21 @@ describe('the scenes of routes', () => {
     expect(withStep).toHaveLength(2);
   });
 });
+
+describe('the AI failing by ?delay=error', () => {
+  it('still gives a written send back, and 422 to its number reused for another text', () => {
+    const service = new StubService();
+    expect(service.ask('Что такое свет?', false, 'k1').status).toBe(200);
+    service.failingAi.add('k1');
+    expect(service.ask('Что такое свет?', false, 'k1').status).toBe(200);
+    expect(service.ask('Что такое тьма?', false, 'k1').status).toBe(422);
+  });
+
+  it('fails a new send where the AI would answer', () => {
+    const service = new StubService();
+    service.failingAi.add('k2');
+    expect(service.ask('Что такое свет?', false, 'k2').status).toBe(502);
+    service.failingAi.delete('k2');
+    expect(service.ask('Что такое свет?', false, 'k2').status).toBe(200);
+  });
+});

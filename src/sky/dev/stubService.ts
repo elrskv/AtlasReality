@@ -233,7 +233,7 @@ export class StubService {
   ask(text: string, dry: boolean, submission: string | null = null): StubReply {
     const body = cleanQuestion(text);
     return this.submitted(submission, ownSent(text), dry, () => {
-      if (body.includes('ошибка')) return aiFailed();
+      if (body.includes('ошибка') || this.aiFailsFor(submission)) return aiFailed();
       return this.book.write(body, null, null, dry);
     });
   }
@@ -247,10 +247,20 @@ export class StubService {
     const suggested = this.book.get(id) === undefined ? undefined : this.book.suggestion(id, n);
     if (suggested === undefined) return problem(404, 'not-found', 'такого вопроса нет');
     return this.submitted(submission, nextSent(id, n), dry, () => {
-      if (suggested.question.includes('ошибка')) return aiFailed();
+      if (suggested.question.includes('ошибка') || this.aiFailsFor(submission)) return aiFailed();
       const into = suggested.askedAt === null ? suggested : null;
       return this.book.write(suggested.question, id, into, dry);
     });
+  }
+
+  /**
+   * Sends whose AI is to fail (`?delay=error` on the page): the failure comes where the AI would answer,
+   * after the checks of a number already written, so a replay still gets its question and a reuse 422.
+   */
+  readonly failingAi = new Set<string>();
+
+  private aiFailsFor(submission: string | null): boolean {
+    return submission !== null && this.failingAi.has(submission);
   }
 
   /** The question written under a number of a send; 409 while it is being written, 404 when nothing is. */

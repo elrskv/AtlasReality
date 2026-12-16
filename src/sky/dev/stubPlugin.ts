@@ -50,12 +50,16 @@ async function answer(service: StubService, request: IncomingMessage, url: URL):
   const sent = service.sentAs(method, url, body);
   const busy = service.startWriting(submission, sent);
   if (busy !== null) return busy;
+  const wait = aiWait(new URL(request.headers.referer ?? 'http://stub').searchParams);
+  const fails = asksTheAi && wait.fails;
+  if (fails && submission !== null) service.failingAi.add(submission);
   try {
-    const wait = aiWait(new URL(request.headers.referer ?? 'http://stub').searchParams);
     await delay(asksTheAi ? wait.ms : NETWORK_DELAY_MS);
-    if (asksTheAi && wait.fails) return aiFails;
+    // A send with no number has no written question to come back to: it fails at once.
+    if (fails && submission === null) return aiFails;
     return await service.dispatchAsync(method, url, body, submission);
   } finally {
+    if (fails && submission !== null) service.failingAi.delete(submission);
     service.stopWriting(submission, sent);
   }
 }
