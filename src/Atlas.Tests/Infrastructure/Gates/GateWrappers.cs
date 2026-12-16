@@ -64,7 +64,12 @@ internal sealed class LockSpy(ISubmissionLock inner, GateHooks hooks) : ISubmiss
         return attempt.Lease is null ? attempt : attempt with { Lease = new LeaseSpy(attempt.Lease, hooks) };
     }
 
-    public SubmissionHold? Peek(Guid id) => inner.Peek(id);
+    public SubmissionHold? Peek(Guid id)
+    {
+        SubmissionHold? hold = inner.Peek(id);
+        hooks.AfterPeek?.Invoke(id, hold);
+        return hold;
+    }
 
     private sealed class LeaseSpy(ISubmissionLease inner, GateHooks hooks) : ISubmissionLease
     {

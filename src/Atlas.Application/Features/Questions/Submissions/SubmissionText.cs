@@ -11,15 +11,17 @@ namespace Atlas.Application.Features.Questions.Submissions;
 internal static class SubmissionText
 {
     /// <summary>
-    /// In this order: a lone surrogate becomes U+FFFD; format characters (Cf, zero-width ones too) are removed; NFC; white space and
-    /// control characters (Cc) become a space; spaces are collapsed and the ends trimmed. The format characters go before NFC: a
-    /// zero-width joiner between a letter and its combining mark would otherwise keep the two from composing. The length is never cut.
+    /// In this order: a lone surrogate and the noncharacter U+FFFE become U+FFFD; format characters (Cf, zero-width ones too) are
+    /// removed; NFC; white space and control characters (Cc) become a space; spaces are collapsed and the ends trimmed. The format
+    /// characters go before NFC: a zero-width joiner between a letter and its combining mark would otherwise keep the two from composing.
+    /// The length is never cut. U+FFFE is in the first step since B001 1.4: before, a text with it failed with 500, so no stored
+    /// fingerprint has it and the version of the fingerprint stays.
     /// </summary>
     /// <param name="text">The text as it came in the request.</param>
     public static string Canonical(string text)
     {
-        // A lone surrogate cannot be normalised (Normalize throws), so it goes first.
-        string normalised = RemoveFormatCharacters(ReplaceLoneSurrogates(text)).Normalize(NormalizationForm.FormC);
+        // A lone surrogate and U+FFFE cannot be normalised (Normalize throws), so they go first.
+        string normalised = RemoveFormatCharacters(ReplaceUnnormalisable(text)).Normalize(NormalizationForm.FormC);
         var result = new StringBuilder(normalised.Length);
         bool space = false;
         foreach (Rune rune in normalised.EnumerateRunes())
@@ -57,7 +59,8 @@ internal static class SubmissionText
         return kept.ToString();
     }
 
-    private static string ReplaceLoneSurrogates(string text)
+    // A lone surrogate and U+FFFE: the two kinds of character string.Normalize refuses with ArgumentException.
+    private static string ReplaceUnnormalisable(string text)
     {
         StringBuilder? fixedText = null;
         for (int i = 0; i < text.Length; i++)
@@ -69,7 +72,7 @@ internal static class SubmissionText
                 fixedText?.Append(c).Append(text[i + 1]);
                 i++;
             }
-            else if (char.IsSurrogate(c))
+            else if (char.IsSurrogate(c) || c == '￾')
             {
                 fixedText ??= new StringBuilder(text, 0, i, text.Length);
                 fixedText.Append('�');

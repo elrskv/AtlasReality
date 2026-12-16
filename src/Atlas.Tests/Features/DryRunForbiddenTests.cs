@@ -111,16 +111,18 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
         string other = Fresh("Другой");
         await InsertQuestionAsync(taken, FingerprintOf(other), other);
         var running = Guid.NewGuid();
+        // One text for the question in work and its repeat: without the refusal the repeat would be a 409, not a 422.
+        string inWork = Fresh("В работе");
         var gate = new Gate();
         Hooks.AiBefore = (_, ct) => gate.PassAsync(ct);
-        Task<HttpResponseMessage> first = AskAsync(Fresh("В работе"), running);
+        Task<HttpResponseMessage> first = AskAsync(inWork, running);
         await gate.ReachedAsync();
 
         // A number already recorded with this text, a number taken by another text, a number in work, a text over the limit and a
         // number that is no UUID: all of them the same 403, not a 200, 422, 409 or 400.
         HttpResponseMessage again = await AskAsync(text, recorded, "?dry=true");
         HttpResponseMessage mismatch = await AskAsync(Fresh("Третий"), taken, "?dry=true");
-        HttpResponseMessage busy = await AskAsync(Fresh("В работе"), running, "?dry=true");
+        HttpResponseMessage busy = await AskAsync(inWork, running, "?dry=true");
         HttpResponseMessage tooLong = await AskAsync(new string('а', QuestionOptions.DefaultMaxLength + 1), null, "?dry=true");
         HttpResponseMessage notUuid = await AskAsync(Fresh(), null, "?dry=true", header: "not-a-uuid");
         gate.Open();
