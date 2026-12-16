@@ -7,7 +7,7 @@
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
 import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
-import { findAnswer, type PendingQuestion, type PendingStore, type Sent } from './pending';
+import { findAfterFailure, findAnswer, type PendingQuestion, type PendingStore, type Sent } from './pending';
 import type { AtlasApi, Clock, Entropy } from './ports';
 import type { Failure } from './result';
 import { uuidV4 } from './submission';
@@ -233,7 +233,8 @@ export class Asking {
     const held = this.held;
     if (held === null || !this.again.value || this.working.value || this.starting) return;
     this.begin(held.sent.kind === 'next' ? this.reply.value : null);
-    await this.post({ ...held, sentAt: this.clock.now() });
+    // A new send: the mark of the earlier 5xx does not go with it.
+    await this.post({ number: held.number, sent: held.sent, sentAt: this.clock.now() });
   }
 
   /** A question is on its way; `read` — the answer it was suggested by, to come back if it fails. */
@@ -274,19 +275,36 @@ export class Asking {
    */
   private async answeredWithError(waiting: PendingQuestion, error: Failure): Promise<void> {
     if (error.status === undefined || error.code === IN_PROGRESS) await this.recover(waiting);
-    else this.fail({ reason: 'service', message: error.message }, serverFailed(error));
+    else {
+      if (serverFailed(error)) this.noteFailed(waiting);
+      this.fail({ reason: 'service', message: error.message }, serverFailed(error));
+    }
+  }
+
+  /** The send ended in a 5xx: the note says so, so that a reload looks for the number once (clarification 18). */
+  private noteFailed(waiting: PendingQuestion): void {
+    if (waiting.seekOnly === true) return;
+    const noted: PendingQuestion = { ...waiting, failed: true };
+    this.held = noted;
+    this.pending.save(noted);
   }
 
   private async recover(waiting: PendingQuestion): Promise<void> {
-    const found = await findAnswer(this.api, this.clock, waiting);
+    const found =
+      waiting.failed === true
+        ? await findAfterFailure(this.api, this.clock, waiting)
+        : await findAnswer(this.api, this.clock, waiting);
     // A send an older page kept is only looked for: whether it went dry cannot be told.
     const resendable = waiting.seekOnly !== true;
     if (found === null) this.fail({ reason: 'lost' }, resendable);
     else if (found.ok) await this.finish(found.value);
     // A failure of the service itself (5xx) tells nothing of whether the send was written: the number stays
     // for «Повторить» (clarification 18, TD-40). Any other error of the search is about the number: final.
-    else
-      this.fail({ reason: 'service', message: found.error.message }, resendable && serverFailed(found.error));
+    else {
+      const again = resendable && serverFailed(found.error);
+      if (again) this.noteFailed(waiting);
+      this.fail({ reason: 'service', message: found.error.message }, again);
+    }
   }
 
   private forget(): void {

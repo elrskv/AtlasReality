@@ -12,7 +12,7 @@ export const SEARCH_EVERY_MS = 3_000;
 export const SEARCH_FOR_MS = 200_000;
 /** A look at the service gets at least this long, ms, even at the end of the window. */
 export const SEARCH_LEAST_LOOK_MS = 1_000;
-/** The service cuts a question to this many characters (B001, `HumanText.Clean`). */
+/** The longest question the field takes; the service brings it to `SubmissionText.Canonical` (B001 1.4). */
 export const MAX_QUESTION = 1_000;
 
 /** What was sent: the author's own question, or suggested question `n` of the answer `from`. */
@@ -32,6 +32,11 @@ export interface PendingQuestion {
    * and never sent again («Повторить» is not offered).
    */
   readonly seekOnly?: true;
+  /**
+   * The send ended in a 5xx (the service's, or of the search by the number): a reload then looks for the
+   * number once instead of waiting out the window (`findAfterFailure`, clarification 18, TD-43).
+   */
+  readonly failed?: true;
 }
 
 /** Where the pending question waits; in the browser, the session's storage. */
@@ -70,4 +75,23 @@ export async function findAnswer(
     if (left <= 0) return null;
     await clock.wait(Math.min(SEARCH_EVERY_MS, left));
   }
+}
+
+/**
+ * A reload after a send that ended in a 5xx: the window of the send is not waited out, the service is asked
+ * once. 200 is the answer; 404 is `null` (the send is over, nothing was written: «ответ не найден»); 409 (still
+ * being written) and no connection go on as {@link findAnswer} does, a window of 200 seconds from now; any
+ * other error of the service, 5xx included, is final and is returned.
+ */
+export async function findAfterFailure(
+  api: AtlasApi,
+  clock: Clock,
+  pending: PendingQuestion,
+): Promise<Result<AnsweredQuestion> | null> {
+  const first = await api.bySubmission(pending.number, SEARCH_FOR_MS);
+  if (first.ok) return first;
+  if (first.error.status === 404) return null;
+  if (!isNotYet(first.error)) return first;
+  await clock.wait(SEARCH_EVERY_MS);
+  return findAnswer(api, clock, { ...pending, sentAt: clock.now() });
 }

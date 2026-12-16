@@ -27,6 +27,20 @@ const next: PendingQuestion = {
   sentAt: 456,
 };
 
+describe('sessionPending, the mark of a send that ended in 5xx', () => {
+  it('keeps the mark through a save and a load', () => {
+    const store = sessionPending(memory());
+    store.save({ ...own, failed: true });
+    expect(store.load()).toEqual({ ...own, failed: true });
+  });
+
+  it('reads no mark from a note that has anything but true there', () => {
+    const items = memory();
+    items.setItem('atlas.pending-question.v2', JSON.stringify({ ...own, failed: 'yes' }));
+    expect(sessionPending(items).load()).toEqual(own);
+  });
+});
+
 describe('sessionPending', () => {
   it('keeps the send with its number until it is cleared', () => {
     const store = sessionPending(memory());

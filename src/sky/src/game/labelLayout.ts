@@ -11,6 +11,7 @@
 // All of those take it at once, so no timer is kept; a new label waits only while a fading one stands where
 // it would.
 
+import { boxesTouch } from './labelBox';
 import { clampLabel, LabelRoom, onScreen, type Projector, type ScreenPoint } from './labels';
 import { LABEL_CAPACITY, LabelKind, type LabelCandidate, type LabelRules } from './starLabels';
 
@@ -64,6 +65,9 @@ export class LabelLayout {
   private readonly hero = { set: false, x: 0, y: 0, radius: 0, depth: 0 };
   /** Where the current star projects this frame, on the screen or not: the point the ways rank from. */
   private readonly focus = { set: false, x: 0, y: 0 };
+  /** The label of the current star when it stands this frame, else -1: the plate under the cursor keeps off it. */
+  private current = -1;
+  private viewport: Projector['viewport'] = { width: 0, height: 0 };
 
   constructor(private rules: LabelRules) {}
 
@@ -205,6 +209,8 @@ export class LabelLayout {
   private projectAll(projector: Projector): void {
     this.hero.set = false;
     this.focus.set = false;
+    this.current = -1;
+    this.viewport = projector.viewport;
     for (let i = 0; i < this.count_; i++) {
       const c = this.candidates[i];
       this.on[i] = 0;
@@ -222,6 +228,7 @@ export class LabelLayout {
       if (c.kind === LabelKind.Current) this.takeHero(i);
       else if (this.hangsOnHero(i)) continue;
       this.on[i] = 1;
+      if (c.kind === LabelKind.Current) this.current = i;
       this.stand(i, c.kind, projector.viewport);
       this.key[i] = c.kind * KIND_SPAN + this.rankIn(i, c, projector.viewport);
     }
@@ -293,12 +300,33 @@ export class LabelLayout {
     if (this.on[i] !== 1) return false;
     const kind = this.kindOf(i);
     if (kind === LabelKind.Current || kind === LabelKind.Named) {
+      if (kind === LabelKind.Named) this.liftOffCurrent(i);
       this.room.occupy(this.leftOf(i), this.topOf(i), this.widthOf(i), this.heightOf(i));
       return true;
     }
     if (kind === LabelKind.Way && ways >= this.rules.maxWays) return false;
     if (this.state[i] === LabelState.Hidden && this.runsIntoFading(i)) return false;
     return this.room.take(this.leftOf(i), this.topOf(i), this.widthOf(i), this.heightOf(i));
+  }
+
+  /**
+   * The plate of the star under the cursor is always placed (clarification 25); if beside its star it would
+   * cover the label of the current star, it stands over its own star instead, kept on the screen.
+   */
+  private liftOffCurrent(i: number): void {
+    const c = this.current;
+    if (c < 0 || c === i) return;
+    const boxesRun = boxesTouch(
+      { left: this.leftOf(i), top: this.topOf(i), width: this.widthOf(i), height: this.heightOf(i) },
+      { left: this.leftOf(c), top: this.topOf(c), width: this.widthOf(c), height: this.heightOf(c) },
+      LABEL_GAP,
+    );
+    if (!boxesRun) return;
+    const w = this.widthOf(i);
+    const h = this.heightOf(i);
+    const above = (this.y[i] ?? 0) - (this.radius[i] ?? 0) - BELOW_GAP - h / 2;
+    this.left[i] = Math.round(clampLabel(this.x[i] ?? 0, w, this.viewport.width));
+    this.top[i] = Math.round(clampLabel(above, h, this.viewport.height));
   }
 
   /** A label that is not yet drawn waits while one fading out stands where it would: no two texts at once. */

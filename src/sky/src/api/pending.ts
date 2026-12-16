@@ -47,7 +47,9 @@ function parse(text: string | null): PendingQuestion | null {
     const sentAt = note['sentAt'];
     const sent = parseSent(note['sent']);
     if (typeof number !== 'string' || number === '' || sent === null) return null;
-    return typeof sentAt === 'number' && Number.isFinite(sentAt) ? { number, sent, sentAt } : null;
+    if (typeof sentAt !== 'number' || !Number.isFinite(sentAt)) return null;
+    // The mark of a send that ended in a 5xx: anything but `true` is no mark.
+    return note['failed'] === true ? { number, sent, sentAt, failed: true } : { number, sent, sentAt };
   } catch {
     return null;
   }
