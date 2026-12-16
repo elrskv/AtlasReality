@@ -6,16 +6,20 @@
 // strain, the author's star's light on its side, the plasma turning, the close-up up to nearly the screen.
 
 import {
+  cameraFar,
+  cameraNear,
   cameraPosition,
   cameraWorldMatrix,
   float,
   fwidth,
   instancedBufferAttribute,
   max,
+  positionView,
   sqrt,
   uv,
   vec3,
   vec4,
+  viewZToPerspectiveDepth,
 } from 'three/tsl';
 import { SpriteNodeMaterial, type Node, type UniformNode } from 'three/webgpu';
 import type { HaloBuffers } from './starHalo';
@@ -35,6 +39,8 @@ const LEAST_TANGENT = 0.1;
 export interface DiscPlace {
   readonly position: Node<'vec3'>;
   readonly scale: Node<'float'>;
+  /** The ball's radius, world units: how far the ball's face lies in front of its rim, for the depth. */
+  readonly radius: Node<'float'>;
 }
 
 /**
@@ -43,10 +49,14 @@ export interface DiscPlace {
  * from `away` has a silhouette of tangent length sqrt(away² − r²); a plane at axial distance a holds it with
  * radius a·r / tangent. Without this a close-up star would be drawn a tenth too large.
  */
-export function discFit(away: number, radius: number): { offset: number; scale: number } {
+export function discScale(away: number, radius: number): number {
   const tangent = Math.sqrt(Math.max(away * away - radius * radius, LEAST_TANGENT * radius * radius));
-  const offset = radius * TOWARDS_EYE;
-  return { offset, scale: (2 * EXTENT * radius * Math.max(away - offset, 0)) / tangent };
+  return (2 * EXTENT * radius * Math.max(away - radius * TOWARDS_EYE, 0)) / tangent;
+}
+
+/** How far towards the eye the disc stands from the centre of a ball of `radius`, world units. */
+export function discOffset(radius: number): number {
+  return radius * TOWARDS_EYE;
 }
 
 /** The same in nodes, for the instances: the centre, the radius, and the eye (`cameraPosition`). */
@@ -57,6 +67,7 @@ export function discPlace(centre: Node<'vec3'>, radius: Node<'float'>): DiscPlac
   const rr = radius.mul(radius);
   const tangent = sqrt(max(away.mul(away).sub(rr), rr.mul(LEAST_TANGENT)));
   return {
+    radius,
     position: centre.add(toEye.div(max(away, 1e-3)).mul(offset)),
     scale: radius
       .mul(2 * EXTENT)
@@ -70,6 +81,8 @@ export interface DiscShape {
   /** The unit normal of the ball at the fragment, in view space and in the world's axes. */
   readonly normalView: Node<'vec3'>;
   readonly normalWorld: Node<'vec3'>;
+  /** The normal's share towards the eye, 0 at the rim and 1 at the middle. */
+  readonly facing: Node<'float'>;
   /** How much of the pixel the ball covers, 0–1: the rim's anti-aliasing. */
   readonly coverage: Node<'float'>;
 }
@@ -84,6 +97,7 @@ export function discShape(): DiscShape {
   const normalView = vec3(across.x, across.y, facing);
   return {
     normalView,
+    facing,
     // The plasma is painted on the ball in the world's axes, as on the instanced sphere.
     normalWorld: cameraWorldMatrix.mul(vec4(normalView, 0)).xyz,
     // The distance to the limb over the radius's change per pixel.
@@ -104,6 +118,10 @@ export function discMaterial(
   material.positionNode = place.position;
   material.scaleNode = place.scale;
   material.colorNode = vec4(colourOf(shape), shape.coverage);
+  // The plane stands TOWARDS_EYE radii in front of the centre; the ball's face at this pixel stands `facing`
+  // radii in front of it. A thread to a nearer star thus goes behind the ball's silhouette, not into its face.
+  const viewZ = positionView.z.add(shape.facing.sub(TOWARDS_EYE).mul(place.radius));
+  material.depthNode = viewZToPerspectiveDepth(viewZ, cameraNear, cameraFar);
   material.transparent = true;
   material.depthWrite = true;
   material.alphaTest = LEAST_COVERAGE;

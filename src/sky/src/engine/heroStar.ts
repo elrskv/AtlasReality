@@ -38,7 +38,7 @@ import { burns, type Star } from '../game/stars';
 import { CLOSE_UP_MAX, closeUpLight, closeUpSize, roomAround } from '../game/views';
 import { KNOWLEDGE_STAR, type Rgb, type StarBody } from './look';
 import { starRadius, surfaceSeed } from './knowledgeStars';
-import { discFit, discMaterial } from './starDisc';
+import { discMaterial, discOffset, discScale } from './starDisc';
 import { starColour } from './starColour';
 import { plasma } from './plasma';
 import {
@@ -112,9 +112,10 @@ export class HeroStar {
   private boost = 1;
   /** How much of its corona the star shows: as much as it has grown into its close-up (BUG-006), 0–1. */
   private readonly coronaShare = uniform(0);
-  /** Where the disc stands from the star's centre (towards the eye) and how large its quad is (`discFit`). */
+  /** Where the disc stands from the star's centre (towards the eye) and how large its quad is (`discScale`). */
   private readonly discAt = uniform(new Vector3());
   private readonly discScale = uniform(1);
+  private readonly discRadius = uniform(1);
   private readonly bodyMaterial: MeshBasicNodeMaterial | SpriteNodeMaterial;
   private readonly coronaMaterial = new SpriteNodeMaterial();
   /** The ball's triangles; `null` where the star is a disc. */
@@ -150,11 +151,14 @@ export class HeroStar {
       this.body = new Mesh(this.geometry, material);
     } else {
       this.geometry = null;
-      this.bodyMaterial = discMaterial({ position: this.discAt, scale: this.discScale }, (s) =>
-        this.face(s.normalWorld, s.normalView, vec3(0, 0, 1)),
+      this.bodyMaterial = discMaterial(
+        { position: this.discAt, scale: this.discScale, radius: this.discRadius },
+        (s) => this.face(s.normalWorld, s.normalView, vec3(0, 0, 1)),
       );
       // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
       this.body = new Sprite(this.bodyMaterial);
+      // The disc's size and place live in uniforms; three's bounds know neither.
+      this.body.frustumCulled = false;
     }
     // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- the WebGPU material of a Sprite; three's types do not derive it from SpriteMaterial.
     this.corona = new Sprite(this.makeCorona());
@@ -272,10 +276,11 @@ export class HeroStar {
       this.body.scale.setScalar(this.drawn);
       return;
     }
-    const { offset, scale } = discFit(away, this.drawn);
-    const reach = away > 0 ? offset / away : 0;
+    const scale = discScale(away, this.drawn);
+    const reach = away > 0 ? discOffset(this.drawn) / away : 0;
     this.discAt.value.set((eye.x - at[0]) * reach, (eye.y - at[1]) * reach, (eye.z - at[2]) * reach);
     this.discScale.value = scale;
+    this.discRadius.value = this.drawn;
   }
 
   /** How large `star` may grow before it covers a neighbour; worked out again when the star or the sky changes. */
