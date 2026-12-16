@@ -88,10 +88,12 @@ export async function findAfterFailure(
   clock: Clock,
   pending: PendingQuestion,
 ): Promise<Result<AnsweredQuestion> | null> {
+  // The window opens at the reload, before the first look and the wait after it.
+  const from = clock.now();
   const first = await api.bySubmission(pending.number, SEARCH_FOR_MS);
   if (first.ok) return first;
   if (first.error.status === 404) return null;
   if (!isNotYet(first.error)) return first;
-  await clock.wait(SEARCH_EVERY_MS);
-  return findAnswer(api, clock, { ...pending, sentAt: clock.now() });
+  await clock.wait(Math.min(SEARCH_EVERY_MS, Math.max(from + SEARCH_FOR_MS - clock.now(), 0)));
+  return findAnswer(api, clock, { ...pending, sentAt: from });
 }

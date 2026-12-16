@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { answered, apiOver, refused } from './askingTesting';
 import {
+  findAfterFailure,
   findAnswer,
   SEARCH_EVERY_MS,
   SEARCH_FOR_MS,
@@ -98,6 +99,33 @@ describe('findAnswer', () => {
       expect(timeout).toBe(Math.max(SEARCH_FOR_MS - at, SEARCH_LEAST_LOOK_MS));
       at += 2_500 + (clock.waits[i] ?? 0);
     });
+  });
+
+  it('looks at once after a 5xx reload and gives up 200 seconds from the reload, not from after the wait', async () => {
+    const clock = new InstantClock();
+    clock.time = 500_000;
+    const { api, asked } = replying([refused(409, 'question-in-progress', 'пишется')]);
+    expect(await findAfterFailure(api, clock, pending(0))).toBeNull();
+    expect(asked.length).toBeGreaterThan(2);
+    expect(clock.time).toBeGreaterThanOrEqual(500_000 + SEARCH_FOR_MS);
+    expect(clock.time).toBeLessThan(500_000 + SEARCH_FOR_MS + SEARCH_EVERY_MS);
+  });
+
+  it('keeps the window from the reload when the first look itself takes time', async () => {
+    const clock = new InstantClock();
+    clock.time = 500_000;
+    let looks = 0;
+    const api = apiOver({
+      bySubmission: () => {
+        looks += 1;
+        // The first look times out after 30 s (no connection); the rest are quick.
+        if (looks === 1) clock.time += 30_000;
+        return Promise.resolve(fail('offline', 'нет связи'));
+      },
+    });
+    expect(await findAfterFailure(api, clock, pending(0))).toBeNull();
+    expect(clock.time).toBeGreaterThanOrEqual(500_000 + SEARCH_FOR_MS);
+    expect(clock.time).toBeLessThan(500_000 + SEARCH_FOR_MS + SEARCH_EVERY_MS);
   });
 
   it('looks once more when the page is reloaded after the window has passed', async () => {

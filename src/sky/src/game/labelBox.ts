@@ -7,12 +7,22 @@ export interface LabelBox {
   readonly height: number;
 }
 
-/** Whether the boxes are less than `gap` apart on both axes: they run into each other. */
-export function boxesTouch(a: LabelBox, b: LabelBox, gap: number): boolean {
+/**
+ * Whether `box` and the box at `left`, `top` of `width` by `height` are less than `gap` apart on both axes:
+ * they run into each other. Scalars for the second box, so that a frame builds nothing to ask it.
+ */
+export function boxMeets(
+  box: LabelBox,
+  left: number,
+  top: number,
+  width: number,
+  height: number,
+  gap: number,
+): boolean {
   return (
-    a.left < b.left + b.width + gap &&
-    b.left < a.left + a.width + gap &&
-    a.top < b.top + b.height + gap &&
-    b.top < a.top + a.height + gap
+    box.left < left + width + gap &&
+    left < box.left + box.width + gap &&
+    box.top < top + height + gap &&
+    top < box.top + box.height + gap
   );
 }

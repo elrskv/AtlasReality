@@ -11,8 +11,8 @@
 // All of those take it at once, so no timer is kept; a new label waits only while a fading one stands where
 // it would.
 
-import { boxesTouch } from './labelBox';
-import { clampLabel, LabelRoom, onScreen, type Projector, type ScreenPoint } from './labels';
+import { LABEL_GAP, LabelStand } from './labelStand';
+import { LabelRoom, onScreen, type Projector, type ScreenPoint } from './labels';
 import { LABEL_CAPACITY, LabelKind, type LabelCandidate, type LabelRules } from './starLabels';
 
 /** What a label is doing: not drawn, drawn, or fading out. */
@@ -20,11 +20,7 @@ export const LabelState = { Hidden: 0, Shown: 1, Fading: 2 } as const;
 
 /** How long a label takes to come and to go, seconds (the windows fade it by the same time). */
 export const LABEL_FADE_SECONDS = 0.2;
-/** The gap kept between two labels, CSS pixels, the same for all (clarification 25). */
-export const LABEL_GAP = 4;
-/** Between a star and its label, and between a star under the cursor and its plate, CSS pixels. */
-const BELOW_GAP = 6;
-const BESIDE_GAP = 18;
+export { LABEL_GAP };
 /** The radius, in world units, a star that is not in close-up is taken to have; its label stands below that. */
 const WAY_RADIUS_WORLD = 7;
 const WAY_RADIUS_MIN = 2;
@@ -68,6 +64,17 @@ export class LabelLayout {
   /** The label of the current star when it stands this frame, else -1: the plate under the cursor keeps off it. */
   private current = -1;
   private viewport: Projector['viewport'] = { width: 0, height: 0 };
+
+  /** Where each label stands beside its star (the arrays above, in place). */
+  private readonly place = new LabelStand({
+    x: this.x,
+    y: this.y,
+    radius: this.radius,
+    width: this.width,
+    height: this.height,
+    left: this.left,
+    top: this.top,
+  });
 
   constructor(private rules: LabelRules) {}
 
@@ -229,7 +236,7 @@ export class LabelLayout {
       else if (this.hangsOnHero(i)) continue;
       this.on[i] = 1;
       if (c.kind === LabelKind.Current) this.current = i;
-      this.stand(i, c.kind, projector.viewport);
+      this.place.stand(i, c.kind, projector.viewport);
       this.key[i] = c.kind * KIND_SPAN + this.rankIn(i, c, projector.viewport);
     }
   }
@@ -264,19 +271,6 @@ export class LabelLayout {
     return Math.hypot((this.x[i] ?? 0) - fromX, (this.y[i] ?? 0) - fromY);
   }
 
-  /** Where the label would stand: below its star, or beside it for a plate; kept on the screen. */
-  private stand(i: number, kind: number, viewport: Projector['viewport']): void {
-    const w = this.width[i] ?? 0;
-    const h = this.height[i] ?? 0;
-    const x = this.x[i] ?? 0;
-    const y = this.y[i] ?? 0;
-    const beside = kind === LabelKind.Named;
-    const centreX = beside ? x + BESIDE_GAP + w / 2 : x;
-    const centreY = beside ? y + BESIDE_GAP + h / 2 : y + (this.radius[i] ?? 0) + BELOW_GAP + h / 2;
-    this.left[i] = Math.round(clampLabel(centreX, w, viewport.width));
-    this.top[i] = Math.round(clampLabel(centreY, h, viewport.height));
-  }
-
   /** Insertion sort of the order by key, in place: from frame to frame it barely changes. */
   private sortOrder(n: number): void {
     for (let k = 1; k < n; k++) {
@@ -300,33 +294,14 @@ export class LabelLayout {
     if (this.on[i] !== 1) return false;
     const kind = this.kindOf(i);
     if (kind === LabelKind.Current || kind === LabelKind.Named) {
-      if (kind === LabelKind.Named) this.liftOffCurrent(i);
+      // The plate of the star under the cursor is always placed (clarification 25), off the current label.
+      if (kind === LabelKind.Named) this.place.liftOffCurrent(i, this.current, this.viewport);
       this.room.occupy(this.leftOf(i), this.topOf(i), this.widthOf(i), this.heightOf(i));
       return true;
     }
     if (kind === LabelKind.Way && ways >= this.rules.maxWays) return false;
     if (this.state[i] === LabelState.Hidden && this.runsIntoFading(i)) return false;
     return this.room.take(this.leftOf(i), this.topOf(i), this.widthOf(i), this.heightOf(i));
-  }
-
-  /**
-   * The plate of the star under the cursor is always placed (clarification 25); if beside its star it would
-   * cover the label of the current star, it stands over its own star instead, kept on the screen.
-   */
-  private liftOffCurrent(i: number): void {
-    const c = this.current;
-    if (c < 0 || c === i) return;
-    const boxesRun = boxesTouch(
-      { left: this.leftOf(i), top: this.topOf(i), width: this.widthOf(i), height: this.heightOf(i) },
-      { left: this.leftOf(c), top: this.topOf(c), width: this.widthOf(c), height: this.heightOf(c) },
-      LABEL_GAP,
-    );
-    if (!boxesRun) return;
-    const w = this.widthOf(i);
-    const h = this.heightOf(i);
-    const above = (this.y[i] ?? 0) - (this.radius[i] ?? 0) - BELOW_GAP - h / 2;
-    this.left[i] = Math.round(clampLabel(this.x[i] ?? 0, w, this.viewport.width));
-    this.top[i] = Math.round(clampLabel(above, h, this.viewport.height));
   }
 
   /** A label that is not yet drawn waits while one fading out stands where it would: no two texts at once. */

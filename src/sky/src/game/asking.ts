@@ -15,6 +15,7 @@ import { UnsavedRoutes, type Laid } from './unsavedRoutes';
 
 /** The service is still writing this very send: look for it by its number. */
 const IN_PROGRESS = 'question-in-progress';
+const MISMATCH = 'submission-mismatch';
 /** Bytes of a UUID. */
 const UUID_BYTES = 16;
 /** A sky that could not be read after an answer is read again after this long (as on the loading screen). */
@@ -303,7 +304,10 @@ export class Asking {
     else {
       const again = resendable && serverFailed(found.error);
       if (again) this.noteFailed(waiting);
-      this.fail({ reason: 'service', message: found.error.message }, again);
+      // After a reload that followed a 5xx the number stays whatever the search says, except the mismatch
+      // of a number used for another send (clarification 18); «Повторить» is offered only after a 5xx.
+      const keep = again || (waiting.failed === true && found.error.code !== MISMATCH);
+      this.fail({ reason: 'service', message: found.error.message }, again, keep);
     }
   }
 
@@ -352,10 +356,11 @@ export class Asking {
    * The question is over without an answer: a failure of the service is told in its own words. A suggested
    * question fails over the answer it came from, which comes back to be read and asked from again; the
    * author's own question fails in the field, with the text kept. `repeatable`: the send keeps its number
-   * and «Повторить» sends it again; otherwise the number is forgotten.
+   * and «Повторить» sends it again; otherwise the number is forgotten, unless `keepNumber` keeps it with no
+   * «Повторить» (the reload after a 5xx, clarification 18).
    */
-  private fail(failure: AskFailure, repeatable: boolean): void {
-    if (!repeatable) this.forget();
+  private fail(failure: AskFailure, repeatable: boolean, keepNumber = repeatable): void {
+    if (!keepNumber) this.forget();
     this.again.value = repeatable;
     this.trouble.value = failure;
     this.working.value = false;
