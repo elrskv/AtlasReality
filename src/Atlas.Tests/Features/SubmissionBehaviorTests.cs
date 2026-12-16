@@ -579,6 +579,30 @@ public sealed class SubmissionBehaviorTests
         Assert.Null(h.Locks.Peek(Id));
     }
 
+    // TD-36, probe 031: after a crash of the server the lost transaction's number is given out again; another transaction commits with
+    // it, so the status says "committed" while the question never appears. A few reads, then not written and the number is free.
+    [Fact]
+    public async Task A_commit_that_stays_committed_without_its_question_is_not_written_after_a_few_reads_and_frees_the_number()
+    {
+        var h = new Harness();
+        h.Reader.Status = _ => CommitState.Committed;
+        Task<QuestionView> call = h.RunAsync(new Ask("why", Id), _ =>
+            throw new CommitOutcomeUnknownException(Transaction, new IOException("connection lost at COMMIT")));
+
+        // The deadline of the request is one timer; each pause between two reads is another.
+        for (int pause = 1; pause < QuestionDeadline.CommittedUnseenReads; pause++)
+        {
+            await WaitForTimersAsync(h.Time, 1 + pause);
+            Assert.False(call.IsCompleted);
+            Assert.NotNull(h.Locks.Peek(Id));
+            h.Time.Advance(QuestionDeadline.Reread);
+        }
+
+        await Assert.ThrowsAsync<CommitOutcomeUnknownException>(() => call);
+        Assert.Equal(QuestionDeadline.CommittedUnseenReads, h.Reader.Statuses);
+        Assert.Null(h.Locks.Peek(Id));
+    }
+
     // A visible row settles the wait even when the status query never works (GPT's check 20261215-185506-adr.json).
     [Fact]
     public async Task A_visible_question_settles_a_lost_commit_even_when_the_status_query_keeps_failing()

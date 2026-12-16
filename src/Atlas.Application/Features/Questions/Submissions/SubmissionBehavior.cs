@@ -183,10 +183,11 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
 
     // Holds the number until the outcome of the commit is known (spec B001, clarification 17, criterion 15а; ADR 0010, addendum 3,
     // item 1). The question alone cannot tell: a read may start while the original transaction is still finishing its COMMIT and miss a
-    // row that is about to appear. So the server is asked how the transaction ended, and only "committed" or "aborted" settles it. The
-    // connection of the request is under suspicion, so everything is read in a scope of its own. Any failure of these reads, whatever it
-    // is, is tried again every second: letting the number go without an outcome could call the AI a second time. Only the stopping of the
-    // application ends the wait.
+    // row that is about to appear. So the server is asked how the transaction ended: "aborted" or an id it does not know settles it as
+    // not written; "committed" waits for the row, but only for a few reads - a row that stays unseen belongs to a transaction lost in a
+    // crash whose number was given out again (TD-36, probe 031). The connection of the request is under suspicion, so everything is read
+    // in a scope of its own. Any failure of these reads, whatever it is, is tried again every second: letting the number go without an
+    // outcome could call the AI a second time. Only the stopping of the application ends the wait.
     private async Task<SubmittedQuestion?> SettleAsync(Guid id, long? transactionId, CancellationToken stopping)
     {
         if (transactionId is not { } transaction)
@@ -196,6 +197,7 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
             return null;
         }
 
+        int committedUnseen = 0;
         while (true)
         {
             try
@@ -214,6 +216,10 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
                     case CommitState.Aborted:
                     // The server no longer knows the id (it cannot be younger than this request), and its row was not there.
                     case CommitState.Unknown:
+                        return null;
+                    // Committed, yet its question stays unseen: the number was given out again after a crash (TD-36).
+                    case CommitState.Committed when ++committedUnseen >= QuestionDeadline.CommittedUnseenReads:
+                        LogCommittedUnseen(logger, id, transaction);
                         return null;
                     default:
                         // Still in progress, or committed but not yet visible to a new snapshot: look again in a second.
@@ -254,4 +260,9 @@ internal sealed partial class SubmissionBehavior<TRequest, TResponse>(
     [LoggerMessage(Level = LogLevel.Information,
         Message = "The commit of submission {SubmissionId} is not settled yet; looking again in a second")]
     private static partial void LogStillUnsettled(ILogger logger, Guid submissionId);
+
+    [LoggerMessage(Level = LogLevel.Warning,
+        Message = "Transaction {TransactionId} of submission {SubmissionId} is committed but its question is not there; "
+            + "counted as not written")]
+    private static partial void LogCommittedUnseen(ILogger logger, Guid submissionId, long transactionId);
 }
