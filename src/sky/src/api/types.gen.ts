@@ -628,7 +628,7 @@ export interface operations {
         };
         content?: never;
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -741,7 +741,7 @@ export interface operations {
           'application/json': components['schemas']['WrittenKnowledgeView'];
         };
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -872,7 +872,7 @@ export interface operations {
           'application/json': components['schemas']['WrittenKnowledgeView'];
         };
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -994,7 +994,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1172,7 +1172,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1594,7 +1594,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
@@ -1643,7 +1643,7 @@ export interface operations {
   GoBack: {
     parameters: {
       query?: {
-        /** @description Accepted like on every write address and ignored: nothing here is written to the database. */
+        /** @description True for a dry run: allowed only on a copy of the database, refused on any other. Nothing here is written to the database, so the step is the same. */
         dry?: boolean;
       };
       header?: never;
@@ -1703,7 +1703,7 @@ export interface operations {
           'application/json': components['schemas']['Arrival'];
         };
       };
-      /** @description forbidden-origin: the request came from a foreign site. */
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
       403: {
         headers: {
           [name: string]: unknown;
