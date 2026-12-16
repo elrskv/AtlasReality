@@ -4,6 +4,7 @@ using Atlas.Tests.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Atlas.Tests.Data.Migrating;
@@ -20,8 +21,9 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     {
         using var output = new StringWriter();
 
-        int exit = await MigrateCommand.RunAsync(
-            factory.Services, new MigrateArguments(database.Name, Compare: true), output, Ct);
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        int exit = await scope.ServiceProvider.GetRequiredService<IMigrateCommand>().RunAsync(
+            new MigrateArguments(database.Name, Compare: true), output, Ct);
 
         Assert.True(exit == 0, output.ToString());
         Assert.Contains("No differences.", output.ToString(), StringComparison.Ordinal);
@@ -30,7 +32,7 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     [Fact]
     public async Task UniqueVisit_refuses_a_database_with_a_knowledge_visited_twice_and_changes_nothing()
     {
-        await using ScratchDatabase scratch = await ScratchDatabase.CreateAsync(database.ConnectionString, Ct);
+        await using ScratchDatabase scratch = await CreateScratchAsync();
         await MigrateAsync(scratch, BeforeUniqueVisit);
         await ExecuteAsync(scratch, """
             INSERT INTO atlas.knowledge (title, origin) VALUES ('One', 'ai'), ('Two', 'ai'), ('Three', 'ai');
@@ -59,7 +61,7 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     [Fact]
     public async Task UniqueVisit_makes_the_index_unique_when_every_knowledge_is_visited_once()
     {
-        await using ScratchDatabase scratch = await ScratchDatabase.CreateAsync(database.ConnectionString, Ct);
+        await using ScratchDatabase scratch = await CreateScratchAsync();
         await MigrateAsync(scratch, BeforeUniqueVisit);
         await ExecuteAsync(scratch, """
             INSERT INTO atlas.knowledge (title, origin) VALUES ('One', 'ai');
@@ -77,7 +79,7 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     [Fact]
     public async Task A_question_with_a_number_and_no_fingerprint_violates_the_pair_check()
     {
-        await using ScratchDatabase scratch = await ScratchDatabase.CreateAsync(database.ConnectionString, Ct);
+        await using ScratchDatabase scratch = await CreateScratchAsync();
         await MigrateAsync(scratch, null);
 
         PostgresException number = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
@@ -97,7 +99,7 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     [Fact]
     public async Task Two_questions_with_one_number_violate_the_unique_index()
     {
-        await using ScratchDatabase scratch = await ScratchDatabase.CreateAsync(database.ConnectionString, Ct);
+        await using ScratchDatabase scratch = await CreateScratchAsync();
         await MigrateAsync(scratch, null);
         await ExecuteAsync(scratch, """
             INSERT INTO atlas.question (body, submission_id, submission_fingerprint)
@@ -116,7 +118,7 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
     [Fact]
     public async Task The_new_question_columns_are_nullable_without_a_default_and_have_comments()
     {
-        await using ScratchDatabase scratch = await ScratchDatabase.CreateAsync(database.ConnectionString, Ct);
+        await using ScratchDatabase scratch = await CreateScratchAsync();
         await MigrateAsync(scratch, null);
 
         string columns = await ScalarAsync<string>(scratch, """
@@ -128,6 +130,10 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
 
         Assert.Equal("submission_fingerprint:text:YES:-:true | submission_id:uuid:YES:-:true", columns);
     }
+
+    // The scratch database comes from the service the host composes, as the command gets it.
+    private Task<ScratchDatabase> CreateScratchAsync()
+        => factory.Services.GetRequiredService<IScratchDatabases>().CreateAsync(database.ConnectionString, Ct);
 
     private static async Task MigrateAsync(ScratchDatabase scratch, string? target)
     {

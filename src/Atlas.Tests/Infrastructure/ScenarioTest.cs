@@ -47,7 +47,7 @@ public abstract class ScenarioTest(TestDatabase database, AtlasFactory factory) 
     protected async Task<IReadOnlyDictionary<string, long>> AtlasRowsAsync()
     {
         await using NpgsqlConnection connection = await database.OpenAsync(Ct);
-        return await RowCounts.ReadAsync(connection, Ct);
+        return await new RowCounts().ReadAsync(connection, Ct);
     }
 
     protected async Task<NpgsqlConnection> OpenAsync() => await database.OpenAsync(Ct);

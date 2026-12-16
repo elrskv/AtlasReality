@@ -51,8 +51,9 @@ public sealed class ModeBoundaryTests(TestDatabase database)
         using WebApplication app = builder.Build();
         using var output = new StringWriter();
 
-        int exit = await MigrateCommand.RunAsync(
-            app.Services, new MigrateArguments(database.Name, Compare: true), output, TestContext.Current.CancellationToken);
+        await using AsyncServiceScope scope = app.Services.CreateAsyncScope();
+        int exit = await scope.ServiceProvider.GetRequiredService<IMigrateCommand>().RunAsync(
+            new MigrateArguments(database.Name, Compare: true), output, TestContext.Current.CancellationToken);
 
         Assert.True(exit == 0, output.ToString());
         Assert.Contains("No differences.", output.ToString(), StringComparison.Ordinal);

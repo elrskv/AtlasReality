@@ -45,7 +45,12 @@ WebApplication app = builder.Build();
 switch (mode)
 {
     case LaunchMode.Migrate command:
-        return await MigrateCommand.RunAsync(app.Services, command.Arguments, Console.Out, CancellationToken.None);
+        // The command is composed by the host and lives in a scope of its own, like a request (TD-13).
+        await using (AsyncServiceScope scope = app.Services.CreateAsyncScope())
+        {
+            return await scope.ServiceProvider.GetRequiredService<IMigrateCommand>()
+                .RunAsync(command.Arguments, Console.Out, CancellationToken.None);
+        }
     case LaunchMode.RememberHomeNetwork:
         return app.Services.GetRequiredService<IHomeNetworkCommand>().Run(Console.Out);
 }

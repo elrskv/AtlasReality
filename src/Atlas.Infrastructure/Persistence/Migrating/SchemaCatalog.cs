@@ -6,7 +6,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// Schema atlas read from the catalog, to compare two databases (criterion 7). Not-null constraints are compared
 /// through the columns, not by name: PostgreSQL names them itself. The migrations history is not part of the schema.
 /// </summary>
-public static class SchemaCatalog
+public sealed class SchemaCatalog : ISchemaCatalog
 {
     // Raw SQL on the system catalog: EF Core does not model it. One row per object: kind, table, name, definition.
     // Indexes behind a constraint are left out (the constraint carries them); index names are cut from the definition
@@ -46,11 +46,8 @@ public static class SchemaCatalog
         ORDER BY 1, 2, 3
         """;
 
-    /// <summary>Reads the catalog of schema atlas.</summary>
-    /// <param name="connection">An open connection.</param>
-    /// <param name="transaction">The transaction to read in, or null.</param>
-    /// <param name="ct">Cancels the read.</param>
-    public static async Task<IReadOnlyList<CatalogItem>> ReadAsync(
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<CatalogItem>> ReadAsync(
         NpgsqlConnection connection, NpgsqlTransaction? transaction, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(Sql, connection, transaction);

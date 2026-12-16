@@ -1,7 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace Atlas.Infrastructure.Persistence.Migrating;
@@ -11,22 +10,16 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// Prints the rows before, what it is going to do, adopts a schema made before migrations, applies the rest and prints
 /// the rows after. <c>--compare</c> only compares the named database with what the migrations create (criterion 7).
 /// </summary>
-public static class MigrateCommand
+public sealed class MigrateCommand(
+    AtlasDbContext context, IRowCounts rowCounts, ISchemaCatalog catalog, IExpectedSchema expectedSchema) : IMigrateCommand
 {
     // Connection option for every statement of this command: a migration that cannot get its lock in 5 s fails instead of waiting
     // behind a long query and blocking the service (spec B001, clarification 14; plan B001).
     private const string LockTimeout = "-c lock_timeout=5s";
 
-    /// <summary>Runs the command.</summary>
-    /// <param name="services">The service provider of the host that was started in migrate mode.</param>
-    /// <param name="arguments">The parsed command line.</param>
-    /// <param name="output">Where the report goes.</param>
-    /// <param name="ct">Cancels the command.</param>
-    /// <returns>0 on success, 1 when the schema differs from the migrations.</returns>
-    public static async Task<int> RunAsync(IServiceProvider services, MigrateArguments arguments, TextWriter output, CancellationToken ct)
+    /// <inheritdoc />
+    public async Task<int> RunAsync(MigrateArguments arguments, TextWriter output, CancellationToken ct)
     {
-        await using AsyncServiceScope scope = services.CreateAsyncScope();
-        AtlasDbContext context = scope.ServiceProvider.GetRequiredService<AtlasDbContext>();
         var target = new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString()) { Options = LockTimeout };
         // The setting names one database and the command line another: stop before touching either (the author's layer is never migrated by
         // mistake).
@@ -41,11 +34,11 @@ public static class MigrateCommand
         await using var connection = new NpgsqlConnection(target.ConnectionString);
         await connection.OpenAsync(ct);
         // Counts before any change, so the report shows that the migration did not lose a row of the author's layer.
-        IReadOnlyDictionary<string, long> before = await RowCounts.ReadAsync(connection, ct);
+        IReadOnlyDictionary<string, long> before = await rowCounts.ReadAsync(connection, ct);
 
         if (arguments.Compare)
         {
-            return await CompareAsync(context, connection, target.ConnectionString, output, ct);
+            return await CompareAsync(connection, target.ConnectionString, output, ct);
         }
 
         output.WriteLine("Rows before:");
@@ -54,7 +47,7 @@ public static class MigrateCommand
         // The first migration is the baseline: it is the one a schema made before migrations is adopted as.
         var migrations = context.GetService<IMigrationsAssembly>().Migrations.Keys.Order(StringComparer.Ordinal).ToList();
         if (await NeedsAdoptionAsync(connection, ct)
-            && !await AdoptAsync(context, connection, target.ConnectionString, migrations[0], output, ct))
+            && !await AdoptAsync(connection, target.ConnectionString, migrations[0], output, ct))
         {
             return 1;
         }
@@ -75,7 +68,7 @@ public static class MigrateCommand
         }
 
         output.WriteLine("Rows before and after:");
-        RowCounts.Print(output, before, await RowCounts.ReadAsync(connection, ct));
+        RowCounts.Print(output, before, await rowCounts.ReadAsync(connection, ct));
         return 0;
     }
 
@@ -92,8 +85,7 @@ public static class MigrateCommand
     /// <summary>
     /// One transaction: rename to the standard, compare with the baseline, record it - or roll back and list the differences.
     /// </summary>
-    private static async Task<bool> AdoptAsync(
-        AtlasDbContext context,
+    private async Task<bool> AdoptAsync(
         NpgsqlConnection connection,
         string connectionString,
         string baseline,
@@ -101,11 +93,11 @@ public static class MigrateCommand
         CancellationToken ct)
     {
         output.WriteLine($"Schema atlas has no migrations history: adopting it as {baseline}.");
-        IReadOnlyList<CatalogItem> expected = await ExpectedAsync(connectionString, baseline, ct);
+        IReadOnlyList<CatalogItem> expected = await expectedSchema.ReadAsync(connectionString, baseline, ct);
 
         // Transaction: the renames are undone together if the schema turns out different from the baseline (nothing changes then).
         await using NpgsqlTransaction transaction = await connection.BeginTransactionAsync(ct);
-        IReadOnlyList<string> renames = SchemaAdoption.Renames(await SchemaCatalog.ReadAsync(connection, transaction, ct), expected);
+        IReadOnlyList<string> renames = SchemaAdoption.Renames(await catalog.ReadAsync(connection, transaction, ct), expected);
         output.WriteLine($"Renames to the database standard ({renames.Count}):");
         foreach (string rename in renames)
         {
@@ -113,7 +105,7 @@ public static class MigrateCommand
             await ExecuteAsync(connection, transaction, rename, ct);
         }
 
-        IReadOnlyList<string> differences = SchemaCatalog.Differences(await SchemaCatalog.ReadAsync(connection, transaction, ct), expected);
+        IReadOnlyList<string> differences = SchemaCatalog.Differences(await catalog.ReadAsync(connection, transaction, ct), expected);
         if (differences.Count > 0)
         {
             await transaction.RollbackAsync(ct);
@@ -136,12 +128,12 @@ public static class MigrateCommand
     }
 
     /// <summary>Compares the database with what the migrations create and reports; changes nothing.</summary>
-    private static async Task<int> CompareAsync(
-        AtlasDbContext context, NpgsqlConnection connection, string connectionString, TextWriter output, CancellationToken ct)
+    private async Task<int> CompareAsync(
+        NpgsqlConnection connection, string connectionString, TextWriter output, CancellationToken ct)
     {
         // The connection string with the password: an open connection forgets it (Persist Security Info)
-        IReadOnlyList<CatalogItem> expected = await ExpectedAsync(connectionString, null, ct);
-        IReadOnlyList<string> differences = SchemaCatalog.Differences(await SchemaCatalog.ReadAsync(connection, null, ct), expected);
+        IReadOnlyList<CatalogItem> expected = await expectedSchema.ReadAsync(connectionString, null, ct);
+        IReadOnlyList<string> differences = SchemaCatalog.Differences(await catalog.ReadAsync(connection, null, ct), expected);
         IEnumerable<string> applied = await context.Database.GetAppliedMigrationsAsync(ct);
         output.WriteLine($"Applied here: {string.Join(", ", applied)}");
         output.WriteLine(differences.Count == 0 ? "No differences." : $"Differences ({differences.Count}):");
@@ -151,24 +143,6 @@ public static class MigrateCommand
         }
 
         return differences.Count == 0 ? 0 : 1;
-    }
-
-    /// <summary>Schema atlas as the migrations up to <paramref name="migration"/> (all when null) create it on an empty database.</summary>
-    private static async Task<IReadOnlyList<CatalogItem>> ExpectedAsync(
-        string targetConnectionString, string? migration, CancellationToken ct)
-    {
-        // The migrations run on an empty scratch database, and the catalog of that is what the real one is compared with.
-        await using ScratchDatabase scratch = await ScratchDatabase.CreateAsync(targetConnectionString, ct);
-        var options = new DbContextOptionsBuilder<AtlasDbContext>();
-        options.UseAtlas(scratch.ConnectionString);
-        await using (var context = new AtlasDbContext(options.Options))
-        {
-            await context.GetService<IMigrator>().MigrateAsync(migration, ct);
-        }
-
-        await using var connection = new NpgsqlConnection(scratch.ConnectionString);
-        await connection.OpenAsync(ct);
-        return await SchemaCatalog.ReadAsync(connection, null, ct);
     }
 
     // Statements made by EF Core or by SchemaAdoption from catalog names; no user input.

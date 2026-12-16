@@ -5,6 +5,7 @@ using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Sky;
 using Atlas.Application.Features.Stars;
 using Atlas.Application.Features.Travel;
+using Atlas.Infrastructure.Persistence.Migrating;
 using Atlas.Infrastructure.Readers;
 using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -44,6 +45,12 @@ public static class DataSetup
         services.AddScoped<IKnowledgeReader, KnowledgeReader>();
         services.AddScoped<IWrittenKnowledgeReader, WrittenKnowledgeReader>();
         services.AddScoped<ISkyReader, SkyReader>();
+        // The services of the migrate command (TD-13); the command is scoped because it works on the scoped write context.
+        services.AddSingleton<IRowCounts, RowCounts>();
+        services.AddSingleton<ISchemaCatalog, SchemaCatalog>();
+        services.AddSingleton<IScratchDatabases, ScratchDatabases>();
+        services.AddSingleton<IExpectedSchema, ExpectedSchema>();
+        services.AddScoped<IMigrateCommand, MigrateCommand>();
         // The mark of a copy: read once and remembered by the singleton; the source is the one a test replaces (spec B001 1.4).
         services.AddSingleton<ICopyMarkSource, CopyMarkSource>();
         services.AddSingleton<IDatabaseCopy, DatabaseCopy>();
