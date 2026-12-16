@@ -93,7 +93,7 @@ describe('Asking', () => {
     expect(s.asking.answer.value).toBeNull();
   });
 
-  it('keeps the note of the question until the sky is read again after the answer', async () => {
+  it('forgets the number of the send when the answer comes, before the sky is read (plan item 3)', async () => {
     let heldWhileReading: unknown = 'not read';
     const s = setup({
       sky: () => {
@@ -102,7 +102,8 @@ describe('Asking', () => {
       },
     });
     await s.asking.ask('вопрос');
-    expect(heldWhileReading).toMatchObject({ number: numberOfSend(1) });
+    // The record of the answer carries a reload from here on, not the note of the send.
+    expect(heldWhileReading).toBeNull();
     expect(s.pending.held).toBeNull();
   });
 

@@ -13,6 +13,7 @@ import type {
 } from './answerReveal';
 import type { AnswerStore, LastAnswer } from './lastAnswer';
 import type { AnsweredQuestion, KnowledgeId, QuestionId } from './model';
+import type { Emergence, RevealEngine } from './revealEngine';
 import type { Vec3 } from './vec';
 
 export interface Flown {
@@ -86,6 +87,30 @@ export class FakeVeil implements StarVeil {
   unveil(id: KnowledgeId): void {
     this.hidden.delete(id);
     this.order.push(id);
+  }
+}
+
+/** The engine's side: writes down the fog shown or hidden and the moments set, on a clock the test holds. */
+export class FakeEngine implements RevealEngine {
+  time = 50;
+  finishes = 0;
+  readonly shown: boolean[] = [];
+  readonly emerged: Emergence[] = [];
+
+  fogShown(shown: boolean): void {
+    this.shown.push(shown);
+  }
+
+  emerge(emergence: Emergence): void {
+    this.emerged.push(emergence);
+  }
+
+  finish(): void {
+    this.finishes += 1;
+  }
+
+  now(): number {
+    return this.time;
   }
 }
 

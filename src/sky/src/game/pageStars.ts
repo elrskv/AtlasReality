@@ -217,10 +217,23 @@ class PageStars {
   }
 }
 
+/** The wrapped port, and the way a trial answer found again after a reload is made known to it. */
+export interface PageApi extends AtlasApi {
+  /**
+   * A trial (`?dry`) answer kept by the browser comes back after a reload: the page has not heard it from the
+   * service, so it is told here, before the sky is read for it. Its stars the service lacks (it asks 404 for
+   * them) are then the page's, and the transfer to them writes nothing to the service (plan, item 4).
+   */
+  adoptDry(answer: AnsweredQuestion): void;
+}
+
 /** `api`, with the stretch over the stars the service does not know made on the page. */
-export function withPageStars(api: AtlasApi): AtlasApi {
+export function withPageStars(api: AtlasApi): PageApi {
   const page = new PageStars(api);
   return {
+    adoptDry: (answer) => {
+      page.heard(ok(answer));
+    },
     ...api,
     sky: page.sky,
     ask: (question, submission) => api.ask(question, submission).then(page.heard),

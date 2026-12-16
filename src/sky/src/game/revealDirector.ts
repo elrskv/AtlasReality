@@ -1,0 +1,100 @@
+// The director as asking sees it (F001 1.4, clarification 27): the `AnswerStage` port over the answer reveal,
+// the journey's stage and the record of the last answer. Asking tells what came; this tells the director,
+// builds the route of the sky that was read for it, and puts the director's phase on the input gate.
+
+import { computed, effect, type ReadonlySignal } from '@preact/signals-core';
+import type { AnswerStage, Restoration } from './asking';
+import type { AnswerReveal, StarVeil } from './answerReveal';
+import type { JourneyStage } from './journeyStage';
+import { restore, type AnswerStore } from './lastAnswer';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
+import type { AtlasApi } from './ports';
+import { freshThreads } from './revealEngine';
+import type { RevealGate } from './revealGate';
+import type { Vec3 } from './vec';
+import { veiledStars } from './veil';
+
+export interface DirectorParts {
+  readonly reveal: AnswerReveal;
+  readonly stage: JourneyStage;
+  readonly veil: StarVeil;
+  readonly store: AnswerStore;
+  readonly api: AtlasApi;
+  /** Where the fog waits while a question is out: the current star, else where the camera looks. */
+  readonly fogPlace: () => Vec3;
+  /** The input gate that learns every phase of the reveal. */
+  readonly gate?: RevealGate;
+  /** A trial answer found again after a reload is told to the page (`PageApi.adoptDry`). */
+  readonly adoptDry?: (answer: AnsweredQuestion) => void;
+}
+
+export class RevealDirector implements AnswerStage {
+  readonly ready: ReadonlySignal<boolean>;
+  readonly revealing: ReadonlySignal<boolean>;
+
+  constructor(private readonly parts: DirectorParts) {
+    const { reveal, gate } = parts;
+    this.ready = computed(() => reveal.phases.value === 'held');
+    this.revealing = computed(() => {
+      const phase = reveal.phases.value;
+      return phase === 'gather' || phase === 'parting' || phase === 'approach';
+    });
+    if (gate !== undefined) {
+      effect(() => {
+        gate.set(reveal.phases.value);
+      });
+    }
+  }
+
+  waiting(): void {
+    this.parts.reveal.waiting(this.parts.fogPlace());
+  }
+
+  received(answer: AnsweredQuestion): void {
+    this.parts.reveal.received(answer);
+  }
+
+  laid(sky: SkySnapshot, questionId: QuestionId): Promise<void> {
+    const steps = sky.constellations.find((c) => c.questionId === questionId)?.steps ?? [];
+    this.parts.stage.offer(questionId, sky);
+    return this.parts.reveal.laid({
+      steps,
+      questionId,
+      veiled: () => veiledStars(sky, questionId),
+      fresh: freshThreads(sky.constellations, questionId),
+    });
+  }
+
+  failed(): void {
+    this.parts.reveal.failed();
+  }
+
+  /** A page that was reloaded: the last answer is read back; one not shown to the end is veiled at once. */
+  async restore(sky: SkySnapshot): Promise<Restoration | null> {
+    const { store, reveal, veil, api } = this.parts;
+    const record = store.load();
+    const restored = await restore(sky, record, api);
+    if (restored === null || restored.answer === null) {
+      if (record !== null && restored === null) store.clear();
+      return null;
+    }
+    const { answer } = restored;
+    if (restored.record.answer !== undefined) this.parts.adoptDry?.(answer);
+    const unfinished = reveal.resume(answer);
+    // A kept answer is on the sky already: its stars stay out of sight from the first frame of the page.
+    if (unfinished && sky.constellations.some((c) => c.questionId === answer.id)) {
+      veil.veil(veiledStars(sky, answer.id));
+    }
+    return { answer, unfinished };
+  }
+
+  /** The author skips the reveal (a tap on the sky, Space, Enter, Escape); whether there was something to skip. */
+  skip(): boolean {
+    return this.parts.reveal.skip();
+  }
+
+  /** The game step: the fog and the reveal move by `seconds`. */
+  advance(seconds: number): void {
+    this.parts.reveal.advance(seconds);
+  }
+}
