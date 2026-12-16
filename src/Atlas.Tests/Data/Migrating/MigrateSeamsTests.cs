@@ -52,6 +52,54 @@ public sealed class MigrateSeamsTests(TestDatabase database, AtlasFactory factor
         Assert.Equal(2, catalog.Reads);
     }
 
+    [Fact]
+    public async Task A_failed_setup_leaves_no_scratch_database_behind()
+    {
+        // A target without draft.name: the scratch database is created, then reading the shape of draft.name fails.
+        string server = new NpgsqlConnectionStringBuilder(database.ConnectionString) { Database = "postgres" }.ConnectionString;
+        string bare = "atlas_bare_target_" + Guid.NewGuid().ToString("N")[..12];
+        await ServerAsync(server, $"CREATE DATABASE {bare} TEMPLATE template0");
+        try
+        {
+            string target = new NpgsqlConnectionStringBuilder(server) { Database = bare }.ConnectionString;
+            string[] before = await ScratchNamesAsync(server);
+
+            await Assert.ThrowsAsync<PostgresException>(
+                () => factory.Services.GetRequiredService<IScratchDatabases>().CreateAsync(target, Ct));
+
+            Assert.Equal(before, await ScratchNamesAsync(server));
+        }
+        finally
+        {
+            NpgsqlConnection.ClearAllPools();
+            await ServerAsync(server, $"DROP DATABASE IF EXISTS {bare} WITH (FORCE)");
+        }
+    }
+
+    private static async Task ServerAsync(string server, string sql)
+    {
+        await using var connection = new NpgsqlConnection(server);
+        await connection.OpenAsync(CancellationToken.None);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync(CancellationToken.None);
+    }
+
+    private static async Task<string[]> ScratchNamesAsync(string server)
+    {
+        await using var connection = new NpgsqlConnection(server);
+        await connection.OpenAsync(CancellationToken.None);
+        await using var command = new NpgsqlCommand(
+            "SELECT datname FROM pg_database WHERE datname LIKE 'atlas\\_migrate\\_scratch\\_%' ORDER BY 1", connection);
+        await using NpgsqlDataReader reader = await command.ExecuteReaderAsync(CancellationToken.None);
+        var names = new List<string>();
+        while (await reader.ReadAsync(CancellationToken.None))
+        {
+            names.Add(reader.GetString(0));
+        }
+
+        return [.. names];
+    }
+
     private async Task<(int Exit, string Report)> CompareAsync(Action<IServiceCollection> replace)
     {
         // The test host with some services replaced (the last registration of a type wins); disposed with the test.

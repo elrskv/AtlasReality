@@ -49,6 +49,7 @@ public static class DataSetup
         services.AddSingleton<IRowCounts, RowCounts>();
         services.AddSingleton<ISchemaCatalog, SchemaCatalog>();
         services.AddSingleton<IScratchDatabases, ScratchDatabases>();
+        services.AddSingleton<IScratchContexts, ScratchContexts>();
         services.AddSingleton<IExpectedSchema, ExpectedSchema>();
         services.AddScoped<IMigrateCommand, MigrateCommand>();
         // The mark of a copy: read once and remembered by the singleton; the source is the one a test replaces (spec B001 1.4).

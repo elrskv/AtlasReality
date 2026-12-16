@@ -5,7 +5,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// <param name="Table">The table the object belongs to; empty for a function.</param>
 /// <param name="Name">The name in the catalog; may differ between databases for the same object.</param>
 /// <param name="Definition">Everything except the name, so that the same object under another name has the same key.</param>
-public sealed record CatalogItem(string Kind, string Table, string Name, string Definition)
+internal sealed record CatalogItem(string Kind, string Table, string Name, string Definition)
 {
     /// <summary>Identity of the object without its name: two objects with the same key are the same object under different names.</summary>
     public string Key => $"{Kind} {Table} {Definition}";

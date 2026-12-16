@@ -6,7 +6,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// Schema atlas read from the catalog, to compare two databases (criterion 7). Not-null constraints are compared
 /// through the columns, not by name: PostgreSQL names them itself. The migrations history is not part of the schema.
 /// </summary>
-public sealed class SchemaCatalog : ISchemaCatalog
+internal sealed class SchemaCatalog : ISchemaCatalog
 {
     // Raw SQL on the system catalog: EF Core does not model it. One row per object: kind, table, name, definition.
     // Indexes behind a constraint are left out (the constraint carries them); index names are cut from the definition

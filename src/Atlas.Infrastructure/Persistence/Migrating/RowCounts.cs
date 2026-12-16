@@ -6,7 +6,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// <summary>
 /// Rows in every table of schema atlas, printed before and after migrating (criterion 5). The migrations history is not counted.
 /// </summary>
-public sealed class RowCounts : IRowCounts
+internal sealed class RowCounts : IRowCounts
 {
     /// <inheritdoc />
     public async Task<IReadOnlyDictionary<string, long>> ReadAsync(NpgsqlConnection connection, CancellationToken ct)

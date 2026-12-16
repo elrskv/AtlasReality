@@ -10,7 +10,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// Prints the rows before, what it is going to do, adopts a schema made before migrations, applies the rest and prints
 /// the rows after. <c>--compare</c> only compares the named database with what the migrations create (criterion 7).
 /// </summary>
-public sealed class MigrateCommand(
+internal sealed class MigrateCommand(
     AtlasDbContext context, IRowCounts rowCounts, ISchemaCatalog catalog, IExpectedSchema expectedSchema) : IMigrateCommand
 {
     // Connection option for every statement of this command: a migration that cannot get its lock in 5 s fails instead of waiting
@@ -146,7 +146,9 @@ public sealed class MigrateCommand(
     }
 
     // Statements made by EF Core or by SchemaAdoption from catalog names; no user input.
-    private static async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, CancellationToken ct)
+    [System.Diagnostics.CodeAnalysis.SuppressMessage(
+        "Performance", "CA1822:Mark members as static", Justification = "I/O is an instance method of the service (TD-13).")]
+    private async Task ExecuteAsync(NpgsqlConnection connection, NpgsqlTransaction transaction, string sql, CancellationToken ct)
     {
         await using var command = new NpgsqlCommand(sql, connection, transaction);
         await command.ExecuteNonQueryAsync(ct);

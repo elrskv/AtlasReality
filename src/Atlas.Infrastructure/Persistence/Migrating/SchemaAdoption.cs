@@ -5,7 +5,7 @@ namespace Atlas.Infrastructure.Persistence.Migrating;
 /// names of the database standard. An object is renamed when the baseline has an object with the same definition under
 /// another name. Rows are not touched.
 /// </summary>
-public static class SchemaAdoption
+internal static class SchemaAdoption
 {
     /// <summary>The <c>ALTER ... RENAME</c> statements that bring the names of an old schema to the standard.</summary>
     /// <param name="actual">The catalog of the database being adopted.</param>
