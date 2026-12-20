@@ -118,6 +118,29 @@ describe('the import rules', () => {
     expect(flagged('src/engine/core/a.ts', eager)).toBe(true);
     expect(flagged('src/engine/core/a.ts', "export const m = import.meta.glob('../scene/*.ts');")).toBe(true);
     expect(flagged('src/engine/core/a.ts', 'export const m = import.meta.env.DEV;')).toBe(false);
+    const worker = "export const w = new Worker(new URL('../journey/journey.ts', import.meta.url));";
+    expect(flagged('src/game/core/a.ts', worker)).toBe(true);
+    expect(flagged('src/game/core/a.ts', "export const m = import.meta['glob']('../x/*.ts');")).toBe(true);
+    expect(flagged('src/game/core/a.test.ts', worker)).toBe(false);
+  });
+
+  it('take a helper named only Testing or Fakes as a helper', () => {
+    expect(reported('src/game/core/a.ts', './Testing')).toBe(true);
+    expect(reported('src/game/core/a.ts', './Fakes')).toBe(true);
+  });
+
+  it('keep main.ts out of the assembly tests and helpers too', () => {
+    expect(reported('src/wiring/a.test.ts', '../main')).toBe(true);
+    expect(reported('src/wiring/wiringTesting.ts', '../main')).toBe(true);
+    expect(reported('src/wiring/a.test.ts', './makeCard')).toBe(false);
+  });
+
+  it('hold vi.importActual and vi.importMock to a file of their own folder', () => {
+    const actual = (from: string) =>
+      flagged('src/game/core/a.test.ts', `export const m = vi.importActual(${from});`);
+    expect(actual("'../../engine/core/random'")).toBe(true);
+    expect(flagged('src/game/core/a.test.ts', "export const m = vi.importMock('../sky/stars');")).toBe(true);
+    expect(actual("'./model'")).toBe(false);
   });
 
   it('keep production code to static imports, however import() is written', () => {

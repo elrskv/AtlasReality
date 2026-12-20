@@ -36,7 +36,7 @@ export const HELPERS = [
 ] as const;
 
 // The same files as HELPERS, as an import path: a test is not imported by production code either.
-const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|[^/]+\\.test)(\\.[jt]sx?)?$';
+const HELPER_IMPORT = '(^|/)(testing|[^/]*Testing|[^/]*Fakes|[^/]+\\.test)(\\.[jt]sx?)?$';
 const HELPER_MESSAGE =
   'Production code does not import a test or a test helper (frontend standard, section 2).';
 
@@ -61,7 +61,7 @@ const shortestImport: Rule.RuleModule = {
       longer: 'Write this import as {{shortest}}.',
       suffix: 'A relative import has no ?query or #hash: the import rules read the path up to its end.',
       sibling:
-        "import() takes a file of its own folder, written out ('./x'): the layer and order rules do not see it.",
+        "import() and vi.importActual take a file of its own folder, written out ('./x'): the import rules do not see them.",
     },
   },
   create(context) {
@@ -74,14 +74,26 @@ const shortestImport: Rule.RuleModule = {
       const shortest = shortestPath(context.filename, specifier);
       if (shortest !== specifier) context.report({ node, messageId: 'longer', data: { shortest } });
     };
+    const sibling = (written: unknown, node: Rule.Node): void => {
+      if (typeof written !== 'string' || !/^\.\/[\w@-][\w.@-]*$/.test(written)) {
+        context.report({ node, messageId: 'sibling' });
+      }
+    };
     return {
       // A test loads a module of its own folder after `vi.mock`: only that, so no layer is crossed unseen.
       ImportExpression: (node) => {
         const source = node.source;
-        const written = source.type === 'Literal' ? source.value : undefined;
-        if (typeof written !== 'string' || !/^\.\/[\w@-][\w.@-]*$/.test(written)) {
-          context.report({ node, messageId: 'sibling' });
-        }
+        sibling(source.type === 'Literal' ? source.value : undefined, node);
+      },
+      // `vi.importActual` and `vi.importMock` load a module too.
+      CallExpression: (node) => {
+        const callee = node.callee;
+        const loads =
+          callee.type === 'MemberExpression' &&
+          callee.property.type === 'Identifier' &&
+          (callee.property.name === 'importActual' || callee.property.name === 'importMock');
+        const first = node.arguments[0];
+        if (loads) sibling(first?.type === 'Literal' ? first.value : undefined, node);
       },
       ImportDeclaration: (node) => {
         check(node.source.value, node);
@@ -98,27 +110,31 @@ const shortestImport: Rule.RuleModule = {
 
 /**
  * Production code imports statically: `no-restricted-imports` and the order see neither `import(...)` nor
- * Vite's `import.meta.glob(...)`.
+ * what Vite loads through `import.meta` (`glob`, a `new URL(…, import.meta.url)` of a worker). Of
+ * `import.meta`, production code reads `env` only.
  */
 const staticImport: Rule.RuleModule = {
   meta: {
     type: 'problem',
     schema: [],
     messages: {
-      dynamic:
-        'Production code imports statically: the import rules do not see import() or import.meta.glob.',
+      dynamic: 'Production code imports statically: the import rules do not see import().',
+      meta: 'Production code reads only import.meta.env: the import rules do not see what the rest loads.',
     },
   },
   create: (context) => ({
     ImportExpression: (node) => {
       context.report({ node, messageId: 'dynamic' });
     },
-    MemberExpression: (node) => {
-      const { object, property } = node;
-      const onMeta = object.type === 'MetaProperty' && object.meta.name === 'import';
-      if (onMeta && property.type === 'Identifier' && property.name.startsWith('glob')) {
-        context.report({ node, messageId: 'dynamic' });
-      }
+    MetaProperty: (node) => {
+      if (node.meta.name !== 'import') return;
+      const parent = node.parent;
+      const env =
+        parent.type === 'MemberExpression' &&
+        !parent.computed &&
+        parent.property.type === 'Identifier' &&
+        parent.property.name === 'env';
+      if (!env) context.report({ node, messageId: 'meta' });
     },
   }),
 };
@@ -207,9 +223,11 @@ export const importBlocks = (): Linter.Config[] => [
     ...productionBlocks(layer),
   ]),
   { files: ['src/main.ts', 'src/main.tsx'], rules: restrict([helper]) },
+  // Nothing imports main.ts, an assembly test or helper neither.
+  { files: ['src/wiring/**'], rules: restrict([noMain]) },
   {
     // Each assembly file builds one piece for main.ts: it imports neither main.ts nor another assembly file.
-    // Its test imports it, and is left free.
+    // Its test imports it, and keeps only the block above.
     files: ['src/wiring/**'],
     ignores: [...HELPERS],
     rules: restrict([
