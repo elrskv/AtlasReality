@@ -1,7 +1,7 @@
 // Where a world point lands on the screen: the camera's view and the canvas's size, no allocation.
 
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu';
-import type { ScreenPoint } from '../../game/labels';
+import type { ScreenPoint } from '../../game/labels/labels';
 import type { Vec3 } from '../../game/core/vec';
 
 const scratch = new Vector3();

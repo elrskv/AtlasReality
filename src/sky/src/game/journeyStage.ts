@@ -2,7 +2,7 @@
 // plays on. The constellation of the answer is laid without the camera, the camera comes to it in the
 // director's time, and the transfer to the first star is the journey's own flight, only timed.
 
-import type { FlightTiming, RevealFlight, RevealStage } from './answerReveal';
+import type { FlightTiming, RevealFlight, RevealStage } from './reveal/answerReveal';
 import type { ViewMemory } from './camera/framing';
 import type { Journey } from './journey';
 import type { KnowledgeId, QuestionId, SkySnapshot } from './core/model';

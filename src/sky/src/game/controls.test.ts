@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera/camera';
 import { gameControls } from './controls';
-import { Gestures, type PointerSample } from './input';
+import { Gestures, type PointerSample } from './input/input';
 import { Journey } from './journey';
 import { land } from './journeyTesting';
 import { ok } from './core/result';

@@ -5,14 +5,14 @@
 // draws back: star → constellation → sky. Writes to the trail go one at a time, in the order made:
 // the service keeps the trail as a stack in its session, and two writes at once could lose one.
 import { signal, type ReadonlySignal } from '@preact/signals-core';
-import type { FlightAnswer, FlightTiming } from './answerReveal';
+import type { FlightAnswer, FlightTiming } from './reveal/answerReveal';
 import { backMove, undraw, type BackHost } from './backMove';
 import type { CameraRig, MutableVec } from './camera/camera';
 import { FlightEvents } from './core/flightEvents';
 import * as memory from './flightMemory';
 import { Framing } from './camera/framing';
 import { Hint } from './hint';
-import type { PointerKind } from './input';
+import type { PointerKind } from './input/input';
 import { skyBatch } from './camera/layout';
 import type {
   ConstellationInfo,

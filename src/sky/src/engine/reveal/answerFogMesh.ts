@@ -19,7 +19,7 @@ import {
   Vector3,
   Vector4,
 } from 'three/webgpu';
-import { FOG_PARTS, type FogState, type FogView } from '../../game/answerFog';
+import { FOG_PARTS, type FogState, type FogView } from '../../game/reveal/answerFog';
 import { fogMarch } from './fogNodes';
 import { ANSWER_FOG } from '../core/look';
 

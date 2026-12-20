@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { AnswerFog } from '../../game/answerFog';
-import { emergenceOf } from '../../game/revealEngine';
-import { revealTimeline } from '../../game/revealTimeline';
+import { AnswerFog } from '../../game/reveal/answerFog';
+import { emergenceOf } from '../../game/reveal/revealEngine';
+import { revealTimeline } from '../../game/reveal/revealTimeline';
 import type { FogSource } from './answerFogMesh';
 import { EmergenceBook } from '../core/emergence';
 import { engineReveal, type RevealSurface } from './revealAdapter';

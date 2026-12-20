@@ -15,7 +15,7 @@ import { CardLoaders } from '../game/loaderPose';
 import { Notices } from '../game/notices';
 import type { WritingNotes } from '../game/core/ports';
 import type { RouteChoice } from '../game/sky/routeChoice';
-import { SkyLabels } from '../game/skyLabels';
+import { SkyLabels } from '../game/labels/skyLabels';
 import type { StarStore } from '../game/sky/stars';
 import type { CardDeps } from '../ui/card/CardWindow';
 import { locale } from '../ui/locales/locale';

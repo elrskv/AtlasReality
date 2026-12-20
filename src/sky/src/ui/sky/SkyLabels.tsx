@@ -6,10 +6,10 @@ import './hover.css';
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useEffect, useLayoutEffect } from 'preact/hooks';
-import type { AreaLabel, Plate } from '../../game/labels';
+import type { AreaLabel, Plate } from '../../game/labels/labels';
 import { FAMILY_COLOURS, cssColour } from '../../game/core/palette';
 import type { QualityTier } from '../../game/core/quality';
-import { LABEL_RULES, LabelKind, type LabelCandidate, type LabelRules } from '../../game/starLabels';
+import { LABEL_RULES, LabelKind, type LabelCandidate, type LabelRules } from '../../game/labels/starLabels';
 import type { LabelPlacer } from './labelPlacer';
 import { locale } from '../locales/locale';
 

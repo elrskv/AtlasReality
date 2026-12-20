@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from './camera/camera';
 import { gameControls } from './controls';
-import { Gestures, type PointerKind, type PointerSample } from './input';
+import { Gestures, type PointerKind, type PointerSample } from './input/input';
 import { Journey } from './journey';
 import { flush, land } from './journeyTesting';
 import { ok } from './core/result';
@@ -13,7 +13,7 @@ import { RouteChoice } from './sky/routeChoice';
 import { StarStore } from './sky/stars';
 import { knowledgeView, starInfo, stubApi } from './core/testing';
 import { skyOrbit } from './camera/views';
-import { WayAim, type WayProjector } from './wayAim';
+import { WayAim, type WayProjector } from './input/wayAim';
 
 const THREAD = { x: 100, y: 100 };
 const ELSEWHERE = { x: 300, y: 300 };

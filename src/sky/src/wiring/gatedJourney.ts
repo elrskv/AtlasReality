@@ -3,7 +3,7 @@
 // is the gesture's (`game/inputGate.ts`). Reading stays free. Like main.ts, an assembly with no rules of its own.
 
 import type { Journey } from '../game/journey';
-import type { RevealGate } from '../game/revealGate';
+import type { RevealGate } from '../game/reveal/revealGate';
 import type { SkyJourney } from '../ui/card/SkyWindows';
 
 /** `journey` for the windows, its actions absorbed while `gate` says a button does nothing. */

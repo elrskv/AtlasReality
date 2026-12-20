@@ -7,7 +7,7 @@ import type { ConstellationInfo, KnowledgeId, SkySnapshot } from '../core/model'
 import { fail, ok } from '../core/result';
 import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
 import { watchFlights } from './routeSteps';
-import { labelCandidates, LabelKind } from '../starLabels';
+import { labelCandidates, LabelKind } from '../labels/starLabels';
 import { StarStore } from './stars';
 import { knowledgeView, starInfo, stubApi } from '../core/testing';
 import { skyOrbit } from '../camera/views';

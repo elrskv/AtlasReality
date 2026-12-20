@@ -4,7 +4,7 @@
 // starting): then nothing is drawn.
 
 import type { FogSource } from './answerFogMesh';
-import type { RevealEngine } from '../../game/revealEngine';
+import type { RevealEngine } from '../../game/reveal/revealEngine';
 import type { SkyReveal } from './skyReveal';
 
 /** What the adapter uses of the engine's reveal. */

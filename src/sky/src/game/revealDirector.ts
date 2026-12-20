@@ -4,15 +4,15 @@
 
 import { computed, effect, type ReadonlySignal } from '@preact/signals-core';
 import type { AnswerStage, Restoration } from './asking';
-import type { AnswerReveal, StarVeil } from './answerReveal';
+import type { AnswerReveal, StarVeil } from './reveal/answerReveal';
 import type { JourneyStage } from './journeyStage';
-import { restore, type AnswerStore } from './lastAnswer';
+import { restore, type AnswerStore } from './reveal/lastAnswer';
 import type { AnsweredQuestion, KnowledgeId, QuestionId, SkySnapshot } from './core/model';
 import type { AtlasApi } from './core/ports';
-import { freshThreads, type RevealEngine } from './revealEngine';
-import type { RevealGate } from './revealGate';
+import { freshThreads, type RevealEngine } from './reveal/revealEngine';
+import type { RevealGate } from './reveal/revealGate';
 import type { Vec3 } from './core/vec';
-import { veiledStars } from './veil';
+import { veiledStars } from './reveal/veil';
 
 export interface DirectorParts {
   readonly reveal: AnswerReveal;

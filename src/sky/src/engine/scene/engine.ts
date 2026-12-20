@@ -4,7 +4,7 @@
 
 import { ACESFilmicToneMapping, MathUtils, PerspectiveCamera, type Renderer } from 'three/webgpu';
 import type { Drawn, FrameCost, FrameStats } from '../../game/frameStats';
-import type { ScreenPoint } from '../../game/labels';
+import type { ScreenPoint } from '../../game/labels/labels';
 import type { KnowledgeId } from '../../game/core/model';
 import type { FrameChainKind, QualityTier } from '../../game/core/quality';
 import type { Vec3 } from '../../game/core/vec';

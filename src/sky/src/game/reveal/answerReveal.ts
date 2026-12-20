@@ -9,14 +9,14 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import { FOG_DISPERSE_SECONDS, paceFor } from './answerFog';
 import type { AnswerFog } from './answerFog';
-import type { ViewMemory } from './camera/framing';
+import type { ViewMemory } from '../camera/framing';
 import type { LastAnswer, AnswerStore } from './lastAnswer';
-import type { AnsweredQuestion, KnowledgeId, QuestionId } from './core/model';
+import type { AnsweredQuestion, KnowledgeId, QuestionId } from '../core/model';
 import { emergenceOf } from './revealEngine';
 import type { RevealEngine } from './revealEngine';
 import { frontAt, revealTimeline } from './revealTimeline';
 import type { RevealTimeline, TimelineOptions } from './revealTimeline';
-import type { Vec3 } from './core/vec';
+import type { Vec3 } from '../core/vec';
 
 export type RevealPhase =
   'idle' | 'waiting' | 'held' | 'gather' | 'parting' | 'approach' | 'done' | 'dispersing';

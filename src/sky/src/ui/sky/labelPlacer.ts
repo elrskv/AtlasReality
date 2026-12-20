@@ -5,11 +5,16 @@
 // screen, or when it would run into a larger one's), and the names of the stars (`LabelLayout` decides which
 // stand and where; this class only writes it into the elements).
 
-import { NameHit } from '../../game/labelHit';
-import { LabelLayout, LabelState, type Room } from '../../game/labelLayout';
-import { LabelRoom, onScreen, type Projector, type ScreenPoint } from '../../game/labels';
+import { NameHit } from '../../game/labels/labelHit';
+import { LabelLayout, LabelState, type Room } from '../../game/labels/labelLayout';
+import { LabelRoom, onScreen, type Projector, type ScreenPoint } from '../../game/labels/labels';
 import type { KnowledgeId } from '../../game/core/model';
-import { LABEL_CAPACITY, LABEL_RULES, type LabelCandidate, type LabelRules } from '../../game/starLabels';
+import {
+  LABEL_CAPACITY,
+  LABEL_RULES,
+  type LabelCandidate,
+  type LabelRules,
+} from '../../game/labels/starLabels';
 import type { Vec3 } from '../../game/core/vec';
 
 /**

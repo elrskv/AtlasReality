@@ -4,9 +4,9 @@
 // come out as it passes; `'off'` disperses it. It uses the game's own `AnswerFog` and `revealTimeline`, and
 // changes nothing without the flag. `atlasFog()` is the director's reading of the real fog (T77).
 
-import { AnswerFog, paceFor } from '../../game/answerFog';
-import type { FogReading } from '../../game/fogReading';
-import { frontAt, revealTimeline } from '../../game/revealTimeline';
+import { AnswerFog, paceFor } from '../../game/reveal/answerFog';
+import type { FogReading } from '../../game/reveal/fogReading';
+import { frontAt, revealTimeline } from '../../game/reveal/revealTimeline';
 import type { Vec3 } from '../../game/core/vec';
 import { THREAD_EMERGE_SECONDS } from '../core/emergence';
 import type { SkyReveal } from '../reveal/skyReveal';

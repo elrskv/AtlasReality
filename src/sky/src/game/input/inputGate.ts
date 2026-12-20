@@ -4,7 +4,7 @@
 // the rest of the input is absorbed; in `approach` all of it is. A press or a key begun in such a phase stays
 // absorbed until it is let go, even if the phase has passed (`RevealGate.begin` and `end`).
 
-import type { GateVerdict, RevealGate } from './revealGate';
+import type { GateVerdict, RevealGate } from '../reveal/revealGate';
 
 /** What the gesture rules take of the gate. */
 export type PhaseGate = Pick<

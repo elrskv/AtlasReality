@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { GestureGate } from '../../game/inputGate';
-import { Gestures, type Controls } from '../../game/input';
-import { RevealGate } from '../../game/revealGate';
+import { GestureGate } from '../../game/input/inputGate';
+import { Gestures, type Controls } from '../../game/input/input';
+import { RevealGate } from '../../game/reveal/revealGate';
 import { CanvasInput } from './canvasInput';
 
 // There is no page in the tests: the few things of the DOM the key rule reads are stood in for.

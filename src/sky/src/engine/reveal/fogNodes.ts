@@ -27,7 +27,7 @@ import {
   vec4,
 } from 'three/tsl';
 import type { Node, Texture, UniformArrayNode, UniformNode } from 'three/webgpu';
-import { FOG_MAX_DENSITY, FOG_PARTS, FOG_RADIUS, FOG_SOFT_EDGE } from '../../game/answerFog';
+import { FOG_MAX_DENSITY, FOG_PARTS, FOG_RADIUS, FOG_SOFT_EDGE } from '../../game/reveal/answerFog';
 import { gasColour, gasSway } from '../core/gasNodes';
 import { ANSWER_FOG } from '../core/look';
 

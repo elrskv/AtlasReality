@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig } from '../game/camera/camera';
 import { Journey } from '../game/journey';
-import type { RevealPhase } from '../game/answerReveal';
-import { RevealGate } from '../game/revealGate';
+import type { RevealPhase } from '../game/reveal/answerReveal';
+import { RevealGate } from '../game/reveal/revealGate';
 import { RouteChoice } from '../game/sky/routeChoice';
 import { StarStore } from '../game/sky/stars';
 import { knowledgeView, starInfo, stubApi } from '../game/core/testing';

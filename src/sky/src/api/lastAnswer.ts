@@ -3,7 +3,7 @@
 // it and reads it back without trusting what it finds. Storage may be missing or full (a private tab): then
 // nothing is kept. A dry page keeps its record apart, because the service keeps no answer of a dry run.
 
-import type { LastAnswer, AnswerStore } from '../game/lastAnswer';
+import type { LastAnswer, AnswerStore } from '../game/reveal/lastAnswer';
 import { VERIFICATIONS, type AnsweredQuestion, type RouteStep, type Verification } from '../game/core/model';
 import type { SessionStorageLike } from './pending';
 

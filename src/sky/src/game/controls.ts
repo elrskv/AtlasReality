@@ -3,10 +3,10 @@
 
 import type { CameraRig } from './camera/camera';
 import { fingerFly, fingerOpensCard, fingerTap } from './fingers';
-import type { Controls, PointerKind } from './input';
+import type { Controls, PointerKind } from './input/input';
 import type { Journey } from './journey';
 import type { KnowledgeId } from './core/model';
-import type { WayAim } from './wayAim';
+import type { WayAim } from './input/wayAim';
 
 /** The engine's answer to «which star is under this point of the screen». */
 export interface Picker {

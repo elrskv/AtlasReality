@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DOUBLE_TAP_MS, Gestures, type Controls, type PointerSample } from './input';
 import { GestureGate } from './inputGate';
-import { RevealGate } from './revealGate';
+import { RevealGate } from '../reveal/revealGate';
 
 const finger = (id: number, x: number, y: number, time: number): PointerSample => ({
   id,

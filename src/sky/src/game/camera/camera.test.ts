@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig, MAX_DISTANCE, MIN_DISTANCE, orbitFrom, SKY_EDGE, type Orbit } from './camera';
-import { Gestures, type PointerSample } from '../input';
+import { Gestures, type PointerSample } from '../input/input';
 
 const start: Orbit = { target: [0, 0, 0], distance: 100, yaw: 0, pitch: 0 };
 const settle = (rig: CameraRig, seconds = 5): void => {

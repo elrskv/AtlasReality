@@ -3,7 +3,7 @@
 // not to another constellation, not visited, and not the star the author stands at. The store hides them
 // (`StarStore.veil`); this module only decides who.
 
-import type { KnowledgeId, QuestionId, SkySnapshot } from './core/model';
+import type { KnowledgeId, QuestionId, SkySnapshot } from '../core/model';
 
 /**
  * The stars to veil while the constellation of `questionId` shows itself, each once, in route order. None when

@@ -3,13 +3,13 @@
 // on the screen, the end of a way that runs behind the eye being the visible end of the cut segment.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { Projector, ScreenPoint } from './labels';
-import type { KnowledgeId } from './core/model';
-import type { Star } from './sky/stars';
-import { lerp, type Vec3 } from './core/vec';
-import type { Level } from './camera/views';
+import type { Projector, ScreenPoint } from '../labels/labels';
+import type { KnowledgeId } from '../core/model';
+import type { Star } from '../sky/stars';
+import { lerp, type Vec3 } from '../core/vec';
+import type { Level } from '../camera/views';
 import type { ScreenXY, WayEnd, WayProjector } from './wayAim';
-import type { WaysShown } from './sky/ways';
+import type { WaysShown } from '../sky/ways';
 
 /** Halvings that find where a segment goes behind the eye: the end is within a millionth of the segment. */
 const CUT_STEPS = 20;

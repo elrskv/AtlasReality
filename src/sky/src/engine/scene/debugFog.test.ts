@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FogReading } from '../../game/fogReading';
+import type { FogReading } from '../../game/reveal/fogReading';
 import { exposeAtlasFog } from './debugFog';
 
 const reading: FogReading = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ConstellationInfo } from './core/model';
+import type { ConstellationInfo } from '../core/model';
 import { emergenceOf, freshThreads } from './revealEngine';
 import { revealTimeline } from './revealTimeline';
 

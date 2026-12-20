@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScreenPoint } from '../../game/labels';
+import type { ScreenPoint } from '../../game/labels/labels';
 import type { KnowledgeId } from '../../game/core/model';
 import type { Vec3 } from '../../game/core/vec';
 import { exposeStarAt, type StarsOnScreen } from './debugStars';

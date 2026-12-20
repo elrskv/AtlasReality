@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FakeEngine, FakeStore } from './answerRevealFakes';
+import { FakeEngine, FakeStore } from './reveal/answerRevealFakes';
 import type { AnsweredQuestion } from './core/model';
 import { fail, ok, type Result } from './core/result';
-import { ANSWER_7, laidSky, RevealBench, writingApi } from './revealTesting';
+import { ANSWER_7, laidSky, RevealBench, writingApi } from './reveal/revealTesting';
 
 const unfinished = (): FakeStore => {
   const store = new FakeStore();

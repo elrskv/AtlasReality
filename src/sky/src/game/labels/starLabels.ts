@@ -2,12 +2,12 @@
 // the star under the cursor, the stars of the route the author is on, and the ways of the current star.
 // The set is chosen on events, not every frame; `LabelLayout` (`labelLayout.ts`) places it on the screen.
 
-import type { ConstellationInfo, KnowledgeId, Way } from './core/model';
-import type { QualityTier } from './core/quality';
-import type { RouteChoice } from './sky/routeChoice';
-import type { Star } from './sky/stars';
-import type { Vec3 } from './core/vec';
-import type { Level } from './camera/views';
+import type { ConstellationInfo, KnowledgeId, Way } from '../core/model';
+import type { QualityTier } from '../core/quality';
+import type { RouteChoice } from '../sky/routeChoice';
+import type { Star } from '../sky/stars';
+import type { Vec3 } from '../core/vec';
+import type { Level } from '../camera/views';
 
 /** Which labels come first where they would run into each other: the lower the number, the earlier. */
 export const LabelKind = {

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AnsweredQuestion, SkySnapshot } from './core/model';
-import type { AtlasApi } from './core/ports';
-import { fail, ok } from './core/result';
+import type { AnsweredQuestion, SkySnapshot } from '../core/model';
+import type { AtlasApi } from '../core/ports';
+import { fail, ok } from '../core/result';
 import { restore, type LastAnswer } from './lastAnswer';
-import { stubApi } from './core/testing';
+import { stubApi } from '../core/testing';
 
 const answer: AnsweredQuestion = {
   id: 7,

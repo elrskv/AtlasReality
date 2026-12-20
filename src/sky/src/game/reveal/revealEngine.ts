@@ -3,7 +3,7 @@
 // reveal starts, and the engine's clock is the one those moments are told in. The engine draws; this
 // port is all it has to give, so the director is tested with a fake.
 
-import type { ConstellationInfo, KnowledgeId, QuestionId } from './core/model';
+import type { ConstellationInfo, KnowledgeId, QuestionId } from '../core/model';
 import type { RevealTimeline } from './revealTimeline';
 
 /** A star comes out `at` seconds from the start of the reveal (how long it takes is the engine's). */

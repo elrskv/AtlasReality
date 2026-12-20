@@ -5,7 +5,7 @@
 // too. A point does not promise a click reaches the star: a window, a name label or a nearer star may cover
 // it. It reads what the game and the camera already keep; nothing changes with the flag.
 
-import type { ScreenPoint } from '../../game/labels';
+import type { ScreenPoint } from '../../game/labels/labels';
 import type { KnowledgeId } from '../../game/core/model';
 import type { Vec3 } from '../../game/core/vec';
 

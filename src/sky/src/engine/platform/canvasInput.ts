@@ -2,8 +2,8 @@
 // words: pointer samples in CSS pixels from the canvas's top left, wheel steps, key codes. The page's own
 // reactions — the context menu, scrolling, text selection — are switched off over the sky.
 
-import { isTouchpadPinch, type Gestures, type PointerKind, type PointerSample } from '../../game/input';
-import { skyTakesKey, type KeyTarget } from '../../game/keyTarget';
+import { isTouchpadPinch, type Gestures, type PointerKind, type PointerSample } from '../../game/input/input';
+import { skyTakesKey, type KeyTarget } from '../../game/input/keyTarget';
 
 const KINDS: readonly PointerKind[] = ['mouse', 'touch', 'pen'];
 

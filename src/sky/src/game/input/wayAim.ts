@@ -4,7 +4,7 @@
 // engine through `WayProjector`. What the id does next is the journey's old touch path: named by the first tap,
 // flown to by the second.
 
-import type { KnowledgeId } from './core/model';
+import type { KnowledgeId } from '../core/model';
 
 /** A point on the screen, in CSS pixels. */
 export interface ScreenXY {

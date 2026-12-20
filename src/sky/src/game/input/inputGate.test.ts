@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { RevealPhase } from './answerReveal';
+import type { RevealPhase } from '../reveal/answerReveal';
 import { DOUBLE_TAP_MS, Gestures, LONG_PRESS_MS, type Controls, type PointerSample } from './input';
 import { GestureGate } from './inputGate';
-import { RevealGate } from './revealGate';
+import { RevealGate } from '../reveal/revealGate';
 import { skyTakesKey } from './keyTarget';
 
 class Recorder implements Controls {

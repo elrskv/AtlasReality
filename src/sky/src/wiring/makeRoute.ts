@@ -3,12 +3,12 @@
 // `game/routeSteps.ts` and `game/wayAim.ts`.
 
 import { sessionRouteChoice } from '../api/routeChoice';
-import type { Projector } from '../game/labels';
+import type { Projector } from '../game/labels/labels';
 import type { Journey } from '../game/journey';
 import { RouteChoice } from '../game/sky/routeChoice';
 import type { StarStore } from '../game/sky/stars';
-import { WayAim } from '../game/wayAim';
-import { wayProjector } from '../game/wayProjector';
+import { WayAim } from '../game/input/wayAim';
+import { wayProjector } from '../game/input/wayProjector';
 
 /**
  * The one route choice of the page, kept in the tab's session storage so that a reload goes on along it. The
