@@ -75,11 +75,13 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
     }
 
     // The card addresses of B003 take dry too (clarification 29: every address that takes it). The refusal comes before the command, so
-    // a knowledge without a card is refused 403 here, not answered 404 card-missing or, for the check, 409 verification-off.
+    // a knowledge without a card is refused 403 here, not answered 404 card-missing or, for the check, 409 verification-off. So is
+    // the search for links of B004 (spec B004, "Что входит": dry as on the card), refused before the AI is asked.
     [Theory]
     [InlineData("card")]
     [InlineData("card/more")]
     [InlineData("card/verification")]
+    [InlineData("links")]
     public async Task A_card_address_with_dry_is_refused_and_nothing_happens(string address)
     {
         int knowledge = await UnvisitedAsync();

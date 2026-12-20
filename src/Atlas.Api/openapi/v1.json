@@ -1827,7 +1827,7 @@
             "description": "The title."
           },
           "origin": {
-            "description": "Where the knowledge comes from: `wikipedia`, or `ai` for one the AI named that no article has\r\n(constitution, article 10: what the AI made is marked as such).",
+            "description": "Where the knowledge comes from: `wikipedia`, `author` for one the author made, or `ai` for one the AI named that no\r\narticle has (constitution, article 10: what the AI made is marked as such).",
             "$ref": "#/components/schemas/KnowledgeOrigin"
           },
           "kind": {
@@ -2359,7 +2359,7 @@
             "description": "The title."
           },
           "origin": {
-            "description": "Where the knowledge comes from: `wikipedia` or `ai`.",
+            "description": "Where the knowledge comes from: `wikipedia`, `author` or `ai`.",
             "$ref": "#/components/schemas/KnowledgeOrigin"
           },
           "kind": {
@@ -2440,7 +2440,7 @@
             "description": "True for a trial run: nothing of this was saved."
           }
         },
-        "description": "The answer of a write (`POST .../card`, `.../card/more`): what KnowledgeView shows, plus `dry`. The type stands apart from KnowledgeView so that `to` may be empty here and nowhere else (plan B003, \"Адреса\")."
+        "description": "The answer of a write (`POST .../card`, `.../card/more`, `.../links`): what KnowledgeView shows, plus `dry`. The type stands apart from KnowledgeView so that `to` may be empty here and nowhere else (plan B003, \"Адреса\")."
       },
       "WrittenMention": {
         "required": [

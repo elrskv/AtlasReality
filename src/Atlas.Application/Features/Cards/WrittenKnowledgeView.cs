@@ -4,12 +4,13 @@ using Atlas.Domain.Codes;
 namespace Atlas.Application.Features.Cards;
 
 /// <summary>
-/// The answer of a write (<c>POST .../card</c>, <c>.../card/more</c>): what <see cref="KnowledgeView"/> shows, plus <c>dry</c>. The
-/// type stands apart from <see cref="KnowledgeView"/> so that <c>to</c> may be empty here and nowhere else (plan B003, "Адреса").
+/// The answer of a write (<c>POST .../card</c>, <c>.../card/more</c>, <c>.../links</c>): what <see cref="KnowledgeView"/> shows, plus
+/// <c>dry</c>. The type stands apart from <see cref="KnowledgeView"/> so that <c>to</c> may be empty here and nowhere else (plan B003,
+/// "Адреса").
 /// </summary>
 /// <param name="Id">The knowledge number.</param>
 /// <param name="Name">The title.</param>
-/// <param name="Origin">Where the knowledge comes from: <c>wikipedia</c> or <c>ai</c>.</param>
+/// <param name="Origin">Where the knowledge comes from: <c>wikipedia</c>, <c>author</c> or <c>ai</c>.</param>
 /// <param name="Kind">The kind; null when unknown.</param>
 /// <param name="LargeAreas">Codes of the large areas, the main one first; at most two.</param>
 /// <param name="Generality">How many articles link to the knowledge.</param>

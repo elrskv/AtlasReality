@@ -6,8 +6,8 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="Id">The knowledge number (after a merge, of the knowledge it went into).</param>
 /// <param name="Name">The title.</param>
 /// <param name="Origin">
-/// Where the knowledge comes from: <c>wikipedia</c>, or <c>ai</c> for one the AI named that no article has
-/// (constitution, article 10: what the AI made is marked as such).
+/// Where the knowledge comes from: <c>wikipedia</c>, <c>author</c> for one the author made, or <c>ai</c> for one the AI named that no
+/// article has (constitution, article 10: what the AI made is marked as such).
 /// </param>
 /// <param name="Kind">From the author's layer, otherwise from the draft; null when neither knows.</param>
 /// <param name="LargeAreas">Codes of <c>draft.large_area</c>, the main one first; at most two.</param>
