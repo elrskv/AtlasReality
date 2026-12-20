@@ -1,6 +1,6 @@
 # The sky's code structure — TD-54
 
-- **Status:** reviewed by the architect (Fable, 16 December 2026: accepted with seven changes, all applied below); the rule is in the frontend standard 0.5, sections 2 and 4. This document keeps the reasoning and the move list. The assistant's choice (§176); the author may cancel it
+- **Status:** done — the moves finished on 20 December (e8c116b … 1bccaa4), TD-54 closed, the leftovers are TD-55. Before: reviewed by the architect (Fable, 16 December 2026: accepted with seven changes, all applied below); the rule is in the frontend standard 0.5, sections 2 and 4. This document keeps the reasoning and the move list. The assistant's choice (§176); the author may cancel it
 - **Date:** 16 December 2026
 - **Russian version:** [`sky-structure.ru.md`](sky-structure.ru.md)
 
