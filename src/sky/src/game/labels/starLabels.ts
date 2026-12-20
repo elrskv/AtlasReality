@@ -2,10 +2,11 @@
 // the star under the cursor, the stars of the route the author is on, and the ways of the current star.
 // The set is chosen on events, not every frame; `LabelLayout` (`labelLayout.ts`) places it on the screen.
 
-import type { ConstellationInfo, KnowledgeId, Way } from '../core/model';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, Way } from '../core/model';
 import type { QualityTier } from '../core/quality';
 import type { RouteChoice } from '../sky/routeChoice';
 import type { Star } from '../sky/stars';
+import type { WayMarks } from './labels';
 import type { Vec3 } from '../core/vec';
 import type { Level } from '../camera/views';
 
@@ -36,6 +37,8 @@ export interface LabelCandidate {
   readonly order: number;
   /** The second line under the name (spec F002): «пишется…», «путей нет…»; none when absent. */
   readonly note?: string;
+  /** A way of the current star the AI proposed whose target is in the registry or the author's: «✓» before the name. */
+  readonly confirmed?: true;
 }
 
 /** What depends on the mode (clarification 12), not on the device. */
@@ -70,6 +73,10 @@ export interface LabelInput {
   readonly ways: readonly Way[];
   /** The second line of the stars that have one; a star with one and no other name is named last. */
   readonly notes?: ReadonlyMap<KnowledgeId, string>;
+  /** The marks of a way, filled by the assembly (F002 1.2); without it no way is marked. */
+  readonly marks?: WayMarks;
+  /** The knowledge the `ways` came from (a show of another star has its own); the marks read it. */
+  readonly waysOf?: KnowledgeView | null;
   readonly stars: { get(id: KnowledgeId): Star | undefined };
 }
 
@@ -107,11 +114,25 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
     },
   ];
   const taken = new Set<KnowledgeId>([standing]);
+  // A confirmed way keeps its «✓» whatever else names the star (a route star, the cursor's).
+  const sure = new Set<KnowledgeId>();
+  const waysOf = input.waysOf ?? null;
+  if (input.marks !== undefined && waysOf !== null) {
+    for (const way of input.ways) if (input.marks(waysOf, way).confirmed) sure.add(way.to);
+  }
   const add = (id: KnowledgeId, kind: LabelKindValue, order: number, name?: string): void => {
     const star = stars.get(id);
     if (star === undefined || taken.has(id)) return;
     taken.add(id);
-    set.push({ id, name: name ?? star.name, position: star.position, kind, order, ...noteOf(id) });
+    set.push({
+      id,
+      name: name ?? star.name,
+      position: star.position,
+      kind,
+      order,
+      ...noteOf(id),
+      ...(sure.has(id) ? { confirmed: true as const } : {}),
+    });
   };
   if (input.hinted !== null) add(input.hinted, LabelKind.Named, 0);
   const steps = routeOf(input.constellations, standing, input.cameFrom, input.choice)?.steps ?? [];

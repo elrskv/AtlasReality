@@ -23,6 +23,7 @@ import { EmergenceBook, NO_EMERGE, type StarTimes } from '../core/emergence';
 import { KNOWLEDGE_STAR, type Rgb, type StarBody } from '../core/look';
 import { NO_REVEAL, type RevealBook } from '../core/ignition';
 import { discStarMaterial } from './starDisc';
+import { NO_LIT } from './litSet';
 import { haloMaterial } from './starHalo';
 import { generalityShare, temperature } from '../core/starColour';
 import { type Lamp, SEED_SCALE_X, SEED_SCALE_Z, sphereMaterial } from './starSphere';
@@ -157,12 +158,15 @@ export class KnowledgeStars {
     return this.root;
   }
 
-  /** Draw exactly `stars`. */
-  show(stars: readonly Star[]): void {
+  /**
+   * Draw exactly `stars`; those of `lit` burn as a visited star does, whether visited or not (the neighbours
+   * of a star shown in close-up, F002 1.2), without catching fire.
+   */
+  show(stars: readonly Star[], lit: ReadonlySet<KnowledgeId> = NO_LIT): void {
     if (stars.length > this.buffers.capacity) this.grow(stars.length);
     this.places.clear();
     stars.forEach((star, i) => {
-      this.write(star, i);
+      this.write(star, i, lit.has(star.id));
       this.places.set(star.id, i);
     });
     this.buffers.show(stars.length);
@@ -207,13 +211,13 @@ export class KnowledgeStars {
     this.root.add(this.buffers.group);
   }
 
-  private write(star: Star, i: number): void {
+  private write(star: Star, i: number, lit: boolean): void {
     const share = generalityShare(star.generality);
     const radius = starRadius(star.generality);
     const [x, y, z] = star.position;
     this.matrix.makeScale(radius, radius, radius).setPosition(x, y, z);
     this.buffers.spheres?.setMatrixAt(i, this.matrix);
-    this.buffers.tints.array.set([...temperature(share), burns(star) ? 1 : 0], i * 4);
+    this.buffers.tints.array.set([...temperature(share), lit || burns(star) ? 1 : 0], i * 4);
     this.buffers.centres.array.set([x, y, z, radius], i * 4);
     this.buffers.reveals.array[i] = this.reveals.startOf(star);
     this.buffers.emerges.array[i] = this.emergence.starAt(star.id);

@@ -49,6 +49,15 @@ export const ru = {
     cardWritingNote: 'пишется…',
     noWaysNote: 'путей нет — «Назад»',
     noWaysMoreNote: 'путей нет — «Назад» или «Ещё» в карточке',
+    /** The links of a star the AI proposes (F002 1.2, clarifications 22 and 24). */
+    linksButton: 'Связи',
+    /** The line of the window while the links are searched, and the second line of the star in the sky. */
+    linksSearching: 'ищутся связи…',
+    linksSearchingNote: 'ищутся связи…',
+    /** Before the name of a proposed way whose target is in the registry or the author's; not «checked» (article 10). */
+    wayConfirmedMark: '✓',
+    wayConfirmedLabel: 'из Википедии или ваше',
+    wayAiMade: 'создано ИИ',
     waysLeft: 'ещё',
     mode: 'Как показывать пути',
     modeExplorer: 'исследователь',
@@ -80,6 +89,7 @@ export const ru = {
     noticeMoreFailed: 'Карточка «{name}» не дописана: {text}',
     noticeLinksFound: 'Связи «{name}» найдены',
     noticeLinksFailed: 'Связи «{name}» не найдены: {text}',
+    noticeLinksOnlyNew: 'Пробный прогон: связи только к новым знаниям — в небе их нет',
     cardCorrections: 'Проверка ИИ поправила',
     /** The trial run's lines (F002, item 9, clarification 14). */
     cardTrialCard: 'пробный прогон — карточка не сохранена',
@@ -197,6 +207,7 @@ export const ru = {
     'ai-unavailable': 'ИИ сейчас недоступен',
     'nothing-behind': 'позади ничего нет',
     'forbidden-origin': 'атлас не принимает запросы с чужого сайта',
+    'links-in-progress': 'связи этого знания уже ищутся',
   },
   /** Texts the api layer gives when the service gave none. */
   api: {

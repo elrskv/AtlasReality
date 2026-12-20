@@ -35,6 +35,8 @@ function PlateView({ plate, placer }: { readonly plate: Plate; readonly placer: 
         </span>
       )}
       {plate.area !== null && <span class="plate__area">{locale.largeAreas[plate.area]}</span>}
+      {plate.aiMade && <span class="plate__mark">{locale.strings.wayAiMade}</span>}
+      {plate.confirmed && <span class="plate__mark">{locale.strings.wayConfirmedLabel}</span>}
     </div>
   );
 }
@@ -56,6 +58,7 @@ function starNames(
         style={{ fontSize: `${String(current ? rules.currentPx : rules.fontPx)}px` }}
         aria-hidden="true"
       >
+        {star.confirmed === true && <span class="star-label__mark">{locale.strings.wayConfirmedMark} </span>}
         {star.name}
         {star.note !== undefined && <span class="star-label__note">{star.note}</span>}
       </div>

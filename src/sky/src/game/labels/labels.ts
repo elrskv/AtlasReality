@@ -9,6 +9,7 @@ import type {
   LargeArea,
   LinkFamily,
   QuestionId,
+  Way,
 } from '../core/model';
 import type { Star } from '../sky/stars';
 import { add, distance, scale, type Vec3 } from '../core/vec';
@@ -43,8 +44,25 @@ export interface Plate {
   readonly area: LargeArea | null;
   /** The star is a way from the current one: the cursor closes on it. */
   readonly isWay: boolean;
+  /** The way is a link the AI proposed: «создано ИИ». */
+  readonly aiMade: boolean;
+  /** The target of the proposed way is in the registry or the author's: «из Википедии или ваше». */
+  readonly confirmed: boolean;
   readonly position: Vec3;
 }
+
+/**
+ * What the sky marks a way with. Mirrors `WayMark` of `game/card/proposed.ts`: this folder stands below
+ * `game/card` and may not import it, so the caller fills the marks. `confirmed` is not «checked»
+ * (constitution, article 10).
+ */
+export interface WayMarkData {
+  readonly aiMade: boolean;
+  readonly confirmed: boolean;
+}
+
+/** The marks of `way` of the knowledge `view`; given by the assembly. */
+export type WayMarks = (view: KnowledgeView, way: Way) => WayMarkData;
 
 /** The large area written at a constellation. */
 export interface AreaLabel {
@@ -180,14 +198,18 @@ export function plateFor(
   view: KnowledgeView | null,
   stars: { get(id: KnowledgeId): Star | undefined },
   fogArea: LargeArea | null,
+  marks?: WayMarks,
 ): Plate | null {
   const star = id === null ? undefined : stars.get(id);
   if (id === null || star === undefined) return null;
   // A way of the star, or a link of its card (the «атлас» mode shows those).
-  const way = [...(view?.ways ?? []), ...(view?.card?.links ?? [])].find((w) => w.to === id);
+  const way = [...(view?.ways ?? []), ...(view?.card?.links ?? [])].find((w): w is Way => w.to === id);
+  const mark = way === undefined || view === null ? undefined : marks?.(view, way);
   return {
     id,
     name: star.name,
+    aiMade: mark?.aiMade ?? false,
+    confirmed: mark?.confirmed ?? false,
     caption: way?.label ?? null,
     family: way?.family ?? null,
     area: way !== undefined && way.family === null ? fogArea : null,

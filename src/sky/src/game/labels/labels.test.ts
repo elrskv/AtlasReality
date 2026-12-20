@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { areaLabels, clampLabel, LABEL_MARGIN, LabelRoom, majorityArea, onScreen, plateFor } from './labels';
-import type { Card, LargeArea } from '../core/model';
+import type { Card, KnowledgeView, LargeArea, Way } from '../core/model';
 import type { Star } from '../sky/stars';
 import { cardOf, knowledgeView, way } from '../core/testing';
 
@@ -163,5 +163,22 @@ describe('plateFor', () => {
   it('has no plate for nothing or for a star the sky does not show', () => {
     expect(plateFor(null, view, { get }, null)).toBeNull();
     expect(plateFor(77, view, { get }, null)).toBeNull();
+  });
+
+  describe('the marks of a proposed way (F002 1.2, clarification 24)', () => {
+    const marks = (seen: KnowledgeView, w: Way): { aiMade: boolean; confirmed: boolean } => ({
+      aiMade: seen === view && w.to !== 12,
+      confirmed: seen === view && w.to === 10,
+    });
+
+    it('carries «создано ИИ» and, for a confirmed way, «из Википедии или ваше»', () => {
+      expect(plateFor(10, view, { get }, null, marks)).toMatchObject({ aiMade: true, confirmed: true });
+      expect(plateFor(11, view, { get }, null, marks)).toMatchObject({ aiMade: true, confirmed: false });
+    });
+
+    it('has no marks without the function, or on a star that is no way', () => {
+      expect(plateFor(10, view, { get }, null)).toMatchObject({ aiMade: false, confirmed: false });
+      expect(plateFor(12, view, { get }, null, marks)).toMatchObject({ aiMade: false, confirmed: false });
+    });
   });
 });

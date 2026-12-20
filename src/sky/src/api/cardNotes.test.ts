@@ -124,6 +124,19 @@ describe('localCardNotes', () => {
     ]);
   });
 
+  it('the first outcome settled stays, and a resend of the same press starts its wait afresh', () => {
+    const storage = memory();
+    local(storage).save(note(5, 'a', { seenWriting: true }));
+    // The resend after a 409 restarts the press: a new moment, the other writing not yet seen.
+    local(storage).update(note(5, 'a', { seenWriting: false, pressedAt: 2000 }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
+    local(storage).settle(note(5, 'a', { pressedAt: 2000 }), { result: 'ready', at: 3000 });
+    local(storage).settle(note(5, 'a', { pressedAt: 2000 }), { result: 'forgotten', at: 4000 });
+    expect(local(storage).load()).toEqual([
+      note(5, 'a', { pressedAt: 2000, outcome: { result: 'ready', at: 3000 } }),
+    ]);
+  });
+
   it('erases the keys of version 1 on the first read', () => {
     const storage = memory();
     storage.items.set('atlas.card-writing.v1.5.a', JSON.stringify({ ...note(5, 'a'), tab: undefined }));

@@ -72,9 +72,16 @@
   font-size: 0.8rem;
 }
 
-.plate__area {
+.plate__area,
+.plate__mark {
   color: var(--ink-dim);
   font-size: 0.8rem;
+}
+
+/* The «✓» before the name of a confirmed proposed way: the target is in the registry or the author's. */
+.star-label__mark {
+  color: var(--ink-dim);
+  font-weight: 400;
 }
 
 .area-label {

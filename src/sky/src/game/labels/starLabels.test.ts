@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ConstellationInfo, KnowledgeId } from '../core/model';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView } from '../core/model';
 import { RouteChoice } from '../sky/routeChoice';
 import type { Star } from '../sky/stars';
 import {
@@ -10,7 +10,7 @@ import {
   routeOf,
   type LabelInput,
 } from './starLabels';
-import { way } from '../core/testing';
+import { knowledgeView, way } from '../core/testing';
 
 const star = (id: number): Star => ({
   id,
@@ -172,6 +172,46 @@ describe('the second line of a label (spec F002)', () => {
 
   it('leaves a set without notes as it was', () => {
     expect(labelCandidates(input()).every((c) => !('note' in c))).toBe(true);
+  });
+});
+
+describe('the «✓» of a confirmed way (F002 1.2, clarification 24)', () => {
+  const marks = (
+    _view: KnowledgeView,
+    w: { to: number | null },
+  ): { aiMade: boolean; confirmed: boolean } => ({
+    aiMade: true,
+    confirmed: w.to === 10,
+  });
+  const waysOf = knowledgeView(1);
+
+  it('marks the confirmed ways only, and no other kind of star', () => {
+    const set = labelCandidates(input({ ways: [way(10), way(11)], hinted: 2, marks, waysOf }));
+    expect(set.filter((c) => c.confirmed === true).map((c) => c.id)).toEqual([10]);
+    expect(set.find((c) => c.id === 11)?.confirmed).toBeUndefined();
+  });
+
+  it('marks nothing without the function', () => {
+    expect(labelCandidates(input({ ways: [way(10)] })).some((c) => c.confirmed !== undefined)).toBe(false);
+  });
+
+  it('keeps the «✓» of a route star that is also a confirmed way', () => {
+    const set = labelCandidates(
+      input({ ways: [way(2)], marks: () => ({ aiMade: true, confirmed: true }), waysOf }),
+    );
+    expect(set.find((c) => c.id === 2)).toMatchObject({ kind: LabelKind.Route, confirmed: true });
+  });
+
+  it('gives the marks the view the ways came from, and marks nothing without it', () => {
+    const seen: KnowledgeView[] = [];
+    const spy = (v: KnowledgeView): { aiMade: boolean; confirmed: boolean } => {
+      seen.push(v);
+      return { aiMade: true, confirmed: true };
+    };
+    labelCandidates(input({ ways: [way(10)], marks: spy, waysOf }));
+    expect(seen).toEqual([waysOf]);
+    const none = labelCandidates(input({ ways: [way(10)], marks: spy }));
+    expect(none.some((c) => c.confirmed !== undefined)).toBe(false);
   });
 });
 

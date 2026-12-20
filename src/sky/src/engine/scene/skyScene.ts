@@ -16,6 +16,7 @@ import { BackLayer } from './backLayer';
 import { HeroStar } from '../stars/heroStar';
 import { KnowledgeStars, starRadius } from '../stars/knowledgeStars';
 import { SPACE_COLOUR, type TierLook } from '../core/look';
+import { LitMemory, NO_LIT } from '../stars/litSet';
 import { Nebula } from '../nebula/nebula';
 import { Picker, type PickTarget } from '../stars/pick';
 import { RevealBook } from '../core/ignition';
@@ -42,6 +43,8 @@ export interface World {
   readonly loaders?: CardLoaders;
   /** The turn of the ways after a card changed them (spec F002): their visibility and the share of their length drawn. */
   readonly waysTurn?: { readonly alpha: number; readonly grow: number };
+  /** The knowledges whose stars burn in full brightness, the neighbours of the star shown (F002 1.2); none by default. */
+  readonly lit?: () => ReadonlySet<KnowledgeId>;
 }
 
 export class SkyScene {
@@ -64,6 +67,8 @@ export class SkyScene {
   private drawnRevision = -1;
   /** The revision of the emergence moments last drawn: the stars and threads are written again when it moves. */
   private drawnEmergence = -1;
+  /** The lit set last drawn: the stars are written again when its members change, not every frame. */
+  private readonly drawnLit = new LitMemory();
   private targets: readonly PickTarget[] = [];
   private lightOn = true;
 
@@ -140,6 +145,7 @@ export class SkyScene {
     this.world = world;
     this.drawnRevision = -1;
     this.drawnEmergence = -1;
+    this.drawnLit.forget();
   }
 
   /** The number of stars drawn. */
@@ -229,11 +235,13 @@ export class SkyScene {
   private redraw(world: World): void {
     const revision = world.stars.revision.peek();
     const emergence = this.reveal.emergence.revision;
-    if (revision === this.drawnRevision && emergence === this.drawnEmergence) return;
+    const lit = world.lit?.() ?? NO_LIT;
+    const litChanged = this.drawnLit.changed(lit); // asked every frame: it remembers the set it was given
+    if (revision === this.drawnRevision && emergence === this.drawnEmergence && !litChanged) return;
     this.drawnRevision = revision;
     this.drawnEmergence = emergence;
     const stars = world.stars.all();
-    this.stars.show(stars);
+    this.stars.show(stars, lit);
     this.writings.rewritten();
     this.targets = stars.map((each) => ({ star: each, radius: starRadius(each.generality) }));
   }

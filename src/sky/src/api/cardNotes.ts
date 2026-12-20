@@ -73,7 +73,8 @@ function quietly(action: () => void): void {
 
 /**
  * Rewrites the note of the same press, if it is still there. Another tab may have written it since this one read
- * it: an outcome already stored stays, and a writing once seen stays seen.
+ * it: the first outcome stored stays (a settled note is dead for every tab), and a writing once seen stays seen
+ * — unless the press was restarted (a resend after a 409 gives a new `pressedAt` and a fresh wait).
  */
 function rewrite(storage: LocalStorageLike, note: WritingNote): void {
   quietly(() => {
@@ -83,8 +84,8 @@ function rewrite(storage: LocalStorageLike, note: WritingNote): void {
     const stored = parse(key, text);
     const merged: WritingNote = {
       ...note,
-      outcome: note.outcome ?? stored?.outcome ?? null,
-      seenWriting: note.seenWriting || stored?.seenWriting === true,
+      outcome: stored?.outcome ?? note.outcome,
+      seenWriting: note.seenWriting || (stored?.pressedAt === note.pressedAt && stored.seenWriting),
     };
     storage.setItem(key, valueOf(merged));
   });
