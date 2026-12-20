@@ -44,6 +44,9 @@ public static class MessageKey
     /// <summary>The card of the knowledge is still being written.</summary>
     public static readonly MessageKey0 CardInProgress = new("card-in-progress.detail");
 
+    /// <summary>The links of the knowledge are still being searched for.</summary>
+    public static readonly MessageKey0 LinksInProgress = new("links-in-progress.detail");
+
     /// <summary>The knowledge has no card yet.</summary>
     public static readonly MessageKey0 CardMissing = new("card-missing.detail");
 

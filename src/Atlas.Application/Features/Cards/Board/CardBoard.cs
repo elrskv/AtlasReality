@@ -124,6 +124,10 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
         EnterAsync(knowledgeId, visible ? CardMode.Writing : CardMode.DryWriting, ct);
 
     /// <inheritdoc />
+    public Task<CardHold> EnterProposingAsync(int knowledgeId, CancellationToken ct) =>
+        EnterAsync(knowledgeId, CardMode.Proposing, ct);
+
+    /// <inheritdoc />
     public Task<CardHold> EnterApplyingAsync(int knowledgeId, CancellationToken ct) =>
         EnterAsync(knowledgeId, CardMode.Applying, ct);
 
@@ -132,7 +136,7 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
     {
         lock (_gate)
         {
-            bool writing = _entries.TryGetValue(knowledgeId, out Entry? entry) && entry.Mode == CardMode.Writing;
+            CardMode held = _entries.TryGetValue(knowledgeId, out Entry? entry) ? entry.Mode : CardMode.None;
             var checks = new Dictionary<int, CardCheck>();
             if (_tracks.TryGetValue(knowledgeId, out Track? track))
             {
@@ -147,7 +151,7 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
                 }
             }
 
-            return new CardMarksSnapshot(_version, writing, checks, _scanned);
+            return new CardMarksSnapshot(_version, held == CardMode.Writing, held == CardMode.Proposing, checks, _scanned);
         }
     }
 
@@ -165,10 +169,7 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
 
             entry = known;
             // A command of the author never waits behind another one: 409 at once. Only the short write of a check is waited for.
-            if (wanted != CardMode.Applying && entry.Mode is CardMode.Writing or CardMode.DryWriting)
-            {
-                throw new CardInProgressException();
-            }
+            Refuse(entry.Mode, wanted);
 
             if (entry.Mode == CardMode.None)
             {
@@ -181,6 +182,25 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
 
         await WaitForTurnAsync(knowledgeId, entry, waiting, ct);
         return new CardHold(() => Release(knowledgeId, entry));
+    }
+
+    // A check always waits its turn, and everybody waits behind a check; a command of the author is refused by what holds the lock.
+    private static void Refuse(CardMode held, CardMode wanted)
+    {
+        if (wanted == CardMode.Applying)
+        {
+            return;
+        }
+
+        if (held is CardMode.Writing or CardMode.DryWriting)
+        {
+            throw new CardInProgressException();
+        }
+
+        if (held == CardMode.Proposing)
+        {
+            throw new LinksInProgressException();
+        }
     }
 
     // Waits for the handover of Release. A cancelled wait leaves the line; when the lock was handed over at the same moment, the
@@ -212,11 +232,11 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
         }
     }
 
-    // Under the lock of the board; the mode of a visible write is what the reader calls cardWriting.
+    // Under the lock of the board; the mode of a visible write is what the reader calls cardWriting, of a proposal linksWriting.
     private void Take(Entry entry, CardMode mode)
     {
         entry.Mode = mode;
-        if (mode == CardMode.Writing)
+        if (mode is CardMode.Writing or CardMode.Proposing)
         {
             _version++;
         }
@@ -228,7 +248,7 @@ internal sealed partial class CardBoard(TimeProvider time) : ICardLock, ICheckBo
     {
         lock (_gate)
         {
-            if (entry.Mode == CardMode.Writing)
+            if (entry.Mode is CardMode.Writing or CardMode.Proposing)
             {
                 _version++;
             }

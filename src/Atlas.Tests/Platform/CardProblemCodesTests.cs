@@ -13,6 +13,7 @@ public sealed class CardProblemCodesTests
 
     [Theory]
     [InlineData(ProblemCode.CardInProgress, 409, "card-in-progress", "Карточка ещё пишется", "Карточка этого знания ещё пишется.")]
+    [InlineData(ProblemCode.LinksInProgress, 409, "links-in-progress", "Связи ещё ищутся", "Для этого знания ещё ищутся связи.")]
     [InlineData(ProblemCode.CardMissing, 404, "card-missing", "Не найдено", "У этого знания ещё нет карточки.")]
     [InlineData(ProblemCode.VerificationOff, 409, "verification-off", "Проверка выключена",
         "На этом экземпляре проверка карточек выключена.")]
@@ -35,16 +36,23 @@ public sealed class CardProblemCodesTests
         AtlasException[] exceptions =
         [
             new CardInProgressException(),
+            new LinksInProgressException(),
             new CardMissingException(),
             new VerificationOffException(),
             new VerificationCapException(),
         ];
 
         Assert.Equal(
-            [ProblemCode.CardInProgress, ProblemCode.CardMissing, ProblemCode.VerificationOff, ProblemCode.VerificationCap],
+            [
+                ProblemCode.CardInProgress, ProblemCode.LinksInProgress, ProblemCode.CardMissing, ProblemCode.VerificationOff,
+                ProblemCode.VerificationCap,
+            ],
             exceptions.Select(e => e.Code));
         Assert.Equal(
-            ["card-in-progress.detail", "card-missing.detail", "verification-off.detail", "verification-cap.detail"],
+            [
+                "card-in-progress.detail", "links-in-progress.detail", "card-missing.detail", "verification-off.detail",
+                "verification-cap.detail",
+            ],
             exceptions.Select(e => e.Detail.Key));
     }
 

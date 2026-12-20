@@ -154,6 +154,75 @@ public sealed class CardTurnTests(
         Assert.False(board.Read(star).Writing);
     }
 
+    [Fact]
+    public async Task A_proposal_of_an_unknown_number_is_not_found_and_takes_no_lock()
+    {
+        using CardBoard board = new(_clock);
+        await using AtlasDbContext db = Db();
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => Turn(db, board).RunLinksAsync(int.MaxValue, (_, _) => Task.FromResult(0), Ct));
+
+        await using CardHold free = await board.EnterProposingAsync(int.MaxValue, Ct);
+    }
+
+    [Fact]
+    public async Task A_proposal_holds_the_lock_as_proposing_and_refuses_a_card_write_with_the_links_code()
+    {
+        (int merged, int target) = await MergedPairAsync();
+        using CardBoard board = new(_clock);
+        await using AtlasDbContext db = Db();
+        bool proposing = false;
+        bool refused = false;
+
+        await Turn(db, board).RunLinksAsync(merged, async (id, _) =>
+        {
+            proposing = id == target && board.Read(target).Proposing;
+            await Assert.ThrowsAsync<LinksInProgressException>(
+                () => board.EnterWritingAsync(target, visible: true, CancellationToken.None));
+            refused = true;
+            return 0;
+        }, Ct);
+
+        Assert.True(proposing);
+        Assert.True(refused);
+        Assert.False(board.Read(target).Proposing);
+    }
+
+    [Fact]
+    public async Task A_limit_that_runs_out_in_a_proposal_is_a_timeout_and_the_lock_is_let_go()
+    {
+        using CardBoard board = new(_clock);
+        await using AtlasDbContext db = Db();
+        int star = await IdOfAsync("Свет");
+
+        Task<int> slow = Turn(db, board).RunLinksAsync(star, async (_, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return 0;
+        }, Ct);
+        await WaitForTimerAsync();
+        _clock.Advance(TimeSpan.FromSeconds(190));
+
+        await Assert.ThrowsAsync<AiTimeoutException>(() => slow);
+        Assert.False(board.Read(star).Proposing);
+        await using CardHold free = await board.EnterProposingAsync(star, Ct);
+    }
+
+    [Fact]
+    public async Task The_lock_of_a_proposal_is_let_go_when_the_body_fails()
+    {
+        using CardBoard board = new(_clock);
+        await using AtlasDbContext db = Db();
+        int star = await IdOfAsync("Свет");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Turn(db, board).RunLinksAsync<int>(star, (_, _) => throw new InvalidOperationException("the body failed"), Ct));
+
+        Assert.False(board.Read(star).Proposing);
+        await using CardHold free = await board.EnterProposingAsync(star, Ct);
+    }
+
     private CardTurn Turn(AtlasDbContext db, CardBoard board, bool dry = false) => new(db, board, new WriteMode { IsDry = dry }, _clock);
 
     private static async Task<bool> Refused(CardBoard board, int star)

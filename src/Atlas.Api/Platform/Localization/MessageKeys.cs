@@ -38,6 +38,9 @@ internal static class MessageKeys
     /// <summary>The <c>title</c> of <c>card-in-progress</c>.</summary>
     public static readonly MessageKey0 CardInProgressTitle = new("card-in-progress.title");
 
+    /// <summary>The <c>title</c> of <c>links-in-progress</c>.</summary>
+    public static readonly MessageKey0 LinksInProgressTitle = new("links-in-progress.title");
+
     /// <summary>The <c>title</c> of <c>card-missing</c>.</summary>
     public static readonly MessageKey0 CardMissingTitle = new("card-missing.title");
 

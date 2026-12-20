@@ -21,6 +21,8 @@ public enum ProblemCode
     SubmissionMismatch,
     /// <summary>The card of this knowledge is being written now (409).</summary>
     CardInProgress,
+    /// <summary>The links of this knowledge are being searched for now (409).</summary>
+    LinksInProgress,
     /// <summary>The knowledge has no card (404).</summary>
     CardMissing,
     /// <summary>This instance does not check cards, or the request is a trial one (409).</summary>

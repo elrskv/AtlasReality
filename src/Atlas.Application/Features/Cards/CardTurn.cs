@@ -13,7 +13,16 @@ internal sealed class CardTurn(IAtlasDb db, ICardLock locks, WriteMode mode, Tim
     private const int MaxMergeHops = 8;
 
     /// <inheritdoc />
-    public async Task<T> RunAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct)
+    public Task<T> RunAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct) =>
+        // A trial run takes the lock too, but nobody sees it written.
+        RunAsync(id, body, (knowledgeId, token) => locks.EnterWritingAsync(knowledgeId, visible: !mode.IsDry, token), ct);
+
+    /// <inheritdoc />
+    public Task<T> RunLinksAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct) =>
+        RunAsync(id, body, locks.EnterProposingAsync, ct);
+
+    private async Task<T> RunAsync<T>(
+        int id, Func<int, CancellationToken, Task<T>> body, Func<int, CancellationToken, Task<CardHold>> enter, CancellationToken ct)
     {
         // The limit first, before any read: the 190 seconds are counted from the moment the request is accepted. It cancels what is
         // left to do, never a commit that has begun (the body passes no token to the commit).
@@ -22,8 +31,7 @@ internal sealed class CardTurn(IAtlasDb db, ICardLock locks, WriteMode mode, Tim
         try
         {
             int knowledgeId = await FollowMergesAsync(id, linked.Token);
-            // A trial run takes the lock too, but nobody sees it written.
-            await using CardHold hold = await locks.EnterWritingAsync(knowledgeId, visible: !mode.IsDry, linked.Token);
+            await using CardHold hold = await enter(knowledgeId, linked.Token);
             return await body(knowledgeId, linked.Token);
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested && !ct.IsCancellationRequested)

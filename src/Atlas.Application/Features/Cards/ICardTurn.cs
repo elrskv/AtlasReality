@@ -18,4 +18,17 @@ internal interface ICardTurn
     /// <exception cref="Atlas.Application.Common.Errors.CardInProgressException">A card or a "more" of it is being written.</exception>
     /// <exception cref="Atlas.Application.Common.Errors.AiTimeoutException">The limit ran out and the service is not stopping.</exception>
     Task<T> RunAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct);
+
+    /// <summary>
+    /// The same as <see cref="RunAsync{T}"/> for the search for proposed links: the lock is taken as <c>Proposing</c>.
+    /// </summary>
+    /// <typeparam name="T">What the body returns.</typeparam>
+    /// <param name="id">The number the author asked for; a merged knowledge is the one it went into.</param>
+    /// <param name="body">The work under the lock: gets the number after the merges and a token that the limit and the stop cancel.</param>
+    /// <param name="ct">The token of the application stopping.</param>
+    /// <exception cref="Atlas.Application.Common.Errors.NotFoundException">There is no such knowledge.</exception>
+    /// <exception cref="Atlas.Application.Common.Errors.CardInProgressException">A card or a "more" of it is being written.</exception>
+    /// <exception cref="Atlas.Application.Common.Errors.LinksInProgressException">Links of it are being searched for.</exception>
+    /// <exception cref="Atlas.Application.Common.Errors.AiTimeoutException">The limit ran out and the service is not stopping.</exception>
+    Task<T> RunLinksAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct);
 }

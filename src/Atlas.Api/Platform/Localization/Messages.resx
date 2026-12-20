@@ -62,6 +62,9 @@
   <data name="card-in-progress.title" xml:space="preserve">
     <value>Карточка ещё пишется</value>
   </data>
+  <data name="links-in-progress.title" xml:space="preserve">
+    <value>Связи ещё ищутся</value>
+  </data>
   <data name="card-missing.title" xml:space="preserve">
     <value>Не найдено</value>
   </data>
@@ -140,6 +143,9 @@
   </data>
   <data name="card-in-progress.detail" xml:space="preserve">
     <value>Карточка этого знания ещё пишется.</value>
+  </data>
+  <data name="links-in-progress.detail" xml:space="preserve">
+    <value>Для этого знания ещё ищутся связи.</value>
   </data>
   <data name="card-missing.detail" xml:space="preserve">
     <value>У этого знания ещё нет карточки.</value>

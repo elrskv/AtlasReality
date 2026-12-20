@@ -8,7 +8,7 @@ public sealed class CardCheckRuleTests
     private const int Version = 7;
 
     private static CardMarksSnapshot Marks(bool scanned, params (int Id, CardCheck State)[] checks) =>
-        new(1, false, checks.ToDictionary(c => c.Id, c => c.State), scanned);
+        new(1, false, false, checks.ToDictionary(c => c.Id, c => c.State), scanned);
 
     private static CardCheck Rule(Verification step, CardMarksSnapshot marks, bool byService = true, bool writes = true) =>
         CardCheckRule.Of(step, Version, byService, marks, writes);

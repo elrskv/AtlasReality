@@ -201,7 +201,7 @@ public sealed class KnowledgeReaderTests(
     // Marks that never change: one snapshot per reading.
     private sealed class QuietMarks : ICardMarks
     {
-        public CardMarksSnapshot Read(int id) => new(0, false, new Dictionary<int, CardCheck>(), false);
+        public CardMarksSnapshot Read(int id) => new(0, false, false, new Dictionary<int, CardCheck>(), false);
     }
 
     // Odd reads (before a snapshot) say "being written", even reads (after it) say "done"; the counter moves with every read.
@@ -212,7 +212,7 @@ public sealed class KnowledgeReaderTests(
         public CardMarksSnapshot Read(int id)
         {
             Reads++;
-            return new CardMarksSnapshot(Reads, Reads % 2 == 1, new Dictionary<int, CardCheck>(), false);
+            return new CardMarksSnapshot(Reads, Reads % 2 == 1, false, new Dictionary<int, CardCheck>(), false);
         }
     }
 

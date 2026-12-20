@@ -15,6 +15,16 @@ internal sealed class CardLockSpy(ICardLock inner, GateHooks hooks) : ICardLock
         return await inner.EnterWritingAsync(knowledgeId, visible, ct);
     }
 
+    public async Task<CardHold> EnterProposingAsync(int knowledgeId, CancellationToken ct)
+    {
+        if (hooks.BeforeCardLock is { } before)
+        {
+            await before(knowledgeId, ct);
+        }
+
+        return await inner.EnterProposingAsync(knowledgeId, ct);
+    }
+
     public async Task<CardHold> EnterApplyingAsync(int knowledgeId, CancellationToken ct)
     {
         if (hooks.BeforeApplying is { } before)

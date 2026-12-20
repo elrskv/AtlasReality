@@ -12,6 +12,9 @@ internal enum CardMode
     /// <summary>A trial write: it excludes another write but is not seen by the reader.</summary>
     DryWriting,
 
+    /// <summary>The write of proposed links: <c>linksWriting</c> is true.</summary>
+    Proposing,
+
     /// <summary>The short write of a check.</summary>
     Applying,
 }
