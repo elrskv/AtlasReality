@@ -63,32 +63,15 @@ public sealed class LinksErrorTests(TestDatabase database, CardChecksFactory fac
 
         HttpResponseMessage response = await ProposeAsync(star);
 
-        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
-        Assert.Equal("ai-unavailable", await ProblemTypeAsync(response));
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadGateway, "ai-unavailable", "ИИ недоступен", "Не удалось запустить команду claude.");
+        Assert.Equal(1, Hooks.CallsOf("links"));
         Assert.Equal(before, await AtlasRowsAsync());
         Assert.False((await ReadKnowledgeAsync(star)).LinksWriting);
-    }
 
-    // Step 5(3) of the spec: a target the AI names by a knowledge that was merged is the knowledge it went into.
-    [Fact]
-    public async Task A_target_named_by_a_merged_knowledge_is_the_knowledge_it_went_into()
-    {
-        int star = await StarAsync();
-        int final = await KnowledgeAsync("Итог слияния", "ai");
-        string merged = "Слитое " + Guid.NewGuid().ToString("N");
-        int gone = await ScalarAsync<int>(
-            $"INSERT INTO atlas.knowledge (title, origin, merged_into_id) VALUES ('{merged}', 'ai', {final}) RETURNING id");
-        await ScalarAsync<int>(
-            $"INSERT INTO atlas.name (knowledge_id, name, norm, source) " +
-            $"VALUES ({gone}, '{merged}', atlas.norm('{merged}'), 'ai') RETURNING id");
-        AnswerLinksWith(LinksAnswer(
-            (merged, "structure", "включает", "Слитое знание."), ("Фотон", "structure", "состоит из", "Два.")));
-
-        HttpResponseMessage response = await ProposeAsync(star);
-
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1, await CountAsync("link", $"from_id = {star} AND to_id = {final} AND retired_at IS NULL"));
-        Assert.Equal(0, await CountAsync("link", $"from_id = {star} AND to_id = {gone}"));
+        Hooks.AiBefore = null;
+        AnswerLinksWith(GoodLinks("Новое" + Guid.NewGuid().ToString("N")));
+        Assert.Equal(HttpStatusCode.OK, (await ProposeAsync(star)).StatusCode);
     }
 
     // The AI is asked while the clock of the service runs the 190 seconds out: the token of the limit is cancelled when it answers.

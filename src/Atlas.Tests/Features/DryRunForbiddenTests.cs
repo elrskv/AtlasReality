@@ -75,19 +75,38 @@ public sealed class DryRunForbiddenTests : SubmissionScenario, IClassFixture<NoM
     }
 
     // The card addresses of B003 take dry too (clarification 29: every address that takes it). The refusal comes before the command, so
-    // a knowledge without a card is refused 403 here, not answered 404 card-missing or, for the check, 409 verification-off. So is
-    // the search for links of B004 (spec B004, "Что входит": dry as on the card), refused before the AI is asked.
+    // a knowledge without a card is refused 403 here, not answered 404 card-missing or, for the check, 409 verification-off.
     [Theory]
     [InlineData("card")]
     [InlineData("card/more")]
     [InlineData("card/verification")]
-    [InlineData("links")]
     public async Task A_card_address_with_dry_is_refused_and_nothing_happens(string address)
     {
         int knowledge = await UnvisitedAsync();
         IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
 
         HttpResponseMessage response = await Client.PostAsync($"/api/knowledge/{knowledge}/{address}?dry=true", null, Ct);
+
+        await AssertRefusedAsync(response);
+        await AssertNothingHappenedAsync(before, null);
+    }
+
+    // The search for links of B004 takes dry as the card does. The star is outside the register (no article, so no candidates): without
+    // the refusal the AI would be asked and links written, so "nothing happened" means the refusal and not an answer as it is.
+    [Fact]
+    public async Task The_search_for_links_with_dry_is_refused_and_nothing_happens()
+    {
+        string title = $"Звезда вне реестра {Guid.NewGuid():N}";
+        int star = await ScalarAsync<int>(
+            """
+            WITH k AS (INSERT INTO atlas.knowledge (title, origin) VALUES ($1, 'ai') RETURNING id),
+            n AS (INSERT INTO atlas.name (knowledge_id, name, norm, source) SELECT id, $1, atlas.norm($1), 'ai' FROM k)
+            SELECT id FROM k
+            """,
+            title);
+        IReadOnlyDictionary<string, long> before = await AtlasRowsAsync();
+
+        HttpResponseMessage response = await Client.PostAsync($"/api/knowledge/{star}/links?dry=true", null, Ct);
 
         await AssertRefusedAsync(response);
         await AssertNothingHappenedAsync(before, null);
