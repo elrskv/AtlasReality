@@ -47,7 +47,7 @@ Atlas of Knowledge (repository AtlasReality): the author's personal tool for exp
 
 ## Git
 
-- Remote `https://gitlab.com/eldimonchik/atlas-reality.git`, branch `main`. The repo's local identity is a GitLab noreply address; the machine's global identity is the author's job — keep it out of commits here.
+- Remote `origin`: fetch from GitLab `https://gitlab.com/eldimonchik/atlas-reality.git`, push to GitLab and the public mirror GitHub `https://github.com/elrskv/AtlasReality.git` (§187); branch `main`, tags pushed to both. The repo's local identity is a GitLab noreply address; the machine's global identity is the author's job — keep it out of commits here.
 - Several sessions share one checkout and one index. **Commit only with explicit paths** (`git commit --only -m … -- <paths>`), after `git pull --ff-only` and `git diff <file>` of every shared file: every changed line must be yours.
 - Commit messages in English, ending with the Co-Authored-By line. `[no-cross-check]` in the message skips the automatic GPT check — for journal entries and trivial edits only.
 
