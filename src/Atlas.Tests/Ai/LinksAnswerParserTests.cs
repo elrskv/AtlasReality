@@ -91,6 +91,7 @@ public sealed class LinksAnswerParserTests
     [Theory]
     [InlineData("{\"links\": [LINK], \"note\": \"a\\u0000b\"}")]
     [InlineData("{\"links\": [LINK], \"a\\u0000\": 1}")]
+    [InlineData("{\"links\": [LINK], \"note\": 1e200000}")]
     [InlineData("{\"links\": [{\"to\": \"\\ud800\", \"family\": \"context\", \"kind\": \"вид\", \"claim\": \"Утверждение.\"}]}")]
     public void An_answer_the_database_cannot_store_is_ai_bad_answer(string text)
     {
