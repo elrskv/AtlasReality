@@ -16,10 +16,10 @@
 
 Порядок: перечисление → миграция → тесты. Пишется одновременно с П2.
 
-- [ ] T02 — `GenerationPurpose.Links` последним · файлы: `Atlas.Domain/Codes/GenerationPurpose.cs` · проверка: `ModelTests` — текст ограничения `'card', 'verify', 'route', 'links'`
-- [ ] T03 — Миграция `LinksPurpose` через `dotnet run src/tools/add-migration.cs -- LinksPurpose`: `Up` — две команды плана («Данные»), `Down` — `NotSupportedException` первым и единственным оператором · файлы: `Atlas.Infrastructure/Persistence/Migrations/*_LinksPurpose*.cs`, снимок модели · проверка: `migrate --database atlas_test`; `MigrationsTests` — «различий нет»; вставка обращения `links` проходит, `nonsense` — нет
-- [ ] T04 — TD-58: `Down` у `Baseline`, `FictionalKind`, `UniqueVisit` — один `throw new NotSupportedException(...)`; `Up` не тронут · файлы: три миграции, `Atlas.Tests/Data/MigrationDownTests.cs` · проверка: `MigrationDownTests` — у каждого наследника `Migration` сборки `Down` бросает и не оставляет операций; `migrate --compare --database atlas_test` — «No differences.»
-- [ ] T05 — TD-59: `MigrateCommand.LockTimeout` — `internal const`; `TestDatabase.WithLockTimeout` берёт её · файлы: `Persistence/Migrating/MigrateCommand.cs`, `Atlas.Tests/Infrastructure/TestDatabase.cs` · проверка: `DatabaseTests` (`show lock_timeout`) зелёный
+- [x] T02 — `GenerationPurpose.Links` последним · файлы: `Atlas.Domain/Codes/GenerationPurpose.cs` · проверка: `ModelTests` — текст ограничения `'card', 'verify', 'route', 'links'`
+- [x] T03 — Миграция `LinksPurpose` через `dotnet run src/tools/add-migration.cs -- LinksPurpose`: `Up` — две команды плана («Данные»), `Down` — `NotSupportedException` первым и единственным оператором · файлы: `Atlas.Infrastructure/Persistence/Migrations/*_LinksPurpose*.cs`, снимок модели · проверка: `migrate --database atlas_test`; `MigrationsTests` — «различий нет»; вставка обращения `links` проходит, `nonsense` — нет
+- [x] T04 — TD-58: `Down` у `Baseline`, `FictionalKind`, `UniqueVisit` — один `throw new NotSupportedException(...)`; `Up` не тронут · файлы: три миграции, `Atlas.Tests/Data/MigrationDownTests.cs` · проверка: `MigrationDownTests` — у каждого наследника `Migration` сборки `Down` бросает и не оставляет операций; `migrate --compare --database atlas_test` — «No differences.»
+- [x] T05 — TD-59: `MigrateCommand.LockTimeout` — `internal const`; `TestDatabase.WithLockTimeout` берёт её · файлы: `Persistence/Migrating/MigrateCommand.cs`, `Atlas.Tests/Infrastructure/TestDatabase.cs` · проверка: `DatabaseTests` (`show lock_timeout`) зелёный
 
 ## П2 — замок и ошибка (К 4, 10)
 

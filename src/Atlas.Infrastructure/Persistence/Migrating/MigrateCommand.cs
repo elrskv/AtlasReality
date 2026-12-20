@@ -15,7 +15,7 @@ internal sealed class MigrateCommand(
 {
     // Connection option for every statement of this command: a migration that cannot get its lock in 5 s fails instead of waiting
     // behind a long query and blocking the service (spec B001, clarification 14; plan B001).
-    private const string LockTimeout = "-c lock_timeout=5s";
+    internal const string LockTimeout = "-c lock_timeout=5s";
 
     /// <inheritdoc />
     public async Task<int> RunAsync(MigrateArguments arguments, TextWriter output, CancellationToken ct)

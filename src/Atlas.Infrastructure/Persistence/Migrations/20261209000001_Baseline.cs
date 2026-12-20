@@ -560,60 +560,8 @@ public partial class Baseline : Migration
 
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.Sql("DROP VIEW atlas.name_lookup;");
-
-        migrationBuilder.DropTable(
-            name: "claim",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "description",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "draft_load",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "name",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "route_step",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "visit",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "reconciliation",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "link",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "question",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "link_kind",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "generation",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "link_family",
-            schema: "atlas");
-
-        migrationBuilder.DropTable(
-            name: "knowledge",
-            schema: "atlas");
-
-        migrationBuilder.Sql("DROP FUNCTION atlas.norm(text);");
+        // Forward-only (database standard, section 8.6; TD-58): dropping the tables would discard the whole atlas layer.
+        throw new NotSupportedException(
+            "Baseline cannot be reverted: it would drop every table of the atlas layer. Use a forward migration.");
     }
 }

@@ -131,6 +131,19 @@ public sealed class MigrationsTests(TestDatabase database, AtlasFactory factory)
         Assert.Equal("submission_fingerprint:text:YES:-:true | submission_id:uuid:YES:-:true", columns);
     }
 
+    [Fact]
+    public async Task A_generation_for_links_is_accepted_and_an_unknown_purpose_is_not()
+    {
+        await using ScratchDatabase scratch = await CreateScratchAsync();
+        await MigrateAsync(scratch, null);
+
+        await ExecuteAsync(scratch, "INSERT INTO atlas.generation (purpose, model) VALUES ('links', 'sonnet')");
+        PostgresException error = await Assert.ThrowsAsync<PostgresException>(() => ExecuteAsync(
+            scratch, "INSERT INTO atlas.generation (purpose, model) VALUES ('nonsense', 'sonnet')"));
+
+        Assert.Equal("ck_generation_purpose", error.ConstraintName);
+    }
+
     // The scratch database comes from the service the host composes, as the command gets it.
     private Task<ScratchDatabase> CreateScratchAsync()
         => factory.Services.GetRequiredService<IScratchDatabases>().CreateAsync(database.ConnectionString, Ct);

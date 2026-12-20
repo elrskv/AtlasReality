@@ -44,15 +44,8 @@ public partial class UniqueVisit : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropIndex(
-            name: "ix_visit_knowledge_id",
-            schema: "atlas",
-            table: "visit");
-
-        migrationBuilder.CreateIndex(
-            name: "ix_visit_knowledge_id",
-            schema: "atlas",
-            table: "visit",
-            column: "knowledge_id");
+        // Forward-only (database standard, section 8.6; TD-58): the unique index is what keeps one visit per knowledge.
+        throw new NotSupportedException(
+            "UniqueVisit cannot be reverted: it would let a knowledge be visited twice again. Use a forward migration.");
     }
 }

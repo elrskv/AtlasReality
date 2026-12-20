@@ -1,4 +1,5 @@
 using Atlas.Infrastructure.Persistence;
+using Atlas.Infrastructure.Persistence.Migrating;
 using Atlas.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -57,7 +58,7 @@ public sealed class TestDatabase : IAsyncLifetime
     /// </summary>
     /// <param name="connectionString">The ordinary connection string.</param>
     internal static string WithLockTimeout(string connectionString)
-        => new NpgsqlConnectionStringBuilder(connectionString) { Options = "-c lock_timeout=5s" }.ConnectionString;
+        => new NpgsqlConnectionStringBuilder(connectionString) { Options = MigrateCommand.LockTimeout }.ConnectionString;
 
     /// <summary>
     /// Brings the copy to the migrations of the product (the guard and the mark above passed: this is atlas_test, a copy). A new

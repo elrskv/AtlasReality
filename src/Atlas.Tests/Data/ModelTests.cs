@@ -1,3 +1,4 @@
+using Atlas.Domain;
 using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
 using Atlas.Tests.Infrastructure;
@@ -83,6 +84,17 @@ public sealed class ModelTests(TestDatabase database, AtlasFactory factory) : IC
         List<int> found = await Read.NameLookup.Where(n => n.Norm == "свет").Select(n => n.KnowledgeId).ToListAsync(ct);
 
         Assert.NotEmpty(found);
+    }
+
+    [Fact]
+    public void The_purpose_check_lists_every_purpose_with_links_last()
+    {
+        AtlasDbContext write = _scope.ServiceProvider.GetRequiredService<AtlasDbContext>();
+
+        string sql = write.GetService<IDesignTimeModel>().Model.FindEntityType(typeof(Generation))!.GetCheckConstraints()
+            .Single(c => c.Name == "ck_generation_purpose").Sql;
+
+        Assert.Equal("purpose IN ('card', 'verify', 'route', 'links')", sql);
     }
 
     [Fact]
