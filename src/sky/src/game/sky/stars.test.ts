@@ -11,6 +11,23 @@ const star = (id: number, position: Star['position'] = [id, 0, 0], visited = fal
   visited,
 });
 
+describe('StarStore threads without a batch', () => {
+  it('13b: leaves out the threads of the batch named, and keeps the ones another batch shares', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [star(1), star(2), star(3)], threads: [{ from: 1, to: 3, family: null }] });
+    store.put('ways', {
+      stars: [],
+      threads: [
+        { from: 1, to: 2, family: 'cause' },
+        { from: 1, to: 3, family: 'cause' },
+      ],
+    });
+    expect(store.threads()).toHaveLength(2);
+    expect(store.threads('ways')).toEqual([{ from: 1, to: 3, family: null }]);
+    expect(store.threads('nothing')).toHaveLength(2);
+  });
+});
+
 describe('StarStore', () => {
   it('shows the stars and threads of a batch and moves the revision', () => {
     const store = new StarStore();

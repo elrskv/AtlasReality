@@ -7,7 +7,7 @@ import { computed, type ReadonlySignal } from '@preact/signals-core';
 import { LinkGlow } from './linkGlow';
 import { linkSet, type LinkSet } from './linkSet';
 import type { ConstellationInfo, KnowledgeId } from '../core/model';
-import type { StarStore } from './stars';
+import type { BatchId, StarStore } from './stars';
 import type { WaysShown } from './ways';
 
 /** What the links are made of; `Journey` and `StarStore` are such sources. */
@@ -18,6 +18,8 @@ export interface LinkSources {
   readonly ways: ReadonlySignal<WaysShown | null>;
   /** The star named under the cursor, or by the first tap on the phone. */
   readonly hinted: ReadonlySignal<KnowledgeId | null>;
+  /** A batch whose threads are not drawn: the ways of the star the author stands at, while another star is shown. */
+  readonly hiddenBatch?: ReadonlySignal<BatchId | null>;
 }
 
 const NOTHING: LinkSet = { links: [], crowded: false, places: new Map() };
@@ -45,7 +47,7 @@ export class SkyLinks {
       // The revision only counts up from 0: reading it makes the set follow the store.
       if (from.store.revision.value < 0 || off) return NOTHING;
       return linkSet({
-        threads: from.store.threads(),
+        threads: from.store.threads(from.hiddenBatch?.value ?? undefined),
         star: (id) => from.store.get(id),
         constellations: from.constellations.value,
         standingAt: from.standingAt.value,

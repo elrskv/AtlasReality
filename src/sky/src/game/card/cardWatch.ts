@@ -6,7 +6,7 @@
 // The read on opening the window is `CardViews`' own (it always asks afresh); here that moment only starts
 // the schedule from it, so one open sends one read.
 
-import { effect, untracked, type ReadonlySignal } from '@preact/signals-core';
+import { effect, signal, untracked, type ReadonlySignal } from '@preact/signals-core';
 import type { CardWriting } from './cardWriting';
 import type { KnowledgeBook } from './knowledgeBook';
 import type { CardCheck, KnowledgeId, KnowledgeView } from '../core/model';
@@ -61,11 +61,13 @@ export class CardWatch {
    */
   constructor(
     private readonly book: KnowledgeBook,
-    private readonly writing: CardWriting,
+    private readonly writing: Pick<CardWriting, 'entries' | 'noticed'>,
     private readonly clock: Clock,
     private readonly sight: PageSight,
     private readonly current: ReadonlySignal<KnowledgeId | null>,
     private readonly opened: ReadonlySignal<KnowledgeId | null>,
+    /** The knowledge of the links show (F002 1.2): watched while it is shown, and read once when it begins. */
+    private readonly shown: ReadonlySignal<KnowledgeId | null> = signal(null),
   ) {
     // Whatever the book accepts (a flight, a read, a write) counts as a read of that knowledge.
     this.stops.push(
@@ -86,6 +88,16 @@ export class CardWatch {
       effect(() => {
         const id = this.opened.value;
         if (id !== null) untracked(() => this.lastRead.set(this.book.canonicalId(id), this.clock.now()));
+      }),
+    );
+    // A show begins: its knowledge is read once, whatever its check (a deferred or failed one has no schedule).
+    this.stops.push(
+      effect(() => {
+        const id = this.shown.value;
+        if (id === null) return;
+        untracked(() => {
+          this.readShown(id);
+        });
       }),
     );
     this.stops.push(
@@ -114,10 +126,17 @@ export class CardWatch {
     this.stops.length = 0;
   }
 
-  /** The knowledge the watch looks after: the current star, the star of the open window, the stars written. */
+  /** The show of `id` began: one read now (a hidden tab reads on its return). */
+  private readShown(id: KnowledgeId): void {
+    const canonical = this.book.canonicalId(id);
+    this.lastRead.set(canonical, this.clock.now());
+    if (this.sight.visible() && this.readable(canonical)) void this.read(canonical, 'return');
+  }
+
+  /** The knowledge the watch looks after: the current star, the open window, the show, the stars written. */
   private ids(): KnowledgeId[] {
     const all = new Set(this.wroteIds);
-    for (const id of [this.current.peek(), this.opened.peek()]) {
+    for (const id of [this.current.peek(), this.opened.peek(), this.shown.peek()]) {
       if (id !== null) all.add(this.book.canonicalId(id));
     }
     return [...all];
@@ -143,7 +162,8 @@ export class CardWatch {
         if (view === undefined || !this.readable(id)) continue;
         watched.push({
           id,
-          check: view.card?.check ?? 'none',
+          // The AI proposing links is a pending check: the sky reads it as one, every 5 s.
+          check: view.linksWriting ? 'pending' : (view.card?.check ?? 'none'),
           windowOpen: id === openId,
           lastRead: this.lastRead.get(id) ?? now,
         });

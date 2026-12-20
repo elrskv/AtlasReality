@@ -175,11 +175,12 @@ export class StarStore {
     return [...this.stars.values()].filter((star) => !this.veiled.has(star.id));
   }
 
-  /** Every thread on the sky whose both ends are shown and not veiled, once each. */
-  threads(): readonly StarThread[] {
+  /** Every thread on the sky whose both ends are shown and not veiled, once each; `except` — a batch left out. */
+  threads(except?: BatchId): readonly StarThread[] {
     const seen = new Set<string>();
     const result: StarThread[] = [];
-    for (const batch of this.batches.values()) {
+    for (const [id, batch] of this.batches) {
+      if (id === except) continue;
       for (const thread of batch.threads) {
         const key = `${String(thread.from)}>${String(thread.to)}`;
         if (seen.has(key) || !this.isDrawn(thread.from) || !this.isDrawn(thread.to)) continue;

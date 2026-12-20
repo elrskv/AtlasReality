@@ -20,6 +20,11 @@ export class WaysTurn {
     return this.onSwitch !== null;
   }
 
+  /** The swap still to come is `onSwitch`: no one else has begun or cancelled the turn since. */
+  holds(onSwitch: () => void): boolean {
+    return this.onSwitch === onSwitch;
+  }
+
   /** The turn is on, fading or growing. */
   get turning(): boolean {
     return this.running;

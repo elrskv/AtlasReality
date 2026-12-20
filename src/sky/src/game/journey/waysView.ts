@@ -7,7 +7,7 @@ import { putWays } from '../camera/placing';
 import type { StarStore } from '../sky/stars';
 import { waysShown, type WaysMode, type WaysShown } from '../sky/ways';
 
-const WAYS_BATCH = 'ways';
+export const WAYS_BATCH = 'ways';
 
 export class WaysView {
   private readonly modeNow = signal<WaysMode>('explorer');

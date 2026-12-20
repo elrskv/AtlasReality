@@ -18,6 +18,8 @@ export class JourneyStage implements RevealStage {
   constructor(
     private readonly journey: Journey,
     private readonly store: StarStore,
+    /** Something else holds the camera (a links show returning it): the transfer waits for it. */
+    private readonly busy: () => boolean = () => false,
   ) {}
 
   /** The sky read after an answer: it is laid when the director asks for the constellation `questionId`. */
@@ -52,7 +54,7 @@ export class JourneyStage implements RevealStage {
   }
 
   get flying(): boolean {
-    return this.journey.flying;
+    return this.journey.flying || this.busy();
   }
 
   get cardOpen(): boolean {

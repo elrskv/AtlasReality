@@ -45,6 +45,27 @@ function makeSky() {
   return { store, hinted, ways, links, stars, threads };
 }
 
+describe('SkyLinks with a batch hidden', () => {
+  it('13b: draws no thread of the hidden batch, and all of it again when it is shown', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [1, 2, 3].map(star), threads: [] });
+    store.put('ways', { stars: [], threads: [{ from: 1, to: 2, family: 'cause' }] });
+    store.put('links-show', { stars: [], threads: [{ from: 3, to: 2, family: 'cause' }] });
+    const hiddenBatch = signal<string | null>('ways');
+    const links = new SkyLinks({
+      store,
+      constellations: signal([]),
+      standingAt: signal(3),
+      ways: signal(shown(2)),
+      hinted: signal(null),
+      hiddenBatch,
+    });
+    expect(links.set.value.links.map((l) => `${String(l.from)}-${String(l.to)}`)).toEqual(['3-2']);
+    hiddenBatch.value = null;
+    expect(links.set.value.links).toHaveLength(2);
+  });
+});
+
 describe('SkyLinks', () => {
   it('lights the way under the cursor and brings it up with the time', () => {
     const { hinted, links } = makeSky();

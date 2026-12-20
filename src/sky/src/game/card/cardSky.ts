@@ -34,6 +34,8 @@ export class CardSky {
   /** The second line of the label by the knowledge it belongs to. */
   readonly notes: ReadonlySignal<ReadonlyMap<KnowledgeId, string>>;
   private standing: KnowledgeId | null;
+  /** A change of the knowledge was met during a fade: look again when the fade is over. */
+  private stale = false;
   private readonly stop: () => void;
 
   constructor(private readonly deps: CardSkyDeps) {
@@ -72,9 +74,13 @@ export class CardSky {
     });
   }
 
-  /** The game's frame: the turn goes on. */
+  /** The game's frame: the turn goes on; a change the card met while the turn was fading is taken up when it is over. */
   advance(seconds: number): void {
     this.turn.advance(seconds);
+    if (this.stale && !this.turn.fading) {
+      this.stale = false;
+      this.watch(this.standing);
+    }
   }
 
   dispose(): void {
@@ -87,7 +93,12 @@ export class CardSky {
     if (at === null) return;
     // Read in any case: the effect keeps following the book while a turn fades (it takes the newest at its swap).
     const other = this.differs(at);
-    if (!other || this.turn.fading) return;
+    if (!other) return;
+    if (this.turn.fading) {
+      // The turn is fading to a swap that may not be ours (a show's): the change waits for the turn's end.
+      this.stale = true;
+      return;
+    }
     this.turn.begin(() => {
       this.swap(at);
     });
