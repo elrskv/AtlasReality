@@ -226,32 +226,70 @@ internal static class SourceMask
         return close < 0 ? s.Length : close + 2;
     }
 
-    // Skips the code of an interpolation hole (it may hold strings and chars) and returns the index after its closing brace.
+    // Follows the nesting of the expression part of a hole at the character i; the last element tells that the format starts.
+    private static (int Nested, int Ternary, bool Format) Track(string s, int i, int depth, int nested, int ternary)
+    {
+        char c = s[i];
+        if (c is '(' or '[')
+        {
+            return (nested + 1, ternary, false);
+        }
+
+        if (c is ')' or ']')
+        {
+            return (nested - 1, ternary, false);
+        }
+
+        if (depth != 1 || nested != 0)
+        {
+            return (nested, ternary, false);
+        }
+
+        if (c == '?' && At(s, i + 1) is not ('.' or '?' or '['))
+        {
+            return (nested, ternary + 1, false);
+        }
+
+        return c == ':' ? (nested, Math.Max(0, ternary - 1), ternary == 0) : (nested, ternary, false);
+    }
+
+    // Skips an interpolation hole and returns the index after its closing brace. The expression part (before the top-level ":"
+    // that starts the format) may hold strings, chars and comments; the format part is plain text, so a quote or "//" in it is
+    // not code. A ":" inside parentheses or brackets, of a "?:" or of "::" does not start the format.
     private static int HoleEnd(string s, int from)
     {
         int depth = 1;
+        int nested = 0;
+        int ternary = 0;
+        bool format = false;
         int i = from;
         while (i < s.Length)
         {
-            if (s[i] == '"')
+            char c = s[i];
+            if (!format && c is '"' or '\'')
             {
-                i = StringEnd(s, i);
+                i = c == '"' ? StringEnd(s, i) : CharEnd(s, i);
                 continue;
             }
 
-            if (s[i] == '\'')
-            {
-                i = CharEnd(s, i);
-                continue;
-            }
-
-            if (s[i] == '/' && (At(s, i + 1) == '/' || At(s, i + 1) == '*'))
+            if (!format && c == '/' && (At(s, i + 1) == '/' || At(s, i + 1) == '*'))
             {
                 i = CommentEnd(s, i);
                 continue;
             }
 
-            depth += s[i] == '{' ? 1 : s[i] == '}' ? -1 : 0;
+            if (!format && c == ':' && At(s, i + 1) == ':')
+            {
+                i += 2;
+                continue;
+            }
+
+            if (!format)
+            {
+                (nested, ternary, format) = Track(s, i, depth, nested, ternary);
+            }
+
+            depth += c == '{' ? 1 : c == '}' ? -1 : 0;
             i++;
             if (depth == 0)
             {

@@ -246,6 +246,67 @@ public sealed class MethodScannerTests
     }
 
     [Fact]
+    public void Slashes_in_an_interpolation_format_are_not_a_comment()
+    {
+        const string source = """
+            class C
+            {
+                string M(System.DateTime date)
+                {
+                    string a = $"{date:yyyy//MM}";
+                    return a;
+                }
+
+                int Next()
+                {
+                    return 1;
+                }
+            }
+            """;
+
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+
+        Assert.Equal(["M", "Next"], found.Select(m => m.Name));
+        Assert.Equal([2, 1], found.Select(m => m.Length));
+    }
+
+    [Fact]
+    public void A_colon_of_a_ternary_or_a_scope_in_a_hole_does_not_start_the_format()
+    {
+        const string source = """"
+            class C
+            {
+                string M(bool flag, int x)
+                {
+                    string a = $"{(flag ? "a" : "b")} {flag ? 1 : 2 /* don't */} {global::System.Math.Abs(x) /* it's */:00}";
+                    return a;
+                }
+            }
+            """";
+
+        Assert.Equal(2, Single(source).Length);
+    }
+
+    [Fact]
+    public void Where_right_after_the_parameter_list_is_a_constraint()
+    {
+        const string source = """
+            class C
+            {
+                T Make<T>()where T : class
+                {
+                    return null;
+                }
+            }
+            """;
+
+        ScannedMethod method = Single(source);
+
+        Assert.Equal("Make", method.Name);
+        Assert.Equal(0, method.ParameterCount);
+    }
+
+    [Fact]
     public void A_comment_in_an_interpolation_hole_is_skipped()
     {
         const string source = """"

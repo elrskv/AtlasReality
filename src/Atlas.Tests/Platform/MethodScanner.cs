@@ -183,6 +183,16 @@ internal static class MethodScanner
         return -1;
     }
 
+    // "where" as a whole word that follows the parameter list, with or without white space before it.
+    private static bool IsWhereKeyword(string header, int i)
+    {
+        return i > 0
+            && (header[i - 1] == ')' || char.IsWhiteSpace(header[i - 1]))
+            && string.CompareOrdinal(header, i, "where", 0, 5) == 0
+            && i + 5 < header.Length
+            && char.IsWhiteSpace(header[i + 5]);
+    }
+
     // Where the tail starts: the first top-level " where " or ":" (an initializer or a constraint), else the whole header.
     private static int CutOfTail(string header)
     {
@@ -195,7 +205,7 @@ internal static class MethodScanner
             {
                 i++;
             }
-            else if (depth == 0 && (c == ':' || string.CompareOrdinal(header, i, " where ", 0, 7) == 0))
+            else if (depth == 0 && (c == ':' || IsWhereKeyword(header, i)))
             {
                 return i;
             }
