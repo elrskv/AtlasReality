@@ -2,20 +2,23 @@
 
 For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file only adds what is not there.
 
-## Current task: B004 (AI-proposed links)
+## Current task: B004 (AI-proposed links): implemented, with QA
 
-- Spec: `docs/specs/backend/B004-proposed-links.ru.md`, 1.0.1, approved (§185).
-- Plan: `docs/specs/backend/B004-proposed-links/plan.ru.md`, revision 2 (2ef786c). The architect (Fable) wrote it. GPT has checked it twice; all 14 findings are applied and the verdicts recorded. Package П0 (read-only checks on `atlas_test`) is done and its results are in the plan.
-- **Next steps:**
-  1. `/spec-tasks`: `tasks.ru.md` next to the plan.
-  2. Packages П1–П6 by Sonnet executors in worktrees, test-first, in the plan's order. Packages never run tests at the same time.
-  3. П7 yourself: the migration on a restored copy first, then on the working database after a fresh author backup (db standard §8). Seed the copies. Update the registers. Run `spec-reviewer`. Hand over to QA.
-- **Bundled work (management's decision):** TD-58, TD-59. TD-38 stays open; its deadline in the register becomes "next change of generation/link_kind".
-- **The sky's side** (AtlasReality-FRONT, F002 1.2) waits for these pieces:
-  - the B004 replay set: stars R, R2–R5, S, J2 and targets T1–T3, exactly as in the plan's «ИИ» section, with the README listing them by number;
-  - the seeded visits that make those stars reachable on 5091 and 5093;
-  - a message when the OpenAPI with `linksWriting`/`confirmed` is on main, so FRONT can make its decoder strict (their T30).
-  The 409 code is the bare ProblemDetails `type`. At most one of `cardWriting` and `linksWriting` is ever true.
+- **Documents:** the spec is `docs/specs/backend/B004-proposed-links.ru.md` 1.0.1, the plan is revision 2, and the tasks are in `tasks.ru.md`. T01–T33 and T37–T40 are done; findings are in its «Что всплыло» section.
+- **Code:** on main up to 347a39f. The full suite is green on a seeded `atlas_test` (1455 tests).
+- **QA:** B004 went to AtlasReality-QA at 347a39f on 20 Dec. QA deploys with `Deploy-Qa.ps1`, which migrates and seeds `atlas_qa`. Bugs come back to this session; QA tells the PO only "no open blocker/major".
+- **Next:** send the PO «B004 ready for acceptance» with the release step (T34–T36). Only the author approves it.
+  1. The PO stops 5090.
+  2. A fresh `backup.ps1 -Scope author`, checked with `verify.ps1`.
+  3. `Compare-Content -Database atlas_probe -Phase before`.
+  4. `migrate --database atlas_probe`, then `--compare`.
+  5. `Compare-Content` after, and a new backup, verified.
+  6. T36: refresh the copies — `atlas_seed`; `atlas_test` and `atlas_try` with `Seed-Replay.ps1`; `atlas_qa` through `Deploy-Qa.ps1`, telling QA first. Put the new star numbers in the replay README and send them to FRONT.
+
+  The rehearsal (T33) passed on the backup of 20 Dec, 13:57. It does not replace the fresh backup.
+- **Not checked by GPT** (the caps were reached on 20 Dec; Fable reviewed instead): 2189f19, bb6d7ec, e6cd3f5, 7a45c64, 347a39f, and the third-round edit of `tasks.ru.md`. After the reset, run a diff check per commit and one check of the tasks document.
+- **FRONT** has the OpenAPI, the replay set and the star numbers of `atlas_test` and `atlas_try` (replay README, section "Proposed links"). Each links POST on a copy uses up the recorded answer and writes links, so reseed to repeat.
+- The 409 code is the bare ProblemDetails `type`. At most one of `cardWriting` and `linksWriting` is ever true.
 - **Waiting, not in work:** B001 1.5 (the route starts with the subject) is approved but deferred until after B004 and F002 1.2 (§185). Do not touch `Features/Questions/**` before then.
 
 ## Other open work on this side
