@@ -195,13 +195,17 @@ public sealed class CardTurnTests(
         using CardBoard board = new(_clock);
         await using AtlasDbContext db = Db();
         int star = await IdOfAsync("Свет");
+        TaskCompletionSource inside = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         Task<int> slow = Turn(db, board).RunLinksAsync(star, async (_, token) =>
         {
+            inside.SetResult();
             await Task.Delay(Timeout.Infinite, token);
             return 0;
         }, Ct);
-        await WaitForTimerAsync();
+        // The body runs under the lock: the limit runs out there, not in the read before it.
+        await inside.Task.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        Assert.True(board.Read(star).Proposing);
         _clock.Advance(TimeSpan.FromSeconds(190));
 
         await Assert.ThrowsAsync<AiTimeoutException>(() => slow);
