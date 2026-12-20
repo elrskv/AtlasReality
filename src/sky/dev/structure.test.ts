@@ -76,6 +76,16 @@ describe('the import rules', () => {
     expect(reported('src/game/core/a.ts', '../skyLike')).toBe(false);
   });
 
+  it('take a relative path only in its shortest form, so the order cannot be walked around', () => {
+    expect(reported('src/game/core/a.ts', '.././sky/stars')).toBe(true);
+    expect(reported('src/game/core/a.ts', '../core/../sky/stars')).toBe(true);
+    expect(reported('src/game/core/a.ts', '..//sky/stars')).toBe(true);
+    expect(reported('src/game/core/a.test.ts', '../core/./model')).toBe(true);
+    expect(reported('src/wiring/a.ts', '../game/./core/model')).toBe(true);
+    expect(reported('src/ui/core/a.ts', './style.css')).toBe(false);
+    expect(reported('src/ui/core/a.ts', '@fontsource/inter/latin-400.css')).toBe(false);
+  });
+
   it('let an earlier folder, the same folder and another layer through', () => {
     expect(reported('src/game/sky/a.ts', '../core/model')).toBe(false);
     expect(reported('src/game/sky/a.ts', './ways')).toBe(false);
@@ -99,6 +109,9 @@ describe('the import rules', () => {
     expect(reported('src/wiring/a.ts', '../game/journey/unknownService')).toBe(true);
     expect(reported('src/main.ts', './game/core/testing')).toBe(true);
     expect(reported('src/game/sky/a.ts', '../core/windows14Testing')).toBe(true);
+    expect(reported('src/game/core/a.ts', './boot.test')).toBe(true);
+    expect(reported('src/ui/shell/a.tsx', './windows14.test.tsx')).toBe(true);
+    expect(reported('src/wiring/a.ts', '../game/core/boot.test')).toBe(true);
     expect(reported('src/game/core/a.test.ts', '../meter/frameStats')).toBe(false);
     expect(reported('src/game/core/testing.ts', '../journey/journey')).toBe(false);
   });
@@ -108,5 +121,13 @@ describe('the import rules', () => {
     expect(reported('src/api/a.ts', '../main')).toBe(true);
     expect(reported('src/engine/scene/a.ts', '../../main.ts')).toBe(true);
     expect(reported('src/ui/shell/a.ts', './Main')).toBe(false);
+  });
+
+  it('let only main.ts import an assembly file, and no assembly file import main.ts', () => {
+    expect(reported('src/wiring/makeCard.ts', '../main')).toBe(true);
+    expect(reported('src/wiring/makeCard.ts', './makeAnswer')).toBe(true);
+    expect(reported('src/wiring/makeCard.ts', '../game/card/cardWatch')).toBe(false);
+    expect(reported('src/wiring/makeMeter.test.ts', './makeMeter')).toBe(false);
+    expect(reported('src/main.ts', './wiring/makeCard')).toBe(false);
   });
 });

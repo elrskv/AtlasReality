@@ -35,8 +35,16 @@ export const HELPERS = [
   '**/unknownService.ts',
 ] as const;
 
-const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|unknownService)(\\.[jt]sx?)?$';
-const HELPER_MESSAGE = 'Production code does not import a test helper (frontend standard, section 2).';
+// The same files as HELPERS, as an import path: a test is not imported by production code either.
+const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|unknownService|[^/]+\\.test)(\\.[jt]sx?)?$';
+const HELPER_MESSAGE =
+  'Production code does not import a test or a test helper (frontend standard, section 2).';
+
+// A relative path in its one canonical form (`./x`, `../../a/b`): no `.` or `..` segment after the leading run
+// and no empty segment, so `.././sky/x` cannot slip past the folder order written for `../sky/x`.
+const CANONICAL = '^(?=\\.)(?!(\\./|(\\.\\./)+)([\\w@-][\\w.@-]*/)*[\\w@-][\\w.@-]*$)';
+const CANONICAL_MESSAGE =
+  'Write a relative import in its shortest form: ./x or ../x, no ./ or ../ inside the path.';
 
 const RENDERING = ['three', 'three/*'];
 // `@preact/signals-core` is not markup: game state is built on it, the windows read it through `@preact/signals`.
@@ -67,11 +75,14 @@ const LAYER_RULES: Readonly<Record<Layer, { readonly message: string; readonly g
 // ESLint compiles `regex` case-insensitively unless told otherwise; paths here are exact.
 const exact = (regex: string, message: string): ImportPattern => ({ regex, message, caseSensitive: true });
 const helper = exact(HELPER_IMPORT, HELPER_MESSAGE);
+const canonical = exact(CANONICAL, CANONICAL_MESSAGE);
+const noMain = exact('^(\\.\\./)+main(\\.[jt]sx?)?$', ASSEMBLY);
 
 const layerPatterns = (layer: Layer): ImportPattern[] => [
   ...LAYER_RULES[layer].groups.map((group) => ({ group, message: LAYER_RULES[layer].message })),
-  exact('^(\\.\\./)+main(\\.[jt]sx?)?$', ASSEMBLY),
+  noMain,
   exact('(^|/)wiring/', ASSEMBLY),
+  canonical,
 ];
 
 const restrict = (patterns: ImportPattern[]): Linter.RulesRecord => ({
@@ -118,9 +129,18 @@ export const importBlocks = (): Linter.Config[] => [
     { files: [`src/${layer}/**`], rules: restrict(layerPatterns(layer)) },
     ...productionBlocks(layer),
   ]),
+  { files: ['src/main.ts', 'src/main.tsx', 'src/wiring/**'], rules: restrict([canonical]) },
+  { files: ['src/main.ts', 'src/main.tsx'], rules: restrict([canonical, helper]) },
   {
-    files: ['src/main.ts', 'src/main.tsx', 'src/wiring/**'],
+    // Each assembly file builds one piece for main.ts: it imports neither main.ts nor another assembly file.
+    // Its test imports it, and is left to the block above.
+    files: ['src/wiring/**'],
     ignores: [...HELPERS],
-    rules: restrict([helper]),
+    rules: restrict([
+      canonical,
+      helper,
+      noMain,
+      exact('^\\./', 'Only main.ts imports an assembly file (frontend standard, section 4).'),
+    ]),
   },
 ];
