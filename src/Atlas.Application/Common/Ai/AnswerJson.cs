@@ -10,7 +10,8 @@ namespace Atlas.Application.Common.Ai;
 /// The shape is strict and is read in one pass: <b>words, one JSON object, words</b>, the object optionally inside one code fence
 /// (<c>```</c>, with the name of a language or without, opened right before the object and closed right after it). The words on
 /// either side hold no brace, no other fence, and no bracket except a reference of digits of the exact form <c>[1]</c> or
-/// <c>[1, 2]</c>, and only on a line that also has words: a line with nothing but references is a second JSON value. Anything
+/// <c>[1, 2]</c>, and only on a line that also has words: a line with nothing but references is a second JSON value. Words on the
+/// other side of the object count only when the object and its fence stand on one line; LF, CRLF and a bare CR end a line. Anything
 /// else - a brace in the words, a second object or array, <c>[true]</c>, <c>[]</c>, <c>[проверено]</c>, a block
 /// of code of its own, a fence that is not closed - is a bad answer: the check fails and is tried again later. Nothing is
 /// guessed: an answer that could be read in two ways is not read.
@@ -44,17 +45,21 @@ public static class AnswerJson
             return AnswerJsonSpan.Refused("the code fence around the JSON object is not opened and closed");
         }
 
-        // The line of the object is one line for both sides: words on either side of the object make a reference on the other
-        // side a reference of words.
-        bool beside = HasLetter(before[(before.LastIndexOf('\n') + 1)..]) || HasLetter(FirstLine(after));
-        return Words(before, objectLineLast: true, beside) && Words(after, objectLineLast: false, beside)
+        // An object that stands on one line, fence and all, shares that line with both sides: words on either side of it make a
+        // reference on the other side a reference of words. An object of several lines opens on one line and closes on another,
+        // and each side has only its own words.
+        bool oneLine = text.AsSpan(before.Length, text.Length - after.Length - before.Length).IndexOfAny('\n', '\r') < 0;
+        bool wordsBefore = oneLine && HasLetter(before[(before.LastIndexOfAny('\n', '\r') + 1)..]);
+        bool wordsAfter = oneLine && HasLetter(FirstLine(after));
+        return Words(before, objectLineLast: true, wordsAfter) && Words(after, objectLineLast: false, wordsBefore)
             ? new AnswerJsonSpan(start, end - start, null)
             : AnswerJsonSpan.Refused("the answer has more than the one JSON object and words around it");
     }
 
+    // A line ends with LF, CRLF or a bare CR alike (CRLF leaves an empty line between, which changes nothing).
     private static ReadOnlySpan<char> FirstLine(ReadOnlySpan<char> words)
     {
-        int end = words.IndexOf('\n');
+        int end = words.IndexOfAny('\n', '\r');
         return end < 0 ? words : words[..end];
     }
 
@@ -128,8 +133,8 @@ public static class AnswerJson
 
     // The words on one side of the object: no brace, no fence, every bracket is a reference of digits, and every line with a
     // reference has a word (a letter) on it - a reference on a line of its own would be a second JSON value. The line of the
-    // object is the last line of the words before it and the first line of the words after it; it has a word when either side
-    // has one (beside).
+    // object is the last line of the words before it and the first line of the words after it; when the object stands on one
+    // line, a word on its other side counts too (beside). A line ends with LF, CRLF or a bare CR.
     private static bool Words(ReadOnlySpan<char> words, bool objectLineLast, bool beside)
     {
         int at = 0;
@@ -144,7 +149,7 @@ public static class AnswerJson
                 return false;
             }
 
-            if (mark == '\n')
+            if (mark is '\n' or '\r')
             {
                 if (reference && !letter && !(beside && first && !objectLineLast))
                 {

@@ -112,6 +112,21 @@ public sealed class VerifyAnswerParserTests
     public void A_reference_of_digits_on_a_line_without_words_is_bad(string text) =>
         Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
 
+    // TD-50 (GPT on the fix of TD-48): words on the other side of the object count for a reference only when the object, with its
+    // fence, stands on one line - the line where a multiline object opens is not the line where it closes. And a line ends with LF,
+    // CRLF or a bare CR alike.
+    [Theory]
+    [InlineData("Итог: {\n\"fixes\":[],\"links\":[],\"corrections\":[]\n} [3]")]
+    [InlineData("[1] {\n\"fixes\":[],\"links\":[],\"corrections\":[]\n} - по источнику")]
+    [InlineData("Итог: {\r\"fixes\":[],\"links\":[],\"corrections\":[]\r} [3]")]
+    [InlineData("Итог: ```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n``` [3]")]
+    [InlineData("[1] ```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n``` - по источнику")]
+    [InlineData("Sources:\r[1]\r{\"fixes\":[],\"links\":[],\"corrections\":[]}")]
+    [InlineData("{\"fixes\":[],\"links\":[],\"corrections\":[]}\r[3]\rSee also.")]
+    [InlineData("Sources: {\"fixes\":[],\"links\":[],\"corrections\":[]}\r[3]")]
+    public void A_reference_on_another_line_than_the_words_of_a_multiline_object_or_after_a_bare_CR_is_bad(string text) =>
+        Assert.Throws<BadVerifyAnswerException>(() => VerifyAnswerParser.Parse(text, Links));
+
     // GPT, ninth check, finding 3: the shape is strict. The words around the object hold no brace at all and no bracket but a
     // reference of digits; the fence is one, opened and closed around the object.
     [Theory]
@@ -147,6 +162,8 @@ public sealed class VerifyAnswerParserTests
     [InlineData("""Ответ: {"fixes":[],"links":[],"corrections":[]} [2]""")]
     [InlineData("""[1] {"fixes":[],"links":[],"corrections":[]} - по источнику""")]
     [InlineData("```json\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\n```\n- источник [4]\n- и ещё [5, 6]\n")]
+    [InlineData("Ответ [1]:\r\n```json\r\n{\"fixes\":[],\"links\":[],\"corrections\":[]}\r\n```\r\nСм. также [2].\r\n")]
+    [InlineData("Итог [1]: {\n\"fixes\":[],\"links\":[],\"corrections\":[]\n} см. [2]")]
     public void The_object_alone_in_one_fence_or_with_words_and_references_of_digits_around_it_is_read(string text)
     {
         VerifyAnswer answer = VerifyAnswerParser.Parse(text, Links);
