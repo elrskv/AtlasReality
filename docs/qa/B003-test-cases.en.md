@@ -91,3 +91,18 @@ Notes: the tests are order-dependent on one database: a star is used once (writi
 ## Run log 2
 
 16 Dec 2026, QA at 32f63b4 (B003 merged into main, CardBoard rewritten as a state machine), fresh `atlas_qa`, `qa-write` 5190 and `qa-replay` 5191. [b003-api.test.mjs](b003-api.test.mjs) 7 of 7 and [b003-flow.test.mjs](b003-flow.test.mjs) 11 of 11 (with `QA_LONG=1`) pass; the Энтропия probe card still reads `check` none, `extended` false, no corrections. The cases not tested by QA in run 1 stay not tested.
+
+## Run log 3
+
+20 Dec 2026, QA at d9a2c94 (main; it carries the TD-45–51 fixes d8e0eb8…1272eff and the TD-22 fixes 0b82b6f, c22a7ec, 0ac7114), fresh `atlas_qa` (`Deploy-Qa.ps1 -ResetDatabase`), `qa-write` 5190, `qa-replay` 5191 and, for the cap and «ещё» cases, a third instance on 5193 over the same `atlas_qa` with `--Atlas:Verification:DailyCap=2` (qa-write stopped meanwhile so only one worker wrote). All stopped afterwards. Replay AI only; 5092 and 5090 not used.
+
+| Area | Cases | Result |
+|---|---|---|
+| Autotests | [b003-api.test.mjs](b003-api.test.mjs) 7 of 7, [b003-flow.test.mjs](b003-flow.test.mjs) 11 of 11 (with `QA_LONG=1`) | PASS |
+| Writing a card | B-01, B-02 (read back equal), B-04, B-05, B-06, B-07, B-08, B-09, B-16 (autotests) | PASS |
+| «Ещё» | B-30, B-31, B-35 (autotests); B-32 Литература: the second paragraph is 240 characters against 357 in the first and ends at a full stop; B-33 a second «ещё» while the first runs: 409, a third after it 200 with no new `generation` row (one «ещё» row in all); B-34 client aborts at 2 s: `GET` shows `cardWriting=true`, then after the answer `extended=true` | PASS |
+| Verification pass | B-20, B-23, B-24, B-25, B-29 (autotests); B-27 cap 2, five fresh cards: exactly two `verify` rows (stars 2261 and 10678), three `deferred`; the cap holds after a restart of the instance (two more cards stay `deferred`, no `verify` row); B-26 a manual re-check of a `deferred` card: 409, no row | PASS |
+| Error bodies | unknown id 404 `not-found`, «ещё» and verification without a card 404 `card-missing`, bad path 404, all `application/problem+json` with Russian `detail`, also with `Accept: text/plain` and `text/html`; an unknown `charset` on a question 400 `invalid-input`; `utf-8` and none 200; a foreign `Origin` 403 `forbidden-origin` | PASS |
+| Observation | B-03 `cardWritingP50Seconds` reads 0 once more than five cards exist on a copy whose replay answers are instant (it is a median of real durations; 8 with fewer than five is not re-checked) | not a bug here; the ring would close at once only on a copy with instant answers |
+
+Still not tested by QA: B-10 (autotest-less abort during a write), B-11 to B-14, B-21 (restart after a verified card), B-22, B-36 to B-38, B-41, B-42 and the day-change of the cap (needs a clock the instance does not give). Result: no blocker, no major.
