@@ -1,6 +1,6 @@
 # Constitution of the Atlas of Knowledge project
 
-- **Version:** 0.12
+- **Version:** 0.12.1
 - **Date:** 9 December 2026
 - **Status:** compiled by the assistant at the author's word (discussion 2, §66), amended by §67, §69, §74, §78, §88 and §93. Every article is a decision the author has already made, with its source. The author has not read the selection of articles or their wording
 - **Russian version:** [`constitution.ru.md`](constitution.ru.md)
@@ -39,7 +39,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 
 9. **The base unit is a Knowledge.** It is an identifiable node, not necessarily a true statement. The structure of knowledge is stored, not ready-made articles; an AI explains (context v0.1).
 10. **The content is made by an AI, and that is visible.** Scientific accuracy matters: the reader trusts the content and understands that it was made by an AI and may need checking (§6). Perfect accuracy is not the goal; the mark "made by an AI and checked by it" stays in the product (§25). While there is no second pass in which the AI checks the content, the mark is "made by an AI" (§93).
-11. **Wikidata is the passport, the AI builds the graph.** Wikidata gives a knowledge its passport; checking facts against Wikidata comes later, in its own spec (§150); the links for moving on are built by the AI (§13); while a knowledge has no card, its first ways come from a rule over the article's links, without the AI (§114). After every generation the text is reconciled with the database (§27). The AI writes the route for a question on its own, then the knowledge it named is reconciled with the database (§37).
+11. **Wikidata is the passport, the AI builds the graph.** Wikidata gives a knowledge its passport; checking facts against Wikidata comes later, in its own spec (§150); the links for moving on are built by the AI (§13); while a knowledge has no card, its first ways come from a rule over the article's links, without the AI (§114); if the rule gives no ways, the AI proposes them on a button (§184). After every generation the text is reconciled with the database (§27). The AI writes the route for a question on its own, then the knowledge it named is reconciled with the database (§37).
 12. **The author is not asked constantly.** "that way I will never build the Atlas" (§39).
 
 ### III. Data
@@ -109,6 +109,7 @@ References such as §12 point to the discussion log: [`concept/discussion-02-cla
 | Version | Date | What changed | Basis |
 |---|---|---|---|
 | 0.1 | 08.12.2026 | The first compilation: 24 articles from the author's decisions between 29 November and 8 December 2026 | §66 |
+| 0.12.1 | 20.12.2026 | Article 11: if the rule over the article's links gives no ways, the AI proposes them on a button | §184 |
 | 0.12 | 11.12.2026 | Article 11: checking facts against Wikidata is put off to its own spec; reconciling names with the database after each generation stays | §150 |
 | 0.11 | 11.12.2026 | Article 26: a simple mode stays for the phone on the web; work for the phone's GPU is wound up; the https requirement for the phone is dropped | §124 |
 | 0.10 | 10.12.2026 | Article 11: before the card the first ways come from a rule over links. Article 15: the interface supports localisation from the start | §114 |
