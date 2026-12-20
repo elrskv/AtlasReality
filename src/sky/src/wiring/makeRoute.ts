@@ -4,7 +4,7 @@
 
 import { sessionRouteChoice } from '../api/routeChoice';
 import type { Projector } from '../game/labels/labels';
-import type { Journey } from '../game/journey';
+import type { Journey } from '../game/journey/journey';
 import { RouteChoice } from '../game/sky/routeChoice';
 import type { StarStore } from '../game/sky/stars';
 import { WayAim } from '../game/input/wayAim';

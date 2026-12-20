@@ -2,7 +2,7 @@
 // in the star's materials. A star whose writing is gone gets zeros (the places written last frame and not this
 // one), and so does the close-up when it stands at another star than the one written. Allocates nothing per frame.
 
-import { LoaderPose, type CardLoaders } from '../../game/loaderPose';
+import { LoaderPose, type CardLoaders } from '../../game/card/loaderPose';
 import type { StarStore } from '../../game/sky/stars';
 import type { HeroStar } from '../stars/heroStar';
 import { starRadius, type KnowledgeStars } from '../stars/knowledgeStars';

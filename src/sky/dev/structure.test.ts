@@ -11,7 +11,7 @@ const SKY = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(SKY, 'src');
 
 // Parts whose files have not been moved into their folders yet; each move takes its part off.
-const PENDING = new Set<string>(['game']);
+const PENDING = new Set<string>([]);
 
 const entries = (dir: string) => readdirSync(dir, { withFileTypes: true });
 const folders = (dir: string) =>

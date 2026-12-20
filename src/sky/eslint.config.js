@@ -30,7 +30,8 @@ export default defineConfig(
         'error',
         {
           property: 'randomUUID',
-          message: 'Missing on http pages: make the UUID from `Entropy` with uuidV4 (game/submission.ts).',
+          message:
+            'Missing on http pages: make the UUID from `Entropy` with uuidV4 (game/answer/submission.ts).',
         },
       ],
       eqeqeq: 'error',
@@ -71,7 +72,7 @@ export default defineConfig(
       '**/*.test.ts',
       '**/*.test.tsx',
       'src/game/core/testing.ts',
-      'src/game/journeyTesting.ts',
+      'src/game/journey/journeyTesting.ts',
     ],
     rules: {
       'no-restricted-syntax': [

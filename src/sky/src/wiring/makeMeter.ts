@@ -3,7 +3,7 @@
 
 import type { ReadonlySignal } from '@preact/signals-core';
 import type { LayerReadout } from '../engine/platform/canvasSize';
-import type { FrameMeter } from '../game/frameStats';
+import type { FrameMeter } from '../game/meter/frameStats';
 import type { FogSwitch, LayerDensity, MeterModel } from '../ui/meter/Meter';
 
 /** Draw the frames of the meter's «замерить» and say so if the browser cannot. */

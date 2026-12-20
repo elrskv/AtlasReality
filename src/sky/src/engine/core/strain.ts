@@ -13,7 +13,7 @@ import {
   STRAIN_RAYS_FLICKER,
   strainCore,
   type LoaderPose,
-} from '../../game/loaderPose';
+} from '../../game/card/loaderPose';
 import { STRAIN } from './look';
 import { FLASH_HALO } from './reveal';
 

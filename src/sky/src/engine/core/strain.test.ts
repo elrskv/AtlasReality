@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LoaderPose, STRAIN_CORE_END, STRAIN_CORE_START } from '../../game/loaderPose';
+import { LoaderPose, STRAIN_CORE_END, STRAIN_CORE_START } from '../../game/card/loaderPose';
 import { gasBoost, StrainPlaces, strainFlash, strainLevel } from './strain';
 
 function pose(over: Partial<LoaderPose>): LoaderPose {

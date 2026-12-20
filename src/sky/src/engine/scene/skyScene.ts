@@ -5,7 +5,7 @@
 import { Color, type PerspectiveCamera, Scene, type Renderer } from 'three/webgpu';
 import type { MutableVec } from '../../game/camera/camera';
 import type { LinkGlow } from '../../game/sky/linkGlow';
-import type { CardLoaders } from '../../game/loaderPose';
+import type { CardLoaders } from '../../game/card/loaderPose';
 import type { LinkSet } from '../../game/sky/linkSet';
 import type { KnowledgeId } from '../../game/core/model';
 import type { FrameChainKind } from '../../game/core/quality';

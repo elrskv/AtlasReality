@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LoaderPose } from '../../game/loaderPose';
+import { LoaderPose } from '../../game/card/loaderPose';
 import { grownCapacity, RING_FIRST_CAPACITY, writeInstance } from './writingRing';
 
 describe('grownCapacity', () => {

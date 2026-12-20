@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
-import { Bench, land } from '../journeyTesting';
+import { Bench, land } from '../journey/journeyTesting';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from '../core/model';
 import { RouteChoice } from '../sky/routeChoice';
 import { SkyLabels } from './skyLabels';

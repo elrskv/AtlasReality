@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PendingQuestion } from '../game/pending';
+import type { PendingQuestion } from '../game/answer/pending';
 import { sessionPending, type SessionStorageLike } from './pending';
 
 const memory = (): SessionStorageLike & { readonly items: Map<string, string> } => {

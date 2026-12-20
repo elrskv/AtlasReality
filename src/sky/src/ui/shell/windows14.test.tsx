@@ -2,11 +2,11 @@
 
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { AskFailure } from '../../game/asking';
-import type { Drawn as DrawnFrame } from '../../game/frameStats';
+import type { AskFailure } from '../../game/answer/asking';
+import type { Drawn as DrawnFrame } from '../../game/meter/frameStats';
 import type { AnsweredQuestion } from '../../game/core/model';
 import { AnswerButton } from '../answer/AnswerButton';
-import type { Notice } from '../../game/journey';
+import type { Notice } from '../../game/journey/journey';
 import { Meter, type MeterModel } from '../meter/Meter';
 import { FloatingLine } from './mount';
 import type { NoticeModel } from './NoticeLine';

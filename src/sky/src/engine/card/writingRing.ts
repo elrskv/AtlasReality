@@ -37,7 +37,7 @@ import {
   BURST_SPARKS,
   LoaderPose,
   type CardLoaders,
-} from '../../game/loaderPose';
+} from '../../game/card/loaderPose';
 import type { KnowledgeId } from '../../game/core/model';
 import { WRITING_RING } from '../core/look';
 

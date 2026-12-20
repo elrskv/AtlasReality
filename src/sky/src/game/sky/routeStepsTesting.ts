@@ -1,8 +1,8 @@
 // Shared ground for the tests of the route the author walks. Only tests import this module.
 
 import { CameraRig } from '../camera/camera';
-import { Journey } from '../journey';
-import { arrival, flush } from '../journeyTesting';
+import { Journey } from '../journey/journey';
+import { arrival, flush } from '../journey/journeyTesting';
 import type { ConstellationInfo, KnowledgeId, SkySnapshot } from '../core/model';
 import { fail, ok } from '../core/result';
 import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
