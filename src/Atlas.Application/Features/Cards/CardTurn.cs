@@ -14,12 +14,14 @@ internal sealed class CardTurn(IAtlasDb db, ICardLock locks, WriteMode mode, Tim
 
     /// <inheritdoc />
     public Task<T> RunAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct) =>
-        // A trial run takes the lock too, but nobody sees it written.
-        RunAsync(id, body, (knowledgeId, token) => locks.EnterWritingAsync(knowledgeId, visible: !mode.IsDry, token), ct);
+        RunAsync(id, body, EnterCardAsync, ct);
 
     /// <inheritdoc />
     public Task<T> RunLinksAsync<T>(int id, Func<int, CancellationToken, Task<T>> body, CancellationToken ct) =>
         RunAsync(id, body, locks.EnterProposingAsync, ct);
+
+    // A trial run takes the lock too, but nobody sees it written.
+    private Task<CardHold> EnterCardAsync(int knowledgeId, CancellationToken ct) => locks.EnterWritingAsync(knowledgeId, !mode.IsDry, ct);
 
     private async Task<T> RunAsync<T>(
         int id, Func<int, CancellationToken, Task<T>> body, Func<int, CancellationToken, Task<CardHold>> enter, CancellationToken ct)

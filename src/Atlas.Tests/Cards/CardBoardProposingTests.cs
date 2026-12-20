@@ -4,7 +4,7 @@ using Atlas.Application.Features.Stars;
 
 namespace Atlas.Tests.Cards;
 
-/// <summary>The lock mode of proposed links (T07, plan B004, "The lock"): who is refused at once, who waits, what the reader sees.</summary>
+/// <summary>The lock mode of proposed links (T07, plan B004, "The lock"): who is refused, who waits, what the reader sees.</summary>
 public sealed class CardBoardProposingTests
 {
     private const int Star = 5;
