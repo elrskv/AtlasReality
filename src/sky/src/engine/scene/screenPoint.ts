@@ -2,7 +2,7 @@
 
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu';
 import type { ScreenPoint } from '../../game/labels';
-import type { Vec3 } from '../../game/vec';
+import type { Vec3 } from '../../game/core/vec';
 
 const scratch = new Vector3();
 

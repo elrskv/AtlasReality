@@ -1,9 +1,9 @@
 // A star placed from a way has a stand-in generality; one placed from a loaded knowledge has its own (§143).
 
 import { describe, expect, it } from 'vitest';
-import type { KnowledgeBasics } from './model';
+import type { KnowledgeBasics } from '../core/model';
 import { placedNear, putWays } from './placing';
-import { StarStore, type Star } from './stars';
+import { StarStore, type Star } from '../sky/stars';
 
 const basics = (id: number, generality: number): KnowledgeBasics => ({
   id,

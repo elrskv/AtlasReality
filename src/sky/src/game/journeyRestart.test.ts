@@ -4,11 +4,11 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Bench, land } from './journeyTesting';
-import type { SkySnapshot } from './model';
-import { fail } from './result';
-import { starInfo, stubApi } from './testing';
-import { positionsOf } from './placing';
-import { constellationOrbit, levelAt } from './views';
+import type { SkySnapshot } from './core/model';
+import { fail } from './core/result';
+import { starInfo, stubApi } from './core/testing';
+import { positionsOf } from './camera/placing';
+import { constellationOrbit, levelAt } from './camera/views';
 
 const afterRestart: SkySnapshot = {
   constellations: [

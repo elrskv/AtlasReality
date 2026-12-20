@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { CardViews } from './cardViews';
 import { CardWatch, dueReads } from './cardWatch';
 import { rig } from './cardWritingTesting';
-import type { CardCheck, KnowledgeId, KnowledgeView } from './model';
-import { ok } from './result';
-import { cardOf, flush, knowledgeView } from './testing';
+import type { CardCheck, KnowledgeId, KnowledgeView } from './core/model';
+import { ok } from './core/result';
+import { cardOf, flush, knowledgeView } from './core/testing';
 
 const MIN = 60_000;
 

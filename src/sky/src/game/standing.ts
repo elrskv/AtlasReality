@@ -2,10 +2,10 @@
 // keep it short.
 
 import { computed, type ReadonlySignal } from '@preact/signals-core';
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
-import { areaOnSky, nameOnSky } from './placing';
-import type { RouteChoice } from './routeChoice';
-import type { StarStore } from './stars';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './core/model';
+import { areaOnSky, nameOnSky } from './camera/placing';
+import type { RouteChoice } from './sky/routeChoice';
+import type { StarStore } from './sky/stars';
 
 export type { RouteChoice };
 

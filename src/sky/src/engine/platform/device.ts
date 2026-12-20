@@ -1,6 +1,6 @@
 // The browser's clock and vibration, behind the game's ports (frontend standard, section 4).
 
-import type { Clock, Entropy, Haptics } from '../../game/ports';
+import type { Clock, Entropy, Haptics } from '../../game/core/ports';
 
 /** The buzz on arrival, ms. */
 const ARRIVAL_BUZZ_MS = 30;

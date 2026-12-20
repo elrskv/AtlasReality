@@ -4,10 +4,10 @@ import { CardSky } from './cardSky';
 import type { Writing } from './cardWriting';
 import { arrival, Bench, flush, land, sky } from './journeyTesting';
 import { KnowledgeBook } from './knowledgeBook';
-import type { KnowledgeId, KnowledgeView, Way } from './model';
-import { ok } from './result';
-import { cardOf, knowledgeView, stubApi, way } from './testing';
-import { WAYS_FADE_SECONDS, WAYS_GROW_SECONDS } from './waysTurn';
+import type { KnowledgeId, KnowledgeView, Way } from './core/model';
+import { ok } from './core/result';
+import { cardOf, knowledgeView, stubApi, way } from './core/testing';
+import { WAYS_FADE_SECONDS, WAYS_GROW_SECONDS } from './sky/waysTurn';
 
 const TEXTS = { writing: 'writing', noWays: 'no ways', noWaysMore: 'no ways, more' };
 const FOG = [way(10, 'cause'), way(11)];

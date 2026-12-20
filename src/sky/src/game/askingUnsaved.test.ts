@@ -3,9 +3,9 @@
 
 import { describe, expect, it } from 'vitest';
 import { answered, setup } from './askingTesting';
-import type { AnsweredQuestion, KnowledgeId, SkySnapshot } from './model';
-import { fail, ok } from './result';
-import { emptySky, knowledgeView, starInfo } from './testing';
+import type { AnsweredQuestion, KnowledgeId, SkySnapshot } from './core/model';
+import { fail, ok } from './core/result';
+import { emptySky, knowledgeView, starInfo } from './core/testing';
 
 /** A dry answer: id 900, a route over a star on the sky (1), a known one off it (2) and a created one (77). */
 const dryAnswer: AnsweredQuestion = {

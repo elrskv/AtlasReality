@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fail, ok } from './result';
+import { fail, ok } from './core/result';
 import { arrival } from './journeyTesting';
 import { began, checkAt, drew, lost, written } from './trailCheckTesting';
 

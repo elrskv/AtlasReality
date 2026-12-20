@@ -3,9 +3,9 @@
 
 import type { Journey } from './journey';
 import { arrival, land, sky, type Bench } from './journeyTesting';
-import type { Arrival, KnowledgeId, SkySnapshot } from './model';
-import { fail, ok, type Result } from './result';
-import { knowledgeView, starInfo, stubApi } from './testing';
+import type { Arrival, KnowledgeId, SkySnapshot } from './core/model';
+import { fail, ok, type Result } from './core/result';
+import { knowledgeView, starInfo, stubApi } from './core/testing';
 
 /** A flight whose outcome is unknown: no answer, or the service failed. */
 export type Unknown = () => Result<Arrival>;

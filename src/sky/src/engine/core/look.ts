@@ -2,8 +2,8 @@
 // (frontend standard, section 4). The look is matched by eye against probes 015 (version 3) and 021;
 // the numbers are the assistant's, the author judges the picture.
 
-import type { Rgb } from '../../game/palette';
-import type { QualityTier } from '../../game/quality';
+import type { Rgb } from '../../game/core/palette';
+import type { QualityTier } from '../../game/core/quality';
 
 export type { Rgb };
 
@@ -11,7 +11,7 @@ export type { Rgb };
 export const SPACE_COLOUR = 0x02030a;
 
 /** Field of view of the camera, degrees, vertical. */
-export { FIELD_OF_VIEW_DEG } from '../../game/views';
+export { FIELD_OF_VIEW_DEG } from '../../game/camera/views';
 
 /** Near and far clipping planes, world units. */
 export const NEAR_PLANE = 0.5;

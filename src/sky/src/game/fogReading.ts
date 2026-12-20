@@ -3,7 +3,7 @@
 
 import type { FogState, FogView } from './answerFog';
 import type { RevealPhase } from './answerReveal';
-import type { KnowledgeId, QuestionId } from './model';
+import type { KnowledgeId, QuestionId } from './core/model';
 
 /** What the page tells of the fog now. */
 export interface FogReading {

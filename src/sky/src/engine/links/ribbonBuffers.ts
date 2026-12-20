@@ -4,7 +4,7 @@
 // routes and one for the ways with the trail, because they are drawn with different materials. The arrays are
 // written only when the set of links changes, and they grow by doubling, so a changing sky adds no memory.
 
-import type { Link, LinkKind, LinkSet } from '../../game/linkSet';
+import type { Link, LinkKind, LinkSet } from '../../game/sky/linkSet';
 import { NO_EMERGE, type ThreadTimes } from '../core/emergence';
 import { LINK, ROUTE_COLOUR, type Rgb } from '../core/look';
 import { starColour } from '../core/starColour';

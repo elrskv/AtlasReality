@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { areaLabels, clampLabel, LABEL_MARGIN, LabelRoom, majorityArea, onScreen, plateFor } from './labels';
-import type { Card, LargeArea } from './model';
-import type { Star } from './stars';
-import { cardOf, knowledgeView, way } from './testing';
+import type { Card, LargeArea } from './core/model';
+import type { Star } from './sky/stars';
+import { cardOf, knowledgeView, way } from './core/testing';
 
 const star = (id: number, largeArea: LargeArea | null, position: Star['position'] = [id, 0, 0]): Star => ({
   id,

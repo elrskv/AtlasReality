@@ -8,9 +8,9 @@ import {
   SEARCH_LEAST_LOOK_MS,
   type PendingQuestion,
 } from './pending';
-import type { AtlasApi } from './ports';
-import { fail, ok } from './result';
-import { InstantClock } from './testing';
+import type { AtlasApi } from './core/ports';
+import { fail, ok } from './core/result';
+import { InstantClock } from './core/testing';
 
 const pending = (sentAt = 0): PendingQuestion => ({
   number: 'n-1',

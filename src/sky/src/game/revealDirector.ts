@@ -7,11 +7,11 @@ import type { AnswerStage, Restoration } from './asking';
 import type { AnswerReveal, StarVeil } from './answerReveal';
 import type { JourneyStage } from './journeyStage';
 import { restore, type AnswerStore } from './lastAnswer';
-import type { AnsweredQuestion, KnowledgeId, QuestionId, SkySnapshot } from './model';
-import type { AtlasApi } from './ports';
+import type { AnsweredQuestion, KnowledgeId, QuestionId, SkySnapshot } from './core/model';
+import type { AtlasApi } from './core/ports';
 import { freshThreads, type RevealEngine } from './revealEngine';
 import type { RevealGate } from './revealGate';
-import type { Vec3 } from './vec';
+import type { Vec3 } from './core/vec';
 import { veiledStars } from './veil';
 
 export interface DirectorParts {

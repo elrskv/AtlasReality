@@ -3,8 +3,8 @@
 // A way is picked by its star. Runs on pointer events, not every frame.
 
 import { MathUtils, Vector3, type PerspectiveCamera } from 'three/webgpu';
-import type { KnowledgeId } from '../../game/model';
-import type { Star } from '../../game/stars';
+import type { KnowledgeId } from '../../game/core/model';
+import type { Star } from '../../game/sky/stars';
 
 /** The least a target measures across on the screen, CSS pixels (§48). */
 const MIN_TARGET_PIXELS = 30;

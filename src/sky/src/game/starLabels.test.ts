@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { ConstellationInfo, KnowledgeId } from './model';
-import { RouteChoice } from './routeChoice';
-import type { Star } from './stars';
+import type { ConstellationInfo, KnowledgeId } from './core/model';
+import { RouteChoice } from './sky/routeChoice';
+import type { Star } from './sky/stars';
 import {
   LABEL_CAPACITY,
   LABEL_RULES,
@@ -10,7 +10,7 @@ import {
   routeOf,
   type LabelInput,
 } from './starLabels';
-import { way } from './testing';
+import { way } from './core/testing';
 
 const star = (id: number): Star => ({
   id,

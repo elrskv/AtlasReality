@@ -3,7 +3,7 @@
 // record and reads it back without trusting what it finds. Storage may be missing or full: then nothing is
 // kept. A dry page keeps its record apart, because the questions of a dry run are not the service's.
 
-import type { RememberedRoute, RouteStore } from '../game/routeChoice';
+import type { RememberedRoute, RouteStore } from '../game/sky/routeChoice';
 import type { SessionStorageLike } from './pending';
 
 const KEY = 'atlas.route.v1';

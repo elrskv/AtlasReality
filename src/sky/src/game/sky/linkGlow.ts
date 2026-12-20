@@ -1,4 +1,4 @@
-import type { KnowledgeId } from './model';
+import type { KnowledgeId } from '../core/model';
 
 /** Seconds the light of a way takes to come up, and the same to go out. */
 export const GLOW_SECONDS = 0.25;

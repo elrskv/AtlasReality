@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { QualityTier } from '../../game/quality';
+import type { QualityTier } from '../../game/core/quality';
 import { launchRenderer, type LaunchParts } from './launch';
 import { WebGpuStartError, type AdapterSource, type GpuSource } from './gpu';
 import { WebGlStartError, type ExtensionSource, type WebGlGrant } from './webgl';

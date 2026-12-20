@@ -1,4 +1,4 @@
-import type { Vec3 } from './vec';
+import type { Vec3 } from './core/vec';
 
 // The answer fog (F001 1.4, clarification 27): where the fog stands and how thick it is. The numbers are the
 // assistant's choice, tuned by the picture (criterion 8); the engine's look file is not the place for them.

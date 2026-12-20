@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Orbit } from './camera';
 import { skyBatch } from './layout';
-import { starInfo } from './testing';
-import { sub, type Vec3 } from './vec';
+import { starInfo } from '../core/testing';
+import { sub, type Vec3 } from '../core/vec';
 import { constellationOrbit, FIELD_OF_VIEW_DEG, levelAt } from './views';
 
 const HALF = Math.tan((FIELD_OF_VIEW_DEG * Math.PI) / 360);

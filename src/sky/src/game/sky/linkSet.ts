@@ -4,9 +4,9 @@
 // ribbon standing still). A pair of stars is drawn once; a route beats a way, a way beats a trail. Pure
 // numbers: the engine turns the set into ribbon buffers when the set changes, never every frame.
 
-import type { ConstellationInfo, KnowledgeId, Way } from './model';
+import type { ConstellationInfo, KnowledgeId, Way } from '../core/model';
 import type { Star, StarThread } from './stars';
-import { distance, type Vec3 } from './vec';
+import { distance, type Vec3 } from '../core/vec';
 
 /** More ways than this at the current star and the dashes die down near it (clarification 26). */
 export const CROWD_FROM = 20;

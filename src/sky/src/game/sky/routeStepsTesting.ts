@@ -1,16 +1,16 @@
 // Shared ground for the tests of the route the author walks. Only tests import this module.
 
-import { CameraRig } from './camera';
-import { Journey } from './journey';
-import { arrival, flush } from './journeyTesting';
-import type { ConstellationInfo, KnowledgeId, SkySnapshot } from './model';
-import { fail, ok } from './result';
+import { CameraRig } from '../camera/camera';
+import { Journey } from '../journey';
+import { arrival, flush } from '../journeyTesting';
+import type { ConstellationInfo, KnowledgeId, SkySnapshot } from '../core/model';
+import { fail, ok } from '../core/result';
 import { RouteChoice, type RememberedRoute, type RouteStore } from './routeChoice';
 import { watchFlights } from './routeSteps';
-import { labelCandidates, LabelKind } from './starLabels';
+import { labelCandidates, LabelKind } from '../starLabels';
 import { StarStore } from './stars';
-import { knowledgeView, starInfo, stubApi } from './testing';
-import { skyOrbit } from './views';
+import { knowledgeView, starInfo, stubApi } from '../core/testing';
+import { skyOrbit } from '../camera/views';
 
 export const route = (questionId: number, steps: number[]): ConstellationInfo => ({
   questionId,

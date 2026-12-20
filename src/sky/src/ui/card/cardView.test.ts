@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import { cardOffer, type SavedBase, type WritingInput } from '../../game/cardText';
 import type { Writing } from '../../game/cardWriting';
-import type { CardLink } from '../../game/model';
-import { cardOf, knowledgeView } from '../../game/testing';
+import type { CardLink } from '../../game/core/model';
+import { cardOf, knowledgeView } from '../../game/core/testing';
 import { linkParts, textLayout, waitOf } from './cardView';
 import { locale } from '../locales/locale';
 

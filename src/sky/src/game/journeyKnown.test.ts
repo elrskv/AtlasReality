@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
-import { MAX_DISTANCE, type CameraRig } from './camera';
+import { MAX_DISTANCE, type CameraRig } from './camera/camera';
 import type { Journey } from './journey';
 import { arrival, Bench, flush, flyingApi, land, sky } from './journeyTesting';
-import type { SkySnapshot } from './model';
-import type { AtlasApi } from './ports';
-import { fail, ok } from './result';
-import { FLIGHT_SECONDS } from './spark';
-import { distance } from './vec';
-import { emptySky, knowledgeView, starInfo, stubApi } from './testing';
+import type { SkySnapshot } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { fail, ok } from './core/result';
+import { FLIGHT_SECONDS } from './camera/spark';
+import { distance } from './core/vec';
+import { emptySky, knowledgeView, starInfo, stubApi } from './core/testing';
 
 let bench: Bench;
 

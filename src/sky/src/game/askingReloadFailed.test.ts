@@ -15,11 +15,11 @@ import {
   SequenceEntropy,
   StandIn,
 } from './askingTesting';
-import type { AnsweredQuestion } from './model';
+import type { AnsweredQuestion } from './core/model';
 import { SEARCH_EVERY_MS, SEARCH_FOR_MS, type PendingQuestion } from './pending';
-import type { AtlasApi } from './ports';
-import { fail, ok, type Result } from './result';
-import { InstantClock } from './testing';
+import type { AtlasApi } from './core/ports';
+import { fail, ok, type Result } from './core/result';
+import { InstantClock } from './core/testing';
 
 const NUMBER = numberOfSend(9);
 const RELOAD_AT = 500_000;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { LastAnswer } from '../game/lastAnswer';
-import type { AnsweredQuestion } from '../game/model';
+import type { AnsweredQuestion } from '../game/core/model';
 import { sessionLastAnswer } from './lastAnswer';
 import type { SessionStorageLike } from './pending';
 

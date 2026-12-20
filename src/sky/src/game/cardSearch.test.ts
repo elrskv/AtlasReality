@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { postOutcome, searchOutcome, searchPause, type WritingKind } from './cardSearch';
-import type { KnowledgeView } from './model';
-import { fail, ok } from './result';
-import { cardOf, knowledgeView } from './testing';
+import type { KnowledgeView } from './core/model';
+import { fail, ok } from './core/result';
+import { cardOf, knowledgeView } from './core/testing';
 
 const view = (card: 'none' | 'plain' | 'extended', writing: boolean): KnowledgeView => ({
   ...knowledgeView(1, [], card === 'none' ? null : cardOf([], { extended: card === 'extended' })),

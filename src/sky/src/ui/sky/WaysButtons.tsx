@@ -3,7 +3,7 @@
 // above the question's field, the switch beside «Спросить» (the dock, `ways.css`).
 
 import type { JSX } from 'preact';
-import type { WaysMode } from '../../game/ways';
+import type { WaysMode } from '../../game/sky/ways';
 import type { SkyWindowsModel } from '../card/SkyWindows';
 import { locale } from '../locales/locale';
 import './ways.css';

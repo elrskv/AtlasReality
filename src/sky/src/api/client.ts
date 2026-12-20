@@ -1,8 +1,8 @@
 // The game's port AtlasApi over the nine addresses of spec B001. The only place with the service's
 // addresses (frontend standard, section 2).
 
-import type { AnsweredQuestion, KnowledgeId, QuestionId } from '../game/model';
-import type { AtlasApi } from '../game/ports';
+import type { AnsweredQuestion, KnowledgeId, QuestionId } from '../game/core/model';
+import type { AtlasApi } from '../game/core/ports';
 import {
   decodeAnswer,
   decodeArrival,
@@ -11,7 +11,7 @@ import {
   decodeTrail,
   decodeWritten,
 } from './contract';
-import type { Result } from '../game/result';
+import type { Result } from '../game/core/result';
 import type { Decoder } from './decode';
 import { call, type HttpOptions } from './http';
 

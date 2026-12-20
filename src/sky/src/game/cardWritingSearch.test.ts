@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { WrittenKnowledge } from './model';
-import { fail, ok } from './result';
-import { flush } from './testing';
+import type { WrittenKnowledge } from './core/model';
+import { fail, ok } from './core/result';
+import { flush } from './core/testing';
 import { note, rig, script, TEXTS, view, type Rig } from './cardWritingTesting';
 
 afterEach(() => vi.unstubAllGlobals());

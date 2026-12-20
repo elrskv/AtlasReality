@@ -6,11 +6,11 @@
 import { answered } from './askingTesting';
 import type { Journey } from './journey';
 import { Bench, land } from './journeyTesting';
-import type { AnsweredQuestion, Arrival, KnowledgeId, SkySnapshot, Trail } from './model';
+import type { AnsweredQuestion, Arrival, KnowledgeId, SkySnapshot, Trail } from './core/model';
 import { withPageStars, type PageApi } from './pageStars';
-import { fail, ok, type Result } from './result';
-import type { StarStore } from './stars';
-import { knowledgeView, starInfo, stubApi } from './testing';
+import { fail, ok, type Result } from './core/result';
+import type { StarStore } from './sky/stars';
+import { knowledgeView, starInfo, stubApi } from './core/testing';
 
 /** P (77) and Q (78) were made by a dry answer and rolled back with it. */
 export const PAGE = [77, 78];

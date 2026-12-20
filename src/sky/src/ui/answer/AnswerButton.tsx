@@ -5,7 +5,7 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { AnsweredQuestion } from '../../game/model';
+import type { AnsweredQuestion } from '../../game/core/model';
 import { locale } from '../locales/locale';
 import './question.css';
 

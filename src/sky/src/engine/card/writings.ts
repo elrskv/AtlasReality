@@ -3,7 +3,7 @@
 // one), and so does the close-up when it stands at another star than the one written. Allocates nothing per frame.
 
 import { LoaderPose, type CardLoaders } from '../../game/loaderPose';
-import type { StarStore } from '../../game/stars';
+import type { StarStore } from '../../game/sky/stars';
 import type { HeroStar } from '../stars/heroStar';
 import { starRadius, type KnowledgeStars } from '../stars/knowledgeStars';
 import { StrainPlaces, strainFlash, strainLevel } from '../core/strain';

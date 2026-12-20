@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CROWD_FROM, linkSet, type LinkInput } from './linkSet';
-import type { ConstellationInfo, Way } from './model';
+import type { ConstellationInfo, Way } from '../core/model';
 import type { Star, StarThread } from './stars';
 
 const star = (id: number, generality = 1, position: Star['position'] = [id * 10, 0, 0]): Star => ({

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Journey } from './journey';
 import { arrival, Bench, flush, land, sky } from './journeyTesting';
-import type { Arrival } from './model';
-import type { AtlasApi } from './ports';
-import { fail, ok, type Result } from './result';
-import { burns, type StarStore } from './stars';
-import { stubApi } from './testing';
+import type { Arrival } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { fail, ok, type Result } from './core/result';
+import { burns, type StarStore } from './sky/stars';
+import { stubApi } from './core/testing';
 
 // The flash of a star caught on the author's eyes (spec F001, clarification 22): it waits dim for the
 // service's answer to the flight, and catches fire only where the service wrote a first visit.

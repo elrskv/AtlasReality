@@ -1,14 +1,14 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import type { Projector, ScreenPoint } from './labels';
-import type { KnowledgeId } from './model';
-import type { Star } from './stars';
-import { starInfo, way } from './testing';
-import type { Vec3 } from './vec';
-import type { Level } from './views';
+import type { KnowledgeId } from './core/model';
+import type { Star } from './sky/stars';
+import { starInfo, way } from './core/testing';
+import type { Vec3 } from './core/vec';
+import type { Level } from './camera/views';
 import { WayAim } from './wayAim';
 import { wayEndOnScreen, wayProjector } from './wayProjector';
-import type { WaysShown } from './ways';
+import type { WaysShown } from './sky/ways';
 
 /** An eye at the origin looking down -z, 100 px per world unit at depth 1, on an 800 x 600 canvas. */
 const eye: Projector = {

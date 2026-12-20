@@ -4,9 +4,9 @@
 // the sky only with the last batch that shows it. The engine redraws when `revision` moves.
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
-import type { Arrival, KnowledgeBasics, KnowledgeId, LinkFamily } from './model';
-import type { Result } from './result';
-import type { Vec3 } from './vec';
+import type { Arrival, KnowledgeBasics, KnowledgeId, LinkFamily } from '../core/model';
+import type { Result } from '../core/result';
+import type { Vec3 } from '../core/vec';
 
 /** A knowledge placed on the sky. */
 export interface Star extends KnowledgeBasics {

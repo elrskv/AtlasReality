@@ -2,9 +2,9 @@
 // which comes without one — its large area, asked once per knowledge (spec F001, clarification 4).
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
-import type { KnowledgeId, KnowledgeView, LargeArea } from './model';
-import type { AtlasApi } from './ports';
-import { AreaMemory } from './ways';
+import type { KnowledgeId, KnowledgeView, LargeArea } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { AreaMemory } from './sky/ways';
 
 export class Hint {
   private readonly named = signal<KnowledgeId | null>(null);

@@ -2,9 +2,9 @@ import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { CardViews } from './cardViews';
 import { KnowledgeBook } from './knowledgeBook';
-import type { KnowledgeId, KnowledgeView } from './model';
-import { fail, ok, type Result } from './result';
-import { cardOf, knowledgeView, stubApi } from './testing';
+import type { KnowledgeId, KnowledgeView } from './core/model';
+import { fail, ok, type Result } from './core/result';
+import { cardOf, knowledgeView, stubApi } from './core/testing';
 
 /** Let the answers of the stub reach the game. */
 const settle = async (): Promise<void> => {

@@ -4,9 +4,9 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { SavedBase } from './cardText';
-import type { Arrival, KnowledgeId, KnowledgeView, WrittenKnowledge } from './model';
-import type { AtlasApi } from './ports';
-import { ok, type Result } from './result';
+import type { Arrival, KnowledgeId, KnowledgeView, WrittenKnowledge } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { ok, type Result } from './core/result';
 
 interface Entry {
   readonly view: KnowledgeView;

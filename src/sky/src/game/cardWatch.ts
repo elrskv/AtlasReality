@@ -9,8 +9,8 @@
 import { effect, untracked, type ReadonlySignal } from '@preact/signals-core';
 import type { CardWriting } from './cardWriting';
 import type { KnowledgeBook } from './knowledgeBook';
-import type { CardCheck, KnowledgeId, KnowledgeView } from './model';
-import type { Clock, PageSight } from './ports';
+import type { CardCheck, KnowledgeId, KnowledgeView } from './core/model';
+import type { Clock, PageSight } from './core/ports';
 
 /** A pending check is read this often, with no cutoff (the service checks in a queue). */
 export const PENDING_EVERY_MS = 5_000;

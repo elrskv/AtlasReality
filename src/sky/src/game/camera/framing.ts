@@ -3,10 +3,10 @@
 // journey to keep it short.
 
 import { MAX_DISTANCE, type CameraRig, type Orbit } from './camera';
-import type { KnowledgeId, ConstellationInfo } from './model';
+import type { KnowledgeId, ConstellationInfo } from '../core/model';
 import { drawnBack } from './placing';
-import type { StarStore } from './stars';
-import type { Vec3 } from './vec';
+import type { StarStore } from '../sky/stars';
+import type { Vec3 } from '../core/vec';
 import { closeUpNearest, constellationOrbit, levelAt, skyOrbit, starOrbit, type Level } from './views';
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 

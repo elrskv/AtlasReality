@@ -4,7 +4,7 @@
 // nothing is kept. A dry page keeps its record apart, because the service keeps no answer of a dry run.
 
 import type { LastAnswer, AnswerStore } from '../game/lastAnswer';
-import { VERIFICATIONS, type AnsweredQuestion, type RouteStep, type Verification } from '../game/model';
+import { VERIFICATIONS, type AnsweredQuestion, type RouteStep, type Verification } from '../game/core/model';
 import type { SessionStorageLike } from './pending';
 
 const KEY = 'atlas.last-answer.v1';

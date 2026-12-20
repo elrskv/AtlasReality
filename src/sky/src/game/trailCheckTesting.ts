@@ -1,14 +1,14 @@
 // Shared ground for the tests of the trail check. Only tests import this module.
 
-import { CameraRig } from './camera';
+import { CameraRig } from './camera/camera';
 import type { Before, Drawn } from './flightMemory';
-import { Framing } from './framing';
+import { Framing } from './camera/framing';
 import { arrival } from './journeyTesting';
-import type { Arrival, KnowledgeId, SkySnapshot, StarInfo } from './model';
+import type { Arrival, KnowledgeId, SkySnapshot, StarInfo } from './core/model';
 import { Moves } from './moves';
-import { fail, ok, type Result } from './result';
+import { fail, ok, type Result } from './core/result';
 import { TrailCheck } from './trailCheck';
-import { skyOrbit } from './views';
+import { skyOrbit } from './camera/views';
 
 export const began = (at: KnowledgeId | null): Before => ({
   at,

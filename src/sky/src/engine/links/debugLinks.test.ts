@@ -1,7 +1,7 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
-import { LinkGlow } from '../../game/linkGlow';
-import type { Link, LinkSet } from '../../game/linkSet';
+import { LinkGlow } from '../../game/sky/linkGlow';
+import type { Link, LinkSet } from '../../game/sky/linkSet';
 import { exposeLinks } from './debugLinks';
 import { LINK, ROUTE_COLOUR } from '../core/look';
 

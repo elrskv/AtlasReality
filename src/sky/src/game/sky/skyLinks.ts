@@ -6,7 +6,7 @@
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 import { LinkGlow } from './linkGlow';
 import { linkSet, type LinkSet } from './linkSet';
-import type { ConstellationInfo, KnowledgeId } from './model';
+import type { ConstellationInfo, KnowledgeId } from '../core/model';
 import type { StarStore } from './stars';
 import type { WaysShown } from './ways';
 

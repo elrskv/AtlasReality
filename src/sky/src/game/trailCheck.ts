@@ -5,11 +5,11 @@
 // flight, which is not sent at all when the trail already stands at its star. The answer transfer of
 // B001 1.4 is a flight too, so the same rules cover it.
 import type { Before, Drawn } from './flightMemory';
-import type { Arrival, KnowledgeId } from './model';
+import type { Arrival, KnowledgeId } from './core/model';
 import type { ServiceTrail, Moves } from './moves';
-import type { AtlasApi } from './ports';
-import { isRefusal, type Result } from './result';
-import type { StarStore } from './stars';
+import type { AtlasApi } from './core/ports';
+import { isRefusal, type Result } from './core/result';
+import type { StarStore } from './sky/stars';
 
 /** «Назад» is not sent: where to stand (`null` — stay), and what to tell. */
 export interface Hold {

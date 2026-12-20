@@ -4,7 +4,7 @@
 import { LabelLayout, LabelState } from './labelLayout';
 import type { Projector, ScreenPoint } from './labels';
 import { LABEL_RULES, LabelKind, type LabelCandidate, type LabelRules } from './starLabels';
-import type { Vec3 } from './vec';
+import type { Vec3 } from './core/vec';
 
 export const WIDTH = 1280;
 export const HEIGHT = 720;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WritingNote } from '../game/ports';
+import type { WritingNote } from '../game/core/ports';
 import { localCardNotes, type LocalStorageLike } from './cardNotes';
 
 const memory = (): LocalStorageLike & { readonly items: Map<string, string> } => {

@@ -2,10 +2,10 @@ import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { Asking, SKY_RETRY_MS, type AnswerStage, type Restoration } from './asking';
 import { answered, MemoryPending, refused, SequenceEntropy, StandIn } from './askingTesting';
-import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
-import type { AtlasApi } from './ports';
-import { fail, ok } from './result';
-import { flush, InstantClock, ManualClock } from './testing';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { fail, ok } from './core/result';
+import { flush, InstantClock, ManualClock } from './core/testing';
 
 /** A stage that writes down what asking told it; `laid` is fulfilled when the test says. */
 class FakeAnswerStage implements AnswerStage {

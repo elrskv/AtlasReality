@@ -7,7 +7,7 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import { SelfTurn } from './selfTurn';
 import { SPRING_STEP, stepSpring } from './spring';
-import type { Vec3 } from './vec';
+import type { Vec3 } from '../core/vec';
 
 /** A pose of the rig: the point looked at, how far the eye stands, from which side (radians). */
 export interface Orbit {

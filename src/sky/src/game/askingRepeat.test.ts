@@ -13,10 +13,10 @@ import {
   type Setup,
 } from './askingTesting';
 import { sky as skyOfTests } from './journeyTesting';
-import type { AnsweredQuestion } from './model';
+import type { AnsweredQuestion } from './core/model';
 import { SEARCH_FOR_MS } from './pending';
-import { fail, ok } from './result';
-import { InstantClock } from './testing';
+import { fail, ok } from './core/result';
+import { InstantClock } from './core/testing';
 
 /** The answer the button «Ответ» opens, which no longer opens by itself. */
 const opened = (s: Setup): AnsweredQuestion | null => {

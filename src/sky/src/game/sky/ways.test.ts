@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { CardLink } from './model';
-import { fail, ok } from './result';
-import { cardOf, knowledgeView, stubApi, way } from './testing';
+import type { CardLink } from '../core/model';
+import { fail, ok } from '../core/result';
+import { cardOf, knowledgeView, stubApi, way } from '../core/testing';
 import { AreaMemory, waysShown } from './ways';
 
 const view = knowledgeView(1, [way(2), way(3), way(4), way(5), way(6), way(7), way(8)]);

@@ -9,9 +9,9 @@ import type {
   LargeArea,
   LinkFamily,
   QuestionId,
-} from './model';
-import type { Star } from './stars';
-import { add, distance, scale, type Vec3 } from './vec';
+} from './core/model';
+import type { Star } from './sky/stars';
+import { add, distance, scale, type Vec3 } from './core/vec';
 
 /** A point of the screen, CSS pixels from the canvas's top left. Written in place, never created per frame. */
 export interface ScreenPoint {

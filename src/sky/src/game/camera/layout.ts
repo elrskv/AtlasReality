@@ -4,9 +4,9 @@
 // The author will set the rule of placement later (decision of 30 November, probe 003); until then this
 // rule is the assistant's, from the game design.
 
-import type { KnowledgeId, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
-import type { Batch, Star, StarThread } from './stars';
-import { add, cross, distance, dot, normalize, scale, sub, UP, type Vec3 } from './vec';
+import type { KnowledgeId, LinkFamily, SkySnapshot, StarInfo, Way } from '../core/model';
+import type { Batch, Star, StarThread } from '../sky/stars';
+import { add, cross, distance, dot, normalize, scale, sub, UP, type Vec3 } from '../core/vec';
 
 /** Depth: the most general knowledge stands this far from the centre, the most particular this far. */
 const CORE_RADIUS = 160;

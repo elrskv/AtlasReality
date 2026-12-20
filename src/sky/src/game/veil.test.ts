@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { ConstellationInfo, SkySnapshot, StarInfo } from './model';
-import { StarStore, type Star } from './stars';
+import type { ConstellationInfo, SkySnapshot, StarInfo } from './core/model';
+import { StarStore, type Star } from './sky/stars';
 import { veiledStars } from './veil';
 
 const info = (id: number, visited = false): StarInfo => ({

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { flush, land } from './journeyTesting';
+import { flush, land } from '../journeyTesting';
 import { flyAll, memoryStore, namedRoute, open, route, stopPages } from './routeStepsTesting';
 
 afterEach(stopPages);

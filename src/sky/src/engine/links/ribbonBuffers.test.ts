@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Link, LinkSet } from '../../game/linkSet';
+import type { Link, LinkSet } from '../../game/sky/linkSet';
 import { EmergenceBook, NO_EMERGE } from '../core/emergence';
 import { LINK, ROUTE_COLOUR } from '../core/look';
 import { linkColour, RibbonBuffer, RibbonBuffers } from './ribbonBuffers';

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Bench, flush, land, sky } from './journeyTesting';
-import { starInfo } from './testing';
+import { starInfo } from './core/testing';
 import { offline, Service } from './unknownService';
 
 let bench: Bench;

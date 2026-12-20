@@ -2,8 +2,8 @@
 // flight, runs along the thread to the next one. The engine reads `at` every frame.
 
 import type { MutableVec } from './camera';
-import type { KnowledgeId } from './model';
-import type { Vec3 } from './vec';
+import type { KnowledgeId } from '../core/model';
+import type { Vec3 } from '../core/vec';
 
 /** How long the spark takes along the thread, seconds. */
 export const FLIGHT_SECONDS = 1.4;

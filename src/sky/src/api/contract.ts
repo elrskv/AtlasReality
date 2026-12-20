@@ -31,7 +31,7 @@ import {
   type KnowledgeKind,
   type KnowledgeOrigin,
   type Verification,
-} from '../game/model';
+} from '../game/core/model';
 import {
   array,
   bool,

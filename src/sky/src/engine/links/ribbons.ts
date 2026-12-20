@@ -5,8 +5,8 @@
 
 import { uniform } from 'three/tsl';
 import { BufferAttribute, BufferGeometry, Group, Mesh, type MeshBasicNodeMaterial } from 'three/webgpu';
-import type { LinkGlow } from '../../game/linkGlow';
-import type { LinkSet } from '../../game/linkSet';
+import type { LinkGlow } from '../../game/sky/linkGlow';
+import type { LinkSet } from '../../game/sky/linkSet';
 import { EmergenceBook } from '../core/emergence';
 import { LINK } from '../core/look';
 import { RIBBON_ATTRIBUTE, RibbonBuffers, type RibbonArrays, type RibbonBuffer } from './ribbonBuffers';

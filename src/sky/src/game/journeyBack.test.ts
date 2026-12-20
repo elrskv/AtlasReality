@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { arrival, Bench, flush, flyOk, land, sky } from './journeyTesting';
 import type { Journey } from './journey';
-import type { Arrival, KnowledgeId } from './model';
-import { fail, ok, type Result } from './result';
-import { knowledgeView, stubApi } from './testing';
+import type { Arrival, KnowledgeId } from './core/model';
+import { fail, ok, type Result } from './core/result';
+import { knowledgeView, stubApi } from './core/testing';
 
 let bench: Bench;
 

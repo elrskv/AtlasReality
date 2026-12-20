@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { WrittenKnowledge } from './model';
-import type { WritingNote } from './ports';
-import { fail, ok } from './result';
-import { flush } from './testing';
+import type { WrittenKnowledge } from './core/model';
+import type { WritingNote } from './core/ports';
+import { fail, ok } from './core/result';
+import { flush } from './core/testing';
 import { rig, script, TEXTS, view, written } from './cardWritingTesting';
 
 describe('a press that gets an answer', () => {

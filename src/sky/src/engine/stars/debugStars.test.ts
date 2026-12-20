@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScreenPoint } from '../../game/labels';
-import type { KnowledgeId } from '../../game/model';
-import type { Vec3 } from '../../game/vec';
+import type { KnowledgeId } from '../../game/core/model';
+import type { Vec3 } from '../../game/core/vec';
 import { exposeStarAt, type StarsOnScreen } from './debugStars';
 
 /** A screen 800×600 where a point lands at its x and y; a point with z < 0 is behind the eye. */

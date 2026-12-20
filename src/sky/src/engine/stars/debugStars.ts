@@ -6,8 +6,8 @@
 // it. It reads what the game and the camera already keep; nothing changes with the flag.
 
 import type { ScreenPoint } from '../../game/labels';
-import type { KnowledgeId } from '../../game/model';
-import type { Vec3 } from '../../game/vec';
+import type { KnowledgeId } from '../../game/core/model';
+import type { Vec3 } from '../../game/core/vec';
 
 /** What is read: the engine projects, the star store knows where each star stands. */
 export interface StarsOnScreen {

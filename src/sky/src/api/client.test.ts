@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { StubService } from '../../dev/stubService';
-import type { AtlasApi } from '../game/ports';
-import type { Result } from '../game/result';
+import type { AtlasApi } from '../game/core/ports';
+import type { Result } from '../game/core/result';
 import { createAtlasApi } from './client';
 import { decodeAnswer } from './contract';
 import { stubFetch, TEST_TEXTS } from './testing';

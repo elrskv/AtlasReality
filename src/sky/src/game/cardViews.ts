@@ -3,7 +3,7 @@
 // stays in the book until the page reloads — the author is not flown there (spec F001, section «Поведение»).
 
 import { computed, effect, signal, type ReadonlySignal } from '@preact/signals-core';
-import type { KnowledgeId, KnowledgeView } from './model';
+import type { KnowledgeId, KnowledgeView } from './core/model';
 import type { KnowledgeBook } from './knowledgeBook';
 
 /** What the card window shows now. */

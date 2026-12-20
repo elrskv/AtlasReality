@@ -7,9 +7,9 @@ import { computed, effect, type ReadonlySignal } from '@preact/signals-core';
 import type { CardWriting } from './cardWriting';
 import type { Journey } from './journey';
 import type { KnowledgeBook } from './knowledgeBook';
-import type { KnowledgeId } from './model';
-import { WaysTurn } from './waysTurn';
-import { sameWays, starWays } from './ways';
+import type { KnowledgeId } from './core/model';
+import { WaysTurn } from './sky/waysTurn';
+import { sameWays, starWays } from './sky/ways';
 
 /** The words of the second line (from the locale). */
 export interface CardSkyTexts {

@@ -38,7 +38,7 @@ import {
   LoaderPose,
   type CardLoaders,
 } from '../../game/loaderPose';
-import type { KnowledgeId } from '../../game/model';
+import type { KnowledgeId } from '../../game/core/model';
 import { WRITING_RING } from '../core/look';
 
 const {

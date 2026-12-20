@@ -2,12 +2,12 @@
 
 import { signal } from '@preact/signals-core';
 import { Asking, type AnswerStage } from './asking';
-import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './core/model';
 import type { PendingQuestion, PendingStore } from './pending';
-import type { AtlasApi, Entropy } from './ports';
-import { fail, ok, type Result } from './result';
+import type { AtlasApi, Entropy } from './core/ports';
+import { fail, ok, type Result } from './core/result';
 import { uuidV4 } from './submission';
-import { InstantClock, starInfo, stubApi } from './testing';
+import { InstantClock, starInfo, stubApi } from './core/testing';
 
 /** A pending question kept in memory. */
 export class MemoryPending implements PendingStore {

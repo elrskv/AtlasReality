@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { fail } from './result';
-import { flush, starInfo } from './testing';
+import { fail } from './core/result';
+import { flush, starInfo } from './core/testing';
 import { began, checkAt, drew, lost } from './trailCheckTesting';
 
 describe('TrailCheck: the saved sky says whether a flight not written is kept', () => {

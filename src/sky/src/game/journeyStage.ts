@@ -3,11 +3,11 @@
 // director's time, and the transfer to the first star is the journey's own flight, only timed.
 
 import type { FlightTiming, RevealFlight, RevealStage } from './answerReveal';
-import type { ViewMemory } from './framing';
+import type { ViewMemory } from './camera/framing';
 import type { Journey } from './journey';
-import type { KnowledgeId, QuestionId, SkySnapshot } from './model';
-import type { StarStore } from './stars';
-import type { Vec3 } from './vec';
+import type { KnowledgeId, QuestionId, SkySnapshot } from './core/model';
+import type { StarStore } from './sky/stars';
+import type { Vec3 } from './core/vec';
 
 export class JourneyStage implements RevealStage {
   /** The skies offered for laying, by the number of the constellation they carry. */

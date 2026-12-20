@@ -5,11 +5,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { answered } from './askingTesting';
 import { Bench, flush, flyOk, land, sky } from './journeyTesting';
-import type { AnsweredQuestion, KnowledgeId, SkySnapshot } from './model';
+import type { AnsweredQuestion, KnowledgeId, SkySnapshot } from './core/model';
 import { withPageStars } from './pageStars';
-import type { AtlasApi } from './ports';
-import { fail, ok } from './result';
-import { knowledgeView, starInfo, stubApi } from './testing';
+import type { AtlasApi } from './core/ports';
+import { fail, ok } from './core/result';
+import { knowledgeView, starInfo, stubApi } from './core/testing';
 
 /** A dry answer naming star 77, which it made and which was rolled back with it. */
 const dry: AnsweredQuestion = {

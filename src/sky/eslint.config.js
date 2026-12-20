@@ -70,7 +70,7 @@ export default defineConfig(
       'src/ui/locales/**',
       '**/*.test.ts',
       '**/*.test.tsx',
-      'src/game/testing.ts',
+      'src/game/core/testing.ts',
       'src/game/journeyTesting.ts',
     ],
     rules: {

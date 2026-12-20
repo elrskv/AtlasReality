@@ -3,14 +3,14 @@
 // The renderer, the loop and the size stay in `engine.ts`. It frees every GPU object it made in dispose().
 
 import { Color, type PerspectiveCamera, Scene, type Renderer } from 'three/webgpu';
-import type { MutableVec } from '../../game/camera';
-import type { LinkGlow } from '../../game/linkGlow';
+import type { MutableVec } from '../../game/camera/camera';
+import type { LinkGlow } from '../../game/sky/linkGlow';
 import type { CardLoaders } from '../../game/loaderPose';
-import type { LinkSet } from '../../game/linkSet';
-import type { KnowledgeId } from '../../game/model';
-import type { FrameChainKind } from '../../game/quality';
-import type { StarStore } from '../../game/stars';
-import type { Vec3 } from '../../game/vec';
+import type { LinkSet } from '../../game/sky/linkSet';
+import type { KnowledgeId } from '../../game/core/model';
+import type { FrameChainKind } from '../../game/core/quality';
+import type { StarStore } from '../../game/sky/stars';
+import type { Vec3 } from '../../game/core/vec';
 import { Backdrop } from '../nebula/backdrop';
 import { BackLayer } from './backLayer';
 import { HeroStar } from '../stars/heroStar';

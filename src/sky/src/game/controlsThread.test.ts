@@ -3,16 +3,16 @@
 // way's star. The mouse takes no threads.
 
 import { describe, expect, it } from 'vitest';
-import { CameraRig } from './camera';
+import { CameraRig } from './camera/camera';
 import { gameControls } from './controls';
 import { Gestures, type PointerKind, type PointerSample } from './input';
 import { Journey } from './journey';
 import { flush, land } from './journeyTesting';
-import { ok } from './result';
-import { RouteChoice } from './routeChoice';
-import { StarStore } from './stars';
-import { knowledgeView, starInfo, stubApi } from './testing';
-import { skyOrbit } from './views';
+import { ok } from './core/result';
+import { RouteChoice } from './sky/routeChoice';
+import { StarStore } from './sky/stars';
+import { knowledgeView, starInfo, stubApi } from './core/testing';
+import { skyOrbit } from './camera/views';
 import { WayAim, type WayProjector } from './wayAim';
 
 const THREAD = { x: 100, y: 100 };

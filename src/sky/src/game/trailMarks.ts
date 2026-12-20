@@ -2,9 +2,9 @@
 // Only numbers are kept; the stars are read from the store whenever the batch is put again, so a star
 // keeps what the service told about it last (its generality, its area), not what it was on leaving.
 
-import type { KnowledgeId, KnowledgeView, LinkFamily } from './model';
-import type { Spark } from './spark';
-import type { Star, StarStore, StarThread } from './stars';
+import type { KnowledgeId, KnowledgeView, LinkFamily } from './core/model';
+import type { Spark } from './camera/spark';
+import type { Star, StarStore, StarThread } from './sky/stars';
 
 const TRAIL_BATCH = 'trail';
 

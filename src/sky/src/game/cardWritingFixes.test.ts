@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { KnowledgeView, WrittenKnowledge } from './model';
-import { fail, ok, type Result } from './result';
-import { flush } from './testing';
+import type { KnowledgeView, WrittenKnowledge } from './core/model';
+import { fail, ok, type Result } from './core/result';
+import { flush } from './core/testing';
 import { rig, script, TEXTS, view } from './cardWritingTesting';
 
 /** A call that answers when the test says so. */

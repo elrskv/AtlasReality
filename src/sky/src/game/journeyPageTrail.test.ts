@@ -4,7 +4,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Journey } from './journey';
-import type { KnowledgeId } from './model';
+import type { KnowledgeId } from './core/model';
 import { A, B, C, OLD_A, P, pageTrail, X, type FakeService } from './pageTrailTesting';
 
 let service: FakeService;

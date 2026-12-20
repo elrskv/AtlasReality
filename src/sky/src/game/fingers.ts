@@ -3,7 +3,7 @@
 // journey's own `tap`.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { KnowledgeId } from './model';
+import type { KnowledgeId } from './core/model';
 
 /** What a finger reads and does of the journey. */
 export interface FingerJourney {

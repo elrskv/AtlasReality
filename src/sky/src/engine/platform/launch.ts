@@ -3,7 +3,7 @@
 // `simple` — WebGL 2 only, never `navigator.gpu` nor a `webgpu` context. Whatever fails, the sky ends on a
 // message; nothing falls from one tier to the other by itself.
 
-import type { QualityTier } from '../../game/quality';
+import type { QualityTier } from '../../game/core/quality';
 import { requestGpu, type GpuSource } from './gpu';
 import type { ExtensionSource, WebGlGrant } from './webgl';
 

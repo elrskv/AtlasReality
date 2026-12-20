@@ -4,8 +4,8 @@
 // last is shown (the assembly clears one when the other is raised).
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
-import type { KnowledgeId } from './model';
-import type { Clock, NoticeSink } from './ports';
+import type { KnowledgeId } from './core/model';
+import type { Clock, NoticeSink } from './core/ports';
 
 /** How long a message stays, ms. */
 export const NOTICE_MS = 8000;

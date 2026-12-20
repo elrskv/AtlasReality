@@ -1,8 +1,8 @@
 // How a writing of a card ends, judged from what the service said (spec F002, clarifications 3, 5, 6, 14).
 // Pure: the state machine in `cardWriting.ts` acts on these verdicts.
 
-import type { KnowledgeView } from './model';
-import type { Result } from './result';
+import type { KnowledgeView } from './core/model';
+import type { Result } from './core/result';
 
 /** The kind of a writing: the card itself, or the one more paragraph («ещё»). */
 export type WritingKind = 'card' | 'more';

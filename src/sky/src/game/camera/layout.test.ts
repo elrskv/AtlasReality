@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { compassAt, depthOf, MIN_GAP, skyBatch, waysBatch } from './layout';
-import type { SkySnapshot } from './model';
-import type { Star } from './stars';
-import { emptySky, starInfo, way } from './testing';
-import { distance, dot, length, sub, type Vec3 } from './vec';
+import type { SkySnapshot } from '../core/model';
+import type { Star } from '../sky/stars';
+import { emptySky, starInfo, way } from '../core/testing';
+import { distance, dot, length, sub, type Vec3 } from '../core/vec';
 
 const sky: SkySnapshot = {
   constellations: [

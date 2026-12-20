@@ -7,12 +7,12 @@ import { answered } from './askingTesting';
 import type { Journey } from './journey';
 import { arrival, Bench } from './journeyTesting';
 import { JourneyStage } from './journeyStage';
-import type { AnsweredQuestion, Arrival, SkySnapshot } from './model';
-import type { AtlasApi } from './ports';
-import { ok, type Result } from './result';
+import type { AnsweredQuestion, Arrival, SkySnapshot } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { ok, type Result } from './core/result';
 import { RevealDirector } from './revealDirector';
 import { RevealGate } from './revealGate';
-import { flush, starInfo, stubApi } from './testing';
+import { flush, starInfo, stubApi } from './core/testing';
 
 /** The sky the answer is laid on: stars 1 to 4, the answer's constellation 7 has 1, 2, 3 in this order. */
 export const laidSky = (standingAt: number | null = null): SkySnapshot => ({

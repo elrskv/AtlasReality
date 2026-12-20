@@ -4,11 +4,11 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { Asking } from './asking';
 import { layingStage, MemoryPending, SequenceEntropy, StandIn } from './askingTesting';
 import { Bench, land, sky as skyOfTests } from './journeyTesting';
-import type { SkySnapshot } from './model';
-import { ok } from './result';
-import { emptySky, InstantClock, knowledgeView, starInfo, stubApi } from './testing';
-import { positionsOf } from './placing';
-import { constellationOrbit, levelAt } from './views';
+import type { SkySnapshot } from './core/model';
+import { ok } from './core/result';
+import { emptySky, InstantClock, knowledgeView, starInfo, stubApi } from './core/testing';
+import { positionsOf } from './camera/placing';
+import { constellationOrbit, levelAt } from './camera/views';
 
 let bench: Bench;
 beforeEach(() => {

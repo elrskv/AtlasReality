@@ -1,11 +1,11 @@
 // What each gesture does in the game: turning and moving go to the camera, clicks and taps go to the
 // journey through the picker — the engine's answer to «what is under this point».
 
-import type { CameraRig } from './camera';
+import type { CameraRig } from './camera/camera';
 import { fingerFly, fingerOpensCard, fingerTap } from './fingers';
 import type { Controls, PointerKind } from './input';
 import type { Journey } from './journey';
-import type { KnowledgeId } from './model';
+import type { KnowledgeId } from './core/model';
 import type { WayAim } from './wayAim';
 
 /** The engine's answer to «which star is under this point of the screen». */

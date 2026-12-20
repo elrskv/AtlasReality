@@ -3,14 +3,14 @@
 import type { Signal } from '@preact/signals-core';
 import type { Before } from './flightMemory';
 import { remember } from './flightMemory';
-import type { Framing } from './framing';
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar, LinkFamily } from './model';
+import type { Framing } from './camera/framing';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar, LinkFamily } from './core/model';
 import { NOTHING_BEHIND, type Moves, type ServiceTrail } from './moves';
 import { unconfirmed, type Notice } from './notice';
-import type { AtlasApi } from './ports';
-import { isRefusal } from './result';
-import type { Spark } from './spark';
-import type { Star, StarStore } from './stars';
+import type { AtlasApi } from './core/ports';
+import { isRefusal } from './core/result';
+import type { Spark } from './camera/spark';
+import type { Star, StarStore } from './sky/stars';
 import type { Drawing, TrailCheck } from './trailCheck';
 import type { TrailMarks } from './trailMarks';
 

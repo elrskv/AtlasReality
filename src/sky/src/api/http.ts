@@ -8,7 +8,7 @@
 // - a malformed answer is `service` too, and is logged for the developer.
 // A bug in this code is not an expected failure: it is thrown, not disguised as «offline».
 
-import { fail, ok, type Result } from '../game/result';
+import { fail, ok, type Result } from '../game/core/result';
 import { DecodeError, fields, type Decoder } from './decode';
 import type { components } from './types.gen';
 

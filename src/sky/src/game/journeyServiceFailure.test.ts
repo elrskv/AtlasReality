@@ -2,7 +2,7 @@
 // answer at all; only the notice differs: the service's own text with what is not confirmed.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Bench, land, sky } from './journeyTesting';
-import { fail } from './result';
+import { fail } from './core/result';
 import { lostFlight, Service, type Unknown } from './unknownService';
 
 let bench: Bench;

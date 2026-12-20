@@ -4,10 +4,17 @@
 import type { Orbit } from './camera';
 import { waysBatch } from './layout';
 import type { Spark } from './spark';
-import type { BatchId } from './stars';
-import type { ConstellationInfo, KnowledgeBasics, KnowledgeId, KnownStar, LargeArea, Way } from './model';
-import { withLoaded, type Star, type StarStore } from './stars';
-import type { Vec3 } from './vec';
+import type { BatchId } from '../sky/stars';
+import type {
+  ConstellationInfo,
+  KnowledgeBasics,
+  KnowledgeId,
+  KnownStar,
+  LargeArea,
+  Way,
+} from '../core/model';
+import { withLoaded, type Star, type StarStore } from '../sky/stars';
+import type { Vec3 } from '../core/vec';
 import { constellationOrbit, skyOrbit, type Level } from './views';
 
 /** The positions of the stars `ids` that the sky shows. */

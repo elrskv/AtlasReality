@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FakeEngine, FakeStore } from './answerRevealFakes';
-import type { AnsweredQuestion } from './model';
-import { fail, ok, type Result } from './result';
+import type { AnsweredQuestion } from './core/model';
+import { fail, ok, type Result } from './core/result';
 import { ANSWER_7, laidSky, RevealBench, writingApi } from './revealTesting';
 
 const unfinished = (): FakeStore => {

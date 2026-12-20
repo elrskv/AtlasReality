@@ -16,10 +16,10 @@
 // for the knowledge (the sky asks for every star of an unkept answer it lacks, `unsavedRoutes.ts`) or for
 // the flight itself.
 
-import type { AnsweredQuestion, Arrival, KnowledgeId, KnowledgeView, SkySnapshot, Trail } from './model';
+import type { AnsweredQuestion, Arrival, KnowledgeId, KnowledgeView, SkySnapshot, Trail } from './core/model';
 import { NOTHING_BEHIND } from './moves';
-import type { AtlasApi } from './ports';
-import { isRefusal, ok, type Failure, type Result } from './result';
+import type { AtlasApi } from './core/ports';
+import { isRefusal, ok, type Failure, type Result } from './core/result';
 
 const NOT_FOUND = 404;
 

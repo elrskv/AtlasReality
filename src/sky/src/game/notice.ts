@@ -1,4 +1,4 @@
-import type { Failure } from './result';
+import type { Failure } from './core/result';
 
 /** A move the service failed on, with its own text: told as that text and what is not confirmed. */
 export interface Unconfirmed {

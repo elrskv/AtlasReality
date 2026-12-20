@@ -2,10 +2,10 @@
 // around the star. Split from the journey to keep it short.
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
-import type { KnowledgeView } from './model';
-import { putWays } from './placing';
-import type { StarStore } from './stars';
-import { waysShown, type WaysMode, type WaysShown } from './ways';
+import type { KnowledgeView } from './core/model';
+import { putWays } from './camera/placing';
+import type { StarStore } from './sky/stars';
+import { waysShown, type WaysMode, type WaysShown } from './sky/ways';
 
 const WAYS_BATCH = 'ways';
 

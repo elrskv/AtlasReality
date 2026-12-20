@@ -4,9 +4,9 @@
 // the cursor. It reads what the game already keeps; nothing is made per frame, nothing changes with the flag.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { LinkGlow } from '../../game/linkGlow';
-import type { LinkSet } from '../../game/linkSet';
-import type { KnowledgeId } from '../../game/model';
+import type { LinkGlow } from '../../game/sky/linkGlow';
+import type { LinkSet } from '../../game/sky/linkSet';
+import type { KnowledgeId } from '../../game/core/model';
 import { linkColour } from './ribbonBuffers';
 
 type Colour = [number, number, number];

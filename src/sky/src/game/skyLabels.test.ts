@@ -1,14 +1,14 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { Bench, land } from './journeyTesting';
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
-import { RouteChoice } from './routeChoice';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './core/model';
+import { RouteChoice } from './sky/routeChoice';
 import { SkyLabels } from './skyLabels';
 import { LabelKind } from './starLabels';
-import { StarStore, type Star } from './stars';
-import { knowledgeView, starInfo, stubApi, way } from './testing';
-import { levelAt, type Level } from './views';
-import type { WaysShown } from './ways';
+import { StarStore, type Star } from './sky/stars';
+import { knowledgeView, starInfo, stubApi, way } from './core/testing';
+import { levelAt, type Level } from './camera/views';
+import type { WaysShown } from './sky/ways';
 
 const star = (
   id: number,

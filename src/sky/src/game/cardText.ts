@@ -1,7 +1,15 @@
 // The text of a card window, as pure functions: paragraphs with star words, the marks under the text and
 // what the window offers (spec F002, clarifications 2, 8, 10, 14, 21). The window maps the codes to locale strings.
 
-import type { Card, CardCheck, KnowledgeId, KnowledgeView, KnownStar, Mention, Verification } from './model';
+import type {
+  Card,
+  CardCheck,
+  KnowledgeId,
+  KnowledgeView,
+  KnownStar,
+  Mention,
+  Verification,
+} from './core/model';
 
 /**
  * A piece of a paragraph: plain text; a word that is a star itself (a button that flies there); or a word of a

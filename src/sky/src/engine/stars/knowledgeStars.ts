@@ -16,9 +16,9 @@ import {
   type UniformNode,
   Vector3,
 } from 'three/webgpu';
-import type { MutableVec } from '../../game/camera';
-import type { KnowledgeId } from '../../game/model';
-import { burns, type Star } from '../../game/stars';
+import type { MutableVec } from '../../game/camera/camera';
+import type { KnowledgeId } from '../../game/core/model';
+import { burns, type Star } from '../../game/sky/stars';
 import { EmergenceBook, NO_EMERGE, type StarTimes } from '../core/emergence';
 import { KNOWLEDGE_STAR, type Rgb, type StarBody } from '../core/look';
 import { NO_REVEAL, type RevealBook } from '../core/reveal';

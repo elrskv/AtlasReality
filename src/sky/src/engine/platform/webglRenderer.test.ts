@@ -5,7 +5,7 @@
 import { HalfFloatType, UnsignedByteType } from 'three/webgpu';
 import type * as Three from 'three/webgpu';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { chainFor } from '../../game/quality';
+import { chainFor } from '../../game/core/quality';
 
 const made = vi.hoisted(() => {
   const options: unknown[] = [];

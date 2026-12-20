@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
-import type { ConstellationInfo, KnowledgeId, Way } from './model';
+import type { ConstellationInfo, KnowledgeId, Way } from '../core/model';
 import { linksOff, SkyLinks } from './skyLinks';
 import { StarStore, type Star } from './stars';
 import type { WaysShown } from './ways';

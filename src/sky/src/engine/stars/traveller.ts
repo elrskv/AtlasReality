@@ -3,7 +3,7 @@
 
 import { exp, float, sin, uniform, uv, vec4 } from 'three/tsl';
 import { AdditiveBlending, Sprite, SpriteNodeMaterial, type Object3D } from 'three/webgpu';
-import type { MutableVec } from '../../game/camera';
+import type { MutableVec } from '../../game/camera/camera';
 import { KNOWLEDGE_STAR, TRAVELLER } from '../core/look';
 
 /** How sharply the spark's light falls off from its centre. */

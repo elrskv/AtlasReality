@@ -5,7 +5,7 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { BootPhase } from '../../game/boot';
+import type { BootPhase } from '../../game/core/boot';
 import { locale } from '../locales/locale';
 
 interface Props {

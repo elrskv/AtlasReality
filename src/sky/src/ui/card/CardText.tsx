@@ -3,7 +3,7 @@
 
 import type { JSX } from 'preact';
 import { mentionStar, type Paragraph } from '../../game/cardText';
-import type { Card, KnownStar } from '../../game/model';
+import type { Card, KnownStar } from '../../game/core/model';
 import { locale } from '../locales/locale';
 import type { TextLayout } from './cardView';
 

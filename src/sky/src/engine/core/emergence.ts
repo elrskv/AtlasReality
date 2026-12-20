@@ -4,7 +4,7 @@
 // the sky's clock. Nothing is computed per frame, and the buffers are rewritten only when `revision` moves:
 // at the laying and at the end. Pure numbers, no three.js.
 
-import type { KnowledgeId } from '../../game/model';
+import type { KnowledgeId } from '../../game/core/model';
 
 /** The moment of a star or thread that does not emerge: so long ago that it is long since whole. */
 export const NO_EMERGE = -1e4;

@@ -1,6 +1,6 @@
 import { PerspectiveCamera } from 'three/webgpu';
 import { describe, expect, it } from 'vitest';
-import { starInfo } from '../../game/testing';
+import { starInfo } from '../../game/core/testing';
 import { Picker, type PickTarget } from './pick';
 
 const screen = { width: 800, height: 600 };

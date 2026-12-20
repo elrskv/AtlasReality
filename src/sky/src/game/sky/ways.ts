@@ -3,8 +3,8 @@
 // once. One step of a route is always offered on its own: «дальше по маршруту» (`RouteChoice` picks it).
 // The area of a way from the fog is asked once per knowledge and remembered until the page reloads (spec F001, clarification 4).
 
-import type { Card, CardLink, KnowledgeId, KnowledgeView, LargeArea, LinkFamily, Way } from './model';
-import type { AtlasApi } from './ports';
+import type { Card, CardLink, KnowledgeId, KnowledgeView, LargeArea, LinkFamily, Way } from '../core/model';
+import type { AtlasApi } from '../core/ports';
 
 /** How many ways the explorer sees at a time. */
 export const WAYS_PER_PAGE = 3;

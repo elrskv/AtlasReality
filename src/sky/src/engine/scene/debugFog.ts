@@ -7,7 +7,7 @@
 import { AnswerFog, paceFor } from '../../game/answerFog';
 import type { FogReading } from '../../game/fogReading';
 import { frontAt, revealTimeline } from '../../game/revealTimeline';
-import type { Vec3 } from '../../game/vec';
+import type { Vec3 } from '../../game/core/vec';
 import { THREAD_EMERGE_SECONDS } from '../core/emergence';
 import type { SkyReveal } from '../reveal/skyReveal';
 import type { World } from './skyScene';

@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Bench, flush, flyOk, land, sky } from './journeyTesting';
 import type { Journey } from './journey';
-import type { Arrival } from './model';
-import type { AtlasApi } from './ports';
-import { fail, type Result } from './result';
-import { emptySky, stubApi } from './testing';
+import type { Arrival } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { fail, type Result } from './core/result';
+import { emptySky, stubApi } from './core/testing';
 
 let bench: Bench;
 const make = (api: AtlasApi): Journey => bench.make(api);

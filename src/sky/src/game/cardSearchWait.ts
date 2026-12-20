@@ -1,7 +1,7 @@
 // The waits of the search for a card (spec F002, clarification 5): by the clock and the visibility of the page,
 // never by frames. Pure of the state machine; `cardWriting.ts` decides what to do after each.
 
-import type { Clock, PageSight } from './ports';
+import type { Clock, PageSight } from './core/ports';
 
 /** Resolves when the page is visible: at once, or at its next return. */
 export function untilVisible(sight: PageSight): Promise<void> {

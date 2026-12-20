@@ -5,7 +5,7 @@ import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import type { CardState } from '../../game/cardViews';
 import type { Journey } from '../../game/journey';
-import type { KnowledgeId } from '../../game/model';
+import type { KnowledgeId } from '../../game/core/model';
 import { CardWindow, type CardDeps } from './CardWindow';
 
 /** What these windows read from the journey and which of its actions they call. */

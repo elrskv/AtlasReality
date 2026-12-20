@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { numberOfSend, refused, setup, StandIn } from './askingTesting';
-import { fail, ok } from './result';
+import { fail, ok } from './core/result';
 
 describe('errors of the service, told as they are', () => {
   it('forgets the number at 422 submission-mismatch, tells the text, and asks anew with another number', async () => {

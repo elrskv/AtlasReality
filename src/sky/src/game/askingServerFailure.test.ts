@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { numberOfSend, refused, setup, StandIn } from './askingTesting';
 import { sky } from './journeyTesting';
 import { SEARCH_FOR_MS } from './pending';
-import { fail, ok } from './result';
+import { fail, ok } from './core/result';
 
 describe('a 5xx of the send itself', () => {
   it.each<[number, string | null]>([

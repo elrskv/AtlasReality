@@ -5,7 +5,7 @@
 // view frames the same height as before.
 
 import { DOLLY_RATE, orbitFrom, type Orbit } from './camera';
-import { add, distance, length, normalize, scale, UP, ZERO, type Vec3 } from './vec';
+import { add, distance, length, normalize, scale, UP, ZERO, type Vec3 } from '../core/vec';
 
 export type Level = 'star' | 'constellation' | 'sky';
 

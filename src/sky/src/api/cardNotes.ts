@@ -5,7 +5,7 @@
 // knowledge, the newest press. Storage may be missing or full (a private tab): then there is silently no
 // note, as in `pending.ts`.
 
-import type { WritingNote, WritingNotes } from '../game/ports';
+import type { WritingNote, WritingNotes } from '../game/core/ports';
 
 const PREFIX = 'atlas.card-writing.v1.';
 

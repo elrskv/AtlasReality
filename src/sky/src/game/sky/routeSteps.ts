@@ -4,8 +4,8 @@
 // star is on are `RouteChoice`'s (`routeChoice.ts`); this module only says when it is told.
 
 import type { ReadonlySignal } from '@preact/signals-core';
-import type { FlightEvents } from './flightEvents';
-import type { ConstellationInfo, KnowledgeId, QuestionId } from './model';
+import type { FlightEvents } from '../core/flightEvents';
+import type { ConstellationInfo, KnowledgeId, QuestionId } from '../core/model';
 import type { RouteChoice } from './routeChoice';
 
 /** What the journey tells the route: its confirmed flights, and the routes of the sky they fly along. */

@@ -42,7 +42,7 @@ import {
   type Texture,
   type Renderer,
 } from 'three/webgpu';
-import type { MutableVec } from '../../game/camera';
+import type { MutableVec } from '../../game/camera/camera';
 import { gasColour, gasSway } from '../core/gasNodes';
 import { NEBULA, type Rgb, type TierLook } from '../core/look';
 import { NebulaLight } from './nebulaLight';

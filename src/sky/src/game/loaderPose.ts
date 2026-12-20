@@ -3,8 +3,8 @@
 // or a reload (the press time is remembered) the ring stands where it should. `poseAt` writes into a struct
 // and allocates nothing; the engine draws from the pose.
 
-import type { LoaderSink } from './ports';
-import type { KnowledgeId } from './model';
+import type { LoaderSink } from './core/ports';
+import type { KnowledgeId } from './core/model';
 
 /** The ring starts this far from the star (in star radii) and closes on its surface. */
 export const RING_FROM_RADIUS = 3;

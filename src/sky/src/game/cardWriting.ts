@@ -7,8 +7,16 @@ import type { WritingInput } from './cardText';
 import { postOutcome, searchOutcome, searchPause, type WritingKind } from './cardSearch';
 import { listening, rest, untilVisible } from './cardSearchWait';
 import type { KnowledgeBook } from './knowledgeBook';
-import type { KnowledgeId, KnowledgeView } from './model';
-import type { CardBuzz, Clock, LoaderSink, NoticeSink, PageSight, WritingNote, WritingNotes } from './ports';
+import type { KnowledgeId, KnowledgeView } from './core/model';
+import type {
+  CardBuzz,
+  Clock,
+  LoaderSink,
+  NoticeSink,
+  PageSight,
+  WritingNote,
+  WritingNotes,
+} from './core/ports';
 
 /** A writing as the window and the sky see it. */
 export interface Writing {

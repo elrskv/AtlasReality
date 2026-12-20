@@ -5,7 +5,7 @@
 // never asks the canvas for `webgpu`.
 
 import { HalfFloatType, Renderer, StandardNodeLibrary, UnsignedByteType, WebGLBackend } from 'three/webgpu';
-import type { FrameChainKind } from '../../game/quality';
+import type { FrameChainKind } from '../../game/core/quality';
 
 /**
  * The context attributes three.js would ask for itself (`WebGLBackend.init`: `alpha: true`, no MSAA — the

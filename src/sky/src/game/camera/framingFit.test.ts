@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CameraRig, MAX_DISTANCE } from './camera';
 import { Framing } from './framing';
-import type { Vec3 } from './vec';
+import type { Vec3 } from '../core/vec';
 import { starOrbit } from './views';
 
 const star: Vec3 = [120, 40, -300];

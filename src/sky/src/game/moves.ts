@@ -3,8 +3,8 @@
 // wait: these rules say which late answer still stands. Split from the journey to keep it short.
 
 import type { Before } from './flightMemory';
-import type { Arrival, KnowledgeId } from './model';
-import { fail, isRefusal, type Result } from './result';
+import type { Arrival, KnowledgeId } from './core/model';
+import { fail, isRefusal, type Result } from './core/result';
 
 /**
  * The answer a «Назад» gives itself when the trail is known to have nothing behind: it asks the service

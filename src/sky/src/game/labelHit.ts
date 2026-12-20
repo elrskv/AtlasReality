@@ -7,7 +7,7 @@
 // not on the screen: it goes where the star goes when the sky turns. Allocates nothing.
 
 import { LabelState } from './labelLayout';
-import type { KnowledgeId } from './model';
+import type { KnowledgeId } from './core/model';
 
 /** The least height a name answers a tap over, CSS pixels (§48, as the stars' least target). */
 const LEAST_TARGET = 30;

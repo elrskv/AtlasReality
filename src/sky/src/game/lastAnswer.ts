@@ -3,8 +3,8 @@
 // record holds the number of the question and whether the reveal has finished; on the dry page the service
 // keeps nothing, so the record holds the whole answer too. It lives until the answer to the next question.
 
-import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
-import type { AtlasApi } from './ports';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './core/model';
+import type { AtlasApi } from './core/ports';
 
 export interface LastAnswer {
   readonly questionId: QuestionId;

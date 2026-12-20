@@ -7,13 +7,13 @@
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { FlightAnswer, FlightTiming } from './answerReveal';
 import { backMove, undraw, type BackHost } from './backMove';
-import type { CameraRig, MutableVec } from './camera';
-import { FlightEvents } from './flightEvents';
+import type { CameraRig, MutableVec } from './camera/camera';
+import { FlightEvents } from './core/flightEvents';
 import * as memory from './flightMemory';
-import { Framing } from './framing';
+import { Framing } from './camera/framing';
 import { Hint } from './hint';
 import type { PointerKind } from './input';
-import { skyBatch } from './layout';
+import { skyBatch } from './camera/layout';
 import type {
   ConstellationInfo,
   KnowledgeId,
@@ -23,21 +23,21 @@ import type {
   LinkFamily,
   QuestionId,
   SkySnapshot,
-} from './model';
-import { positionsOf } from './placing';
-import type { AtlasApi, Haptics } from './ports';
+} from './core/model';
+import { positionsOf } from './camera/placing';
+import type { AtlasApi, Haptics } from './core/ports';
 import { standingSignals, type RouteChoice } from './standing';
-import { Spark } from './spark';
-import type { Vec3 } from './vec';
-import { isRefusal } from './result';
-import { settleVisit, type Star, type StarStore } from './stars';
+import { Spark } from './camera/spark';
+import type { Vec3 } from './core/vec';
+import { isRefusal } from './core/result';
+import { settleVisit, type Star, type StarStore } from './sky/stars';
 import { TrailCheck } from './trailCheck';
 import { TrailMarks } from './trailMarks';
-import type { Level } from './views';
+import type { Level } from './camera/views';
 import { Moves, type ServiceTrail } from './moves';
 import { unconfirmed, type Notice } from './notice';
 import { WaysView } from './waysView';
-import { familyTo, type WaysMode, type WaysShown } from './ways';
+import { familyTo, type WaysMode, type WaysShown } from './sky/ways';
 
 const SKY_BATCH = 'sky';
 export type { Notice };

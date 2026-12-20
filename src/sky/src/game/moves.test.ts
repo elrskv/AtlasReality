@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Before } from './flightMemory';
-import type { ViewMemory } from './framing';
+import type { ViewMemory } from './camera/framing';
 import { arrival } from './journeyTesting';
 import { Moves } from './moves';
-import type { Arrival } from './model';
-import { fail, isRefusal, ok, type Result } from './result';
+import type { Arrival } from './core/model';
+import { fail, isRefusal, ok, type Result } from './core/result';
 
 const offline: Result<Arrival> = fail('offline', 'нет связи');
 const refusal: Result<Arrival> = fail('service', 'нет', 'not-found', 404);

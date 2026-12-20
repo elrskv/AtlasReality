@@ -5,8 +5,8 @@
 
 import { exp, float, smoothstep } from 'three/tsl';
 import type { Node } from 'three/webgpu';
-import type { KnowledgeId } from '../../game/model';
-import { burns, type Star } from '../../game/stars';
+import type { KnowledgeId } from '../../game/core/model';
+import { burns, type Star } from '../../game/sky/stars';
 
 const FLASH_DECAY = 8;
 /** What the flash adds to the brightness of the surface, of the halo and of the rays, at its height. */

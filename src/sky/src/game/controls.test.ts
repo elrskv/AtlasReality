@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CameraRig } from './camera';
+import { CameraRig } from './camera/camera';
 import { gameControls } from './controls';
 import { Gestures, type PointerSample } from './input';
 import { Journey } from './journey';
 import { land } from './journeyTesting';
-import { ok } from './result';
-import { RouteChoice } from './routeChoice';
-import { StarStore } from './stars';
-import { knowledgeView, starInfo, stubApi } from './testing';
-import { skyOrbit } from './views';
+import { ok } from './core/result';
+import { RouteChoice } from './sky/routeChoice';
+import { StarStore } from './sky/stars';
+import { knowledgeView, starInfo, stubApi } from './core/testing';
+import { skyOrbit } from './camera/views';
 
 describe('gameControls', () => {
   it('sends moves to the camera and taps through the picker to the journey', async () => {

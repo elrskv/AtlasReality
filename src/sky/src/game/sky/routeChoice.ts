@@ -4,7 +4,7 @@
 // this memory first and falls back to the route the author came along, then to the last route going on.
 
 import { signal } from '@preact/signals-core';
-import type { ConstellationInfo, KnowledgeId, QuestionId } from './model';
+import type { ConstellationInfo, KnowledgeId, QuestionId } from '../core/model';
 
 /** The remembered route: a question and the step of its route the author stands at (from 0). */
 export interface RememberedRoute {

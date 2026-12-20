@@ -2,10 +2,10 @@
 
 import { CardWriting, type CardWritingDeps } from './cardWriting';
 import { KnowledgeBook } from './knowledgeBook';
-import type { KnowledgeView, WrittenKnowledge } from './model';
-import type { AtlasApi, WritingNote } from './ports';
-import { ok, type Result } from './result';
-import { cardOf, FakeSight, knowledgeView, ManualClock, MemoryNotes, stubApi } from './testing';
+import type { KnowledgeView, WrittenKnowledge } from './core/model';
+import type { AtlasApi, WritingNote } from './core/ports';
+import { ok, type Result } from './core/result';
+import { cardOf, FakeSight, knowledgeView, ManualClock, MemoryNotes, stubApi } from './core/testing';
 
 export const TEXTS = { noLink: 'no link', notWritten: 'not written', notExtended: 'not extended' };
 

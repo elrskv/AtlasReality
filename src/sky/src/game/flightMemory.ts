@@ -1,14 +1,14 @@
 // What stood before a flight began, to put back if the service refuses the flight (spec F001, clarification 10).
 
-import type { CameraRig } from './camera';
-import type { Framing, ViewMemory } from './framing';
-import { skyBatch } from './layout';
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar } from './model';
-import { placedNear, positionsOf, standAtFirst } from './placing';
-import type { Spark } from './spark';
-import type { Star, StarStore } from './stars';
+import type { CameraRig } from './camera/camera';
+import type { Framing, ViewMemory } from './camera/framing';
+import { skyBatch } from './camera/layout';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar } from './core/model';
+import { placedNear, positionsOf, standAtFirst } from './camera/placing';
+import type { Spark } from './camera/spark';
+import type { Star, StarStore } from './sky/stars';
 import type { TrailCheck } from './trailCheck';
-import type { Vec3 } from './vec';
+import type { Vec3 } from './core/vec';
 
 /** The trail knows where the author came from; the sky shows only where they stand. Failure is no matter. */
 export async function learnTrail(

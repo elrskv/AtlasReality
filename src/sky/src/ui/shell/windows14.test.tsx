@@ -4,7 +4,7 @@ import { signal } from '@preact/signals-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AskFailure } from '../../game/asking';
 import type { Drawn as DrawnFrame } from '../../game/frameStats';
-import type { AnsweredQuestion } from '../../game/model';
+import type { AnsweredQuestion } from '../../game/core/model';
 import { AnswerButton } from '../answer/AnswerButton';
 import type { Notice } from '../../game/journey';
 import { Meter, type MeterModel } from '../meter/Meter';

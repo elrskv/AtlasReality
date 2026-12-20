@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { Arrival, CardLink, KnowledgeView, WrittenKnowledge } from './model';
-import type { AtlasApi } from './ports';
-import { fail, ok, type Result } from './result';
+import type { Arrival, CardLink, KnowledgeView, WrittenKnowledge } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { fail, ok, type Result } from './core/result';
 import { KnowledgeBook } from './knowledgeBook';
-import { cardOf, knowledgeView, stubApi, way } from './testing';
+import { cardOf, knowledgeView, stubApi, way } from './core/testing';
 
 /** A call whose answer the test gives when it likes. */
 function later<T>(): { promise: Promise<Result<T>>; give: (value: Result<T>) => void } {

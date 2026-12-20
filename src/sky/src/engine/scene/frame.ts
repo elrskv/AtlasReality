@@ -9,7 +9,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { pass, renderOutput, rtt } from 'three/tsl';
 import { RenderPipeline, type Camera, type Node, type Scene, type Renderer } from 'three/webgpu';
-import type { FrameChainKind } from '../../game/quality';
+import type { FrameChainKind } from '../../game/core/quality';
 import { BLOOM, type BloomLook } from '../core/look';
 
 export class FrameChain {

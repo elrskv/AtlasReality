@@ -16,8 +16,8 @@ import {
   type Renderer,
 } from 'three/webgpu';
 import { CardLoaders, LoaderPose } from '../../src/game/loaderPose';
-import type { Star } from '../../src/game/stars';
-import { FIELD_OF_VIEW_DEG } from '../../src/game/views';
+import type { Star } from '../../src/game/sky/stars';
+import { FIELD_OF_VIEW_DEG } from '../../src/game/camera/views';
 import { FrameChain } from '../../src/engine/scene/frame';
 import { KnowledgeStars, starRadius } from '../../src/engine/stars/knowledgeStars';
 import { EXPOSURE, SPACE_COLOUR, TIER_LOOK, type TierLook } from '../../src/engine/core/look';

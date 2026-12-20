@@ -12,9 +12,9 @@ import type {
   StarVeil,
 } from './answerReveal';
 import type { AnswerStore, LastAnswer } from './lastAnswer';
-import type { AnsweredQuestion, KnowledgeId, QuestionId } from './model';
+import type { AnsweredQuestion, KnowledgeId, QuestionId } from './core/model';
 import type { Emergence, RevealEngine } from './revealEngine';
-import type { Vec3 } from './vec';
+import type { Vec3 } from './core/vec';
 
 export interface Flown {
   readonly id: KnowledgeId;

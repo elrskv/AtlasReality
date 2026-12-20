@@ -2,7 +2,7 @@
 // article 15). Another locale has the same keys (type `Locale`) and its own text; no module outside
 // `src/ui/locales` holds a Cyrillic string (lint rule `no-restricted-syntax`).
 
-import type { LargeArea, Verification } from '../../game/model';
+import type { LargeArea, Verification } from '../../game/core/model';
 
 /** Every text widened to `string`: another locale must have the same keys, but its own text. */
 type Widen<T> = T extends string

@@ -3,7 +3,7 @@
 
 import { cardMarks, paragraphs, type CardMarks, type Paragraph, type SavedBase } from '../../game/cardText';
 import type { Writing } from '../../game/cardWriting';
-import type { CardLink, KnowledgeView, LinkStatus } from '../../game/model';
+import type { CardLink, KnowledgeView, LinkStatus } from '../../game/core/model';
 
 /** The wait of a writing as the window words it: the counter and the usual time (spec F002, item 2). */
 export interface Wait {

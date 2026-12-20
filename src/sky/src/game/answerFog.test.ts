@@ -10,7 +10,7 @@ import {
   paceFor,
 } from './answerFog';
 import { frontAt, revealTimeline } from './revealTimeline';
-import type { Vec3 } from './vec';
+import type { Vec3 } from './core/vec';
 
 const ROUTE: readonly Vec3[] = [
   [0, 0, 0],

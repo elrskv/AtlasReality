@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { unconfirmed } from './notice';
-import type { Failure } from './result';
+import type { Failure } from './core/result';
 
 const service = (message: string, detail?: string): Failure => ({
   kind: 'service',

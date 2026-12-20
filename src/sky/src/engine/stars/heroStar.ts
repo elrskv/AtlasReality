@@ -32,10 +32,10 @@ import {
   type Node,
   type Object3D,
 } from 'three/webgpu';
-import type { MutableVec } from '../../game/camera';
-import type { KnowledgeId } from '../../game/model';
-import { burns, type Star } from '../../game/stars';
-import { CLOSE_UP_MAX, closeUpLight, closeUpSize, roomAround } from '../../game/views';
+import type { MutableVec } from '../../game/camera/camera';
+import type { KnowledgeId } from '../../game/core/model';
+import { burns, type Star } from '../../game/sky/stars';
+import { CLOSE_UP_MAX, closeUpLight, closeUpSize, roomAround } from '../../game/camera/views';
 import { KNOWLEDGE_STAR, type Rgb, type StarBody } from '../core/look';
 import { starRadius, surfaceSeed } from './knowledgeStars';
 import { discMaterial, discOffset, discScale } from './starDisc';

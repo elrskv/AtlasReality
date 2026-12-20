@@ -19,7 +19,7 @@ import {
   type Camera,
   type Renderer,
 } from 'three/webgpu';
-import type { FrameChainKind } from '../../game/quality';
+import type { FrameChainKind } from '../../game/core/quality';
 import { SPACE_COLOUR } from '../core/look';
 
 /** Before everything else the main scene draws. */

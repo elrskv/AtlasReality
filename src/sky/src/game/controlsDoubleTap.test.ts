@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { CameraRig } from './camera';
+import { CameraRig } from './camera/camera';
 import { gameControls } from './controls';
 import { DOUBLE_TAP_MS, Gestures, type PointerSample } from './input';
 import { Journey } from './journey';
 import { flush, land } from './journeyTesting';
-import { ok } from './result';
-import { RouteChoice } from './routeChoice';
-import { StarStore } from './stars';
-import { knowledgeView, starInfo, stubApi } from './testing';
-import { skyOrbit } from './views';
+import { ok } from './core/result';
+import { RouteChoice } from './sky/routeChoice';
+import { StarStore } from './sky/stars';
+import { knowledgeView, starInfo, stubApi } from './core/testing';
+import { skyOrbit } from './camera/views';
 
 const finger = (id: number, x: number, y: number, time: number): PointerSample => ({
   id,

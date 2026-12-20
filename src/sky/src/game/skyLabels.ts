@@ -5,12 +5,12 @@
 
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 import { areaLabels, plateFor, type AreaLabel, type Plate } from './labels';
-import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './model';
-import type { RouteChoice } from './routeChoice';
+import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from './core/model';
+import type { RouteChoice } from './sky/routeChoice';
 import { labelCandidates, type LabelCandidate } from './starLabels';
-import type { StarStore } from './stars';
-import type { Level } from './views';
-import type { WaysShown } from './ways';
+import type { StarStore } from './sky/stars';
+import type { Level } from './camera/views';
+import type { WaysShown } from './sky/ways';
 
 /** The signals the labels follow. */
 export interface LabelSources {

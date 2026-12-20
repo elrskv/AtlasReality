@@ -15,8 +15,8 @@ import type {
   QuestionId,
   SkySnapshot,
   StarInfo,
-} from './model';
-import type { AtlasApi } from './ports';
+} from './core/model';
+import type { AtlasApi } from './core/ports';
 
 /** The page numbers its unkept constellations from here: 2⁴⁰, beyond the service's numbers. */
 const PAGE_NUMBERS_FROM = 2 ** 40;

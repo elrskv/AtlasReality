@@ -1,15 +1,15 @@
 // Shared ground for the journey's tests. Only tests import this module.
 
-import { CameraRig } from './camera';
+import { CameraRig } from './camera/camera';
 import { Journey } from './journey';
-import type { Arrival, KnowledgeId, SkySnapshot } from './model';
-import type { AtlasApi } from './ports';
-import { ok, type Result } from './result';
-import { RouteChoice } from './routeChoice';
-import { FLIGHT_SECONDS } from './spark';
-import { StarStore } from './stars';
-import { knowledgeView, starInfo, stubApi, way } from './testing';
-import { skyOrbit } from './views';
+import type { Arrival, KnowledgeId, SkySnapshot } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { ok, type Result } from './core/result';
+import { RouteChoice } from './sky/routeChoice';
+import { FLIGHT_SECONDS } from './camera/spark';
+import { StarStore } from './sky/stars';
+import { knowledgeView, starInfo, stubApi, way } from './core/testing';
+import { skyOrbit } from './camera/views';
 
 export const sky: SkySnapshot = {
   constellations: [{ questionId: 1, question: 'q', steps: [1, 2, 3] }],

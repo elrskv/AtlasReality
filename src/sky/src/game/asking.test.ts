@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { answered, apiOver, numberOfSend, setup } from './askingTesting';
 import { Bench, land, sky as skyOfTests } from './journeyTesting';
-import type { SkySnapshot } from './model';
-import { fail, ok } from './result';
-import { emptySky, starInfo } from './testing';
+import type { SkySnapshot } from './core/model';
+import { fail, ok } from './core/result';
+import { emptySky, starInfo } from './core/testing';
 
 describe('Asking', () => {
   it('opens the field at once on an empty sky, not on a sky with questions', async () => {

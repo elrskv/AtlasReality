@@ -3,9 +3,9 @@ import { stubFetch, TEST_TEXTS } from './testing';
 import { StubService } from '../../dev/stubService';
 import { Asking } from '../game/asking';
 import { layingStage, MemoryPending, SequenceEntropy } from '../game/askingTesting';
-import type { AtlasApi } from '../game/ports';
-import type { Result } from '../game/result';
-import { InstantClock } from '../game/testing';
+import type { AtlasApi } from '../game/core/ports';
+import type { Result } from '../game/core/result';
+import { InstantClock } from '../game/core/testing';
 import { createAtlasApi } from './client';
 
 const apiOver = (service: StubService, lose?: (method: string, path: string) => boolean): AtlasApi =>

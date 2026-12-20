@@ -10,8 +10,8 @@ import type {
   StarVeil,
 } from './answerReveal';
 import type { AnswerStore, LastAnswer } from './lastAnswer';
-import type { AnsweredQuestion, KnowledgeId } from './model';
-import type { Vec3 } from './vec';
+import type { AnsweredQuestion, KnowledgeId } from './core/model';
+import type { Vec3 } from './core/vec';
 
 /** A reload in the middle of a reveal, the failure branch and the timings: one fake page plays all three ports. */
 const ANSWER: AnsweredQuestion = {

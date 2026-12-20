@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CHECK_AFTER_MS, type Clock } from '../../dev/stubCards';
 import { StubService } from '../../dev/stubService';
-import type { AtlasApi } from '../game/ports';
-import type { Result } from '../game/result';
+import type { AtlasApi } from '../game/core/ports';
+import type { Result } from '../game/core/result';
 import { createAtlasApi } from './client';
 import { TEST_TEXTS } from './testing';
 import { KNOWLEDGE } from '../../dev/universe';

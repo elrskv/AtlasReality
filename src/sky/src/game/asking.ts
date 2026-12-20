@@ -6,10 +6,10 @@
 // is two constellations: the service makes two (B001, clarification 6), and each has its own number.
 
 import { computed, signal, type ReadonlySignal } from '@preact/signals-core';
-import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './core/model';
 import { findAfterFailure, findAnswer, type PendingQuestion, type PendingStore, type Sent } from './pending';
-import type { AtlasApi, Clock, Entropy } from './ports';
-import type { Failure } from './result';
+import type { AtlasApi, Clock, Entropy } from './core/ports';
+import type { Failure } from './core/result';
 import { uuidV4 } from './submission';
 import { UnsavedRoutes, type Laid } from './unsavedRoutes';
 

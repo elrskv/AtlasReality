@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { CameraRig } from './camera';
+import type { CameraRig } from './camera/camera';
 import { fingerFly, fingerTap } from './fingers';
 import type { Journey } from './journey';
 import { arrival, Bench, flush, flyingApi, flyOk, land, sky } from './journeyTesting';
-import type { Arrival } from './model';
-import type { AtlasApi } from './ports';
-import { fail, ok } from './result';
-import type { StarStore } from './stars';
-import { cardOf, knowledgeView, stubApi, way } from './testing';
-import { levelAt, STAR_DISTANCE } from './views';
+import type { Arrival } from './core/model';
+import type { AtlasApi } from './core/ports';
+import { fail, ok } from './core/result';
+import type { StarStore } from './sky/stars';
+import { cardOf, knowledgeView, stubApi, way } from './core/testing';
+import { levelAt, STAR_DISTANCE } from './camera/views';
 
 let bench: Bench;
 let stars: StarStore;

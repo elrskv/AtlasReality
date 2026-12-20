@@ -9,9 +9,9 @@ import {
   type SavedBase,
   type WritingInput,
 } from './cardText';
-import type { Mention } from './model';
+import type { Mention } from './core/model';
 import { pageView } from './pageStars';
-import { cardOf, knowledgeView } from './testing';
+import { cardOf, knowledgeView } from './core/testing';
 
 const mention = (start: number, length: number, to: number | null = 7): Mention => ({ start, length, to });
 const idle: WritingInput = { phase: 'none', kind: 'card', error: null };

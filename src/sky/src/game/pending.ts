@@ -2,9 +2,9 @@
 // send of a question has a number of its own; the sky keeps the send with its number until it has an
 // outcome, and after a lost connection or a reload asks the service for the question by that number.
 
-import type { AnsweredQuestion, QuestionId } from './model';
-import type { AtlasApi, Clock } from './ports';
-import type { Failure, Result } from './result';
+import type { AnsweredQuestion, QuestionId } from './core/model';
+import type { AtlasApi, Clock } from './core/ports';
+import type { Failure, Result } from './core/result';
 
 /** How often the service is asked while an answer is awaited, ms. */
 export const SEARCH_EVERY_MS = 3_000;

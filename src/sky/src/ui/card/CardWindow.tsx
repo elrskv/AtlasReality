@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { CardState } from '../../game/cardViews';
 import { cardOffer, type SavedBase } from '../../game/cardText';
 import type { CardWriting as WritingMachine } from '../../game/cardWriting';
-import type { KnowledgeId, KnowledgeView, KnownStar } from '../../game/model';
+import type { KnowledgeId, KnowledgeView, KnownStar } from '../../game/core/model';
 import { Areas, Links } from './CardLinks';
 import { ArticleStart, CardText } from './CardText';
 import { CardWriting } from './CardWriting';

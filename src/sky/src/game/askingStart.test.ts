@@ -1,11 +1,11 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
-import type { Clock } from './ports';
+import type { Clock } from './core/ports';
 import { Asking, SKY_RETRY_MS, type AnswerStage, type Restoration } from './asking';
 import { answered, MemoryPending, SequenceEntropy, StandIn } from './askingTesting';
-import type { AnsweredQuestion, QuestionId, SkySnapshot } from './model';
-import { ok } from './result';
-import { flush, InstantClock, ManualClock } from './testing';
+import type { AnsweredQuestion, QuestionId, SkySnapshot } from './core/model';
+import { ok } from './core/result';
+import { flush, InstantClock, ManualClock } from './core/testing';
 
 /** A stage that writes down what asking told it; the restoration and the rereads are the test's. */
 class Stage implements AnswerStage {

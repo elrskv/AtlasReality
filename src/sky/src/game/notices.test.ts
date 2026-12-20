@@ -1,8 +1,8 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { NOTICE_MS, Notices } from './notices';
-import type { KnowledgeId } from './model';
-import { ManualClock } from './testing';
+import type { KnowledgeId } from './core/model';
+import { ManualClock } from './core/testing';
 
 const TEXTS = {
   written: 'written {name}',
