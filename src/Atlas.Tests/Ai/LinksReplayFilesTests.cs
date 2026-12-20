@@ -55,8 +55,9 @@ public sealed class LinksReplayFilesTests
             clock.Advance(TimeSpan.FromMilliseconds(delayMs));
         }
 
-        string text = (await reply.WaitAsync(TimeSpan.FromSeconds(30), Ct)).Text;
-        Assert.Equal(links, LinksAnswerParser.Parse(text, Families, _ => { }).Links.Count);
+        AiReply answer = await reply.WaitAsync(TimeSpan.FromSeconds(30), Ct);
+        Assert.Equal(Served(file), answer.Raw);
+        Assert.Equal(links, LinksAnswerParser.Parse(answer.Text, Families, _ => { }).Links.Count);
     }
 
     [Fact]
@@ -65,14 +66,18 @@ public sealed class LinksReplayFilesTests
         ReplayGateway gateway = Gateway(new ManualTimeProvider());
         AiRequest request = Request("Теорема о забытом зонтике");
 
-        string first = (await gateway.AskAsync(request, Ct)).Text;
-        string second = (await gateway.AskAsync(request, Ct)).Text;
+        AiReply first = await gateway.AskAsync(request, Ct);
+        AiReply second = await gateway.AskAsync(request, Ct);
 
-        Assert.Throws<AiBadAnswerException>(() => LinksAnswerParser.Parse(first, Families, _ => { }));
-        Assert.Equal(4, LinksAnswerParser.Parse(second, Families, _ => { }).Links.Count);
+        Assert.All([first.Raw, second.Raw], raw => Assert.Equal(Served("links-broken-then-ok.json"), raw));
+        Assert.Throws<AiBadAnswerException>(() => LinksAnswerParser.Parse(first.Text, Families, _ => { }));
+        Assert.Equal(4, LinksAnswerParser.Parse(second.Text, Families, _ => { }).Links.Count);
     }
 
     private static AiRequest Request(string key) => new(LinksPrompt.Purpose, LinksPrompt.Version, "system", "prompt", key);
+
+    // What the gateway stores as the raw answer: the name of the file it answered from, so equal answers of two files differ.
+    private static string Served(string file) => System.Text.Json.JsonSerializer.Serialize(new { replay = file });
 
     // The gateway on the real folder of recorded answers, with the clock the test moves.
     private static ReplayGateway Gateway(TimeProvider clock)
