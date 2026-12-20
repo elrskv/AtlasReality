@@ -47,7 +47,10 @@ here as "see Seed-Replay output"). A letter (R, S, T) is the plan's mark, never 
 |---|---|---|
 | `links-any.json` | any star | at once; three links: "Свет" (first), "Электромагнитное излучение", and a new name "Новое имя связей" |
 | `links-slow.json` | R, "Эффект стеклянного маятника"; see Seed-Replay output | 20 s; four targets T1-T4 |
-| `links-slow-2.json` ... `links-slow-5.json` | R2 "Парадокс двух библиотекарей", R3 "Закон убывающего эха", R4 "Гипотеза соляного компаса", R5 "Принцип седьмого моста"; see Seed-Replay output | 20 s; the same T1-T3, each its own new name T4 ("Новое имя связей R2" ... "R5") |
+| `links-slow-2.json` | R2 "Парадокс двух библиотекарей"; see Seed-Replay output | 20 s; T1-T3 and its own new name T4 "Новое имя связей R2" |
+| `links-slow-3.json` | R3 "Закон убывающего эха"; see Seed-Replay output | 20 s; T1-T3 and T4 "Новое имя связей R3" |
+| `links-slow-4.json` | R4 "Гипотеза соляного компаса"; see Seed-Replay output | 20 s; T1-T3 and T4 "Новое имя связей R4" |
+| `links-slow-5.json` | R5 "Принцип седьмого моста"; see Seed-Replay output | 20 s; T1-T3 and T4 "Новое имя связей R5" |
 | `links-broken-then-ok.json` | S, "Теорема о забытом зонтике"; see Seed-Replay output | first call not in the form (502 `ai-bad-answer`), the second good with T1-T4 (T4 "Новое имя связей S") |
 | `card-slow-3.json` | R3 | scenario card, 20 s; a description and four links `own` (R3 has no candidates) |
 | `card-slow-4.json` | J2, "Ветер"; see Seed-Replay output (the knowledge with an article, found by its main title in the dumps) | scenario card, 20 s; four links, a second slow card like J |
