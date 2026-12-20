@@ -38,6 +38,11 @@ export const ru = {
     resetView: 'Вернуть вид к звезде',
     read: 'Читать',
     readLabel: 'Читать карточку этой звезды',
+    /** The buttons of a message (F002 1.2, clarifications 22 and 24). */
+    open: 'Открыть',
+    openLabel: 'Открыть окно этой звезды',
+    show: 'Показать',
+    showLabel: 'Показать связи этой звезды',
     nextOnRoute: 'Дальше по маршруту',
     moreWays: 'Другие пути',
     /** The second line under a star's name (F002): its card is being written; it has no way. */
@@ -73,6 +78,8 @@ export const ru = {
     noticeExtended: 'Карточка «{name}» дописана',
     noticeFailed: 'Карточка «{name}» не написана: {text}',
     noticeMoreFailed: 'Карточка «{name}» не дописана: {text}',
+    noticeLinksFound: 'Связи «{name}» найдены',
+    noticeLinksFailed: 'Связи «{name}» не найдены: {text}',
     cardCorrections: 'Проверка ИИ поправила',
     /** The trial run's lines (F002, item 9, clarification 14). */
     cardTrialCard: 'пробный прогон — карточка не сохранена',

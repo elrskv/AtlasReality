@@ -1,19 +1,42 @@
 import { signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
+import type { CardNotice } from '../../game/card/notices';
 import type { Notice } from '../../game/journey/flightNotice';
 import { NoticeLine, type NoticeModel } from './NoticeLine';
 import { draw } from '../core/uiTesting';
 
-function lineOf(notice: Notice | null): string {
-  const model: NoticeModel = {
+function modelOf(notice: Notice | null, card: CardNotice | null = null, blocked = false): NoticeModel {
+  return {
     notice: signal(notice),
     dismiss: () => undefined,
-    card: signal(null),
-    read: () => undefined,
+    card: signal(card),
+    act: () => undefined,
+    blocked: signal(blocked),
     dismissCard: () => undefined,
   };
-  return draw(NoticeLine({ model })).text;
 }
+
+function lineOf(notice: Notice | null): string {
+  return draw(NoticeLine({ model: modelOf(notice) })).text;
+}
+
+describe('the notice line of a card (F002 1.2)', () => {
+  it.each([
+    ['read', 'Читать'],
+    ['open', 'Открыть'],
+    ['show', 'Показать'],
+  ] as const)('gives «%s» its button', (action, word) => {
+    const drawn = draw(NoticeLine({ model: modelOf(null, { id: 7, text: 'x', action }) }));
+    expect(drawn.text).toBe(`x${word}`);
+  });
+
+  it('keeps the button during a flight or a reveal, marked as not acting', () => {
+    const card: CardNotice = { id: 7, text: 'x', action: 'read' };
+    const drawn = draw(NoticeLine({ model: modelOf(null, card, true) }));
+    const button = drawn.hosts.find((host) => host.props['class'] === 'notice__read');
+    expect(button?.props['aria-disabled']).toBe(true);
+  });
+});
 
 describe('the notice line of a flight or «Назад»', () => {
   it('reads the fixed texts of the plain notices', () => {

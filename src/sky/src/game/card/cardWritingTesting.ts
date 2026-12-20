@@ -2,9 +2,8 @@
 
 import { CardWriting, type CardWritingDeps } from './cardWriting';
 import { KnowledgeBook } from './knowledgeBook';
-import { Notices } from './notices';
 import type { KnowledgeView, WrittenKnowledge } from '../core/model';
-import type { AtlasApi, WritingNote } from '../core/ports';
+import type { AtlasApi, OutcomeSink, WritingNote } from '../core/ports';
 import { ok, type Result } from '../core/result';
 import { cardOf, FakeSight, knowledgeView, ManualClock, MemoryNotes, stubApi } from '../core/testing';
 
@@ -24,6 +23,19 @@ export function script<T>(first: Result<T>, ...rest: Result<T>[]): () => Promise
   const all = [first, ...rest];
   let at = 0;
   return () => Promise.resolve(all[Math.min(at++, all.length - 1)] ?? first);
+}
+
+/** The ends of writings as words, in the order they come; a ready end is heard as the buzz, then the message. */
+function recordOutcomes(events: string[]): OutcomeSink {
+  const words = { card: ['written', 'notice-failed'], more: ['extended', 'notice-more-failed'] } as const;
+  return {
+    settled: ({ id, kind, result, name, reason }) => {
+      if (kind === 'links') return;
+      if (result === 'ready') events.push('buzz', `${words[kind][0]} ${String(id)} ${name}`);
+      else events.push(`${words[kind][1]} ${String(id)} ${name} ${reason}`);
+    },
+    retried: (id) => events.push(`notice-retried ${String(id)}`),
+  };
 }
 
 export interface Rig {
@@ -71,16 +83,7 @@ export function rig(api: Partial<AtlasApi>, options: { dry?: boolean } = {}): Ri
       ready: (id) => events.push(`ready ${String(id)}`),
       failed: (id) => events.push(`failed ${String(id)}`),
     },
-    outcomes: Notices.sink(
-      {
-        written: (id, name) => events.push(`written ${String(id)} ${name}`),
-        extended: (id, name) => events.push(`extended ${String(id)} ${name}`),
-        failed: (id, name, text) => events.push(`notice-failed ${String(id)} ${name} ${text}`),
-        moreFailed: (id, name, text) => events.push(`notice-more-failed ${String(id)} ${name} ${text}`),
-        retried: (id) => events.push(`notice-retried ${String(id)}`),
-      },
-      { buzz: () => events.push('buzz') },
-    ),
+    outcomes: recordOutcomes(events),
   };
   return { clock, sight, notes, events, reads, saved, writing: new CardWriting(deps), book };
 }

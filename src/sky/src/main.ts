@@ -116,13 +116,12 @@ function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | nul
   // The director is asking's stage: the answer is laid by it and the transfer opens its route (`answerOpened`).
   const pending = sessionPending(window.sessionStorage, query.has('dry'));
   const asking = new Asking(book, browserClock, pending, answer.director, browserEntropy);
-  const labels = card.labels(stars);
   const aim = makeAim(journey, stars, engine);
   return {
     stars,
     camera,
     journey,
-    labels,
+    labels: card.labels(stars),
     placer: new LabelPlacer(),
     asking,
     links,
@@ -310,7 +309,7 @@ async function main(): Promise<void> {
     timeGpu: query.has('meter') || query.has('debug'),
     update: (seconds) => {
       if (engine !== null) game.journey.fit(engine.aspect);
-      game.card.sky.advance(seconds);
+      game.card.advance(seconds);
       game.answer.director.advance(seconds);
       game.journey.update(seconds);
       game.links.advance(seconds);
@@ -319,6 +318,7 @@ async function main(): Promise<void> {
     requestedChain: query.get('chain'),
     lost: () => {
       boot.graphicsLost();
+      game.card.lost();
     },
     note: console.info.bind(console),
   });

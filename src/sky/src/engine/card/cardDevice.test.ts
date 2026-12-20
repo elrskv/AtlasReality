@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { browserCardBuzz, browserPageSight } from './cardDevice';
+import { browserCardBuzz, browserFieldFocus, browserPageSight } from './cardDevice';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -18,6 +18,22 @@ describe('browserCardBuzz', () => {
     expect(() => {
       browserCardBuzz.buzz();
     }).not.toThrow();
+  });
+});
+
+describe('browserFieldFocus', () => {
+  it.each([
+    [null, false],
+    [{ tagName: 'BODY' }, false],
+    [{ tagName: 'BUTTON' }, false],
+    [{ tagName: 'INPUT', type: 'button' }, false],
+    [{ tagName: 'INPUT', type: 'text' }, true],
+    [{ tagName: 'INPUT' }, true],
+    [{ tagName: 'TEXTAREA' }, true],
+    [{ tagName: 'DIV', isContentEditable: true }, true],
+  ])('reads %j as typing: %s', (activeElement, typing) => {
+    vi.stubGlobal('document', { activeElement });
+    expect(browserFieldFocus.inField()).toBe(typing);
   });
 });
 

@@ -4,8 +4,9 @@
 
 import { effect } from '@preact/signals-core';
 import { localCardNotes } from '../api/cardNotes';
-import { browserCardBuzz, browserPageSight } from '../engine/card/cardDevice';
+import { browserCardBuzz, browserFieldFocus, browserPageSight } from '../engine/card/cardDevice';
 import { browserClock } from '../engine/platform/device';
+import { AuthorState } from '../game/card/authorState';
 import { CardSky } from '../game/card/cardSky';
 import { CardWatch } from '../game/card/cardWatch';
 import { CardWriting } from '../game/card/cardWriting';
@@ -13,6 +14,8 @@ import type { Journey } from '../game/journey/journey';
 import type { KnowledgeBook } from '../game/card/knowledgeBook';
 import { CardLoaders } from '../game/card/loaderPose';
 import { Notices } from '../game/card/notices';
+import { Outcomes } from '../game/card/outcomes';
+import type { KnowledgeId } from '../game/core/model';
 import type { WritingNotes } from '../game/core/ports';
 import type { RouteChoice } from '../game/sky/routeChoice';
 import { SkyLabels } from '../game/labels/skyLabels';
@@ -25,6 +28,10 @@ import type { NoticeModel } from '../ui/shell/NoticeLine';
 export interface CardParts {
   /** The sky's reaction: the turn of the ways and the second line under the names. */
   readonly sky: CardSky;
+  /** Once a frame: the sky's reaction moves on, the author's state is fed. */
+  readonly advance: (seconds: number) => void;
+  /** The video card is lost: the author's state stops waiting for frames. */
+  readonly lost: () => void;
   /** The rings of the writings in progress, drawn by the engine. */
   readonly loaders: CardLoaders;
   /** What the line of messages reads and calls: the flights' messages and those about the cards. */
@@ -56,20 +63,25 @@ function browserNotes(): WritingNotes {
 }
 
 /** The messages about the end of a writing; one line with the flights' messages: the newest is on it. */
-function makeNotices(book: KnowledgeBook, journey: Journey): Notices {
+function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState): Notices {
   const { strings } = locale;
+  const open = (id: KnowledgeId): void => {
+    journey.openCard(id);
+  };
   return new Notices({
     clock: browserClock,
-    opened: journey.card,
-    open: (id) => {
-      journey.openCard(id);
-    },
+    blocked: author.blocked,
+    open,
+    // The show of the links is assembled by task T28 of plan F002 1.2; until then «Показать» opens the window.
+    show: open,
     same: (a, b) => book.canonicalId(a) === book.canonicalId(b),
     texts: {
       written: strings.noticeWritten,
       extended: strings.noticeExtended,
       failed: strings.noticeFailed,
       moreFailed: strings.noticeMoreFailed,
+      linksFound: strings.noticeLinksFound,
+      linksFailed: strings.noticeLinksFailed,
     },
     beforeShow: () => {
       journey.dismissNotice();
@@ -77,12 +89,59 @@ function makeNotices(book: KnowledgeBook, journey: Journey): Notices {
   });
 }
 
-function noticeModel(journey: Journey, notices: Notices): NoticeModel {
+/** Whether the author is free; the question field, the answer window and the reveal join it in task T28. */
+function makeAuthor(journey: Journey): AuthorState {
+  return new AuthorState({
+    windowOpen: () => journey.card.peek() !== null,
+    field: browserFieldFocus,
+    sight: browserPageSight,
+  });
+}
+
+/** What the card does once a frame, and when the frames stop for good. */
+function frames(sky: CardSky, author: AuthorState, journey: Journey): Pick<CardParts, 'advance' | 'lost'> {
+  return {
+    advance: (seconds) => {
+      sky.advance(seconds);
+      author.feed(journey.flying, false);
+    },
+    // No frame comes after the loss: nothing flies, the line of messages must not stay blocked.
+    lost: () => {
+      author.feed(false, false);
+    },
+  };
+}
+
+/** Who decides what the author sees at the end of a writing (plan F002 1.2, decision 1). */
+function makeOutcomes(
+  book: KnowledgeBook,
+  journey: Journey,
+  author: AuthorState,
+  notices: Notices,
+): Outcomes {
+  const open = (id: KnowledgeId): void => {
+    journey.openCard(id);
+  };
+  return new Outcomes({
+    author,
+    opened: journey.card,
+    same: (a, b) => book.canonicalId(a) === book.canonicalId(b),
+    sight: browserPageSight,
+    buzz: browserCardBuzz,
+    notices,
+    open,
+    // The show of the links is assembled by task T28.
+    show: open,
+  });
+}
+
+function noticeModel(journey: Journey, notices: Notices, author: AuthorState): NoticeModel {
   return {
     notice: journey.notice,
     dismiss: journey.dismissNotice.bind(journey),
     card: notices.current,
-    read: notices.read.bind(notices),
+    act: notices.act.bind(notices),
+    blocked: author.blocked,
     dismissCard: notices.dismiss.bind(notices),
   };
 }
@@ -142,7 +201,8 @@ export function makeCard(
   const clock = browserClock;
   const { strings } = locale;
   const loaders = new CardLoaders();
-  const notices = makeNotices(book, journey);
+  const author = makeAuthor(journey);
+  const notices = makeNotices(book, journey, author);
   let watch: CardWatch | null = null;
   const writing = new CardWriting({
     book,
@@ -150,7 +210,7 @@ export function makeCard(
     sight: browserPageSight,
     notes: browserNotes(),
     loaders,
-    outcomes: Notices.sink(notices, browserCardBuzz),
+    outcomes: makeOutcomes(book, journey, author, notices),
     texts: {
       noLink: locale.api.offline,
       notWritten: strings.cardWritingFailed,
@@ -172,7 +232,8 @@ export function makeCard(
   return {
     sky,
     loaders,
-    notices: noticeModel(journey, notices),
+    ...frames(sky, author, journey),
+    notices: noticeModel(journey, notices, author),
     window: { writing, savedBaseOf: (id) => book.savedBaseOf(id), now: () => clock.now() },
     labels: (stars) => skyLabels(journey, sky, stars, choice),
     resume: writing.resume.bind(writing),

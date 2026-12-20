@@ -1,13 +1,14 @@
-// The messages about the end of a writing (spec F002, clarification 15): one line at the bottom, kept 8 s or
-// until the next message. «Карточка написана · Читать» is not said when that star's window is open: the card
-// is in front of the eyes already. The messages of a flight (`Journey.notice`) share the line: whichever came
-// last is shown (the assembly clears one when the other is raised).
+// The messages about the end of a writing (spec F002, clarifications 15, 22, 24): one line at the bottom, kept
+// 8 s or until the next message, each with its button: «Читать», «Открыть» or «Показать». Whether to speak at
+// all is decided by `Outcomes`; this only words and keeps the line. During a flight or a reveal (`blocked`) the
+// button does not act and the 8 s stand still. The messages of a flight (`Journey.notice`) share the line:
+// whichever came last is shown (the assembly clears one when the other is raised).
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { KnowledgeId } from '../core/model';
-import type { CardBuzz, Clock, NoticeSink, OutcomeSink } from '../core/ports';
+import type { Clock, WritingEnd } from '../core/ports';
 
-/** How long a message stays, ms. */
+/** How long a message stays while the author is not blocked, ms. */
 export const NOTICE_MS = 8000;
 
 /** The words of the messages (from the locale): `{name}` is replaced by the knowledge, `{text}` by the reason. */
@@ -16,22 +17,35 @@ export interface NoticeTexts {
   readonly extended: string;
   readonly failed: string;
   readonly moreFailed: string;
+  readonly linksFound: string;
+  readonly linksFailed: string;
 }
+
+/** The words of each kind of writing: when it is ready, when it failed. */
+const WORDS: Readonly<Record<WritingEnd['kind'], readonly [keyof NoticeTexts, keyof NoticeTexts]>> = {
+  card: ['written', 'failed'],
+  more: ['extended', 'moreFailed'],
+  links: ['linksFound', 'linksFailed'],
+};
+
+/** The button of a message: open the window to read, open it on a failure, show the links. */
+export type NoticeAction = 'read' | 'open' | 'show';
 
 /** What the line shows. */
 export interface CardNotice {
   readonly id: KnowledgeId;
   readonly text: string;
-  /** The message offers «Читать»: the card is ready and its window is not open. */
-  readonly readable: boolean;
+  readonly action: NoticeAction;
 }
 
 export interface NoticesDeps {
   readonly clock: Clock;
-  /** The star whose card window is open, or `null`. */
-  readonly opened: ReadonlySignal<KnowledgeId | null>;
+  /** A flight or a reveal goes on (`AuthorState.blocked`). */
+  readonly blocked: ReadonlySignal<boolean>;
   /** Open the window of a star, without flying. */
   readonly open: (id: KnowledgeId) => void;
+  /** Show the links of a star (it closes an open window itself). */
+  readonly show: (id: KnowledgeId) => void;
   /** Two numbers are the same knowledge (a merge may make them differ). */
   readonly same: (a: KnowledgeId, b: KnowledgeId) => boolean;
   readonly texts: NoticeTexts;
@@ -39,44 +53,45 @@ export interface NoticesDeps {
   readonly beforeShow: () => void;
 }
 
-export class Notices implements NoticeSink {
+export class Notices {
   private readonly line = signal<CardNotice | null>(null);
-  /** The number of the message on the line; a timer of an older one finds it changed and does nothing. */
+  /** The number of the message and of its count; a timer of an older one finds it changed and does nothing. */
   private serial = 0;
+  /** What is left of the 8 s, ms, and when the count last went on (`null` while it stands). */
+  private left = NOTICE_MS;
+  private since: number | null = null;
 
   /** The message now, or `null`. */
   readonly current: ReadonlySignal<CardNotice | null> = this.line;
 
-  constructor(private readonly deps: NoticesDeps) {}
-
-  written(id: KnowledgeId, name: string): void {
-    this.ready(id, this.fill(this.deps.texts.written, name, ''));
+  constructor(private readonly deps: NoticesDeps) {
+    // The page lives as long as the line: nothing to stop.
+    deps.blocked.subscribe(() => {
+      this.count();
+    });
   }
 
-  extended(id: KnowledgeId, name: string): void {
-    this.ready(id, this.fill(this.deps.texts.extended, name, ''));
-  }
-
-  failed(id: KnowledgeId, name: string, text: string): void {
-    this.show({ id, text: this.fill(this.deps.texts.failed, name, text), readable: false });
-  }
-
-  moreFailed(id: KnowledgeId, name: string, text: string): void {
-    this.show({ id, text: this.fill(this.deps.texts.moreFailed, name, text), readable: false });
+  /** The end of a writing, worded with its button. */
+  say(end: WritingEnd): void {
+    const ready = end.result === 'ready';
+    const template = this.deps.texts[WORDS[end.kind][ready ? 0 : 1]];
+    const action: NoticeAction = !ready ? 'open' : end.kind === 'links' ? 'show' : 'read';
+    this.show({ id: end.id, text: this.fill(template, end.name, ready ? '' : end.reason), action });
   }
 
   /** «Повторить»: a failure of that knowledge leaves the line (the card may come with its window open). */
   retried(id: KnowledgeId): void {
     const notice = this.line.peek();
-    if (notice !== null && !notice.readable && this.deps.same(notice.id, id)) this.dismiss();
+    if (notice?.action === 'open' && this.deps.same(notice.id, id)) this.dismiss();
   }
 
-  /** «Читать»: the window of the star opens and the message goes. */
-  read(): void {
+  /** The button of the message: does nothing while blocked; else the message goes and its deed is done. */
+  act(): void {
     const notice = this.line.peek();
-    if (notice?.readable !== true) return;
+    if (notice === null || this.deps.blocked.peek()) return;
     this.dismiss();
-    this.deps.open(notice.id);
+    if (notice.action === 'show') this.deps.show(notice.id);
+    else this.deps.open(notice.id);
   }
 
   /** The line is touched, or another message took its place. */
@@ -85,37 +100,29 @@ export class Notices implements NoticeSink {
     this.line.value = null;
   }
 
-  private ready(id: KnowledgeId, text: string): void {
-    const open = this.deps.opened.peek();
-    if (open !== null && this.deps.same(open, id)) return;
-    this.show({ id, text, readable: true });
-  }
-
   private show(notice: CardNotice): void {
     this.deps.beforeShow();
-    this.serial += 1;
-    const mine = this.serial;
     this.line.value = notice;
-    void this.deps.clock.wait(NOTICE_MS).then(() => {
-      if (this.serial === mine) this.line.value = null;
-    });
+    this.left = NOTICE_MS;
+    this.since = null;
+    this.count();
   }
 
-  /** The ends of writings told as before plan F002 1.2: the buzz on a ready card, then the message. */
-  static sink(notices: NoticeSink, buzz: CardBuzz): OutcomeSink {
-    return {
-      settled: ({ id, kind, result, name, reason }) => {
-        if (result === 'ready') {
-          buzz.buzz();
-          if (kind === 'card') notices.written(id, name);
-          else notices.extended(id, name);
-        } else if (kind === 'card') notices.failed(id, name, reason);
-        else notices.moreFailed(id, name, reason);
-      },
-      retried: (id) => {
-        notices.retried(id);
-      },
-    };
+  /** Runs the count while not blocked, stops it while blocked, keeping what is left. */
+  private count(): void {
+    if (this.line.peek() === null) return;
+    this.serial += 1;
+    const now = this.deps.clock.now();
+    if (this.deps.blocked.peek()) {
+      if (this.since !== null) this.left -= now - this.since;
+      this.since = null;
+      return;
+    }
+    this.since = now;
+    const mine = this.serial;
+    void this.deps.clock.wait(this.left).then(() => {
+      if (this.serial === mine) this.line.value = null;
+    });
   }
 
   private fill(template: string, name: string, text: string): string {

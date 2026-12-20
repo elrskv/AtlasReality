@@ -1,12 +1,12 @@
 // A short line at the bottom: what the author did did not reach the atlas (spec F001, clarification 10), or
 // a card was written, extended or failed (spec F002, clarification 15). A message of a flight stays until it
-// is touched or the next flight; there is no retry. A message about a card stays 8 s, and «Читать» opens its
-// window. One line for the whole sky: the newest message is on it.
+// is touched or the next flight; there is no retry. A message about a card stays 8 s of a free author, and its
+// button opens the window or shows the links (F002 1.2). One line for the whole sky: the newest message is on it.
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import type { Notice } from '../../game/journey/journey';
-import type { CardNotice } from '../../game/card/notices';
+import type { CardNotice, NoticeAction } from '../../game/card/notices';
 import { locale } from '../locales/locale';
 
 /** What the line reads and calls. */
@@ -14,10 +14,18 @@ export interface NoticeModel {
   readonly notice: ReadonlySignal<Notice | null>;
   readonly dismiss: () => void;
   readonly card: ReadonlySignal<CardNotice | null>;
-  /** «Читать». */
-  readonly read: () => void;
+  /** «Читать», «Открыть» or «Показать»: the button of the message about a card. */
+  readonly act: () => void;
+  /** A flight or a reveal goes on: the button is there but does not act. */
+  readonly blocked: ReadonlySignal<boolean>;
   readonly dismissCard: () => void;
 }
+
+const ACTIONS: Readonly<Record<NoticeAction, { readonly text: string; readonly label: string }>> = {
+  read: { text: locale.strings.read, label: locale.strings.readLabel },
+  open: { text: locale.strings.open, label: locale.strings.openLabel },
+  show: { text: locale.strings.show, label: locale.strings.showLabel },
+};
 
 const TEXTS = {
   'flight-not-written': locale.strings.flightNotWritten,
@@ -45,16 +53,21 @@ function CardLine({
   readonly model: NoticeModel;
   readonly notice: CardNotice;
 }): JSX.Element {
+  const action = ACTIONS[notice.action];
   return (
     <div class="notice notice--card">
       <button type="button" class="notice__text" onClick={model.dismissCard}>
         {notice.text}
       </button>
-      {notice.readable && (
-        <button type="button" class="notice__read" aria-label={locale.strings.readLabel} onClick={model.read}>
-          {locale.strings.read}
-        </button>
-      )}
+      <button
+        type="button"
+        class="notice__read"
+        aria-label={action.label}
+        aria-disabled={model.blocked.value}
+        onClick={model.act}
+      >
+        {action.text}
+      </button>
     </div>
   );
 }

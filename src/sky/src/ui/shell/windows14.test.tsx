@@ -195,7 +195,8 @@ describe('the floating line over an open card', () => {
     notice: signal<Notice | null>('flight-refused'),
     dismiss: vi.fn(),
     card: signal(null),
-    read: vi.fn(),
+    act: vi.fn(),
+    blocked: signal(false),
     dismissCard: vi.fn(),
   };
 
