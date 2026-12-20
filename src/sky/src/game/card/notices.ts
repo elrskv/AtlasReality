@@ -5,7 +5,7 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { KnowledgeId } from '../core/model';
-import type { Clock, NoticeSink } from '../core/ports';
+import type { CardBuzz, Clock, NoticeSink, OutcomeSink } from '../core/ports';
 
 /** How long a message stays, ms. */
 export const NOTICE_MS = 8000;
@@ -99,6 +99,23 @@ export class Notices implements NoticeSink {
     void this.deps.clock.wait(NOTICE_MS).then(() => {
       if (this.serial === mine) this.line.value = null;
     });
+  }
+
+  /** The ends of writings told as before plan F002 1.2: the buzz on a ready card, then the message. */
+  static sink(notices: NoticeSink, buzz: CardBuzz): OutcomeSink {
+    return {
+      settled: ({ id, kind, result, name, reason }) => {
+        if (result === 'ready') {
+          buzz.buzz();
+          if (kind === 'card') notices.written(id, name);
+          else notices.extended(id, name);
+        } else if (kind === 'card') notices.failed(id, name, reason);
+        else notices.moreFailed(id, name, reason);
+      },
+      retried: (id) => {
+        notices.retried(id);
+      },
+    };
   }
 
   private fill(template: string, name: string, text: string): string {

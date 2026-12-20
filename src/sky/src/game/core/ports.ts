@@ -98,14 +98,24 @@ export interface FieldFocus {
   inField(): boolean;
 }
 
-/** Where the end of a writing is told; `own` is true when this tab pressed the button (implemented later). */
+/** The end of a writing, as the writing machine tells it. */
+export interface WritingEnd {
+  readonly id: KnowledgeId;
+  readonly kind: WritingNote['kind'];
+  readonly result: 'ready' | 'failed';
+  /** This tab pressed the button. */
+  readonly own: boolean;
+  /** The name of the knowledge; '' when none is known yet. */
+  readonly name: string;
+  /** What a message adds after the name of a failure; '' when the window's text says it already. */
+  readonly reason: string;
+}
+
+/** Where the end of a writing is told: the one place that decides what the author sees (plan F002 1.2, decision 1). */
 export interface OutcomeSink {
-  settled(outcome: {
-    readonly id: KnowledgeId;
-    readonly kind: WritingNote['kind'];
-    readonly result: WritingOutcome['result'];
-    readonly own: boolean;
-  }): void;
+  settled(end: WritingEnd): void;
+  /** «Повторить» of that knowledge was pressed: its failure no longer stands. */
+  retried(id: KnowledgeId): void;
 }
 
 /** Whether the page is in front of the author (a hidden tab does not poll). */

@@ -2,6 +2,7 @@
 
 import { CardWriting, type CardWritingDeps } from './cardWriting';
 import { KnowledgeBook } from './knowledgeBook';
+import { Notices } from './notices';
 import type { KnowledgeView, WrittenKnowledge } from '../core/model';
 import type { AtlasApi, WritingNote } from '../core/ports';
 import { ok, type Result } from '../core/result';
@@ -70,14 +71,16 @@ export function rig(api: Partial<AtlasApi>, options: { dry?: boolean } = {}): Ri
       ready: (id) => events.push(`ready ${String(id)}`),
       failed: (id) => events.push(`failed ${String(id)}`),
     },
-    notices: {
-      written: (id, name) => events.push(`written ${String(id)} ${name}`),
-      extended: (id, name) => events.push(`extended ${String(id)} ${name}`),
-      failed: (id, name, text) => events.push(`notice-failed ${String(id)} ${name} ${text}`),
-      moreFailed: (id, name, text) => events.push(`notice-more-failed ${String(id)} ${name} ${text}`),
-      retried: (id) => events.push(`notice-retried ${String(id)}`),
-    },
-    buzz: { buzz: () => events.push('buzz') },
+    outcomes: Notices.sink(
+      {
+        written: (id, name) => events.push(`written ${String(id)} ${name}`),
+        extended: (id, name) => events.push(`extended ${String(id)} ${name}`),
+        failed: (id, name, text) => events.push(`notice-failed ${String(id)} ${name} ${text}`),
+        moreFailed: (id, name, text) => events.push(`notice-more-failed ${String(id)} ${name} ${text}`),
+        retried: (id) => events.push(`notice-retried ${String(id)}`),
+      },
+      { buzz: () => events.push('buzz') },
+    ),
   };
   return { clock, sight, notes, events, reads, saved, writing: new CardWriting(deps), book };
 }

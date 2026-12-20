@@ -30,7 +30,7 @@
 
 - [x] T16 — TD-62
 - [x] T17 — 5f36ac9
-- [ ] T18
+- [x] T18 — `writingSearch.ts`, `writingForeign.ts`, `writingTypes.ts`; `cardWriting.ts` 230 строк; порт `OutcomeSink` с `retried`, именем и причиной, переходник `Notices.sink`
 - [ ] T19
 - [ ] T20
 - [ ] T21

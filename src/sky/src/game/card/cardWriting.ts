@@ -1,66 +1,18 @@
 // The writings of cards in progress (spec F002, plan decision 3). One writing per knowledge, each on its own:
 // a press, the wait for the service, the search for the card when the answer was lost, the end. It lives by
-// the clock and the visibility of the page, never by frames, so a lost video card stops nothing.
+// the clock and the visibility of the page, never by frames, so a lost video card stops nothing. The search
+// is `writingSearch.ts`, a writing of another device is `writingForeign.ts`, the words are `writingTypes.ts`.
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { WritingInput } from './cardText';
-import { postOutcome, searchOutcome, searchPause, type WritingKind } from './cardSearch';
-import { listening, rest, untilVisible } from './cardSearchWait';
-import type { KnowledgeBook } from './knowledgeBook';
+import { postOutcome, type WritingKind } from './cardSearch';
+import { noticeForeign, type ForeignHost } from './writingForeign';
+import { searchFor, type SearchHost } from './writingSearch';
+import type { CardWritingDeps, Writing } from './writingTypes';
 import type { KnowledgeId, KnowledgeView } from '../core/model';
-import type {
-  CardBuzz,
-  Clock,
-  LoaderSink,
-  NoticeSink,
-  PageSight,
-  WritingNote,
-  WritingNotes,
-} from '../core/ports';
+import type { WritingNote } from '../core/ports';
 
-/** A writing as the window and the sky see it. */
-export interface Writing {
-  readonly kind: WritingKind;
-  /** `writing`: waiting for the card; `failed`: ended with nothing, «Повторить» is offered. */
-  readonly phase: 'writing' | 'failed';
-  /** When it began, ms by the device's clock (for a foreign writing: when it was first seen). */
-  readonly pressedAt: number;
-  /** The service's median time of writing, seconds. */
-  readonly p50: number;
-  /** The sky has seen the service say the card is being written. */
-  readonly seenWriting: boolean;
-  /** A random mark of the press; whatever belongs to an older press is ignored. */
-  readonly op: string;
-  /** The text for a failed writing. */
-  readonly error: string | null;
-}
-
-/** The words the state machine itself has to say (from the locale). */
-export interface WritingTexts {
-  /** No link with the atlas (a trial page, or «Повторить» that did not go out). */
-  readonly noLink: string;
-  /** The card was being written and is not there. */
-  readonly notWritten: string;
-  /** The extension was being written and is not there. */
-  readonly notExtended: string;
-}
-
-export interface CardWritingDeps {
-  readonly book: KnowledgeBook;
-  readonly clock: Clock;
-  readonly sight: PageSight;
-  readonly notes: WritingNotes;
-  readonly loaders: LoaderSink;
-  readonly notices: NoticeSink;
-  readonly buzz: CardBuzz;
-  readonly texts: WritingTexts;
-  /** The page is a trial page (`?dry`): no notes are kept. */
-  readonly dryPage: boolean;
-  /** A card of `id` was written or found: the check of it is to be watched (`CardWatch.kick`). */
-  readonly onSaved?: (id: KnowledgeId) => void;
-  /** A random mark for a press; replaced in tests. */
-  readonly random?: () => string;
-}
+export type { CardWritingDeps, Writing, WritingTexts } from './writingTypes';
 
 /** The median to take when the service has not told one yet. */
 const DEFAULT_P50_SECONDS = 8;
@@ -77,7 +29,40 @@ export class CardWriting {
   /** The writings in progress or failed, by the number of the knowledge. */
   readonly entries: ReadonlySignal<ReadonlyMap<KnowledgeId, Writing>> = this.shown;
 
-  constructor(private readonly deps: CardWritingDeps) {}
+  private readonly searching: SearchHost<Run>;
+
+  private readonly foreign: ForeignHost<Run> = {
+    canonicalId: (id) => this.deps.book.canonicalId(id),
+    runs: () => this.runs,
+    sawWriting: this.sawWriting.bind(this),
+    again: (id, run) => {
+      const again: Run = { ...run, phase: 'writing', error: null, seenWriting: true };
+      this.set(id, again);
+      this.deps.notes.update(this.noteOf(id, again));
+      this.deps.loaders.begin(id, again.pressedAt, again.p50);
+      void this.search(id, again.op, false);
+    },
+    foreign: (id, kind, view) => {
+      const run = this.begin(id, kind, this.deps.clock.now(), true, this.mark(), false, view);
+      void this.search(id, run.op, false);
+    },
+  };
+
+  constructor(private readonly deps: CardWritingDeps) {
+    const { texts } = deps;
+    this.searching = {
+      clock: deps.clock,
+      sight: deps.sight,
+      read: (id) => deps.book.knowledge(id),
+      notWritten: (kind) => (kind === 'card' ? texts.notWritten : texts.notExtended),
+      run: (id) => this.runs.get(id),
+      live: (id, op) => this.live(id, op),
+      ended: this.ended.bind(this),
+      failed: this.failed.bind(this),
+      forgotten: this.forgotten.bind(this),
+      sawWriting: this.sawWriting.bind(this),
+    };
+  }
 
   /**
    * The number the writing of `id` was pressed under: the window asks by the canonical number, a writing is kept
@@ -114,7 +99,7 @@ export class CardWriting {
     const key = this.keyOf(id);
     const failed = this.runs.get(key);
     if (failed?.phase !== 'failed') return Promise.resolve();
-    this.deps.notices.retried(key);
+    this.deps.outcomes.retried(key);
     return this.press(key, failed.kind, true);
   }
 
@@ -128,38 +113,9 @@ export class CardWriting {
     }
   }
 
-  /**
-   * An accepted knowledge: if it says a card is being written and no writing here knows of it, it is another
-   * device's (clarification 7). The kind comes from the first snapshot; the wait has no button.
-   */
+  /** An accepted knowledge: a writing it tells of and no writing here knows is another device's. */
   noticed(view: KnowledgeView): void {
-    if (!view.cardWriting) return;
-    // A press is kept under the number pressed, the snapshot under the canonical one: match both canonical.
-    const canonical = this.deps.book.canonicalId(view.star.id);
-    let id = view.star.id;
-    for (const [key, run] of this.runs) {
-      if (this.deps.book.canonicalId(key) !== canonical) continue;
-      id = key;
-      if (run.phase === 'writing') {
-        // A writing seen while waiting for the answer is a writing seen (clarification 5).
-        if (!run.seenWriting) this.sawWriting(id, run);
-        return;
-      }
-      if (run.noted) {
-        // A failed press that left its note (the link was down): the POST may have reached the service, so
-        // its search goes on under the same note, until a final outcome.
-        const again: Run = { ...run, phase: 'writing', error: null, seenWriting: true };
-        this.set(id, again);
-        this.deps.notes.update(this.noteOf(id, again));
-        this.deps.loaders.begin(id, again.pressedAt, again.p50);
-        void this.search(id, again.op, false);
-        return;
-      }
-    }
-    if (view.card?.extended === true) return;
-    const kind: WritingKind = view.card === null ? 'card' : 'more';
-    const run = this.begin(id, kind, this.deps.clock.now(), true, this.mark(), false, view);
-    void this.search(id, run.op, false);
+    noticeForeign(this.foreign, view);
   }
 
   private mark(): string {
@@ -219,15 +175,8 @@ export class CardWriting {
 
   private noteOf(id: KnowledgeId, run: Run): WritingNote {
     // The tab and the outcome of a note are filled by task T20 of plan F002 1.2.
-    return {
-      id,
-      kind: run.kind,
-      tab: '',
-      outcome: null,
-      pressedAt: run.pressedAt,
-      seenWriting: run.seenWriting,
-      op: run.op,
-    };
+    const { kind, pressedAt, seenWriting, op } = run;
+    return { id, kind, tab: '', outcome: null, pressedAt, seenWriting, op };
   }
 
   /** The writing is still this press: nothing ended or replaced it while a call was out. */
@@ -240,11 +189,9 @@ export class CardWriting {
   private ended(id: KnowledgeId, run: Run, view: KnowledgeView, saved: boolean): void {
     this.erase(id, run);
     this.drop(id);
-    const at = this.deps.clock.now();
-    this.deps.loaders.ready(id, at);
-    this.deps.buzz.buzz();
-    if (run.kind === 'card') this.deps.notices.written(id, view.star.name);
-    else this.deps.notices.extended(id, view.star.name);
+    this.deps.loaders.ready(id, this.deps.clock.now());
+    const { kind } = run;
+    this.deps.outcomes.settled({ id, kind, result: 'ready', own: true, name: view.star.name, reason: '' });
     if (saved) this.deps.onSaved?.(id);
   }
 
@@ -257,8 +204,7 @@ export class CardWriting {
     this.set(id, { ...run, phase: 'failed', error: text, noted: run.noted && !final });
     this.deps.loaders.failed(id, this.deps.clock.now());
     const name = this.deps.book.peekView(id)?.star.name ?? '';
-    if (run.kind === 'card') this.deps.notices.failed(id, name, reason);
-    else this.deps.notices.moreFailed(id, name, reason);
+    this.deps.outcomes.settled({ id, kind: run.kind, result: 'failed', own: true, name, reason });
   }
 
   /** The press is forgotten without a word: the ring goes out, the button is back. */
@@ -272,38 +218,8 @@ export class CardWriting {
     if (run.noted) this.deps.notes.remove(id, run.op);
   }
 
-  /** Looks for the card: a read at once (or after a rest), then by the schedule, while this press is live. */
-  private async search(id: KnowledgeId, op: string, immediate: boolean): Promise<void> {
-    let first = immediate;
-    for (;;) {
-      const before = this.runs.get(id);
-      if (before?.op !== op) return;
-      const { sight, clock } = this.deps;
-      if (first) await untilVisible(sight);
-      else await rest(sight, clock, searchPause(clock.now() - before.pressedAt));
-      if (!this.live(id, op)) return;
-      // A return to the page during the read makes it old: one fresh read follows at once.
-      const { value: answer, returned } = await listening(sight, this.deps.book.knowledge(id));
-      first = returned;
-      const run = this.runs.get(id);
-      if (!this.live(id, op) || run === undefined) return;
-      const outcome = searchOutcome(run.kind, answer, run, this.deps.clock.now());
-      if (outcome === 'ready' && answer.ok) {
-        this.ended(id, run, answer.value, true);
-        return;
-      }
-      if (outcome === 'not-written') {
-        const text = run.kind === 'card' ? this.deps.texts.notWritten : this.deps.texts.notExtended;
-        // The service gave no text: the locale's words are the window's; the message says them already.
-        this.failed(id, run, text, true, '');
-        return;
-      }
-      if (outcome === 'forget' || outcome === 'gone') {
-        this.forgotten(id, run);
-        return;
-      }
-      if (answer.ok && answer.value.cardWriting && !run.seenWriting) this.sawWriting(id, run);
-    }
+  private search(id: KnowledgeId, op: string, immediate: boolean): Promise<void> {
+    return searchFor(this.searching, id, op, immediate);
   }
 
   private sawWriting(id: KnowledgeId, run: Run): void {

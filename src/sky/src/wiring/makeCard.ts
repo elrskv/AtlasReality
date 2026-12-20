@@ -150,8 +150,7 @@ export function makeCard(
     sight: browserPageSight,
     notes: browserNotes(),
     loaders,
-    notices,
-    buzz: browserCardBuzz,
+    outcomes: Notices.sink(notices, browserCardBuzz),
     texts: {
       noLink: locale.api.offline,
       notWritten: strings.cardWritingFailed,
