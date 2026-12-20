@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { FakeStore, track } from './answerRevealFakes';
-import { Bench, flush } from '../journeyTesting';
+import { Bench, flush } from '../journey/journeyTesting';
 import type { AnsweredQuestion, SkySnapshot } from '../core/model';
-import { A, B, dry, FakeService, P, pageTrail, X } from '../pageTrailTesting';
+import { A, B, dry, FakeService, P, pageTrail, X } from '../journey/pageTrailTesting';
 import { RevealBench } from './revealTesting';
 import { starInfo } from '../core/testing';
-import { UnsavedRoutes } from '../unsavedRoutes';
+import { UnsavedRoutes } from '../answer/unsavedRoutes';
 
 // Plan item 4 and the test list «След пробной страницы»: the trial answer comes back after a reload with its
 // stars that exist only in the rolled-back answer; the transfer to them writes nothing to the service.

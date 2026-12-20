@@ -1,8 +1,14 @@
 // What the card window shows, decided from the state as pure functions (spec F002, clarifications 2, 8, 9, 14,
 // 21). The components only draw what these return; no game logic sits in them (standard «frontend», the ui layer).
 
-import { cardMarks, paragraphs, type CardMarks, type Paragraph, type SavedBase } from '../../game/cardText';
-import type { Writing } from '../../game/cardWriting';
+import {
+  cardMarks,
+  paragraphs,
+  type CardMarks,
+  type Paragraph,
+  type SavedBase,
+} from '../../game/card/cardText';
+import type { Writing } from '../../game/card/cardWriting';
 import type { CardLink, KnowledgeView, LinkStatus } from '../../game/core/model';
 
 /** The wait of a writing as the window words it: the counter and the usual time (spec F002, item 2). */

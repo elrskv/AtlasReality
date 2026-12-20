@@ -5,8 +5,8 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { Notice } from '../../game/journey';
-import type { CardNotice } from '../../game/notices';
+import type { Notice } from '../../game/journey/journey';
+import type { CardNotice } from '../../game/card/notices';
 import { locale } from '../locales/locale';
 
 /** What the line reads and calls. */

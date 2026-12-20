@@ -3,7 +3,7 @@
 // `skyScene.ts`.
 
 import { ACESFilmicToneMapping, MathUtils, PerspectiveCamera, type Renderer } from 'three/webgpu';
-import type { Drawn, FrameCost, FrameStats } from '../../game/frameStats';
+import type { Drawn, FrameCost, FrameStats } from '../../game/meter/frameStats';
 import type { ScreenPoint } from '../../game/labels/labels';
 import type { KnowledgeId } from '../../game/core/model';
 import type { FrameChainKind, QualityTier } from '../../game/core/quality';

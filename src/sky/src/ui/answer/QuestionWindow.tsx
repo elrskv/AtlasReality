@@ -9,7 +9,7 @@ import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { AnsweredQuestion } from '../../game/core/model';
-import { MAX_QUESTION } from '../../game/pending';
+import { MAX_QUESTION } from '../../game/answer/pending';
 import './question.css';
 import { AnswerButton, type AnswerButtonModel } from './AnswerButton';
 import { locale } from '../locales/locale';

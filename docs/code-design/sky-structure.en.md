@@ -1,6 +1,6 @@
 # The sky's code structure — TD-54
 
-- **Status:** reviewed by the architect (Fable, 16 December 2026: accepted with seven changes, all applied below); the rule is in the frontend standard 0.5, sections 2 and 4. This document keeps the reasoning and the move list. The assistant's choice (§176); the author may cancel it
+- **Status:** done — the moves finished on 20 December (e8c116b … 1bccaa4), TD-54 closed, the leftovers are TD-55. Before: reviewed by the architect (Fable, 16 December 2026: accepted with seven changes, all applied below); the rule is in the frontend standard 0.5, sections 2 and 4. This document keeps the reasoning and the move list. The assistant's choice (§176); the author may cancel it
 - **Date:** 16 December 2026
 - **Russian version:** [`sky-structure.ru.md`](sky-structure.ru.md)
 
@@ -17,9 +17,9 @@ Inside a layer the files already form a few features. Measured on `main` (sky co
 3. **Order inside a layer.** Each layer has an ordered list of its folders, lowest first. A file may import from its own folder and from folders before it in the list, never from a later one. So there are no cycles between features, and the list reads as a map of the layer.
 4. **`core` of a layer** is the lowest folder of `game` and `engine` (in `ui` — after `locales`): types, ports, small primitives used across the layer.
 5. **No barrels.** A feature folder has no `index.ts`; imports name the file. A barrel hides which file depends on which, makes cycles easy, and would stop the lint pattern from telling a sibling folder from a file.
-6. **Tests stay by their module.** A test sits in the folder of the module whose name is the longest prefix of its own (`journeyBack.test.ts` by `journey.ts`); the scenario tests that match no module are placed by hand in the move list. Tests and test helpers may import any folder of their layer: they are where features meet on purpose. Production code never imports a test helper. A helper is `testing.ts`, `*Testing.ts`, `*Fakes.ts`, or a file named in the helper list of `structure.ts` (today `unknownService.ts`).
-7. **A small layer stays flat.** `api` (10 code files) has no folders. A layer is split when it outgrows 25 code files; the layout test reports it.
-8. **The assembly is `wiring/`.** `main.ts` stays at the root (the page's entry). The six files that assemble one piece each are in `src/wiring/`; only `main.ts` imports them, and no layer imports `main.ts` or `wiring/`.
+6. **Tests stay by their module.** A test sits in the folder of the module whose name is the longest prefix of its own (`journeyBack.test.ts` by `journey.ts`); the scenario tests that match no module are placed by hand in the move list. Tests and test helpers may import any folder of their layer: they are where features meet on purpose. Production code never imports a test or a test helper. A helper is `testing.ts`, `*Testing.ts`, `*Fakes.ts`, or a file named in the helper list of `structure.ts` (today `unknownService.ts`).
+7. **A small layer may stay flat.** A layer of more than 25 code files (`.ts` and `.tsx`, tests left out) must be split — the layout test reports it; a smaller one may stay flat: `api` (10 code files) has no folders. `ui` is split at 24 code files and six stylesheets: its windows have features and styles of their own.
+8. **The assembly is `wiring/`.** `main.ts` stays at the root (the page's entry). The six files that assemble one piece each are in `src/wiring/`; only `main.ts` imports them — they import neither `main.ts` nor each other — and no layer imports `main.ts` or `wiring/`. Every relative import is in its shortest form, so the order cannot be walked around with `./` or `../` inside a path.
 9. **A move keeps the file name.** Folders say the feature; names stay, so a search, `git log --follow` and the documents keep finding them. Renames are a later pass (TD-55).
 
 **How it is checked — the linter and one test, no new package:**

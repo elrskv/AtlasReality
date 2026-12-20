@@ -7,7 +7,7 @@ import { Engine } from '../engine/scene/engine';
 import { webGpuRenderer } from '../engine/platform/gpu';
 import { launchRenderer, type LaunchRefusal } from '../engine/platform/launch';
 import { requestWebGl, webGlRenderer } from '../engine/platform/webgl';
-import type { FrameMeter } from '../game/frameStats';
+import type { FrameMeter } from '../game/meter/frameStats';
 import { chainFor, type FrameChainKind, type QualityTier } from '../game/core/quality';
 
 /** What the start needs from the page. */

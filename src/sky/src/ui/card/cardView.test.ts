@@ -2,8 +2,8 @@
 // test environment, so what to draw is tested here as pure functions; the drawing is checked in the browser (T11).
 
 import { describe, expect, it } from 'vitest';
-import { cardOffer, type SavedBase, type WritingInput } from '../../game/cardText';
-import type { Writing } from '../../game/cardWriting';
+import { cardOffer, type SavedBase, type WritingInput } from '../../game/card/cardText';
+import type { Writing } from '../../game/card/cardWriting';
 import type { CardLink } from '../../game/core/model';
 import { cardOf, knowledgeView } from '../../game/core/testing';
 import { linkParts, textLayout, waitOf } from './cardView';

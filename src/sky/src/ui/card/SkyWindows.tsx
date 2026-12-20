@@ -3,8 +3,8 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { CardState } from '../../game/cardViews';
-import type { Journey } from '../../game/journey';
+import type { CardState } from '../../game/card/cardViews';
+import type { Journey } from '../../game/journey/journey';
 import type { KnowledgeId } from '../../game/core/model';
 import { CardWindow, type CardDeps } from './CardWindow';
 

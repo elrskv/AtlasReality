@@ -15,7 +15,7 @@ import {
   WebGPURenderer,
   type Renderer,
 } from 'three/webgpu';
-import { CardLoaders, LoaderPose } from '../../src/game/loaderPose';
+import { CardLoaders, LoaderPose } from '../../src/game/card/loaderPose';
 import type { Star } from '../../src/game/sky/stars';
 import { FIELD_OF_VIEW_DEG } from '../../src/game/camera/views';
 import { FrameChain } from '../../src/engine/scene/frame';

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { track } from './answerRevealFakes';
 import { fail, ok } from '../core/result';
-import { arrival } from '../journeyTesting';
+import { arrival } from '../journey/journeyTesting';
 import { ANSWER_7, laidSky, RevealBench, slowFlights, writingApi } from './revealTesting';
 import { emptySky } from '../core/testing';
 

@@ -3,14 +3,14 @@
 import { AnswerFog } from './answerFog';
 import { AnswerReveal, type RevealOptions } from './answerReveal';
 import { FakeStore } from './answerRevealFakes';
-import { answered } from '../askingTesting';
-import type { Journey } from '../journey';
-import { arrival, Bench } from '../journeyTesting';
-import { JourneyStage } from '../journeyStage';
+import { answered } from '../answer/askingTesting';
+import type { Journey } from '../journey/journey';
+import { arrival, Bench } from '../journey/journeyTesting';
+import { JourneyStage } from '../journey/journeyStage';
 import type { AnsweredQuestion, Arrival, SkySnapshot } from '../core/model';
 import type { AtlasApi } from '../core/ports';
 import { ok, type Result } from '../core/result';
-import { RevealDirector } from '../revealDirector';
+import { RevealDirector } from '../answer/revealDirector';
 import { RevealGate } from './revealGate';
 import { flush, starInfo, stubApi } from '../core/testing';
 

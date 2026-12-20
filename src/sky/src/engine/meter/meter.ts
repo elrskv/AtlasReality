@@ -3,7 +3,7 @@
 // GPU time is not in it. It is not comparable with the GPU timings of probes 021 and 022.
 
 import { TimestampQuery, type Renderer } from 'three/webgpu';
-import type { CostPrecision, FrameStats, FrameTimes } from '../../game/frameStats';
+import type { CostPrecision, FrameStats, FrameTimes } from '../../game/meter/frameStats';
 import { fenceWaiter, type FenceSource } from '../platform/glWait';
 import { canTimeGpu } from '../platform/gpu';
 import { MAX_FRAME_SECONDS, METER_REPORT_MS, METER_SMOOTHING } from '../core/look';

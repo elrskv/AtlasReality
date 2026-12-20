@@ -8,7 +8,7 @@
 // was sent dry cannot be told (a page older still kept dry and writing sends under one key), and a send
 // must never go again in another mode, so it is not sent again.
 
-import type { PendingQuestion, PendingStore, Sent } from '../game/pending';
+import type { PendingQuestion, PendingStore, Sent } from '../game/answer/pending';
 
 const KEY = 'atlas.pending-question.v2';
 const OLDER_KEY = 'atlas.pending-question';

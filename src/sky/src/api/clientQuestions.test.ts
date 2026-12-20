@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { stubFetch, TEST_TEXTS } from './testing';
 import { StubService } from '../../dev/stubService';
-import { Asking } from '../game/asking';
-import { layingStage, MemoryPending, SequenceEntropy } from '../game/askingTesting';
+import { Asking } from '../game/answer/asking';
+import { layingStage, MemoryPending, SequenceEntropy } from '../game/answer/askingTesting';
 import type { AtlasApi } from '../game/core/ports';
 import type { Result } from '../game/core/result';
 import { InstantClock } from '../game/core/testing';

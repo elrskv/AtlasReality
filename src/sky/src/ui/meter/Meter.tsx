@@ -4,7 +4,7 @@
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
-import type { Drawn, FrameStats, Measurement, Steady } from '../../game/frameStats';
+import type { Drawn, FrameStats, Measurement, Steady } from '../../game/meter/frameStats';
 import type { QualityTier } from '../../game/core/quality';
 import { locale } from '../locales/locale';
 
