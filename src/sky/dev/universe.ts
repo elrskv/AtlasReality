@@ -83,6 +83,17 @@ export const KNOWLEDGE: readonly StubKnowledge[] = [
   k(28, 'Гай Юлий Цезарь', 'person', ['history'], 700),
   k(29, 'Устричный гриб', 'natural_object', ['life'], 12),
   k(30, 'Нить знаний', null, [], 0),
+  // Stars outside the registry (no article) for the links of the AI (B004, dev/stubLinks.ts): the four that
+  // play a scenario, then the knowledge the AI «creates» as it proposes links.
+  k(101, 'Эхо дальней звезды', null, [], 0),
+  k(102, 'Тихий шторм', null, [], 0),
+  k(103, 'Пустой берег', null, [], 0),
+  k(104, 'Медленная гавань', null, [], 0),
+  k(111, 'Лунный хор', null, [], 0),
+  k(112, 'Стеклянный ветер', null, [], 0),
+  k(113, 'Тёмная гавань', null, [], 0),
+  k(114, 'Бумажный маяк', null, [], 0),
+  k(115, 'Север времени', null, [], 0),
 ];
 
 const link = (from: number, to: number, family: Family, label: string): StubLink => ({
@@ -136,7 +147,8 @@ export const QUESTIONS: readonly StubQuestion[] = [
     question: 'Как растения едят свет?',
     answer: 'В хлоропластах свет расщепляет воду, и его энергия идёт на сборку сахара из углекислого газа.',
     // 31 and 32 (dev/linkStars.ts) carry the cards with fifty and ten links, for checking the look of links.
-    route: [1, 9, 10, 14, 12, 13, 31, 32],
+    // 101-104 are the stars outside the registry for the links of the AI (dev/stubLinks.ts, B004).
+    route: [1, 9, 10, 14, 12, 13, 31, 32, 101, 102, 103, 104],
     next: ['Почему листья зелёные?', 'Откуда в воздухе кислород?', 'Едят ли свет грибы?'],
     askedAt: '2026-12-02T10:00:00Z',
   },

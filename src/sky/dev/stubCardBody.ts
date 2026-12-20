@@ -15,7 +15,12 @@ export interface StubWay {
   /** The links of the universe's own cards carry no claim and no status. */
   readonly claim: string | null;
   readonly status: WireLinkStatus | null;
+  /** B004: the target is a knowledge of the registry. The universe's own links do not say; a read fills it. */
+  readonly confirmed?: boolean;
 }
+
+/** B004 `confirmed`: the target is a star with an article (a registry knowledge), not one the AI made. */
+export const isConfirmed = (to: number | null, kind: string | null): boolean => to !== null && kind !== null;
 
 export interface StubMention {
   readonly start: number;
@@ -57,7 +62,7 @@ const TRIAL_NAME = 'Выдуманное знание пробы';
 /** The star without an article that the AI «made up»: a real one in the universe, no registry behind it. */
 const INVENTED = KNOWLEDGE.find((entry) => entry.kind === null);
 
-const wayTo = (index: number, to: number | null, name: string, kind: string | null): StubWay => {
+export const wayTo = (index: number, to: number | null, name: string, kind: string | null): StubWay => {
   const family = FAMILY_ORDER[index % FAMILY_ORDER.length] ?? 'cause';
   return {
     to,
@@ -67,6 +72,7 @@ const wayTo = (index: number, to: number | null, name: string, kind: string | nu
     label: LABELS[family],
     claim: `${name} — выдуманное утверждение о связи.`,
     status: STATUSES[index % STATUSES.length] ?? 'theory',
+    confirmed: isConfirmed(to, kind),
   };
 };
 

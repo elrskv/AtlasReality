@@ -93,6 +93,7 @@ const SCENARIOS: ReadonlyMap<number, Plan> = new Map([
   [named('Хлоропласт'), { ...NORMAL, outcome: 'failed' }],
   [named('Нить знаний'), { ...NORMAL, outcome: 'drops-all' }],
   [named('Призма'), { ...NORMAL, outcome: 'deferred' }],
+  [named('Медленная гавань'), { ...NORMAL, writeMs: 20_000 }], // with slow links, dev/stubLinks.ts
   [named('Радуга'), { ...NORMAL, moreMs: 20_000 }],
   [named('Солнце'), { ...NORMAL, moreMs: 20_000, moreBroken: true }],
 ]);

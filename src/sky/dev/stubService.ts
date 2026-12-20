@@ -13,7 +13,8 @@ import {
 } from './stubQuestions.ts';
 import { WORLD } from './linkStars.ts';
 import { QUESTIONS, WITH_CARD, type StubKnowledge } from './universe.ts';
-import { REAL_CLOCK, StubCards, type Clock } from './stubCards.ts';
+import { REAL_CLOCK, type Clock } from './stubCards.ts';
+import { StubLinks } from './stubLinks.ts';
 import { baseDescription, baseLinks, baseView, knowledgeOf } from './stubBase.ts';
 
 export interface StubReply {
@@ -72,12 +73,12 @@ export class StubService {
   private readonly writing = new Map<string, string>();
   private standingAt: number | null = null;
   private readonly history: number[] = [];
-  private readonly cards: StubCards;
+  private readonly cards: StubLinks;
 
   /** `empty`: the author's sky has no stars and no questions (the first entry). `clock`: tests hand in theirs. */
   constructor(empty = false, clock: Clock = REAL_CLOCK) {
     this.book = new QuestionBook(empty);
-    this.cards = new StubCards(clock);
+    this.cards = new StubLinks(clock);
     if (!empty)
       for (const question of QUESTIONS) for (const id of question.route.slice(0, 2)) this.visited.add(id);
   }
@@ -91,6 +92,7 @@ export class StubService {
   ): Promise<StubReply> {
     const key = routeKey(method, url.pathname);
     const more = key === 'POST /knowledge/#/card/more';
+    if (key === 'POST /knowledge/#/links') return this.cards.propose(url);
     if (!more && key !== 'POST /knowledge/#/card') {
       return Promise.resolve(this.dispatch(method, url, body, submission));
     }
@@ -197,7 +199,7 @@ export class StubService {
 
   knowledge(id: number): StubReply {
     const knowledge = WORLD.find((entry) => entry.id === id);
-    return knowledge === undefined
+    return knowledge === undefined || !this.cards.exists(id)
       ? problem(404, 'not-found', 'такого знания нет')
       : found(this.view(knowledge));
   }
@@ -301,7 +303,7 @@ export class StubService {
 
   fly(to: number, dry: boolean): StubReply {
     const knowledge = WORLD.find((entry) => entry.id === to);
-    if (knowledge === undefined) return problem(404, 'not-found', 'такого знания нет');
+    if (knowledge === undefined || !this.cards.exists(to)) return problem(404, 'not-found', 'нет такого');
     const firstVisit = !this.visited.has(to);
     if (this.standingAt !== null) this.history.push(this.standingAt);
     this.standingAt = to;
