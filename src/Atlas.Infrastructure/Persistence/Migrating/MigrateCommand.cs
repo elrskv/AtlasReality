@@ -20,17 +20,7 @@ internal sealed class MigrateCommand(
     /// <inheritdoc />
     public async Task<int> RunAsync(MigrateArguments arguments, TextWriter output, CancellationToken ct)
     {
-        var target = new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString()) { Options = LockTimeout };
-        // The setting names one database and the command line another: stop before touching either (the author's layer is never migrated by
-        // mistake).
-        if (target.Database != arguments.Database)
-        {
-            throw new InvalidOperationException($"the context points to {target.Database}, not to {arguments.Database}");
-        }
-
-        context.Database.SetConnectionString(target.ConnectionString);
-        output.WriteLine($"Database {target.Database} at {target.Host}:{target.Port}");
-
+        NpgsqlConnectionStringBuilder target = UseTarget(arguments, output);
         await using var connection = new NpgsqlConnection(target.ConnectionString);
         await connection.OpenAsync(ct);
         // Counts before any change, so the report shows that the migration did not lose a row of the author's layer.
@@ -52,24 +42,43 @@ internal sealed class MigrateCommand(
             return 1;
         }
 
+        await ApplyPendingAsync(migrations, output, ct);
+        output.WriteLine("Rows before and after:");
+        RowCounts.Print(output, before, await rowCounts.ReadAsync(connection, ct));
+        return 0;
+    }
+
+    // Points the context at the database of the command line, with the lock timeout, and says which one it is.
+    private NpgsqlConnectionStringBuilder UseTarget(MigrateArguments arguments, TextWriter output)
+    {
+        var target = new NpgsqlConnectionStringBuilder(context.Database.GetConnectionString()) { Options = LockTimeout };
+        // The setting names one database and the command line another: stop before touching either (the author's layer is never migrated by
+        // mistake).
+        if (target.Database != arguments.Database)
+        {
+            throw new InvalidOperationException($"the context points to {target.Database}, not to {arguments.Database}");
+        }
+
+        context.Database.SetConnectionString(target.ConnectionString);
+        output.WriteLine($"Database {target.Database} at {target.Host}:{target.Port}");
+        return target;
+    }
+
+    private async Task ApplyPendingAsync(IReadOnlyList<string> migrations, TextWriter output, CancellationToken ct)
+    {
         var applied = (await context.Database.GetAppliedMigrationsAsync(ct)).ToList();
         var pending = migrations.Except(applied, StringComparer.Ordinal).ToList();
         if (pending.Count == 0)
         {
             output.WriteLine("No migrations to apply.");
-        }
-        else
-        {
-            output.WriteLine($"Applying {string.Join(", ", pending)}:");
-            // The script is printed before it runs, so the log shows exactly what was executed.
-            output.WriteLine(context.GetService<IMigrator>().GenerateScript(
-                fromMigration: applied.Count == 0 ? Migration.InitialDatabase : applied[^1]));
-            await context.Database.MigrateAsync(ct);
+            return;
         }
 
-        output.WriteLine("Rows before and after:");
-        RowCounts.Print(output, before, await rowCounts.ReadAsync(connection, ct));
-        return 0;
+        output.WriteLine($"Applying {string.Join(", ", pending)}:");
+        // The script is printed before it runs, so the log shows exactly what was executed.
+        output.WriteLine(context.GetService<IMigrator>().GenerateScript(
+            fromMigration: applied.Count == 0 ? Migration.InitialDatabase : applied[^1]));
+        await context.Database.MigrateAsync(ct);
     }
 
     /// <summary>Schema atlas exists, but no migration was ever recorded: it was made by schema.sql before the product.</summary>

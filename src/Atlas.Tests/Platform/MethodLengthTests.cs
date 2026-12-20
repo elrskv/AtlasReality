@@ -36,7 +36,6 @@ public sealed class MethodLengthTests
         ["Atlas.Infrastructure.Ai.ClaudeCliGateway.Parse"] = 31,
         ["Atlas.Infrastructure.Ai.ClaudeCliGateway.RunAsync"] = 32,
         ["Atlas.Infrastructure.Network.HomeNetworkCommand.Run"] = 31,
-        ["Atlas.Infrastructure.Persistence.Migrating.MigrateCommand.RunAsync"] = 38,
         ["Atlas.Infrastructure.Readers.NameReconciler.ResolveAsync"] = 37,
         ["Atlas.Infrastructure.Readers.NameReconciler.SettleAsync"] = 45,
     };
