@@ -1,0 +1,186 @@
+namespace Atlas.Tests.Platform;
+
+/// <summary>Unit tests of the scanner behind the method-length guard, on small snippets with the tricky parts of C# text.</summary>
+public sealed class MethodScannerTests
+{
+    private static ScannedMethod Single(string source)
+    {
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+        Assert.Single(found);
+        return found[0];
+    }
+
+    [Fact]
+    public void Length_is_the_code_lines_strictly_between_the_braces()
+    {
+        const string source = """
+            namespace N;
+
+            public class C
+            {
+                public int M(int a, string b)
+                {
+                    int x = a;
+
+                    // a comment-only line
+                    return x;
+                }
+            }
+            """;
+
+        ScannedMethod method = Single(source);
+
+        Assert.Equal("N", method.Namespace);
+        Assert.Equal("C", method.Type);
+        Assert.Equal("M", method.Name);
+        Assert.Equal(2, method.ParameterCount);
+        Assert.Equal(2, method.Length);
+    }
+
+    [Fact]
+    public void Braces_in_a_raw_string_do_not_end_the_method()
+    {
+        string source = "class C\n{\n    string M()\n    {\n        return \"\"\"\n            { not code }\n            }}\n"
+            + "            \"\"\";\n    }\n\n    int Next()\n    {\n        return 1;\n    }\n}\n";
+
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+
+        Assert.Equal(["M", "Next"], found.Select(m => m.Name));
+        Assert.Equal([4, 1], found.Select(m => m.Length));
+    }
+
+    [Fact]
+    public void Braces_in_comments_chars_and_other_strings_are_ignored()
+    {
+        const string source = """"
+            class C
+            {
+                void M()
+                {
+                    // } closing brace in a line comment
+                    /* { opening
+                       brace in a block comment */
+                    char open = '{';
+                    char quote = '\'';
+                    string plain = "a } \" {";
+                    string verbatim = @"x { } ""{""";
+                    string interpolated = $"{open} {{ and {plain["}"]}";
+                }
+            }
+            """";
+
+        Assert.Equal(5, Single(source).Length);
+    }
+
+    [Fact]
+    public void Expression_bodied_members_and_initializers_are_not_reported()
+    {
+        const string source = """
+            class C
+            {
+                int A() => 1;
+                int B => new Dummy { X = 1 }.X;
+                static readonly Dummy D = new() { X = 2 };
+                System.Func<int> F = () => { return 3; };
+            }
+            """;
+
+        Assert.Empty(MethodScanner.Scan(source));
+    }
+
+    [Fact]
+    public void A_local_function_and_a_lambda_count_inside_the_parent_and_are_not_reported_themselves()
+    {
+        const string source = """
+            class C
+            {
+                void M()
+                {
+                    int Local(int x)
+                    {
+                        return x + 1;
+                    }
+
+                    System.Action a = () => { Local(1); };
+                    if (a != null)
+                    {
+                        a();
+                    }
+                }
+            }
+            """;
+
+        ScannedMethod method = Single(source);
+
+        Assert.Equal("M", method.Name);
+        Assert.Equal(9, method.Length);
+    }
+
+    [Fact]
+    public void Constructors_operators_and_accessors_are_reported_with_their_names()
+    {
+        const string source = """
+            namespace N
+            {
+                public class Outer
+                {
+                    public class Inner
+                    {
+                        public Inner(int a)
+                        {
+                            Value = a;
+                        }
+
+                        public int Value
+                        {
+                            get
+                            {
+                                return 1;
+                            }
+
+                            private set
+                            {
+                                _ = value;
+                            }
+                        }
+
+                        public static bool operator ==(Inner l, Inner r)
+                        {
+                            return true;
+                        }
+                    }
+                }
+            }
+            """;
+
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+
+        Assert.Equal(["Inner", "Value.get", "Value.set", "operator =="], found.Select(m => m.Name));
+        Assert.All(found, m => Assert.Equal("N", m.Namespace));
+        Assert.All(found, m => Assert.Equal("Outer.Inner", m.Type));
+        Assert.Equal([1, 1, 1, 1], found.Select(m => m.Length));
+        Assert.Equal([1, 0, 0, 2], found.Select(m => m.ParameterCount));
+    }
+
+    [Fact]
+    public void An_attribute_a_generic_method_and_a_default_value_do_not_confuse_the_name()
+    {
+        const string source = """
+            class C
+            {
+                [Obsolete("x (y)")]
+                public static System.Collections.Generic.Dictionary<string, int> Make<T>(T seed, int n = 5)
+                    where T : class
+                {
+                    return null;
+                }
+            }
+            """;
+
+        ScannedMethod method = Single(source);
+
+        Assert.Equal("Make", method.Name);
+        Assert.Equal(2, method.ParameterCount);
+        Assert.Equal(1, method.Length);
+    }
+}
