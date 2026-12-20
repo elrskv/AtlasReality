@@ -70,6 +70,12 @@ public sealed class GateHooks
     /// <summary>Runs when COMMIT is about to be sent on the connection, with the token it is sent with (the commit has begun).</summary>
     public Func<CancellationToken, Task>? BeforeCommit { get; set; }
 
+    /// <summary>
+    /// Runs before the read of the id of the transaction that comes right before COMMIT, with the token of that read: what happens here
+    /// happens before the last look at the deadline, and COMMIT is not yet sent.
+    /// </summary>
+    public Func<CancellationToken, Task>? BeforeIdRead { get; set; }
+
     /// <summary>Runs after rows were written in a transaction that is not yet committed (inside <c>SaveChanges</c>).</summary>
     public Func<Task>? AfterSave { get; set; }
 
@@ -234,6 +240,7 @@ public sealed class GateHooks
         AfterPeek = null;
         BeforeBegin = null;
         BeforeCommit = null;
+        BeforeIdRead = null;
         AfterSave = null;
         BeforeRead = null;
         BeforeReserve = null;

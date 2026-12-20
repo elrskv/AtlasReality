@@ -17,6 +17,12 @@ internal sealed class ReadSpy(GateHooks hooks) : DbCommandInterceptor
             await before(cancellationToken);
         }
 
+        // The read of the id of the transaction (WriteTransaction.ReadIdAsync) is the one query that names pg_current_xact_id.
+        if (hooks.BeforeIdRead is { } beforeId && command.CommandText.Contains("pg_current_xact_id", StringComparison.Ordinal))
+        {
+            await beforeId(cancellationToken);
+        }
+
         return result;
     }
 }

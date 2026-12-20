@@ -2,6 +2,8 @@ using System.Diagnostics;
 using Atlas.Application.Common.Ai;
 using Atlas.Infrastructure.Ai;
 using Atlas.Infrastructure.Settings;
+using Atlas.Tests.Infrastructure;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -49,6 +51,28 @@ public sealed class ClaudeCliGatewayProcessTests : IDisposable
         {
             Stop(pid);
         }
+    }
+
+    // Spec B004, criterion 11, finding 8: the line of the log carries the length of the answer, and nothing of what the answer says.
+    [Fact]
+    public async Task The_line_of_a_call_in_the_log_carries_the_length_of_the_answer_and_not_its_content()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "the fake command is a .cmd script");
+        string script = Path.Combine(_folder, "claude.cmd");
+        await File.WriteAllTextAsync(
+            script, "@echo off\r\necho {\"is_error\":false,\"result\":\"SECRETANSWER\",\"modelUsage\":{}}\r\n", Ct);
+        var logs = new CapturingLogProvider();
+        using ILoggerFactory loggers = LoggerFactory.Create(builder => builder.AddProvider(logs));
+        IOptions<AtlasOptions> options = Options.Create(
+            new AtlasOptions { Ai = new AiOptions { Command = script, Model = "sonnet", TimeoutSeconds = 60 } });
+        using var gateway = new ClaudeCliGateway(options, new FixedCommand(script), loggers.CreateLogger<ClaudeCliGateway>());
+
+        AiReply reply = await gateway.AskAsync(new AiRequest("links", "v1", "s", "prompt", "k"), Ct);
+
+        Assert.Equal("SECRETANSWER", reply.Text);
+        string line = Assert.Single(logs.Snapshot(), l => l.StartsWith("AI links:", StringComparison.Ordinal));
+        Assert.Matches(@"^AI links: \d+ ms, exit 0, 12 chars$", line);
+        Assert.DoesNotContain("SECRET", string.Concat(logs.Snapshot()), StringComparison.Ordinal);
     }
 
     public void Dispose()

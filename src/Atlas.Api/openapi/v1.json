@@ -5,6 +5,176 @@
     "version": "1.0.0"
   },
   "paths": {
+    "/api/knowledge/{id}/links": {
+      "post": {
+        "tags": [
+          "Atlas.Api"
+        ],
+        "summary": "Proposes up to five ways onward for a knowledge that has neither a card nor ways; one that has them is answered as it is.",
+        "operationId": "ProposeLinks",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The knowledge number.",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "dry",
+            "in": "query",
+            "description": "True for a dry run: everything is done and answered, nothing stays in the database.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The knowledge with its proposed ways, as the knowledge is read afterwards.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrittenKnowledgeView"
+                },
+                "example": {
+                  "id": 12034,
+                  "name": "Свет",
+                  "origin": "wikipedia",
+                  "kind": "natural_object",
+                  "largeAreas": [
+                    "physics",
+                    "space"
+                  ],
+                  "generality": 18240,
+                  "areaNodes": [
+                    {
+                      "id": 3110,
+                      "name": "Оптика"
+                    }
+                  ],
+                  "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+                  "ways": [
+                    {
+                      "to": 3110,
+                      "name": "Оптика",
+                      "kind": "concept",
+                      "family": "application",
+                      "label": "изучается в",
+                      "claim": "Свет изучает оптика.",
+                      "status": "established",
+                      "confirmed": true
+                    }
+                  ],
+                  "fogCount": 212,
+                  "card": {
+                    "description": "Свет — излучение, которое видит глаз. Изучает его Оптика.",
+                    "verification": "ai_created",
+                    "links": [
+                      {
+                        "to": 3110,
+                        "name": "Оптика",
+                        "kind": "concept",
+                        "family": "application",
+                        "label": "изучается в",
+                        "claim": "Свет изучает оптика.",
+                        "status": "established",
+                        "confirmed": true
+                      }
+                    ],
+                    "check": "pending",
+                    "extended": false,
+                    "corrections": [ ],
+                    "mentions": [
+                      {
+                        "start": 50,
+                        "length": 6,
+                        "to": 3110
+                      }
+                    ]
+                  },
+                  "cardWriting": false,
+                  "cardWritingP50Seconds": 8,
+                  "linksWriting": false,
+                  "dry": false
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                },
+                "examples": {
+                  "forbidden-origin": {
+                    "value": {
+                      "type": "forbidden-origin",
+                      "title": "Запрос с чужого сайта",
+                      "status": 403,
+                      "detail": "Запрос с чужого сайта отклонён."
+                    }
+                  },
+                  "dry-run-forbidden": {
+                    "value": {
+                      "type": "dry-run-forbidden",
+                      "title": "Пробный прогон запрещён",
+                      "status": 403,
+                      "detail": "Пробный прогон разрешён только на копии базы."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no such knowledge.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "links-in-progress: the links of this knowledge are being searched for now; card-in-progress: its card is being written now.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The AI could not be reached or answered in a wrong form.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "The AI did not answer in time.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/knowledge/{id}/card/verification": {
       "post": {
         "tags": [

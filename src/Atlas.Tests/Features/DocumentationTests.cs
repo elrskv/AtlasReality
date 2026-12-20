@@ -41,6 +41,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         ["POST /api/trail/back"] = (null, typeof(Arrival)),
         ["POST /api/knowledge/{id}/card"] = (null, typeof(WrittenKnowledgeView)),
         ["POST /api/knowledge/{id}/card/more"] = (null, typeof(WrittenKnowledgeView)),
+        ["POST /api/knowledge/{id}/links"] = (null, typeof(WrittenKnowledgeView)),
     };
 
     // The addresses that answer 202 or 200 without a body: there is nothing to give an example of.
@@ -84,6 +85,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
     [InlineData("POST /api/knowledge/{id}/card")]
     [InlineData("POST /api/knowledge/{id}/card/verification")]
     [InlineData("POST /api/knowledge/{id}/card/more")]
+    [InlineData("POST /api/knowledge/{id}/links")]
     public async Task Every_writing_operation_describes_both_403_codes_with_an_example_of_each(string address)
     {
         JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;
@@ -96,6 +98,19 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         JsonElement examples = forbidden.GetProperty("content").GetProperty(ProblemJson).GetProperty("examples");
         AssertExample(examples, "forbidden-origin", "Запрос с чужого сайта", "Запрос с чужого сайта отклонён.");
         AssertExample(examples, "dry-run-forbidden", "Пробный прогон запрещён", "Пробный прогон разрешён только на копии базы.");
+    }
+
+    [Fact]
+    public async Task The_links_address_describes_its_responses_and_both_409_codes()
+    {
+        JsonElement operation = (await OperationsAsync()).Single(o => o.Address == "POST /api/knowledge/{id}/links").Operation;
+
+        Assert.Equal("ProposeLinks", Text(operation, "operationId"));
+        JsonElement responses = operation.GetProperty("responses");
+        Assert.All(["200", "403", "404", "409", "502", "504"], code => Assert.True(responses.TryGetProperty(code, out _), code));
+        string conflict = Text(responses.GetProperty("409"), "description") ?? "";
+        Assert.Contains("links-in-progress", conflict, StringComparison.Ordinal);
+        Assert.Contains("card-in-progress", conflict, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -171,6 +186,7 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
     [InlineData("GET /api/knowledge/{id}")]
     [InlineData("POST /api/knowledge/{id}/card")]
     [InlineData("POST /api/knowledge/{id}/card/more")]
+    [InlineData("POST /api/knowledge/{id}/links")]
     public async Task The_example_of_a_knowledge_has_links_writing_and_confirmed_on_every_way(string address)
     {
         JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;

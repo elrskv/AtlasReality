@@ -301,3 +301,6 @@ POST {{host}}/api/knowledge/5376/card/verification
 
 ### 37. B003 UC-5: one more paragraph and up to two more ways for the card of "Свет" (written by request 34): the card is again "created by the AI", its check pending; no card yet - 404 card-missing; the second "more" - 200, the same card, the AI is not asked
 POST {{host}}/api/knowledge/5376/card/more
+
+### 38. B004 UC-1: propose the links of a knowledge that has neither a card nor ways of its own (a star outside the register): the AI names up to five targets, each way says "confirmed" (the target is known) or not; a knowledge that has ways or a card is answered as it is, the AI is not asked; the card or the links of it being written - 409 card-in-progress / links-in-progress; add ?dry=true for a dry run
+POST {{host}}/api/knowledge/5376/links

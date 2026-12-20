@@ -34,7 +34,6 @@ public sealed class MethodLengthTests
         ["Atlas.Application.Features.Questions.QuestionAnswering.Attach"] = 45,
         ["Atlas.Application.Features.Questions.Submissions.SubmissionBehavior.HandleAsync"] = 36,
         ["Atlas.Infrastructure.Ai.ClaudeCliGateway.Parse"] = 31,
-        ["Atlas.Infrastructure.Ai.ClaudeCliGateway.RunAsync"] = 32,
         ["Atlas.Infrastructure.Network.HomeNetworkCommand.Run"] = 31,
         ["Atlas.Infrastructure.Readers.NameReconciler.ResolveAsync"] = 37,
         ["Atlas.Infrastructure.Readers.NameReconciler.SettleAsync"] = 45,

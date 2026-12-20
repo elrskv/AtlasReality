@@ -72,22 +72,29 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
 
             string raw = await stdout;
             int durationMs = (int)Stopwatch.GetElapsedTime(started).TotalMilliseconds;
-            LogCall(logger, request.Purpose, durationMs, process.ExitCode);
-            string errors = await stderr;
-            try
-            {
-                return Parse(raw, _ai.Model, durationMs);
-            }
-            catch (AiUnavailableException)
-            {
-                // What the process printed is for the log, not for the client.
-                LogRejected(logger, process.ExitCode, Cut(raw), Cut(errors));
-                throw;
-            }
+            return Answer(raw, await stderr, request.Purpose, durationMs, process.ExitCode);
         }
         catch
         {
             Kill(process);
+            throw;
+        }
+    }
+
+    // Reads what the process printed and tells the log of the call: the length of the answer only, never its content.
+    private AiReply Answer(string raw, string errors, string purpose, int durationMs, int exitCode)
+    {
+        try
+        {
+            AiReply reply = Parse(raw, _ai.Model, durationMs);
+            LogCall(logger, purpose, durationMs, exitCode, reply.Text.Length);
+            return reply;
+        }
+        catch (AiUnavailableException)
+        {
+            // What the process printed is for the log, not for the client.
+            LogCall(logger, purpose, durationMs, exitCode, 0);
+            LogRejected(logger, exitCode, Cut(raw), Cut(errors));
             throw;
         }
     }
@@ -214,6 +221,6 @@ internal sealed partial class ClaudeCliGateway(IOptions<AtlasOptions> options, I
     [LoggerMessage(Level = LogLevel.Warning, Message = "claude exit {ExitCode} gave no answer. stdout: {Stdout} stderr: {Stderr}")]
     private static partial void LogRejected(ILogger logger, int exitCode, string stdout, string stderr);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "AI {Purpose}: {DurationMs} ms, exit {ExitCode}")]
-    private static partial void LogCall(ILogger logger, string purpose, int durationMs, int exitCode);
+    [LoggerMessage(Level = LogLevel.Information, Message = "AI {Purpose}: {DurationMs} ms, exit {ExitCode}, {Chars} chars")]
+    private static partial void LogCall(ILogger logger, string purpose, int durationMs, int exitCode, int chars);
 }

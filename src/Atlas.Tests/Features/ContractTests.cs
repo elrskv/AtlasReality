@@ -26,6 +26,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         "POST /api/knowledge/{id}/card",
         "POST /api/knowledge/{id}/card/verification",
         "POST /api/knowledge/{id}/card/more",
+        "POST /api/knowledge/{id}/links",
     ];
 
     [Fact]
@@ -75,6 +76,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
     [Theory]
     [InlineData("WriteCard")]
     [InlineData("WriteMore")]
+    [InlineData("ProposeLinks")]
     public async Task The_answers_of_the_writes_have_schemas_of_their_own_where_to_may_be_null(string operation)
     {
         JsonObject document = await ServedAsync();
