@@ -21,7 +21,6 @@ public sealed class MethodLengthTests
     private static readonly Dictionary<string, int> Exceptions = new()
     {
         ["Atlas.Api.Platform.Background.VerificationWorker.StepAsync"] = 31,
-        ["Atlas.Api.Platform.Setup.AddAtlasPlatform"] = 63,
         ["Atlas.Application.Common.Ai.AnswerJson.Words"] = 36,
         ["Atlas.Application.Features.Cards.Ai.AnswerReader.Links"] = 40,
         ["Atlas.Application.Features.Cards.Ai.CardPrompt.For"] = 33,

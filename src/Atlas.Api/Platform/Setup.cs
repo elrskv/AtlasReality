@@ -50,7 +50,16 @@ public static class Setup
         // Here, not in Application: the validation source generator describes the input types of the endpoints in the assembly that
         // calls AddValidation, and the endpoints live in this one (ADR 0008, addendum 2).
         services.AddValidation();
+        AddRequestHandling(services);
+        AddOpenApiDocuments(services);
+        AddSchemaCleanup(services);
+        AddTrailSession(services);
+        return builder;
+    }
 
+    // The write mode, time, the exception handler and the JSON rules of every Minimal API answer and body.
+    private static void AddRequestHandling(IServiceCollection services)
+    {
         // Scoped: one mode per request. ForceDry makes an instance that cannot write (section 55), whatever the caller asks.
         services.AddScoped(sp => new WriteMode { IsDry = sp.GetRequiredService<IOptions<AtlasOptions>>().Value.ForceDry });
         // Time comes from TimeProvider, never DateTime.Now (backend standard, section 11), so tests can fake it.
@@ -70,6 +79,10 @@ public static class Setup
         // Library workaround: ThrowOnBadRequest defaults to true in Development, so a bad request would take the exception path there and
         // the status path elsewhere. Off, Minimal API writes the 400 itself everywhere; Problems.Customize gives it the invalid-input type.
         services.Configure<RouteHandlerOptions>(o => o.ThrowOnBadRequest = false);
+    }
+
+    private static void AddOpenApiDocuments(IServiceCollection services)
+    {
         // Every scenario folder has its own Request, Command and Query: the schema is named with the folder,
         // AskQuestionRequest and FlyToRequest, not two schemas "Request" (ADR 0008).
         // The summaries, parameter and response descriptions and examples come from the XML comments (spec B001, criterion 8a).
@@ -83,6 +96,10 @@ public static class Setup
             // maxLength of the question comes from the setting, the default at build time.
             o.AddSchemaTransformer<MaxLengthSchemaTransformer>();
         });
+    }
+
+    private static void AddSchemaCleanup(IServiceCollection services)
+    {
         // A nullable code is described as oneOf [null, the code]; null inside the code's own enum would match both branches.
         // ConfigureAll: the transformer applies to every OpenAPI document, not only "v1".
         services.ConfigureAll<OpenApiOptions>(o => o.AddSchemaTransformer((schema, _, _) =>
@@ -109,7 +126,10 @@ public static class Setup
             }
             return Task.CompletedTask;
         }));
+    }
 
+    private static void AddTrailSession(IServiceCollection services)
+    {
         // The trail lives in the session over IDistributedCache (section 52). 30 days of idle time is the assistant's choice; the
         // cache is in memory, so a trail does not survive a restart (spec B001, Behaviour). Secure is not set: the service answers over
         // plain http, on 127.0.0.1 and, with a confirmed home address, on that address in the home network (spec B002); the sky reaches
@@ -130,7 +150,6 @@ public static class Setup
             o.Cookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
             o.IdleTimeout = TimeSpan.FromDays(30);
         });
-        return builder;
     }
 
     // Names that would collide between scenario folders; SchemaReferenceId refuses them.
