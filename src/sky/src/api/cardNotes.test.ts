@@ -96,6 +96,34 @@ describe('localCardNotes', () => {
     expect(local(stubborn).load()).toEqual([note(5, 'a')]);
   });
 
+  it('loads no note older than a day even when erasing it fails', () => {
+    const storage = memory();
+    local(storage).save(note(5, 'a'));
+    local(storage).save(note(6, 'b', { pressedAt: 2000 }));
+    const stubborn: LocalStorageLike = {
+      ...storage,
+      key: (index) => storage.key(index),
+      get length() {
+        return storage.length;
+      },
+      removeItem: () => {
+        throw new Error('denied');
+      },
+    };
+    expect(local(stubborn, 1000 + NOTE_LIFE_MS).load()).toEqual([note(6, 'b', { pressedAt: 2000 })]);
+  });
+
+  it('a late update of another tab neither erases a settled outcome nor forgets a writing seen', () => {
+    const storage = memory();
+    local(storage).save(note(5, 'a'));
+    // Tab B settles the note; tab A, which resumed it before, then sees the writing late.
+    local(storage).settle(note(5, 'a', { seenWriting: true }), { result: 'ready', at: 3000 });
+    local(storage).update(note(5, 'a', { seenWriting: false }));
+    expect(local(storage).load()).toEqual([
+      note(5, 'a', { seenWriting: true, outcome: { result: 'ready', at: 3000 } }),
+    ]);
+  });
+
   it('erases the keys of version 1 on the first read', () => {
     const storage = memory();
     storage.items.set('atlas.card-writing.v1.5.a', JSON.stringify({ ...note(5, 'a'), tab: undefined }));

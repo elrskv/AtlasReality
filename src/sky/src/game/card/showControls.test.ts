@@ -93,6 +93,27 @@ describe('showControls', () => {
     expect(t.calls).toEqual(['mark', 'tap touch']);
   });
 
+  it('a pen is not marked: a pen tap on the empty sky ends the show whatever a finger left marked', () => {
+    const t = controlsBench(5);
+    t.show.begin(2);
+    t.settle();
+    t.controls.mark(5, 5, 'touch');
+    t.under.picked = null;
+    t.controls.tap(5, 5, 'pen');
+    expect(t.show.active).toBe(false);
+    expect(t.calls).toEqual(['mark']);
+  });
+
+  it('a first pen tap on the star the author stands at only names it: the show stays', () => {
+    const t = controlsBench(1);
+    t.book.set(knowledgeView(2, [way(1, 'cause'), way(5, 'cause')]));
+    t.show.begin(2);
+    t.settle();
+    t.controls.tap(5, 5, 'pen');
+    expect(t.calls).toEqual(['tap pen']);
+    expect(t.show.active).toBe(true);
+  });
+
   it('a click on the star the author stands at, shown among the neighbours, ends the show', () => {
     const t = controlsBench(1);
     t.book.set(knowledgeView(2, [way(1, 'cause'), way(5, 'cause')]));

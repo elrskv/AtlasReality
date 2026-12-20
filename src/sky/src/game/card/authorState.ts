@@ -32,6 +32,7 @@ export interface AuthorStateDeps {
 export class AuthorState {
   private readonly flight = signal(false);
   private readonly reveal = signal(false);
+  private lost = false;
 
   /** A flight or a reveal goes on: the buttons of the line of messages do not act, its time stands still. */
   readonly blocked: ReadonlySignal<boolean> = computed(() => this.flight.value || this.reveal.value);
@@ -43,14 +44,22 @@ export class AuthorState {
    * no frame comes and the last state stays — the assembly feeds `false, false` on the loss.
    */
   feed(flying: boolean, revealing: boolean): void {
+    this.lost = false;
     this.flight.value = flying;
     this.reveal.value = revealing;
   }
 
+  /** The video card is lost: no frame comes, and a flight frozen mid-way holds no one until frames come again. */
+  lose(): void {
+    this.feed(false, false);
+    this.lost = true;
+  }
+
   /** Free at this moment (clarification 22). */
   free(): boolean {
+    const live = this.lost ? undefined : this.deps.flying?.();
     return isFree({
-      flying: this.deps.flying?.() ?? this.flight.peek(),
+      flying: live ?? this.flight.peek(),
       revealing: this.reveal.peek(),
       windowOpen: this.deps.windowOpen(),
       inField: this.deps.field.inField(),

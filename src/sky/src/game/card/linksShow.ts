@@ -176,7 +176,8 @@ export class LinksShow {
 
   /** Turn the ways to `swap` — at once, or after the card's turn, whose callback is not ours to drop. */
   private turnTo(swap: () => void): void {
-    if (this.deps.turn.fading) this.queued = swap;
+    // A turn that fades to a callback of ours is ours to replace; only another's (the card's) is waited for.
+    if (this.deps.turn.fading && this.pending === null) this.queued = swap;
     else this.launch(swap);
   }
 

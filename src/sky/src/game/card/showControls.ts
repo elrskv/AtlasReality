@@ -35,16 +35,18 @@ export function showControls(
       inner.mark(x, y, kind);
     },
     tap: (x, y, kind) => {
-      // A click uses its mark up; a finger's stays for the double tap.
-      const id = marked === undefined ? named(x, y, kind) : marked;
-      if (kind !== 'touch') marked = undefined;
+      // A pen is never marked (`Input` sends its taps straight here): it names what is under it, and a mark a finger
+      // left stays. A click uses its mark up; a finger's stays for the double tap.
+      const id = kind === 'pen' || marked === undefined ? named(x, y, kind) : marked;
+      if (kind === 'mouse') marked = undefined;
       if (show.active && id === null) {
         show.end('empty');
         return;
       }
       inner.tap(x, y, kind);
-      // A flight to the star stood at is only a reframing: no standing changes to end the show.
-      if (show.active && kind !== 'touch' && id === standingAt.peek()) show.end('flight');
+      // A click's flight to the star stood at is only a reframing: no standing changes to end the show. A pen's
+      // first tap only names it.
+      if (show.active && kind === 'mouse' && id === standingAt.peek()) show.end('flight');
     },
     doubleTap: (x, y, kind) => {
       marked = undefined;

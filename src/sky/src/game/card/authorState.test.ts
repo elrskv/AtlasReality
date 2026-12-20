@@ -68,6 +68,22 @@ describe('AuthorState', () => {
     expect(author.free()).toBe(true);
   });
 
+  it('after the video card is lost, a flight frozen mid-way does not hold the author', () => {
+    const author = new AuthorState({
+      flying: () => true,
+      windowOpen: () => false,
+      field: { inField: () => false },
+      sight: new FakeSight(),
+    });
+    expect(author.free()).toBe(false);
+    author.lose();
+    expect(author.free()).toBe(true);
+    expect(author.blocked.value).toBe(false);
+    // Frames come back: the flight is read live again.
+    author.feed(true, false);
+    expect(author.free()).toBe(false);
+  });
+
   it('is blocked during a flight or a reveal only: the line of messages does not act then', () => {
     const s = setup();
     expect(s.author.blocked.value).toBe(false);

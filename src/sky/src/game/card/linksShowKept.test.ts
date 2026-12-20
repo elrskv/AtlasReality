@@ -27,6 +27,26 @@ describe('the neighbour whose card is open', () => {
   });
 });
 
+describe('«Связи» in the card of a neighbour before the fade of the end is over', () => {
+  it('the new show keeps its origin and its threads: the fade of the old end does not clear them', () => {
+    const t = bench();
+    t.book.set(knowledgeView(2, waysTo(20, 2)));
+    t.book.set(knowledgeView(20, waysTo(5, 2)));
+    t.show.begin(2);
+    t.settle();
+    t.card.value = 20;
+    t.frame(0.1);
+    expect(t.show.returning.value).toBe(true);
+    t.card.value = null;
+    expect(t.show.begin(20)).toBe(true);
+    t.settle();
+    expect(t.show.at.value).toBe(20);
+    expect(t.store.get(20)).toBeDefined();
+    expect(t.store.threads().filter((x) => x.from === 20)).toHaveLength(2);
+    expect(t.store.shows('links-show', 5)).toBe(true);
+  });
+});
+
 describe('what is drawn follows the book', () => {
   const confirmedOnly = (ways: readonly Way[]): Way[] => ways.map((w) => ({ ...w, confirmed: false }));
 

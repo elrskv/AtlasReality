@@ -71,11 +71,22 @@ function quietly(action: () => void): void {
   }
 }
 
-/** Rewrites the note of the same press, if it is still there. */
+/**
+ * Rewrites the note of the same press, if it is still there. Another tab may have written it since this one read
+ * it: an outcome already stored stays, and a writing once seen stays seen.
+ */
 function rewrite(storage: LocalStorageLike, note: WritingNote): void {
   quietly(() => {
     const key = keyOf(note.id, note.op);
-    if (storage.getItem(key) !== null) storage.setItem(key, valueOf(note));
+    const text = storage.getItem(key);
+    if (text === null) return;
+    const stored = parse(key, text);
+    const merged: WritingNote = {
+      ...note,
+      outcome: note.outcome ?? stored?.outcome ?? null,
+      seenWriting: note.seenWriting || stored?.seenWriting === true,
+    };
+    storage.setItem(key, valueOf(merged));
   });
 }
 
@@ -99,11 +110,14 @@ export function localCardNotes(storage: LocalStorageLike, now: () => number): Wr
   return {
     load: () => {
       try {
+        const at = now();
         quietly(() => {
-          tidy(storage, now());
+          tidy(storage, at);
         });
         const newest = new Map<number, WritingNote>();
         for (const { note } of all()) {
+          // A note the storage would not let `tidy` erase is still past its life.
+          if (at - note.pressedAt >= NOTE_LIFE_MS) continue;
           const seen = newest.get(note.id);
           if (seen === undefined || note.pressedAt > seen.pressedAt) newest.set(note.id, note);
         }
