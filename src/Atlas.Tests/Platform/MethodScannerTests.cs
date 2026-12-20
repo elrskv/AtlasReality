@@ -271,20 +271,45 @@ public sealed class MethodScannerTests
     }
 
     [Fact]
-    public void A_colon_of_a_ternary_or_a_scope_in_a_hole_does_not_start_the_format()
+    public void A_colon_of_a_parenthesised_ternary_or_a_scope_in_a_hole_does_not_start_the_format()
     {
         const string source = """"
             class C
             {
                 string M(bool flag, int x)
                 {
-                    string a = $"{(flag ? "a" : "b")} {flag ? 1 : 2 /* don't */} {global::System.Math.Abs(x) /* it's */:00}";
+                    string a = $"{(flag ? "a" : "b")} {(flag ? 1 : 2) /* don't */} {global::System.Math.Abs(x) /* it's */:00}";
                     return a;
                 }
             }
             """";
 
         Assert.Equal(2, Single(source).Length);
+    }
+
+    [Fact]
+    public void A_null_coalescing_hole_with_slashes_in_its_format_does_not_hide_the_next_method()
+    {
+        const string source = """
+            class C
+            {
+                string M(System.DateTime? date, System.DateTime fallback)
+                {
+                    string a = $"{date ?? fallback:yyyy//MM} {date?.Day ?? 0:00}";
+                    return a;
+                }
+
+                int Next()
+                {
+                    return 1;
+                }
+            }
+            """;
+
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+
+        Assert.Equal(["M", "Next"], found.Select(m => m.Name));
+        Assert.Equal([2, 1], found.Select(m => m.Length));
     }
 
     [Fact]

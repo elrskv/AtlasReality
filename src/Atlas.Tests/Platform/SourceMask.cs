@@ -227,40 +227,30 @@ internal static class SourceMask
     }
 
     // Follows the nesting of the expression part of a hole at the character i; the last element tells that the format starts.
-    private static (int Nested, int Ternary, bool Format) Track(string s, int i, int depth, int nested, int ternary)
+    // C# requires a conditional expression in a hole to be parenthesised (CS8361), so a top-level ":" always starts the format.
+    private static (int Nested, bool Format) Track(string s, int i, int depth, int nested)
     {
         char c = s[i];
         if (c is '(' or '[')
         {
-            return (nested + 1, ternary, false);
+            return (nested + 1, false);
         }
 
         if (c is ')' or ']')
         {
-            return (nested - 1, ternary, false);
+            return (nested - 1, false);
         }
 
-        if (depth != 1 || nested != 0)
-        {
-            return (nested, ternary, false);
-        }
-
-        if (c == '?' && At(s, i + 1) is not ('.' or '?' or '['))
-        {
-            return (nested, ternary + 1, false);
-        }
-
-        return c == ':' ? (nested, Math.Max(0, ternary - 1), ternary == 0) : (nested, ternary, false);
+        return (nested, c == ':' && depth == 1 && nested == 0);
     }
 
     // Skips an interpolation hole and returns the index after its closing brace. The expression part (before the top-level ":"
     // that starts the format) may hold strings, chars and comments; the format part is plain text, so a quote or "//" in it is
-    // not code. A ":" inside parentheses or brackets, of a "?:" or of "::" does not start the format.
+    // not code. A ":" inside parentheses or brackets or of "::" does not start the format.
     private static int HoleEnd(string s, int from)
     {
         int depth = 1;
         int nested = 0;
-        int ternary = 0;
         bool format = false;
         int i = from;
         while (i < s.Length)
@@ -286,7 +276,7 @@ internal static class SourceMask
 
             if (!format)
             {
-                (nested, ternary, format) = Track(s, i, depth, nested, ternary);
+                (nested, format) = Track(s, i, depth, nested);
             }
 
             depth += c == '{' ? 1 : c == '}' ? -1 : 0;
