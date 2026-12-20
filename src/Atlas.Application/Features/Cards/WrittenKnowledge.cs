@@ -28,6 +28,7 @@ internal static class WrittenKnowledge
             view.Card is null ? null : Card(view.Card, dry, rolledBack),
             CardWriting: false,
             view.CardWritingP50Seconds,
+            LinksWriting: false,
             dry);
     }
 
@@ -44,7 +45,7 @@ internal static class WrittenKnowledge
     }
 
     private static WrittenWay Way(Way way, IReadOnlySet<int> rolledBack) =>
-        new(Target(way.To, rolledBack), way.Name, way.Kind, way.Family, way.Label, way.Claim, way.Status);
+        new(Target(way.To, rolledBack), way.Name, way.Kind, way.Family, way.Label, way.Claim, way.Status, way.Confirmed);
 
     private static int? Target(int id, IReadOnlySet<int> rolledBack) => rolledBack.Contains(id) ? null : id;
 }

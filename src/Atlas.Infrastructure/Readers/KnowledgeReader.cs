@@ -54,7 +54,7 @@ internal sealed class KnowledgeReader(
             if (attempt == MaxAttempts)
             {
                 // The last snapshot may not see a write that finished meanwhile: never report it as finished, the client polls again.
-                return Assemble(snapshot, after with { Writing = before.Writing || after.Writing });
+                return Assemble(snapshot, after.Settled(before));
             }
         }
     }
@@ -94,12 +94,12 @@ internal sealed class KnowledgeReader(
         CardSnapshot? card = snapshot.Card;
         if (card is null)
         {
-            return snapshot.View with { CardWriting = mark.Writing };
+            return snapshot.View with { CardWriting = mark.Writing, LinksWriting = mark.Proposing };
         }
 
         CardCheck check = CardCheckRule.Of(card.Verification, card.DescriptionId, card.WrittenByService, mark, !options.Value.ForceDry);
         var view = new CardView(card.Description, card.Verification, card.Links, check, card.Extended, card.Corrections, card.Mentions);
-        return snapshot.View with { Card = view, CardWriting = mark.Writing };
+        return snapshot.View with { Card = view, CardWriting = mark.Writing, LinksWriting = mark.Proposing };
     }
 
     /// <summary>
@@ -127,8 +127,7 @@ internal sealed class KnowledgeReader(
         int generality = await db.Candidates.CountAsync(c => c.ToId == id, ct);
 
         CardSnapshot? card = await cards.ReadAsync(db, id, ct);
-        // With a card the ways are exactly its links, in their order; the first-ways rule is for a star without one (criterion 10).
-        List<Way> ways = card is not null ? [.. card.Links] : await FirstWaysAsync(id, ct);
+        List<Way> ways = await ReadWaysAsync(id, card, ct);
         int fog = await CountFogAsync(id, ways, ct);
         double pace = await ReadPaceAsync(exceptGeneration, ct);
 
@@ -146,8 +145,22 @@ internal sealed class KnowledgeReader(
             fog,
             null,
             CardWriting: false,
-            pace);
+            pace,
+            LinksWriting: false);
         return new Snapshot(view, card);
+    }
+
+    // With a card the ways are exactly its links, in their order. A star without one shows the links proposed for it (spec B004), and
+    // when there are none, the first-ways rule (criterion 10).
+    private async Task<List<Way>> ReadWaysAsync(int id, CardSnapshot? card, CancellationToken ct)
+    {
+        if (card is not null)
+        {
+            return [.. card.Links];
+        }
+
+        List<Way> proposed = await cards.ProposedAsync(db, id, ct);
+        return proposed.Count > 0 ? proposed : await FirstWaysAsync(id, ct);
     }
 
     // The database in one snapshot: a repeatable-read transaction on the read context, so that the pieces agree with each other.

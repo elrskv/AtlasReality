@@ -167,6 +167,27 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
         }
     }
 
+    [Theory]
+    [InlineData("GET /api/knowledge/{id}")]
+    [InlineData("POST /api/knowledge/{id}/card")]
+    [InlineData("POST /api/knowledge/{id}/card/more")]
+    public async Task The_example_of_a_knowledge_has_links_writing_and_confirmed_on_every_way(string address)
+    {
+        JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;
+
+        Assert.True(TryOk(operation, out JsonElement ok), $"{address}: no 200 answer");
+        JsonElement example = ok.GetProperty("example");
+        Assert.True(example.TryGetProperty("linksWriting", out _), $"{address}: no linksWriting");
+        JsonElement card = example.GetProperty("card");
+        JsonElement[] ways =
+        [
+            .. example.GetProperty("ways").EnumerateArray(),
+            .. card.ValueKind == JsonValueKind.Object ? card.GetProperty("links").EnumerateArray() : [],
+        ];
+        Assert.NotEmpty(ways);
+        Assert.All(ways, w => Assert.True(w.TryGetProperty("confirmed", out _), $"{address}: a way has no confirmed"));
+    }
+
     [Fact]
     public async Task The_swagger_page_is_served_and_reads_the_same_description()
     {

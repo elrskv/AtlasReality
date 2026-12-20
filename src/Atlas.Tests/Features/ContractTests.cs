@@ -98,7 +98,7 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
     {
         JsonObject document = await ServedAsync();
 
-        string[] onTheKnowledge = ["dry", "cardWriting", "cardWritingP50Seconds"];
+        string[] onTheKnowledge = ["dry", "cardWriting", "cardWritingP50Seconds", "linksWriting"];
         string[] onTheCard = ["check", "extended", "corrections", "mentions"];
 
         Assert.All(onTheKnowledge, name => Assert.Contains(name, Required(document, "WrittenKnowledgeView")));
@@ -117,6 +117,28 @@ public sealed partial class ContractTests(AtlasFactory factory) : IClassFixture<
         Assert.Contains("claim", required);
         Assert.Contains("status", required);
         Assert.Equal(["null", "string"], Strings(Schema(document, "Way")["properties"]!["claim"]!["type"]).Order());
+    }
+
+    [Theory]
+    [InlineData("Way")]
+    [InlineData("WrittenWay")]
+    public async Task A_way_of_either_kind_requires_confirmed_as_a_boolean(string schema)
+    {
+        JsonObject document = await ServedAsync();
+
+        Assert.Contains("confirmed", Required(document, schema));
+        Assert.Equal("boolean", Schema(document, schema)["properties"]!["confirmed"]!["type"]!.GetValue<string>());
+    }
+
+    [Theory]
+    [InlineData("KnowledgeView")]
+    [InlineData("WrittenKnowledgeView")]
+    public async Task A_knowledge_of_either_kind_requires_links_writing_as_a_boolean(string schema)
+    {
+        JsonObject document = await ServedAsync();
+
+        Assert.Contains("linksWriting", Required(document, schema));
+        Assert.Equal("boolean", Schema(document, schema)["properties"]!["linksWriting"]!["type"]!.GetValue<string>());
     }
 
     private static bool IsWritten(string schema) => schema.StartsWith("Written", StringComparison.Ordinal);

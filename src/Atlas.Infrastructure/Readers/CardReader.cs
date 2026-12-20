@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Atlas.Application.Features.Cards;
 using Atlas.Application.Features.Stars;
+using Atlas.Domain;
 using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -46,13 +47,13 @@ internal sealed class CardReader : ICardReader
             extended,
             description.Purpose == GenerationPurpose.Verify ? CorrectionsOf(description.RawOutput) : [],
             await ReadMentionsAsync(db, description.GenerationId, words, ct),
-            await ReadLinksAsync(db, id, ct));
+            await ReadLinksAsync(db, db.Links, id, ct));
     }
 
     /// <inheritdoc />
     public async Task<Dictionary<int, Way>> DetailsAsync(AtlasReadDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
     {
-        var known = await db.Knowledge.Where(k => ids.Contains(k.Id)).Select(k => new { k.Id, k.Title, k.Kind }).ToListAsync(ct);
+        var known = await db.Knowledge.Where(k => ids.Contains(k.Id)).Select(k => new { k.Id, k.Title, k.Kind, k.Origin }).ToListAsync(ct);
         Dictionary<int, string> draftKinds = await db.Kinds
             .Where(k => ids.Contains(k.KnowledgeId))
             .ToDictionaryAsync(k => k.KnowledgeId, k => k.Kind, ct);
@@ -65,7 +66,8 @@ internal sealed class CardReader : ICardReader
                 Family: null,
                 Label: null,
                 Claim: null,
-                Status: null));
+                Status: null,
+                Confirmed: k.Origin != KnowledgeOrigin.Ai));
     }
 
     // The "corrections" of a reply of the second pass: only the strings of the array; a reply that is not what was stored by the
@@ -152,11 +154,15 @@ internal sealed class CardReader : ICardReader
         return final;
     }
 
+    /// <inheritdoc />
+    public Task<List<Way>> ProposedAsync(AtlasReadDbContext db, int id, CancellationToken ct) =>
+        ReadLinksAsync(db, db.Links.Where(l => l.Generation!.Purpose == GenerationPurpose.Links), id, ct);
+
     // Retired links are withdrawn, not deleted; they are not shown. Ordered by the compass: family position, then age. One way per
     // target star: two links to the same star (different kinds) show once, the first by that order; its newest claim goes with it.
-    private async Task<List<Way>> ReadLinksAsync(AtlasReadDbContext db, int id, CancellationToken ct)
+    private async Task<List<Way>> ReadLinksAsync(AtlasReadDbContext db, IQueryable<Link> source, int id, CancellationToken ct)
     {
-        var links = await db.Links
+        var links = await source
             .Where(l => l.FromId == id && l.RetiredAt == null)
             .OrderBy(l => l.Kind!.Family!.Position)
             .ThenBy(l => l.Id)

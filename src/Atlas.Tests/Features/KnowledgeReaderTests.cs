@@ -59,6 +59,47 @@ public sealed class KnowledgeReaderTests(
         Assert.True(view?.CardWriting);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_proposing_mark_reports_links_writing_and_not_card_writing(bool withCard)
+    {
+        int light = await IdOfAsync("Свет");
+        if (withCard)
+        {
+            await AddServiceCardAsync(light);
+        }
+
+        KnowledgeView? view = await ReadAsync(new TurningMarks((false, true), (false, true)), light);
+
+        Assert.True(view?.LinksWriting);
+        Assert.False(view?.CardWriting);
+    }
+
+    [Fact]
+    public async Task A_last_snapshot_that_saw_a_card_write_turn_into_a_proposal_reports_only_the_proposal()
+    {
+        var marks = new TurningMarks((true, false), (false, true));
+
+        KnowledgeView? view = await ReadAsync(marks, await IdOfAsync("Свет"));
+
+        Assert.Equal(6, marks.Reads);
+        Assert.True(view?.LinksWriting);
+        Assert.False(view?.CardWriting);
+    }
+
+    [Fact]
+    public async Task A_last_snapshot_that_saw_a_proposal_turn_into_a_card_write_reports_only_the_card_write()
+    {
+        var marks = new TurningMarks((false, true), (true, false));
+
+        KnowledgeView? view = await ReadAsync(marks, await IdOfAsync("Свет"));
+
+        Assert.Equal(6, marks.Reads);
+        Assert.True(view?.CardWriting);
+        Assert.False(view?.LinksWriting);
+    }
+
     [Fact]
     public async Task A_quiet_reading_takes_one_snapshot_and_shows_the_eight_seconds_before_enough_cards_are_written()
     {
@@ -213,6 +254,19 @@ public sealed class KnowledgeReaderTests(
         {
             Reads++;
             return new CardMarksSnapshot(Reads, Reads % 2 == 1, false, new Dictionary<int, CardCheck>(), false);
+        }
+    }
+
+    // The counter moves with every read; odd reads (before a snapshot) show the first state, even reads (after it) show the second.
+    private sealed class TurningMarks((bool Writing, bool Proposing) first, (bool Writing, bool Proposing) second) : ICardMarks
+    {
+        public int Reads { get; private set; }
+
+        public CardMarksSnapshot Read(int id)
+        {
+            Reads++;
+            (bool writing, bool proposing) = Reads % 2 == 1 ? first : second;
+            return new CardMarksSnapshot(Reads, writing, proposing, new Dictionary<int, CardCheck>(), false);
         }
     }
 

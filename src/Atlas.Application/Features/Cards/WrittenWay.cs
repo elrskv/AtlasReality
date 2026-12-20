@@ -14,6 +14,7 @@ namespace Atlas.Application.Features.Cards;
 /// <param name="Label">How the card names the link; null for a candidate.</param>
 /// <param name="Claim">The newest claim of the link; null for a candidate.</param>
 /// <param name="Status">The epistemic status of that claim; null when none.</param>
+/// <param name="Confirmed">The target is a knowledge a source stands behind (its origin is not <c>ai</c>).</param>
 public sealed record WrittenWay(
     int? To,
     string Name,
@@ -21,4 +22,5 @@ public sealed record WrittenWay(
     string? Family,
     string? Label,
     string? Claim,
-    EpistemicStatus? Status);
+    EpistemicStatus? Status,
+    bool Confirmed);

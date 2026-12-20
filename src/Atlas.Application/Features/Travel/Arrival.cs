@@ -19,12 +19,16 @@ namespace Atlas.Application.Features.Travel;
 ///     "areaNodes": [ { "id": 3110, "name": "Оптика" } ],
 ///     "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
 ///     "ways": [
-///       { "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": null, "label": null, "claim": null, "status": null }
+///       {
+///         "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": null, "label": null, "claim": null, "status": null,
+///         "confirmed": true
+///       }
 ///     ],
 ///     "fogCount": 212,
 ///     "card": null,
 ///     "cardWriting": false,
-///     "cardWritingP50Seconds": 8
+///     "cardWritingP50Seconds": 8,
+///     "linksWriting": false
 ///   },
 ///   "firstVisit": false
 /// }

@@ -22,6 +22,7 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="Card">The card the AI wrote; null until one is written.</param>
 /// <param name="CardWriting">A card or a "more" of this knowledge is being written right now.</param>
 /// <param name="CardWritingP50Seconds">The median time of writing a card, seconds with one decimal; 8 when there are too few.</param>
+/// <param name="LinksWriting">Links of this knowledge are being proposed right now; never true together with <c>cardWriting</c>.</param>
 /// <example>
 /// {
 ///   "id": 12034,
@@ -33,13 +34,20 @@ namespace Atlas.Application.Features.Stars;
 ///   "areaNodes": [ { "id": 3110, "name": "Оптика" } ],
 ///   "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
 ///   "ways": [
-///     { "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": null, "label": null, "claim": null, "status": null },
-///     { "to": 3110, "name": "Оптика", "kind": "concept", "family": null, "label": null, "claim": null, "status": null }
+///     {
+///       "to": 48211, "name": "Рассеяние света", "kind": "concept", "family": null, "label": null, "claim": null, "status": null,
+///       "confirmed": true
+///     },
+///     {
+///       "to": 3110, "name": "Оптика", "kind": "concept", "family": null, "label": null, "claim": null, "status": null,
+///       "confirmed": true
+///     }
 ///   ],
 ///   "fogCount": 212,
 ///   "card": null,
 ///   "cardWriting": false,
-///   "cardWritingP50Seconds": 8
+///   "cardWritingP50Seconds": 8,
+///   "linksWriting": false
 /// }
 /// </example>
 public sealed record KnowledgeView(
@@ -55,4 +63,5 @@ public sealed record KnowledgeView(
     int FogCount,
     CardView? Card,
     bool CardWriting,
-    double CardWritingP50Seconds);
+    double CardWritingP50Seconds,
+    bool LinksWriting);

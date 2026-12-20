@@ -10,6 +10,9 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="Label">How the card names the link; null for a candidate.</param>
 /// <param name="Claim">The newest claim of the link, one sentence; null for a candidate.</param>
 /// <param name="Status">The epistemic status of that claim; null for a candidate or when the AI named none.</param>
+/// <param name="Confirmed">
+/// The target is a knowledge a source stands behind (its origin is not <c>ai</c>); false for one the AI named that no article has.
+/// </param>
 public sealed record Way(
     int To,
     string Name,
@@ -17,4 +20,5 @@ public sealed record Way(
     string? Family,
     string? Label,
     string? Claim,
-    EpistemicStatus? Status);
+    EpistemicStatus? Status,
+    bool Confirmed);

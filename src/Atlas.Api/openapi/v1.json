@@ -150,7 +150,8 @@
                       "family": "application",
                       "label": "изучается в",
                       "claim": "Свет изучает оптика.",
-                      "status": "established"
+                      "status": "established",
+                      "confirmed": true
                     }
                   ],
                   "fogCount": 212,
@@ -165,7 +166,8 @@
                         "family": "application",
                         "label": "изучается в",
                         "claim": "Свет изучает оптика.",
-                        "status": "established"
+                        "status": "established",
+                        "confirmed": true
                       }
                     ],
                     "check": "pending",
@@ -181,6 +183,7 @@
                   },
                   "cardWriting": false,
                   "cardWritingP50Seconds": 8,
+                  "linksWriting": false,
                   "dry": false
                 }
               }
@@ -317,7 +320,8 @@
                       "family": "application",
                       "label": "изучается в",
                       "claim": "Свет изучает оптика.",
-                      "status": "established"
+                      "status": "established",
+                      "confirmed": true
                     }
                   ],
                   "fogCount": 212,
@@ -332,7 +336,8 @@
                         "family": "application",
                         "label": "изучается в",
                         "claim": "Свет изучает оптика.",
-                        "status": "established"
+                        "status": "established",
+                        "confirmed": true
                       }
                     ],
                     "check": "pending",
@@ -348,6 +353,7 @@
                   },
                   "cardWriting": false,
                   "cardWritingP50Seconds": 8,
+                  "linksWriting": false,
                   "dry": false
                 }
               }
@@ -1123,7 +1129,8 @@
                       "family": null,
                       "label": null,
                       "claim": null,
-                      "status": null
+                      "status": null,
+                      "confirmed": true
                     },
                     {
                       "to": 3110,
@@ -1132,13 +1139,15 @@
                       "family": null,
                       "label": null,
                       "claim": null,
-                      "status": null
+                      "status": null,
+                      "confirmed": true
                     }
                   ],
                   "fogCount": 212,
                   "card": null,
                   "cardWriting": false,
-                  "cardWritingP50Seconds": 8
+                  "cardWritingP50Seconds": 8,
+                  "linksWriting": false
                 }
               }
             }
@@ -1224,13 +1233,15 @@
                         "family": null,
                         "label": null,
                         "claim": null,
-                        "status": null
+                        "status": null,
+                        "confirmed": true
                       }
                     ],
                     "fogCount": 212,
                     "card": null,
                     "cardWriting": false,
-                    "cardWritingP50Seconds": 8
+                    "cardWritingP50Seconds": 8,
+                    "linksWriting": false
                   },
                   "firstVisit": false
                 }
@@ -1368,13 +1379,15 @@
                         "family": null,
                         "label": null,
                         "claim": null,
-                        "status": null
+                        "status": null,
+                        "confirmed": true
                       }
                     ],
                     "fogCount": 212,
                     "card": null,
                     "cardWriting": false,
-                    "cardWritingP50Seconds": 8
+                    "cardWritingP50Seconds": 8,
+                    "linksWriting": false
                   },
                   "firstVisit": false
                 }
@@ -1629,7 +1642,8 @@
           "fogCount",
           "card",
           "cardWriting",
-          "cardWritingP50Seconds"
+          "cardWritingP50Seconds",
+          "linksWriting"
         ],
         "type": "object",
         "properties": {
@@ -1714,6 +1728,10 @@
             "type": "number",
             "description": "The median time of writing a card, seconds with one decimal; 8 when there are too few.",
             "format": "double"
+          },
+          "linksWriting": {
+            "type": "boolean",
+            "description": "Links of this knowledge are being proposed right now; never true together with `cardWriting`."
           }
         },
         "description": "A knowledge as the sky shows it when the traveller stands on it (plan B001, \"Знание\")."
@@ -2025,7 +2043,8 @@
           "family",
           "label",
           "claim",
-          "status"
+          "status",
+          "confirmed"
         ],
         "type": "object",
         "properties": {
@@ -2080,6 +2099,10 @@
                 "$ref": "#/components/schemas/EpistemicStatus"
               }
             ]
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "The target is a knowledge a source stands behind (its origin is not `ai`); false for one the AI named that no article has."
           }
         },
         "description": "A way from a knowledge to another: a link of its card or a candidate from the article."
@@ -2151,6 +2174,7 @@
           "card",
           "cardWriting",
           "cardWritingP50Seconds",
+          "linksWriting",
           "dry"
         ],
         "type": "object",
@@ -2237,6 +2261,10 @@
             "description": "The median time of writing a card, seconds with one decimal.",
             "format": "double"
           },
+          "linksWriting": {
+            "type": "boolean",
+            "description": "Always false here: no proposal of links is the answer of a write."
+          },
           "dry": {
             "type": "boolean",
             "description": "True for a trial run: nothing of this was saved."
@@ -2281,7 +2309,8 @@
           "family",
           "label",
           "claim",
-          "status"
+          "status",
+          "confirmed"
         ],
         "type": "object",
         "properties": {
@@ -2339,6 +2368,10 @@
                 "$ref": "#/components/schemas/EpistemicStatus"
               }
             ]
+          },
+          "confirmed": {
+            "type": "boolean",
+            "description": "The target is a knowledge a source stands behind (its origin is not `ai`)."
           }
         },
         "description": "A way in the answer of a write: the same as Way, but `to` is null for a knowledge that a trial run only pretended to create (spec B003, \"Пробный прогон\"). The schema of the readings keeps `to` a number."

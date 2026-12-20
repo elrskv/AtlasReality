@@ -20,6 +20,7 @@ namespace Atlas.Application.Features.Cards;
 /// <param name="Card">The card; null when none was written.</param>
 /// <param name="CardWriting">Always false here: the write that gave this answer is over.</param>
 /// <param name="CardWritingP50Seconds">The median time of writing a card, seconds with one decimal.</param>
+/// <param name="LinksWriting">Always false here: no proposal of links is the answer of a write.</param>
 /// <param name="Dry">True for a trial run: nothing of this was saved.</param>
 /// <example>
 /// {
@@ -34,7 +35,7 @@ namespace Atlas.Application.Features.Cards;
 ///   "ways": [
 ///     {
 ///       "to": 3110, "name": "Оптика", "kind": "concept", "family": "application", "label": "изучается в",
-///       "claim": "Свет изучает оптика.", "status": "established"
+///       "claim": "Свет изучает оптика.", "status": "established", "confirmed": true
 ///     }
 ///   ],
 ///   "fogCount": 212,
@@ -44,7 +45,7 @@ namespace Atlas.Application.Features.Cards;
 ///     "links": [
 ///       {
 ///         "to": 3110, "name": "Оптика", "kind": "concept", "family": "application", "label": "изучается в",
-///         "claim": "Свет изучает оптика.", "status": "established"
+///         "claim": "Свет изучает оптика.", "status": "established", "confirmed": true
 ///       }
 ///     ],
 ///     "check": "pending",
@@ -54,6 +55,7 @@ namespace Atlas.Application.Features.Cards;
 ///   },
 ///   "cardWriting": false,
 ///   "cardWritingP50Seconds": 8,
+///   "linksWriting": false,
 ///   "dry": false
 /// }
 /// </example>
@@ -71,4 +73,5 @@ public sealed record WrittenKnowledgeView(
     WrittenCardView? Card,
     bool CardWriting,
     double CardWritingP50Seconds,
+    bool LinksWriting,
     bool Dry);

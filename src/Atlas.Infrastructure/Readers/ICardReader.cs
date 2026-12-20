@@ -17,4 +17,13 @@ internal interface ICardReader
     /// <param name="ids">The knowledge numbers.</param>
     /// <param name="ct">Cancels the reads.</param>
     Task<Dictionary<int, Way>> DetailsAsync(AtlasReadDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct);
+
+    /// <summary>
+    /// The proposed links of the knowledge: its live links written by a call that proposed links. A trace of a probe is not one.
+    /// In the order of the card's links.
+    /// </summary>
+    /// <param name="db">The context of the reading.</param>
+    /// <param name="id">The knowledge number, already followed through the merges.</param>
+    /// <param name="ct">Cancels the reads.</param>
+    Task<List<Way>> ProposedAsync(AtlasReadDbContext db, int id, CancellationToken ct);
 }
