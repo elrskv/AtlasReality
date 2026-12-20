@@ -1,11 +1,11 @@
 // The sky's folders on disk against structure.ts (frontend standard, section 2; TD-54), and the import
 // rules built from it, run on made-up paths.
-import { readdirSync, readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
 import { describe, expect, it } from 'vitest';
-import { FLAT_LIMIT, importBlocks, LAYERS, ORDER } from '../structure';
+import { FLAT_LIMIT, importBlocks, LAYERS, ORDER, shortestPath } from '../structure';
 
 const SKY = fileURLToPath(new URL('..', import.meta.url));
 const SRC = join(SKY, 'src');
@@ -23,21 +23,6 @@ const files = (dir: string) =>
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
 const isCode = (name: string) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name);
-const isHelper = (name: string) => /(\.test|^testing|Testing|Fakes)\.tsx?$/.test(name);
-const walk = (dir: string): string[] =>
-  entries(dir).flatMap((entry) => {
-    if (entry.name.startsWith('.')) return [];
-    const path = join(dir, entry.name);
-    return entry.isDirectory() ? walk(path) : [path];
-  });
-
-// `no-restricted-imports` does not see `import(...)`, so production code keeps to static imports (TD-55).
-it('production code has no dynamic import, which the import rules could not see', () => {
-  const dynamic = walk(SRC)
-    .filter((path) => isCode(path) && !isHelper(path.split(/[/\\]/).pop() ?? ''))
-    .filter((path) => /\bimport\s*\(/.test(readFileSync(path, 'utf8')));
-  expect(dynamic).toEqual([]);
-});
 
 describe('the folders on disk', () => {
   const split = LAYERS.filter((layer) => ORDER[layer].length > 0);
@@ -78,10 +63,40 @@ describe('the folders on disk', () => {
 describe('the import rules', () => {
   const config: Linter.Config[] = [{ files: ['**/*.ts', '**/*.tsx'] }, ...importBlocks()];
   const linter = new Linter({ cwd: SKY });
-  const reported = (path: string, from: string) =>
+  const RULES = ['no-restricted-imports', 'structure/shortest-import', 'structure/static-import'];
+  const flagged = (path: string, code: string) =>
     linter
-      .verify(`import { x } from '${from}';\nexport const y = x;\n`, config, join(SKY, path))
-      .filter((message) => message.ruleId === 'no-restricted-imports').length > 0;
+      .verify(code, config, join(SKY, path))
+      .filter((message) => message.ruleId !== null && RULES.includes(message.ruleId)).length > 0;
+  const reported = (path: string, from: string) =>
+    flagged(path, `import { x } from '${from}';\nexport const y = x;\n`);
+
+  it('find the shortest spelling of a relative path', () => {
+    expect(shortestPath(join(SKY, 'src/game/core/a.ts'), '../sky/stars')).toBe('../sky/stars');
+    expect(shortestPath(join(SKY, 'src/game/core/a.ts'), '../core/model')).toBe('./model');
+    expect(shortestPath(join(SKY, 'src/wiring/a.ts'), '../main')).toBe('../main');
+  });
+
+  it('take a path that leaves its folder and comes back as a detour', () => {
+    expect(reported('src/wiring/makeCard.ts', '../wiring/makeAnswer')).toBe(true);
+    expect(reported('src/wiring/makeCard.ts', '../../src/main')).toBe(true);
+    expect(reported('src/game/core/model.ts', '../../../src/game/sky/stars')).toBe(true);
+    expect(reported('src/game/core/a.ts', '../../../src/game/card/cardText')).toBe(true);
+    expect(reported('src/api/a.ts', '../../src/main')).toBe(true);
+    expect(reported('src/game/core/a.test.ts', '../core/model')).toBe(true);
+  });
+
+  it('keep production code to static imports, however import() is written', () => {
+    expect(flagged('src/game/core/a.ts', "export const m = import('../card/cardText');")).toBe(true);
+    expect(flagged('src/game/core/a.ts', "export const m = import /* lazy */ ('../card/cardText');")).toBe(
+      true,
+    );
+    expect(flagged('src/game/core/a.ts', "// import('../card/cardText') would\nexport const m = 1;")).toBe(
+      false,
+    );
+    expect(flagged('src/game/core/a.ts', "export const m = 'import(x)';")).toBe(false);
+    expect(flagged('src/engine/scene/frame.test.ts', "export const m = import('./frame');")).toBe(false);
+  });
 
   it('report an import of a later folder', () => {
     expect(reported('src/game/core/a.ts', '../sky/stars')).toBe(true);

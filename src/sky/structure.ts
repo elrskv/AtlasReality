@@ -2,7 +2,8 @@
 // and the import rules that keep them apart. eslint.config.js builds its import blocks from here, and
 // dev/structure.test.ts checks the folders on disk against the same lists.
 
-import type { Linter } from 'eslint';
+import { dirname, relative, resolve, sep } from 'node:path';
+import type { ESLint, Linter, Rule } from 'eslint';
 
 /** A `no-restricted-imports` pattern: a glob group or a regular expression, with the reason. */
 type ImportPattern =
@@ -39,11 +40,56 @@ const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|[^/]+\\.test)(\\.[j
 const HELPER_MESSAGE =
   'Production code does not import a test or a test helper (frontend standard, section 2).';
 
-// A relative path in its one canonical form (`./x`, `../../a/b`): no `.` or `..` segment after the leading run
-// and no empty segment, so `.././sky/x` cannot slip past the folder order written for `../sky/x`.
-const CANONICAL = '^(?=\\.)(?!(\\./|(\\.\\./)+)([\\w@-][\\w.@-]*/)*[\\w@-][\\w.@-]*$)';
-const CANONICAL_MESSAGE =
-  'Write a relative import in its shortest form: ./x or ../x, no ./ or ../ inside the path.';
+/** The shortest relative spelling of `specifier` from the file `from`: `./x`, `../x`, `../../a/b`. */
+export function shortestPath(from: string, specifier: string): string {
+  const path = relative(dirname(from), resolve(dirname(from), specifier))
+    .split(sep)
+    .join('/');
+  return path.startsWith('../') || path === '..' ? path : `./${path}`;
+}
+
+/**
+ * Every relative import is spelled as the shortest path from its file. The patterns below read the path as
+ * written, so a detour (`.././sky/x`, `../wiring/x` from `wiring/`, `../../../src/game/sky/x`) would walk around
+ * them; with only one spelling allowed, the folder order and the assembly rules see every import.
+ */
+const shortestImport: Rule.RuleModule = {
+  meta: { type: 'problem', schema: [], messages: { longer: 'Write this import as {{shortest}}.' } },
+  create(context) {
+    const check = (specifier: unknown, node: Rule.Node): void => {
+      if (typeof specifier !== 'string' || !specifier.startsWith('.')) return;
+      const shortest = shortestPath(context.filename, specifier);
+      if (shortest !== specifier) context.report({ node, messageId: 'longer', data: { shortest } });
+    };
+    return {
+      ImportDeclaration: (node) => {
+        check(node.source.value, node);
+      },
+      ExportNamedDeclaration: (node) => {
+        if (node.source) check(node.source.value, node);
+      },
+      ExportAllDeclaration: (node) => {
+        check(node.source.value, node);
+      },
+    };
+  },
+};
+
+/** Production code imports statically: `no-restricted-imports` and the order cannot see `import(...)`. */
+const staticImport: Rule.RuleModule = {
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: { dynamic: 'Production code imports statically: the import rules do not see import().' },
+  },
+  create: (context) => ({
+    ImportExpression: (node) => {
+      context.report({ node, messageId: 'dynamic' });
+    },
+  }),
+};
+
+const plugin: ESLint.Plugin = { rules: { 'shortest-import': shortestImport, 'static-import': staticImport } };
 
 const RENDERING = ['three', 'three/*'];
 // `@preact/signals-core` is not markup: game state is built on it, the windows read it through `@preact/signals`.
@@ -74,14 +120,12 @@ const LAYER_RULES: Readonly<Record<Layer, { readonly message: string; readonly g
 // ESLint compiles `regex` case-insensitively unless told otherwise; paths here are exact.
 const exact = (regex: string, message: string): ImportPattern => ({ regex, message, caseSensitive: true });
 const helper = exact(HELPER_IMPORT, HELPER_MESSAGE);
-const canonical = exact(CANONICAL, CANONICAL_MESSAGE);
 const noMain = exact('^(\\.\\./)+main(\\.[jt]sx?)?$', ASSEMBLY);
 
 const layerPatterns = (layer: Layer): ImportPattern[] => [
   ...LAYER_RULES[layer].groups.map((group) => ({ group, message: LAYER_RULES[layer].message })),
   noMain,
   exact('(^|/)wiring/', ASSEMBLY),
-  canonical,
 ];
 
 const restrict = (patterns: ImportPattern[]): Linter.RulesRecord => ({
@@ -128,18 +172,18 @@ export const importBlocks = (): Linter.Config[] => [
     { files: [`src/${layer}/**`], rules: restrict(layerPatterns(layer)) },
     ...productionBlocks(layer),
   ]),
-  { files: ['src/main.ts', 'src/main.tsx', 'src/wiring/**'], rules: restrict([canonical]) },
-  { files: ['src/main.ts', 'src/main.tsx'], rules: restrict([canonical, helper]) },
+  { files: ['src/main.ts', 'src/main.tsx'], rules: restrict([helper]) },
   {
     // Each assembly file builds one piece for main.ts: it imports neither main.ts nor another assembly file.
-    // Its test imports it, and is left to the block above.
+    // Its test imports it, and is left free.
     files: ['src/wiring/**'],
     ignores: [...HELPERS],
     rules: restrict([
-      canonical,
       helper,
       noMain,
       exact('^\\./', 'Only main.ts imports an assembly file (frontend standard, section 4).'),
     ]),
   },
+  { files: ['src/**'], plugins: { structure: plugin }, rules: { 'structure/shortest-import': 'error' } },
+  { files: ['src/**'], ignores: [...HELPERS], rules: { 'structure/static-import': 'error' } },
 ];
