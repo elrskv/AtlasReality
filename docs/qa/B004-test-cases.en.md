@@ -21,3 +21,14 @@ Verdict: PASS, no open blocker or major. `b004-api` 12/12.
 | 11 observation (real AI) | not run (subscription; only on the author's word) |
 
 Beyond the criteria: ids `abc`, `0`, `-5` → 404 Russian problem; `dry=maybe` and `dry` twice → 400; GET on the address → 405; a foreign Origin → 403.
+
+## Criterion 11 — observation with the real AI (author's word via the product-owner session, 20 Dec 2026)
+
+Instance: qa-ai 5192 (the same 347a39f build, copy `atlas_qa`, ForceDry, so it cannot write), real AI, one call each, same star outside the register (R, "Эффект стеклянного маятника"), both dry:
+
+| Call | Status | Time | Response size |
+|---|---|---|---|
+| `POST …/links?dry=true` | 200 | 14.3 s | 2.7 KB (5 ways, all `confirmed` targets from the register) |
+| `POST …/card?dry=true` | 200 | 19.1 s | 6.9 KB (text + links) |
+
+Links came back lighter than the card (the answer is about 40 % of the size, about 5 s faster), but one call each proves nothing about timing (spec). The raw AI answer length is not kept on a dry run (no `generation` row), so the response size stands in for it. No question call was made, to spare the subscription. Instance stopped.
