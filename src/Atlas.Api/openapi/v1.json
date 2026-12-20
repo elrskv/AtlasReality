@@ -1702,7 +1702,7 @@
             "items": {
               "$ref": "#/components/schemas/Way"
             },
-            "description": "A star with a card: exactly the live links of its card, no candidates. A star without a card: the first candidates of its article (B001, refinement 20; B003)."
+            "description": "A star with a card: exactly the live links of its card, no candidates. A star without a card: the live links the AI proposed for it (B004), if there are any; otherwise the first candidates of its article (B001, refinement 20; B003)."
           },
           "fogCount": {
             "type": "integer",
@@ -2105,7 +2105,7 @@
             "description": "The target is a knowledge a source stands behind (its origin is not `ai`); false for one the AI named that no article has."
           }
         },
-        "description": "A way from a knowledge to another: a link of its card or a candidate from the article."
+        "description": "A way from a knowledge to another: a link of its card, a link the AI proposed (B004; it has a family, label and claim like a card link), or a candidate from the article."
       },
       "WrittenCardView": {
         "required": [

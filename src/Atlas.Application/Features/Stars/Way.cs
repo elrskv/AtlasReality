@@ -2,7 +2,10 @@ using Atlas.Domain.Codes;
 
 namespace Atlas.Application.Features.Stars;
 
-/// <summary>A way from a knowledge to another: a link of its card or a candidate from the article.</summary>
+/// <summary>
+/// A way from a knowledge to another: a link of its card, a link the AI proposed (B004; it has a family, label and claim like a card
+/// link), or a candidate from the article.
+/// </summary>
 /// <param name="To">The knowledge the way leads to.</param>
 /// <param name="Name">Its title.</param>
 /// <param name="Kind">Its kind; null when unknown.</param>

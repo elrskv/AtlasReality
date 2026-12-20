@@ -15,8 +15,8 @@ namespace Atlas.Application.Features.Stars;
 /// <param name="AreaNodes">The knowledge it belongs to as areas, the strongest first; at most four.</param>
 /// <param name="ArticleStart">The start of the article; null for a knowledge without one.</param>
 /// <param name="Ways">
-/// A star with a card: exactly the live links of its card, no candidates. A star without a card: the first candidates of its article
-/// (B001, refinement 20; B003).
+/// A star with a card: exactly the live links of its card, no candidates. A star without a card: the live links the AI proposed for
+/// it (B004), if there are any; otherwise the first candidates of its article (B001, refinement 20; B003).
 /// </param>
 /// <param name="FogCount">Candidates not among the ways.</param>
 /// <param name="Card">The card the AI wrote; null until one is written.</param>

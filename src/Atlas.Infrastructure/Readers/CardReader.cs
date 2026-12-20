@@ -168,6 +168,11 @@ internal sealed class CardReader : ICardReader
             .ThenBy(l => l.Id)
             .Select(l => new { l.Id, l.ToId, Family = l.Kind!.Family!.Code, l.Kind.Label })
             .ToListAsync(ct);
+        if (links.Count == 0)
+        {
+            return [];
+        }
+
         var shown = links.DistinctBy(l => l.ToId).ToList();
         Dictionary<int, Way> targets = await DetailsAsync(db, [.. shown.Select(l => l.ToId)], ct);
         Dictionary<int, (string? Body, EpistemicStatus? Status)> claims = await ReadClaimsAsync(db, [.. shown.Select(l => l.Id)], ct);

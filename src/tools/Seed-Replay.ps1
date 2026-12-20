@@ -12,7 +12,9 @@ The order on a copy: New-Copy.ps1 -> migrate --database <name> -> Seed-Replay.ps
 Usage: powershell -File src\tools\Seed-Replay.ps1 -Database atlas_test
 #>
 param(
-    [Parameter(Mandatory)][ValidateSet('atlas_test', 'atlas_try', 'atlas_qa')][string]$Database)
+    [Parameter(Mandatory)][ValidateSet('atlas_test', 'atlas_try', 'atlas_qa')][string]$Database,
+    # The seed of another checkout (Deploy-Qa.ps1 passes the one of the deployed commit); the default is this repository's.
+    [string]$SqlFile)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Pg.ps1')
 
@@ -21,7 +23,8 @@ if (-not (Test-DatabaseMark $Database $CopyMark)) {
     throw "$Database has no copy mark: it was not made by New-Copy.ps1 and is not seeded. Look at it by hand."
 }
 
-$sqlFile = Join-Path $repo 'src\Atlas.Tests\replay\links-stars.sql'
+$sqlFile = if ($SqlFile) { $SqlFile } else { Join-Path $repo 'src\Atlas.Tests\replay\links-stars.sql' }
+if (-not (Test-Path $sqlFile)) { throw "no seed file $sqlFile" }
 # -A -t: the numbers as "title = id" lines. The file is UTF-8; the client encoding is set so the Russian text is read as it is.
 $env:PGCLIENTENCODING = 'UTF8'
 & (Join-Path $PgBin 'psql.exe') -d $Database -w -At -q -v ON_ERROR_STOP=1 -f $sqlFile

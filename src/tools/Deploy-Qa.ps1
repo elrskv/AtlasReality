@@ -130,7 +130,13 @@ Invoke-Step "$QaDb migrated" {
     } finally { Pop-Location; Remove-Item Env:Atlas__Db__PasswordFile }
 }
 # The stars and targets of the recorded answers for the proposed links (idempotent; B004 plan, "Recorded answers").
-Invoke-Step "$QaDb seeded" { & (Join-Path $PSScriptRoot 'Seed-Replay.ps1') -Database $QaDb }
+# The seed is the deployed commit's own, so the data matches its recorded answers; a commit from before B004 has none.
+$seed = Join-Path $checkout 'src\Atlas.Tests\replay\links-stars.sql'
+if (Test-Path $seed) {
+    Invoke-Step "$QaDb seeded" { & (Join-Path $PSScriptRoot 'Seed-Replay.ps1') -Database $QaDb -SqlFile $seed }
+} else {
+    "$QaDb not seeded: the commit has no links-stars.sql"
+}
 $after = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
 $applied = @($after | Where-Object { $before -notcontains $_ })
 # The history was checked before migrating; the result is checked again before anything is recorded as deployed.
