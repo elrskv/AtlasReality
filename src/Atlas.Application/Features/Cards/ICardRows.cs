@@ -32,6 +32,24 @@ internal interface ICardRows
     /// <param name="kinds">What <see cref="LockKindsAsync"/> returned.</param>
     /// <param name="ct">Cancels the read of the links of the article.</param>
     Task<AttachedCard> AttachAsync(CardRowsInput input, LinkKindMap kinds, CancellationToken ct);
+
+    /// <summary>
+    /// Sets aside every live link of the knowledge: the traces of the probe that a star without a description still holds, retired
+    /// before the new links are written so that their targets are free. The rows stay. Saved alone: EF Core does not promise the order
+    /// of the commands of one save, and the unique index of the live links must see the retiring first.
+    /// </summary>
+    /// <param name="id">The knowledge the links start from.</param>
+    /// <param name="ct">Cancels the read and the save.</param>
+    Task RetireLiveLinksAsync(int id, CancellationToken ct);
+
+    /// <summary>
+    /// Adds to the write entrance the call (<c>links</c>), the links, their claims, the reconciliation of each link and the knowledge
+    /// made for the names that are new: no description and no mentions.
+    /// </summary>
+    /// <param name="input">What the AI wrote and what its names resolved to.</param>
+    /// <param name="kinds">What <see cref="LockKindsAsync"/> returned.</param>
+    /// <param name="ct">Cancels the read of the links of the article.</param>
+    Task<AttachedLinks> AttachLinksAsync(LinksRowsInput input, LinkKindMap kinds, CancellationToken ct);
 }
 
 /// <summary>A link of the card ready to be written: what the AI said, its family and what the target resolved to.</summary>
@@ -57,6 +75,15 @@ internal sealed record CardRowsInput(
     IReadOnlyList<CardLinkRow> Links,
     IReadOnlyList<Resolution> Mentions);
 
+/// <summary>What <see cref="ICardRows.AttachLinksAsync"/> writes.</summary>
+/// <param name="KnowledgeId">The star.</param>
+/// <param name="PromptVersion">The version of the request, stored with the call.</param>
+/// <param name="Reply">The reply of the AI: the model and the duration are stored.</param>
+/// <param name="RawJson">The accepted object of the answer, stored as <c>raw_output</c>.</param>
+/// <param name="Links">The links after selection, in the order of the answer.</param>
+internal sealed record LinksRowsInput(
+    int KnowledgeId, string PromptVersion, AiReply Reply, string RawJson, IReadOnlyList<CardLinkRow> Links);
+
 /// <summary>A link with the rows that go with it.</summary>
 /// <param name="Link">The link row.</param>
 /// <param name="Claim">Its claim.</param>
@@ -75,6 +102,12 @@ internal sealed record AttachedCard(
     IReadOnlyList<AttachedLink> Links,
     IReadOnlyList<Reconciliation> Mentions,
     IReadOnlyList<Knowledge> Created);
+
+/// <summary>The rows added for the proposed links, before they are saved.</summary>
+/// <param name="Generation">The call.</param>
+/// <param name="Links">The links with their claims and reconciliation, in the order of the input.</param>
+/// <param name="Created">The knowledge made for new names, each once.</param>
+internal sealed record AttachedLinks(Generation Generation, IReadOnlyList<AttachedLink> Links, IReadOnlyList<Knowledge> Created);
 
 /// <summary>
 /// The link kinds of the families of a card: the ones the dictionary has and the ones made now. A wording is looked up without regard

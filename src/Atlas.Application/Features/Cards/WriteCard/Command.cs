@@ -5,7 +5,6 @@ using Atlas.Application.Common.Persistence;
 using Atlas.Application.Features.Cards.Ai;
 using Atlas.Application.Features.Questions;
 using Atlas.Application.Features.Stars;
-using Atlas.Domain;
 using Atlas.Domain.Reconciling;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
@@ -31,7 +30,6 @@ internal sealed partial class Handler(
     IAtlasDb db,
     IKnowledgeReader reader,
     CardFinish finish,
-    TimeProvider time,
     ILogger<Handler> logger) : ICommandHandler<Command, WrittenKnowledgeView>
 {
     /// <summary>The most ways a card keeps (spec B003, UC-1).</summary>
@@ -72,14 +70,16 @@ internal sealed partial class Handler(
         // A target that was merged is replaced by the knowledge it went into, along the whole chain, before the star itself and the
         // repeats are dropped: two names of one knowledge are one way.
         Resolution[] targets = await MergedTargets.FinalAsync(db, [.. resolved.Take(answer.Links.Count)], ct);
-        List<CardLinkRow> chosen = Choose(id, source, answer, targets);
+        // The selection: the star itself goes, a repeated target goes, then the first six; each one that goes is told in the log.
+        List<CardLinkRow> chosen = LinkChoice.Take(
+            id, source.Families, answer.Links, targets, MaxLinks, reason => LogLinkDropped(logger, id, reason));
         Resolution[] mentions = [.. resolved.Skip(answer.Links.Count)];
 
         await using IWriteTransaction transaction = await transactions.BeginAsync(ct);
         // The locks of the names come first and the locks of the link kinds after them: one order everywhere (plan, step 7).
         (chosen, mentions) = await SettleNamesAsync(transaction, chosen, mentions, ct);
         LinkKindMap kinds = await rows.LockKindsAsync(transaction, chosen, ct);
-        await RetireTracesAsync(id, ct);
+        await rows.RetireLiveLinksAsync(id, ct);
 
         var input = new CardRowsInput(id, CardPrompt.Version, reply, answer.Json, answer.Description, chosen, mentions);
         AttachedCard attached = await rows.AttachAsync(input, kinds, ct);
@@ -87,33 +87,6 @@ internal sealed partial class Handler(
 
         // Steps 10-14: the place, the answer read in the transaction, the limit, the commit, the queue.
         return await finish.FinishAsync(id, transaction, attached, ct, stopping);
-    }
-
-    // The selection of the links, in this order, with the limit of six last: the star itself goes, a repeated target goes (the first
-    // stays), then the first six of what is left. Each one that goes is told in the log with its reason.
-    private List<CardLinkRow> Choose(int id, CardSource source, CardAnswer answer, Resolution[] resolved)
-    {
-        var chosen = new List<CardLinkRow>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        for (int i = 0; i < answer.Links.Count; i++)
-        {
-            CardAnswerLink link = answer.Links[i];
-            Resolution target = resolved[i];
-            string? why = target.KnowledgeId == id ? "the target is the star itself"
-                : !seen.Add(target.KnowledgeId is { } known ? "id:" + known : "new:" + target.Norm) ? "the target repeats"
-                : chosen.Count >= MaxLinks ? "more than six links"
-                : null;
-            if (why is not null)
-            {
-                LogLinkDropped(logger, id, $"link to {link.To}: {why}");
-                continue;
-            }
-
-            short family = source.Families.First(f => string.Equals(f.Code, link.Family, StringComparison.OrdinalIgnoreCase)).Id;
-            chosen.Add(new CardLinkRow(link, family, target));
-        }
-
-        return chosen.Count == 0 ? throw new AiBadAnswerException(MessageKey.AiCardNoLinks.With()) : chosen;
     }
 
     // Under the locks of the new names another request may have made one of them: the resolutions are looked at again.
@@ -129,26 +102,6 @@ internal sealed partial class Handler(
 
         List<CardLinkRow> links = [.. chosen.Select((l, i) => l with { Target = settled.Resolutions[i] })];
         return (links, [.. settled.Resolutions.Skip(chosen.Count)]);
-    }
-
-    // The links a star still holds without a description are traces of the probe: they are retired in this transaction, before the new
-    // ones are written, so that their targets are free (spec 1.0.5). The rows stay. Saved alone: EF Core does not promise the order of the
-    // commands of one save, and the unique index of the live links must see the retiring first.
-    private async Task RetireTracesAsync(int id, CancellationToken ct)
-    {
-        List<Link> traces = await db.Links.Where(l => l.FromId == id && l.RetiredAt == null).ToListAsync(ct);
-        if (traces.Count == 0)
-        {
-            return;
-        }
-
-        DateTimeOffset now = time.GetUtcNow();
-        foreach (Link link in traces)
-        {
-            link.RetiredAt = now;
-        }
-
-        await db.SaveChangesAsync(ct);
     }
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Card of knowledge {KnowledgeId}: {Reason}")]

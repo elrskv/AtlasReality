@@ -51,6 +51,8 @@ public static class ApplicationSetup
         services.AddScoped<ICardTurn, CardTurn>();
         // The end of a write of a card and of a "more": the place, the answer, the commit, the queue.
         services.AddScoped<CardFinish>();
+        // The end of the write of proposed links: the answer, the commit under the deadline, the outcome by the status of the transaction.
+        services.AddScoped<LinksFinish>();
         // Reads the primary database in a scope of its own when the confirmation of a commit is lost.
         services.AddScoped<ICommitOutcome, CommitOutcome>();
         // Checks Atlas:Verification at start; the binding of the section is done by the API, which owns the configuration.

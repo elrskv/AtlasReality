@@ -1,3 +1,4 @@
+using Atlas.Application.Common.Ai;
 using Atlas.Application.Common.Persistence;
 using Atlas.Application.Features.Cards.Ai;
 using Atlas.Application.Features.Questions;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Atlas.Application.Features.Cards;
 
 /// <inheritdoc />
-internal sealed class CardRows(IAtlasDb db, INameSettling names, ICardSourceReader sources) : ICardRows
+internal sealed class CardRows(IAtlasDb db, INameSettling names, ICardSourceReader sources, TimeProvider time) : ICardRows
 {
     /// <inheritdoc />
     public async Task<LinkKindMap> LockKindsAsync(
@@ -38,16 +39,7 @@ internal sealed class CardRows(IAtlasDb db, INameSettling names, ICardSourceRead
     /// <inheritdoc />
     public async Task<AttachedCard> AttachAsync(CardRowsInput input, LinkKindMap kinds, CancellationToken ct)
     {
-        var generation = new Generation
-        {
-            Purpose = GenerationPurpose.Card,
-            Model = input.Reply.Model,
-            PromptVersion = input.PromptVersion,
-            KnowledgeId = input.KnowledgeId,
-            DurationMs = input.Reply.DurationMs,
-            RawOutput = input.RawJson,
-        };
-        db.Generations.Add(generation);
+        Generation generation = AddGeneration(GenerationPurpose.Card, input.KnowledgeId, input.PromptVersion, input.Reply, input.RawJson);
         var description = new Description
         {
             KnowledgeId = input.KnowledgeId,
@@ -69,7 +61,7 @@ internal sealed class CardRows(IAtlasDb db, INameSettling names, ICardSourceRead
         var links = new List<AttachedLink>(input.Links.Count);
         for (int i = 0; i < input.Links.Count; i++)
         {
-            links.Add(AttachLink(input, input.Links[i], made[i], generation, inArticle, kinds));
+            links.Add(AttachLink(input.KnowledgeId, input.Links[i], made[i], generation, inArticle, kinds));
         }
 
         var mentioned = new List<Reconciliation>(mentions.Length);
@@ -83,13 +75,63 @@ internal sealed class CardRows(IAtlasDb db, INameSettling names, ICardSourceRead
         return new AttachedCard(generation, description, links, mentioned, [.. made.OfType<Knowledge>().Distinct()]);
     }
 
+    /// <inheritdoc />
+    public async Task RetireLiveLinksAsync(int id, CancellationToken ct)
+    {
+        List<Link> live = await db.Links.Where(l => l.FromId == id && l.RetiredAt == null).ToListAsync(ct);
+        if (live.Count == 0)
+        {
+            return;
+        }
+
+        DateTimeOffset now = time.GetUtcNow();
+        foreach (Link link in live)
+        {
+            link.RetiredAt = now;
+        }
+
+        await db.SaveChangesAsync(ct);
+    }
+
+    /// <inheritdoc />
+    public async Task<AttachedLinks> AttachLinksAsync(LinksRowsInput input, LinkKindMap kinds, CancellationToken ct)
+    {
+        Generation generation = AddGeneration(GenerationPurpose.Links, input.KnowledgeId, input.PromptVersion, input.Reply, input.RawJson);
+        IReadOnlyList<Knowledge?> made = names.Materialize([.. input.Links.Select(l => l.Target)]);
+        int[] known = [.. input.Links.Select(l => l.Target.KnowledgeId).OfType<int>().Distinct()];
+        IReadOnlySet<int> inArticle = await sources.ArticleLinksAsync(input.KnowledgeId, known, ct);
+
+        var links = new List<AttachedLink>(input.Links.Count);
+        for (int i = 0; i < input.Links.Count; i++)
+        {
+            links.Add(AttachLink(input.KnowledgeId, input.Links[i], made[i], generation, inArticle, kinds));
+        }
+
+        return new AttachedLinks(generation, links, [.. made.OfType<Knowledge>().Distinct()]);
+    }
+
+    private Generation AddGeneration(GenerationPurpose purpose, int knowledgeId, string promptVersion, AiReply reply, string rawJson)
+    {
+        var generation = new Generation
+        {
+            Purpose = purpose,
+            Model = reply.Model,
+            PromptVersion = promptVersion,
+            KnowledgeId = knowledgeId,
+            DurationMs = reply.DurationMs,
+            RawOutput = rawJson,
+        };
+        db.Generations.Add(generation);
+        return generation;
+    }
+
     private AttachedLink AttachLink(
-        CardRowsInput input, CardLinkRow row, Knowledge? fresh, Generation generation, IReadOnlySet<int> inArticle, LinkKindMap kinds)
+        int star, CardLinkRow row, Knowledge? fresh, Generation generation, IReadOnlySet<int> inArticle, LinkKindMap kinds)
     {
         CardAnswerLink answer = row.Answer;
         var link = new Link
         {
-            FromId = input.KnowledgeId,
+            FromId = star,
             Origin = OriginOf(row, fresh, inArticle),
             Generation = generation,
         };

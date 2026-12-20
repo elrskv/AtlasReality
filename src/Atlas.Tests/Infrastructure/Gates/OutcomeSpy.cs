@@ -19,5 +19,11 @@ internal sealed class OutcomeSpy(ICommitOutcome inner, GateHooks hooks) : ICommi
         return await inner.DescriptionOfGenerationExistsAsync(generationId, stopping);
     }
 
+    public async Task<bool> GenerationWrittenAsync(int generationId, long? transactionId, CancellationToken stopping)
+    {
+        await BeforeAsync();
+        return await inner.GenerationWrittenAsync(generationId, transactionId, stopping);
+    }
+
     private Task BeforeAsync() => hooks.BeforeOutcomeRead is { } before ? before() : Task.CompletedTask;
 }
