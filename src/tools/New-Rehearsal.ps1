@@ -18,15 +18,15 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Pg.ps1')
 
 $name = 'atlas_rehearsal'
-$mark = 'rehearsal of a migration made by New-Rehearsal.ps1'
+$mark = $RehearsalMark
 if ($name -eq $WorkingDb) { throw 'refusing to touch the working database' }
 
 $path = if (Test-Path -LiteralPath $Dump) { (Resolve-Path -LiteralPath $Dump).Path } else { Join-Path (Join-Path $repo 'data\backup') $Dump }
 if (-not (Test-Path -LiteralPath $path)) { throw "no backup file $Dump" }
 
 if (Test-Database $name) {
-    $found = Invoke-Sql postgres "select shobj_description(oid, 'pg_database') from pg_database where datname = '$name'"
-    if ("$found".Trim() -ne $mark) {
+    # The comment is compared exactly, inside PostgreSQL: no trimming, no case folding, a missing comment is a refusal.
+    if (-not (Test-DatabaseMark $name $mark)) {
         throw "$name has no rehearsal mark: it was not made by this script and is not dropped. Look at it by hand."
     }
     Invoke-Sql postgres "drop database $name with (force)" | Out-Null
@@ -49,6 +49,13 @@ $errors = @($output | Where-Object { $_ -match 'error:' })
 "restore exit code: $restoreExit, errors: $($errors.Count)"
 $output | ForEach-Object { $_.Substring(0, [Math]::Min(160, $_.Length)) }
 if ($restoreExit -ne 0 -or $errors.Count -gt 0) { throw "the restore into $name failed; the database is left for a look" }
+
+# A valid archive without the author's tables would leave an empty baseline: every table the migrations create would
+# look new and the comparison would report no differences.
+$restored = @(Invoke-Sql $name "select tablename from pg_tables where schemaname = 'atlas' order by 1")
+$missing = @($AuthorTables | Where-Object { $restored -notcontains $_ })
+if ($missing.Count -gt 0) { throw "the restore into $name lacks tables of the author's layer: $($missing -join ', '); the database is left for a look" }
+if ([long](Invoke-Sql $name 'select count(*) from atlas.knowledge') -eq 0) { throw "the restored $name has no knowledge: an empty baseline; the database is left for a look" }
 
 "$name made from $path; rows of schema atlas:"
 Get-AtlasRows $name | ForEach-Object { "  $_" }

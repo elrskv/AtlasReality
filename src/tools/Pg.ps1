@@ -29,6 +29,33 @@ function Test-Database([string]$Name) {
     (Invoke-Sql postgres "select count(*) from pg_database where datname = '$Name'") -eq '1'
 }
 
+# The comments (marks) the tools put on the databases they make. A tool drops or migrates a database only when its
+# comment is exactly one of these: a working database renamed to a tool's name has none.
+$script:CopyMark = 'copy of atlas_seed made by New-Copy.ps1'
+$script:SeedMark = 'seed of the working database made by New-Seed.ps1'
+$script:SeedStagingMark = 'seed in progress made by New-Seed.ps1'
+$script:RehearsalMark = 'rehearsal of a migration made by New-Rehearsal.ps1'
+
+# True only when the comment of the database equals the mark byte for byte (compared inside PostgreSQL: no trimming,
+# no case folding). A missing database or a missing comment is false. Marks contain no quote.
+function Test-DatabaseMark([string]$Name, [string]$Mark) {
+    $r = Invoke-Sql postgres ("select coalesce((select shobj_description(oid, 'pg_database') = '$Mark' " +
+        "from pg_database where datname = '$Name'), false)")
+    "$r" -ceq 't'
+}
+
+# atlas_seed is usable (as a pattern, or to be replaced) only when it is complete: its mark is set after a successful
+# restore, and it is a template that accepts no connections.
+function Test-Seed {
+    $r = Invoke-Sql postgres ("select coalesce((select datistemplate and not datallowconn and " +
+        "shobj_description(oid, 'pg_database') = '$SeedMark' from pg_database where datname = 'atlas_seed'), false)")
+    "$r" -ceq 't'
+}
+
+# The tables of the author's layer (as in prototype\tools\db_backup\verify.ps1); atlas.ef_migrations_history may be missing.
+$script:AuthorTables = 'claim', 'description', 'draft_load', 'generation', 'knowledge', 'link', 'link_family', 'link_kind',
+    'name', 'question', 'reconciliation', 'route_step', 'visit'
+
 # Row count of every table of schema atlas, as name=count lines, sorted by name.
 function Get-AtlasRows([string]$Db) {
     $tables = Invoke-Sql $Db "select tablename from pg_tables where schemaname = 'atlas' order by 1"

@@ -19,11 +19,15 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Pg.ps1')
 
 if (-not (Test-Database atlas_seed)) { throw 'no atlas_seed: run New-Seed.ps1 first' }
+# A seed that is not complete (a failed or foreign restore) is never cloned, and no copy is dropped for it.
+if (-not (Test-Seed)) {
+    throw 'atlas_seed is not a complete seed (exact seed mark, template, no connections): run New-Seed.ps1 -Force; a legacy seed is dealt with by the author'
+}
 if (Test-Database $Name) {
     if (-not $Force) { throw "$Name exists; pass -Force to replace it" }
     # Only a copy this script made may be dropped: a working database renamed to this name has no mark.
-    $mark = Invoke-Sql postgres "select shobj_description(oid, 'pg_database') from pg_database where datname = '$Name'"
-    if ("$mark".Trim() -ne 'copy of atlas_seed made by New-Copy.ps1') {
+    # The comment is compared exactly, inside PostgreSQL.
+    if (-not (Test-DatabaseMark $Name 'copy of atlas_seed made by New-Copy.ps1')) {
         throw "$Name has no copy mark: it was not made by this script and is not dropped. Look at it by hand."
     }
     Invoke-Sql postgres "drop database $Name with (force)" | Out-Null

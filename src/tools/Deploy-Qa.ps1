@@ -31,7 +31,8 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
 $qa = Join-Path $repo 'data\qa'
 $checkout = Join-Path $qa 'checkout'
 $service = Join-Path $qa 'service'
-$ports = 5190, 5191, 5192
+# Every qa-* configuration of .claude\launch.json runs this service: qa-write, qa-replay, qa-ai and qa-nomark (5193).
+$ports = 5190, 5191, 5192, 5193
 
 function Invoke-Git { & git -C $repo @args; if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed" } }
 function Invoke-Step([string]$Name, [scriptblock]$Block) {
@@ -44,6 +45,24 @@ function Invoke-Step([string]$Name, [scriptblock]$Block) {
 $running = @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $ports -contains $_.LocalPort })
 if ($running.Count -gt 0) {
     throw "a qa-* instance is running on port(s) $(($running.LocalPort | Sort-Object -Unique) -join ', '): stop it first"
+}
+
+# An existing atlas_qa is migrated only when it carries the exact copy mark of New-Copy.ps1: a renamed working database
+# or an unrelated database of this name must not receive the migrations. Checked before anything is built or read.
+if (-not $ResetDatabase -and (Test-Database $QaDb) -and -not (Test-DatabaseMark $QaDb $CopyMark)) {
+    throw "$QaDb has no copy mark: it was not made by New-Copy.ps1 and is not migrated. Look at it by hand."
+}
+
+# The migrations of the commit are the files of its checkout; the history of atlas_qa must hold nothing else (EF never
+# undoes a migration, so another branch's migration cannot be removed by migrating).
+function Assert-KnownHistory {
+    $known = @(Get-ChildItem (Join-Path $checkout 'src\Atlas.Infrastructure\Persistence\Migrations') -Filter '2*_*.cs' |
+        Where-Object { $_.Name -notlike '*.Designer.cs' } | ForEach-Object { $_.BaseName })
+    $history = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
+    $foreign = @($history | Where-Object { $known -notcontains $_ })
+    if ($foreign.Count -gt 0) {
+        throw "$QaDb has migrations this commit does not have (from another branch): $($foreign -join ', '); nothing was migrated; deploy again with -ResetDatabase, after telling the QA session"
+    }
 }
 
 # 2. Only a pushed commit: what the tester tests must be what everyone can see. Any branch of origin will do (main, or a
@@ -68,6 +87,8 @@ if (-not (Test-Path (Join-Path $checkout '.git'))) {
     if ($LASTEXITCODE -ne 0) { throw "checkout of $sha in $checkout failed" }
 }
 "checkout: $checkout at $sha"
+# Refuse an incompatible history before the long builds (a database about to be made anew is checked after it is made).
+if (-not $ResetDatabase -and (Test-Database $QaDb)) { Assert-KnownHistory }
 
 # 4. The service. The build writes openapi/v1.json (the contract); a difference from the commit is reported and undone,
 #    so the checkout stays clean for the next deploy.
@@ -97,6 +118,7 @@ Invoke-Step 'sky built' {
 if ($ResetDatabase -or -not (Test-Database $QaDb)) {
     Invoke-Step "$QaDb made anew" { & (Join-Path $PSScriptRoot 'New-Copy.ps1') -Name $QaDb -Force:(Test-Database $QaDb) }
 }
+Assert-KnownHistory
 $before = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
 Invoke-Step "$QaDb migrated" {
     # The migrate mode reads its settings from the content root and the environment, not from the command line.
@@ -109,13 +131,9 @@ Invoke-Step "$QaDb migrated" {
 }
 $after = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
 $applied = @($after | Where-Object { $before -notcontains $_ })
-# A commit of another branch may have left migrations in atlas_qa that this commit does not know (EF never undoes them).
-$known = @(Get-ChildItem (Join-Path $checkout 'src\Atlas.Infrastructure\Persistence\Migrations') -Filter '2*_*.cs' |
-    Where-Object { $_.Name -notlike '*.Designer.cs' } | ForEach-Object { $_.BaseName })
-$foreign = @($after | Where-Object { $known -notcontains $_ })
-if ($foreign.Count -gt 0) {
-    "WARNING: $QaDb has migrations this commit does not have (from another branch): $($foreign -join ', '); deploy again with -ResetDatabase, after telling the QA session"
-}
+# The history was checked before migrating; the result is checked again before anything is recorded as deployed.
+Assert-KnownHistory
+$foreign = @()
 
 $record = [ordered]@{
     commit = $sha

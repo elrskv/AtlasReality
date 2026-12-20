@@ -50,24 +50,9 @@ public partial class QuestionSubmission : Migration
     /// <inheritdoc />
     protected override void Down(MigrationBuilder migrationBuilder)
     {
-        migrationBuilder.DropIndex(
-            name: "ix_question_submission_id",
-            schema: "atlas",
-            table: "question");
-
-        migrationBuilder.DropCheckConstraint(
-            name: "ck_question_submission_pair",
-            schema: "atlas",
-            table: "question");
-
-        migrationBuilder.DropColumn(
-            name: "submission_fingerprint",
-            schema: "atlas",
-            table: "question");
-
-        migrationBuilder.DropColumn(
-            name: "submission_id",
-            schema: "atlas",
-            table: "question");
+        // Forward-only (database standard, section 8.6): dropping the columns would discard the submission ids and
+        // fingerprints of recorded questions, and a retry could then create a second question and call the AI again.
+        throw new NotSupportedException(
+            "QuestionSubmission cannot be reverted: it would discard recorded submission ids. Use a forward migration.");
     }
 }
