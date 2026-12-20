@@ -54,14 +54,33 @@ export function shortestPath(from: string, specifier: string): string {
  * them; with only one spelling allowed, the folder order and the assembly rules see every import.
  */
 const shortestImport: Rule.RuleModule = {
-  meta: { type: 'problem', schema: [], messages: { longer: 'Write this import as {{shortest}}.' } },
+  meta: {
+    type: 'problem',
+    schema: [],
+    messages: {
+      longer: 'Write this import as {{shortest}}.',
+      suffix: 'A relative import has no ?query or #hash: the import rules read the path up to its end.',
+    },
+  },
   create(context) {
     const check = (specifier: unknown, node: Rule.Node): void => {
       if (typeof specifier !== 'string' || !specifier.startsWith('.')) return;
+      if (/[?#]/.test(specifier)) {
+        context.report({ node, messageId: 'suffix' });
+        return;
+      }
       const shortest = shortestPath(context.filename, specifier);
       if (shortest !== specifier) context.report({ node, messageId: 'longer', data: { shortest } });
     };
     return {
+      // Tests may import dynamically: a path written out in full is held to the same spelling.
+      ImportExpression: (node) => {
+        const source = node.source;
+        if (source.type === 'Literal') check(source.value, node);
+        else if (source.type === 'TemplateLiteral' && source.expressions.length === 0) {
+          check(source.quasis[0]?.value.cooked, node);
+        }
+      },
       ImportDeclaration: (node) => {
         check(node.source.value, node);
       },
@@ -75,16 +94,29 @@ const shortestImport: Rule.RuleModule = {
   },
 };
 
-/** Production code imports statically: `no-restricted-imports` and the order cannot see `import(...)`. */
+/**
+ * Production code imports statically: `no-restricted-imports` and the order see neither `import(...)` nor
+ * Vite's `import.meta.glob(...)`.
+ */
 const staticImport: Rule.RuleModule = {
   meta: {
     type: 'problem',
     schema: [],
-    messages: { dynamic: 'Production code imports statically: the import rules do not see import().' },
+    messages: {
+      dynamic:
+        'Production code imports statically: the import rules do not see import() or import.meta.glob.',
+    },
   },
   create: (context) => ({
     ImportExpression: (node) => {
       context.report({ node, messageId: 'dynamic' });
+    },
+    MemberExpression: (node) => {
+      const { object, property } = node;
+      const onMeta = object.type === 'MetaProperty' && object.meta.name === 'import';
+      if (onMeta && property.type === 'Identifier' && property.name.startsWith('glob')) {
+        context.report({ node, messageId: 'dynamic' });
+      }
     },
   }),
 };

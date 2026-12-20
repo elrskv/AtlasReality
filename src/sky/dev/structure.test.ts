@@ -58,6 +58,11 @@ describe('the folders on disk', () => {
     expect(files(SRC).filter((name) => !name.endsWith('.d.ts'))).toEqual(['main.ts']);
     expect(folders(SRC).sort()).toEqual([...LAYERS, 'wiring'].sort());
   });
+
+  // The rule against one assembly file importing another reads `./`: a folder inside wiring/ would walk round it.
+  it('wiring/ is flat', () => {
+    expect(folders(join(SRC, 'wiring'))).toEqual([]);
+  });
 });
 
 describe('the import rules', () => {
@@ -84,6 +89,23 @@ describe('the import rules', () => {
     expect(reported('src/game/core/a.ts', '../../../src/game/card/cardText')).toBe(true);
     expect(reported('src/api/a.ts', '../../src/main')).toBe(true);
     expect(reported('src/game/core/a.test.ts', '../core/model')).toBe(true);
+    expect(flagged('src/game/core/a.test.ts', "export const m = import('../core/model');")).toBe(true);
+    expect(flagged('src/game/core/a.test.ts', 'export const m = import(`../core/model`);')).toBe(true);
+    expect(flagged('src/game/core/a.test.ts', "export const m = import('./model');")).toBe(false);
+  });
+
+  it('take no ?query or #hash on a relative import, which would hide the end of the path', () => {
+    expect(reported('src/wiring/makeCard.ts', '../main.ts?copy')).toBe(true);
+    expect(reported('src/game/core/a.ts', './testing.ts?copy')).toBe(true);
+    expect(reported('src/game/core/a.ts', './model#x')).toBe(true);
+    expect(reported('src/game/core/a.ts', './model')).toBe(false);
+  });
+
+  it('keep production code away from import.meta.glob, eager or lazy', () => {
+    const eager = "export const m = import.meta.glob('../scene/*.ts', { eager: true });";
+    expect(flagged('src/engine/core/a.ts', eager)).toBe(true);
+    expect(flagged('src/engine/core/a.ts', "export const m = import.meta.glob('../scene/*.ts');")).toBe(true);
+    expect(flagged('src/engine/core/a.ts', 'export const m = import.meta.env.DEV;')).toBe(false);
   });
 
   it('keep production code to static imports, however import() is written', () => {
