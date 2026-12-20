@@ -386,8 +386,11 @@ internal sealed class CardBoardRun : IDisposable
         // The attempt counts the day before it saves its row, and tells the board (TD-46).
         // The count is one transition and the save that breaks is another: the board is looked at between them (TD-51), or room
         // given out rightly by the count would be seen only after the next doubt.
+        // The count is one transition and the save that breaks is another: the board is looked at between them (TD-51), or room
+        // given out rightly by the count would be seen only after the next doubt.
         _board.Counted(_attempts, _cap);
         _doubt = false;
+        Check();
         bool broken = _random.Next(12) == 0;
         bool written = !broken || _random.Next(2) == 0;
         _attempts += written ? 1 : 0;

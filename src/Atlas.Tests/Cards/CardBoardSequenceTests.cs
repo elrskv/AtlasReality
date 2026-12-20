@@ -46,4 +46,14 @@ public sealed class CardBoardSequenceTests
         Assert.True(attemptsNotKnown >= 100, $"Only {attemptsNotKnown} attempts whose write is not known.");
         Assert.True(stepsBeforeTheRescan >= 1000, $"Only {stepsBeforeTheRescan} steps between a midnight and the rescan.");
     }
+
+    // TD-51 (GPT on the fix of TD-46): two saves of an attempt break in a row. The count the second attempt reads gives room out
+    // rightly, and the run must look at the board then, before the save breaks and the count is in doubt again.
+    [Fact]
+    public async Task The_run_looks_at_the_board_between_the_count_of_an_attempt_and_its_save()
+    {
+        using var run = new CardBoardRun(440341);
+
+        Assert.Null(await run.PlayAsync(Steps));
+    }
 }
