@@ -47,6 +47,24 @@ describe('«Связи» in the card of a neighbour before the fade of the end i
   });
 });
 
+describe('a turn that is not ours', () => {
+  it('a show begun while another began the turn in place of our pending end waits for it, and drops nothing', () => {
+    const t = bench();
+    t.show.begin(2);
+    t.settle();
+    t.show.end('escape');
+    let foreign = 0;
+    // The card cancelled the turn and began its own before the show looked.
+    t.turn.begin(() => {
+      foreign += 1;
+    });
+    expect(t.show.begin(1)).toBe(true);
+    t.settle();
+    expect(foreign).toBe(1);
+    expect(t.show.at.value).toBe(1);
+  });
+});
+
 describe('what is drawn follows the book', () => {
   const confirmedOnly = (ways: readonly Way[]): Way[] => ways.map((w) => ({ ...w, confirmed: false }));
 

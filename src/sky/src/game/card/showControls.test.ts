@@ -1,5 +1,6 @@
 // «Назад», Escape and the empty sky end the show (criterion 13a, 13c; plan, showControls).
 
+import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { bench } from './linksShowTesting';
 import { showControls } from './showControls';
@@ -27,10 +28,15 @@ function controlsBench(picked: number | null = null, threadAt: number | null = n
   };
   // The star under the pointer is what the test says it is at the moment of each question.
   const under = { picked };
-  const controls = showControls(inner, t.show, { pick: () => under.picked }, t.standingAt, {
-    at: () => threadAt,
-  });
-  return { ...t, calls, controls, under };
+  const hinted = signal<number | null>(null);
+  const controls = showControls(
+    inner,
+    t.show,
+    { pick: () => under.picked },
+    { standingAt: t.standingAt, hinted },
+    { at: () => threadAt },
+  );
+  return { ...t, calls, controls, under, hinted };
 }
 
 describe('showControls', () => {
@@ -112,6 +118,20 @@ describe('showControls', () => {
     t.controls.tap(5, 5, 'pen');
     expect(t.calls).toEqual(['tap pen']);
     expect(t.show.active).toBe(true);
+  });
+
+  it("a pen's second tap on the star the author stands at, once named, flies: the show ends", () => {
+    const t = controlsBench(1);
+    t.book.set(knowledgeView(2, [way(1, 'cause'), way(5, 'cause')]));
+    t.show.begin(2);
+    t.settle();
+    t.controls.tap(5, 5, 'pen');
+    expect(t.show.active).toBe(true);
+    t.hinted.value = 1;
+    t.controls.tap(5, 5, 'pen');
+    expect(t.calls).toEqual(['tap pen', 'tap pen']);
+    expect(t.show.active).toBe(false);
+    expect(t.camera.log).not.toContain('restore');
   });
 
   it('a click on the star the author stands at, shown among the neighbours, ends the show', () => {

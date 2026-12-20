@@ -6,7 +6,7 @@
 // What a click is on is what was under the pointer when it was let go (`mark`), as in `gameControls`: the click acts
 // a moment later, when the camera may have moved on.
 
-import type { ReadonlySignal } from '@preact/signals-core';
+import type { Journey } from '../journey/journey';
 import type { LinksShow } from './linksShow';
 import type { Picker } from '../journey/controls';
 import type { Controls, PointerKind } from '../input/input';
@@ -17,7 +17,7 @@ export function showControls(
   inner: Controls,
   show: Pick<LinksShow, 'active' | 'end'>,
   picker: Picker,
-  standingAt: ReadonlySignal<KnowledgeId | null>,
+  journey: Pick<Journey, 'standingAt' | 'hinted'>,
   aim?: Pick<WayAim, 'at'>,
 ): Controls {
   /** The mark of the last release: `undefined` — nothing marked, `null` — the empty sky. */
@@ -43,10 +43,11 @@ export function showControls(
         show.end('empty');
         return;
       }
+      // A click flies at once; a pen flies on its second tap, once the star is named.
+      const flies = kind === 'mouse' || (kind === 'pen' && journey.hinted.peek() === id);
       inner.tap(x, y, kind);
-      // A click's flight to the star stood at is only a reframing: no standing changes to end the show. A pen's
-      // first tap only names it.
-      if (show.active && kind === 'mouse' && id === standingAt.peek()) show.end('flight');
+      // A flight to the star stood at is only a reframing: no standing changes to end the show.
+      if (show.active && flies && id === journey.standingAt.peek()) show.end('flight');
     },
     doubleTap: (x, y, kind) => {
       marked = undefined;

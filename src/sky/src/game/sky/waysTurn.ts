@@ -35,6 +35,11 @@ export class WaysTurn {
    * growing fade from the length they have (no jump to their whole length).
    */
   begin(onSwitch: () => void): void {
+    // A fade already running goes on from where it is: only the swap to come changes (no jump back to full).
+    if (this.onSwitch !== null) {
+      this.onSwitch = onSwitch;
+      return;
+    }
     this.onSwitch = onSwitch;
     this.running = true;
     this.elapsed = 0;

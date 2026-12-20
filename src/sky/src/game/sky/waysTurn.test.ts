@@ -65,6 +65,21 @@ describe('WaysTurn', () => {
     expect([turn.alpha, turn.grow, turn.turning]).toEqual([1, 1, false]);
   });
 
+  it('a new turn during a fade only swaps the callback: the ways go on fading, no jump back to full', () => {
+    const turn = new WaysTurn();
+    const first = vi.fn();
+    const second = vi.fn();
+    turn.begin(first);
+    turn.advance(0.1);
+    const faded = turn.alpha;
+    turn.begin(second);
+    expect(turn.alpha).toBe(faded);
+    expect(turn.holds(second)).toBe(true);
+    turn.advance(WAYS_FADE_SECONDS - 0.1);
+    expect(first).not.toHaveBeenCalled();
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
   it('a new turn during growth starts over with a fade', () => {
     const turn = new WaysTurn();
     turn.begin(vi.fn());
