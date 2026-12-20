@@ -129,6 +129,8 @@ Invoke-Step "$QaDb migrated" {
         if ($LASTEXITCODE -ne 0) { throw "migrate of $QaDb failed" }
     } finally { Pop-Location; Remove-Item Env:Atlas__Db__PasswordFile }
 }
+# The stars and targets of the recorded answers for the proposed links (idempotent; B004 plan, "Recorded answers").
+Invoke-Step "$QaDb seeded" { & (Join-Path $PSScriptRoot 'Seed-Replay.ps1') -Database $QaDb }
 $after = @(Invoke-Sql $QaDb 'select migration_id from atlas.ef_migrations_history order by 1')
 $applied = @($after | Where-Object { $before -notcontains $_ })
 # The history was checked before migrating; the result is checked again before anything is recorded as deployed.

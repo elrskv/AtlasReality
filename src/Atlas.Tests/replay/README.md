@@ -37,6 +37,33 @@ if the copy was rebuilt.
 | `card-more-slow.json` | Урбанизация (73) | more | 20 s before the answer (the card is from `card-any`) |
 | `card-more-broken.json` | Большой Барьерный риф (44) | more | 20 s, then not in the form: `ai-bad-answer` (the sky reloaded while "more" is written, F002 criterion 11c) |
 
+## Proposed links (`links-*`)
+
+The purpose `links` (spec B004): the answer is `{"links": [{"to", "family", "kind", "claim", "status"}]}`. The stars are made by
+`src\tools\Seed-Replay.ps1` from `links-stars.sql` (see below); their numbers are printed by the script and differ per copy (shown
+here as "see Seed-Replay output"). A letter (R, S, T) is the plan's mark, never a title.
+
+| File | Star (title; number) | Branch |
+|---|---|---|
+| `links-any.json` | any star | at once; three links: "Свет" (first), "Электромагнитное излучение", and a new name "Новое имя связей" |
+| `links-slow.json` | R, "Эффект стеклянного маятника"; see Seed-Replay output | 20 s; four targets T1-T4 |
+| `links-slow-2.json` ... `links-slow-5.json` | R2 "Парадокс двух библиотекарей", R3 "Закон убывающего эха", R4 "Гипотеза соляного компаса", R5 "Принцип седьмого моста"; see Seed-Replay output | 20 s; the same T1-T3, each its own new name T4 ("Новое имя связей R2" ... "R5") |
+| `links-broken-then-ok.json` | S, "Теорема о забытом зонтике"; see Seed-Replay output | first call not in the form (502 `ai-bad-answer`), the second good with T1-T4 (T4 "Новое имя связей S") |
+| `card-slow-3.json` | R3 | scenario card, 20 s; a description and four links `own` (R3 has no candidates) |
+| `card-slow-4.json` | J2, "Ветер"; see Seed-Replay output (the knowledge with an article, found by its main title in the dumps) | scenario card, 20 s; four links, a second slow card like J |
+
+R and R4 get their card from `card-any.json`.
+
+Targets: T1 "Свет" (5376, from the dumps); T2 "Домашняя обсерватория автора" (origin `author`) and T3 "Метод обратной карты Ларионова"
+(origin `ai`), both seeded, numbers in the Seed-Replay output. T4 has no number until the write creates it: the name is new and the
+write itself makes the knowledge.
+
+Seeding, on a copy only (`atlas_test`, `atlas_try`, `atlas_qa`; the script refuses a database without the copy mark): `New-Copy.ps1`
+-> `migrate --database <name>` -> `Seed-Replay.ps1 -Database <name>` -> restart the instance (the counter of `answers` lives in the
+process: without a restart S answers well at once). `Deploy-Qa.ps1` seeds `atlas_qa` itself. A second run changes nothing. Check
+afterwards: `GET /api/sky` contains the numbers of R-R5, S and J2. Note: `POST /links` on a handed-over instance consumes the
+answers (the counter and the written links), so a branch is tried once per copy and restart.
+
 ## The second pass (`verify-*`)
 
 The check runs in the background after a card is written, one at a time. These need a card on the star: the file name says which
