@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { KnowledgeView, WrittenKnowledge } from '../core/model';
 import { fail, ok, type Result } from '../core/result';
 import { flush } from '../core/testing';
-import { rig, script, TEXTS, view } from './cardWritingTesting';
+import { rig, script, TAB, TEXTS, view } from './cardWritingTesting';
 
 /** A call that answers when the test says so. */
 function pending<T>(): { call: () => Promise<Result<T>>; answer: (result: Result<T>) => void } {
@@ -50,7 +50,7 @@ describe('review of T04', () => {
     expect(r.writing.entries.value.get(1)?.pressedAt).toBe(3_000);
     // A reload now would find the same press.
     expect(r.notes.load()).toEqual([
-      { id: 1, kind: 'card', tab: '', outcome: null, pressedAt: 3_000, seenWriting: true, op: 'op2' },
+      { id: 1, kind: 'card', tab: TAB, outcome: null, pressedAt: 3_000, seenWriting: true, op: 'op2' },
     ]);
     await r.clock.advance(2_000);
     expect(r.notes.held.size).toBe(1);

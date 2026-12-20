@@ -3,7 +3,7 @@
 import type { WritingKind } from './cardSearch';
 import type { KnowledgeBook } from './knowledgeBook';
 import type { KnowledgeId } from '../core/model';
-import type { Clock, LoaderSink, OutcomeSink, PageSight, WritingNotes } from '../core/ports';
+import type { Clock, LoaderSink, OutcomeSink, PageSight, TabId, WritingNotes } from '../core/ports';
 
 /** A writing as the window and the sky see it. */
 export interface Writing {
@@ -41,6 +41,8 @@ export interface CardWritingDeps {
   /** Where every end of a writing is told. */
   readonly outcomes: OutcomeSink;
   readonly texts: WritingTexts;
+  /** The number of this tab, kept in the notes of its presses. */
+  readonly tab: TabId;
   /** The page is a trial page (`?dry`): no notes are kept. */
   readonly dryPage: boolean;
   /** A card of `id` was written or found: the check of it is to be watched (`CardWatch.kick`). */

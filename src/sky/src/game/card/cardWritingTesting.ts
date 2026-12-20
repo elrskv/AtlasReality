@@ -3,7 +3,7 @@
 import { CardWriting, type CardWritingDeps } from './cardWriting';
 import { KnowledgeBook } from './knowledgeBook';
 import type { KnowledgeView, WrittenKnowledge } from '../core/model';
-import type { AtlasApi, OutcomeSink, WritingNote } from '../core/ports';
+import type { AtlasApi, OutcomeSink, WritingEnd, WritingNote } from '../core/ports';
 import { ok, type Result } from '../core/result';
 import { cardOf, FakeSight, knowledgeView, ManualClock, MemoryNotes, stubApi } from '../core/testing';
 
@@ -44,6 +44,8 @@ export interface Rig {
   readonly notes: MemoryNotes;
   /** What the ports were told, in order. */
   readonly events: string[];
+  /** The ends told, whole. */
+  readonly ends: WritingEnd[];
   /** The time of every read of a knowledge. */
   readonly reads: number[];
   /** The knowledge handed to the watch. */
@@ -52,11 +54,24 @@ export interface Rig {
   readonly book: KnowledgeBook;
 }
 
-export function rig(api: Partial<AtlasApi>, options: { dry?: boolean } = {}): Rig {
-  const clock = new ManualClock();
+/** The number of the rig's tab, unless another is given. */
+export const TAB = 'tab1';
+
+export interface RigOptions {
+  readonly dry?: boolean;
+  /** Another tab of the same browser: the notes and the clock are shared, the tab number is its own. */
+  readonly notes?: MemoryNotes;
+  readonly clock?: ManualClock;
+  readonly tab?: string;
+}
+
+export function rig(api: Partial<AtlasApi>, options: RigOptions = {}): Rig {
+  const clock = options.clock ?? new ManualClock();
   const sight = new FakeSight();
-  const notes = new MemoryNotes();
+  const notes = options.notes ?? new MemoryNotes();
   const events: string[] = [];
+  const ends: WritingEnd[] = [];
+  const words = recordOutcomes(events);
   const reads: number[] = [];
   const saved: number[] = [];
   const book = new KnowledgeBook(
@@ -83,9 +98,16 @@ export function rig(api: Partial<AtlasApi>, options: { dry?: boolean } = {}): Ri
       ready: (id) => events.push(`ready ${String(id)}`),
       failed: (id) => events.push(`failed ${String(id)}`),
     },
-    outcomes: recordOutcomes(events),
+    outcomes: {
+      settled: (end) => {
+        ends.push(end);
+        words.settled(end);
+      },
+      retried: words.retried.bind(words),
+    },
+    tab: { get: () => options.tab ?? TAB },
   };
-  return { clock, sight, notes, events, reads, saved, writing: new CardWriting(deps), book };
+  return { clock, sight, notes, events, ends, reads, saved, writing: new CardWriting(deps), book };
 }
 
 export const note = (
@@ -93,4 +115,5 @@ export const note = (
   kind: 'card' | 'more',
   pressedAt: number,
   seenWriting: boolean,
-): WritingNote => ({ id, kind, tab: '', outcome: null, pressedAt, seenWriting, op: `old${String(id)}` });
+  tab = TAB,
+): WritingNote => ({ id, kind, tab, outcome: null, pressedAt, seenWriting, op: `old${String(id)}` });

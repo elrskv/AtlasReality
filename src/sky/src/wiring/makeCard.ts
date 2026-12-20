@@ -4,6 +4,7 @@
 
 import { effect } from '@preact/signals-core';
 import { localCardNotes } from '../api/cardNotes';
+import { sessionTabId } from '../api/tabId';
 import { browserCardBuzz, browserFieldFocus, browserPageSight } from '../engine/card/cardDevice';
 import { browserClock } from '../engine/platform/device';
 import { AuthorState } from '../game/card/authorState';
@@ -16,7 +17,7 @@ import { CardLoaders } from '../game/card/loaderPose';
 import { Notices } from '../game/card/notices';
 import { Outcomes } from '../game/card/outcomes';
 import type { KnowledgeId } from '../game/core/model';
-import type { WritingNotes } from '../game/core/ports';
+import type { TabId, WritingNotes } from '../game/core/ports';
 import type { RouteChoice } from '../game/sky/routeChoice';
 import { SkyLabels } from '../game/labels/skyLabels';
 import type { StarStore } from '../game/sky/stars';
@@ -50,7 +51,7 @@ export interface CardParts {
 /** The notes of the writings, in `localStorage`; where the browser gives none the page keeps none. */
 function browserNotes(): WritingNotes {
   try {
-    return localCardNotes(window.localStorage);
+    return localCardNotes(window.localStorage, () => browserClock.now());
   } catch {
     return {
       load: () => [],
@@ -59,6 +60,15 @@ function browserNotes(): WritingNotes {
       remove: () => undefined,
       settle: () => undefined,
     };
+  }
+}
+
+/** The number of this tab, in `sessionStorage`; where the browser gives none it lives as long as the page. */
+function browserTab(): TabId {
+  try {
+    return sessionTabId(window.sessionStorage);
+  } catch {
+    return sessionTabId(null);
   }
 }
 
@@ -211,6 +221,7 @@ export function makeCard(
     notes: browserNotes(),
     loaders,
     outcomes: makeOutcomes(book, journey, author, notices),
+    tab: browserTab(),
     texts: {
       noLink: locale.api.offline,
       notWritten: strings.cardWritingFailed,

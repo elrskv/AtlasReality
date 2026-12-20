@@ -3,7 +3,7 @@ import type { WrittenKnowledge } from '../core/model';
 import type { WritingNote } from '../core/ports';
 import { fail, ok } from '../core/result';
 import { flush } from '../core/testing';
-import { rig, script, TEXTS, view, written } from './cardWritingTesting';
+import { rig, script, TAB, TEXTS, view, written } from './cardWritingTesting';
 
 describe('a press that gets an answer', () => {
   it('writes the note before the POST, then finishes with the ring, the buzz, the message and the watch', async () => {
@@ -18,7 +18,7 @@ describe('a press that gets an answer', () => {
     expect(noteAtPost).toEqual({
       id: 1,
       kind: 'card',
-      tab: '',
+      tab: TAB,
       outcome: null,
       pressedAt: 0,
       seenWriting: false,

@@ -32,7 +32,7 @@
 - [x] T17 — 5f36ac9
 - [x] T18 — `writingSearch.ts`, `writingForeign.ts`, `writingTypes.ts`; `cardWriting.ts` 230 строк; порт `OutcomeSink` с `retried`, именем и причиной, переходник `Notices.sink`
 - [x] T19 — `authorState.ts`, `outcomes.ts`, `cardActions.ts`, `notices.ts` (действие у сообщения, срок стоит, пока автор занят), `browserFieldFocus`
-- [ ] T20
+- [x] T20 — `api/tabId.ts`; `api/cardNotes.ts` версии 2 (вкладка, исход, `settle`, сутки, ключи версии 1 и битые стираются); в автомате своё и чужое по вкладке, исход в заметке не теряется при перезаписи
 - [ ] T21
 - [x] T22 — `linksShow.ts`, `showFocus.ts`, `showControls.ts`, `proposed.ts`; правки `stars.ts`, `skyLinks.ts`, `waysView.ts`, `waysTurn.ts` (`holds`), `journeyStage.ts`, `cardWatch.ts`, `cardSky.ts` (смена путей во время хода не теряется)
 - [x] T23 — `dev/stubLinks.ts`: пять случаев 200, общий замок, оба 409, `dry`, 404; звёзды «Эхо дальней звезды», «Тихий шторм», «Пустой берег», «Медленная гавань» на маршруте «Как растения едят свет?»

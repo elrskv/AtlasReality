@@ -10,7 +10,7 @@ import { noticeForeign, type ForeignHost } from './writingForeign';
 import { searchFor, type SearchHost } from './writingSearch';
 import type { CardWritingDeps, Writing } from './writingTypes';
 import type { KnowledgeId, KnowledgeView } from '../core/model';
-import type { WritingNote } from '../core/ports';
+import type { WritingNote, WritingOutcome } from '../core/ports';
 
 export type { CardWritingDeps, Writing, WritingTexts } from './writingTypes';
 
@@ -20,7 +20,25 @@ const DEFAULT_P50_SECONDS = 8;
 interface Run extends Writing {
   /** A note of this press is in the browser. */
   readonly noted: boolean;
+  /** This tab pressed: its end is «own» (a window may open) and it erases the note (plan F002 1.2, decision 5). */
+  readonly own: boolean;
+  /** The tab of the note it serves; '' when there is no note. */
+  readonly tab: string;
+  /** Another tab saw the end and wrote it into this tab's note: the wait of 10 s is over. */
+  readonly lifted: boolean;
+  /** The outcome the note holds, kept when the note is rewritten (a note with an outcome stays dead for others). */
+  readonly outcome: WritingOutcome | null;
 }
+
+/** What a writing begins with. */
+type Start = Omit<Run, 'phase' | 'p50' | 'error'>;
+
+/** What no note has decided: no outcome, the wait of 10 s not lifted. */
+const UNSETTLED = { lifted: false, outcome: null } as const;
+/** A press of this tab. */
+const PRESS = { ...UNSETTLED, seenWriting: false, own: true } as const;
+/** A writing of another device, seen in a snapshot: no note, no button. */
+const FOREIGN = { ...UNSETTLED, seenWriting: true, noted: false, own: false, tab: '' } as const;
 
 export class CardWriting {
   private readonly runs = new Map<KnowledgeId, Run>();
@@ -43,7 +61,8 @@ export class CardWriting {
       void this.search(id, again.op, false);
     },
     foreign: (id, kind, view) => {
-      const run = this.begin(id, kind, this.deps.clock.now(), true, this.mark(), false, view);
+      const start = { ...FOREIGN, kind, pressedAt: this.deps.clock.now(), op: this.mark() };
+      const run = this.begin(id, start, view);
       void this.search(id, run.op, false);
     },
   };
@@ -103,12 +122,23 @@ export class CardWriting {
     return this.press(key, failed.kind, true);
   }
 
-  /** At the start of the page: every note found is a writing to look for, with a read at once. */
+  /**
+   * At the start of the page: every live note is a writing to look for, with a read at once. This tab's own
+   * note is its own writing; another tab's is looked for without the right to erase it; a note whose outcome
+   * another tab already wrote is dead for every tab but the one that pressed.
+   */
   resume(): void {
+    const tab = this.deps.tab.get();
     for (const note of this.deps.notes.load()) {
-      // A note of the links is not written by this machine yet (plan F002 1.2, task T20).
+      // A note of the links is not written by this machine yet (plan F002 1.2, task T21).
       if (this.runs.has(note.id) || note.kind === 'links') continue;
-      const run = this.begin(note.id, note.kind, note.pressedAt, note.seenWriting, note.op, true);
+      const own = note.tab === tab;
+      if (!own && note.outcome !== null) continue;
+      const { kind, pressedAt, seenWriting, op, tab: noteTab, outcome } = note;
+      // Another tab saw it fail or forgot it: no use waiting 10 s for the press to reach the service.
+      const lifted = outcome !== null && outcome.result !== 'ready';
+      const start = { kind, pressedAt, seenWriting, op, tab: noteTab, noted: true, own, lifted, outcome };
+      const run = this.begin(note.id, start);
       void this.search(note.id, run.op, true);
     }
   }
@@ -137,26 +167,20 @@ export class CardWriting {
   }
 
   /** Starts a writing in the books: the entry, the ring. */
-  private begin(
-    id: KnowledgeId,
-    kind: WritingKind,
-    pressedAt: number,
-    seenWriting: boolean,
-    op: string,
-    noted: boolean,
-    view?: KnowledgeView,
-  ): Run {
+  private begin(id: KnowledgeId, start: Start, view?: KnowledgeView): Run {
     const p50 = (view ?? this.deps.book.peekView(id))?.cardWritingP50Seconds ?? DEFAULT_P50_SECONDS;
-    const run: Run = { kind, phase: 'writing', pressedAt, p50, seenWriting, op, error: null, noted };
+    const run: Run = { ...start, phase: 'writing', p50, error: null };
     this.set(id, run);
-    this.deps.loaders.begin(id, pressedAt, p50);
+    this.deps.loaders.begin(id, run.pressedAt, p50);
     return run;
   }
 
   private async press(id: KnowledgeId, kind: WritingKind, isRetry: boolean): Promise<void> {
     if (this.runs.get(id)?.phase === 'writing') return;
     const noted = !this.deps.dryPage;
-    const run = this.begin(id, kind, this.deps.clock.now(), false, this.mark(), noted);
+    const tab = noted ? this.deps.tab.get() : '';
+    const pressedAt = this.deps.clock.now();
+    const run = this.begin(id, { ...PRESS, kind, pressedAt, op: this.mark(), noted, tab });
     if (noted) this.deps.notes.save(this.noteOf(id, run));
     const result = await (kind === 'card' ? this.deps.book.writeCard(id) : this.deps.book.writeMore(id));
     if (!this.live(id, run.op)) return;
@@ -174,9 +198,8 @@ export class CardWriting {
   }
 
   private noteOf(id: KnowledgeId, run: Run): WritingNote {
-    // The tab and the outcome of a note are filled by task T20 of plan F002 1.2.
-    const { kind, pressedAt, seenWriting, op } = run;
-    return { id, kind, tab: '', outcome: null, pressedAt, seenWriting, op };
+    const { kind, tab, outcome, pressedAt, seenWriting, op } = run;
+    return { id, kind, tab, outcome, pressedAt, seenWriting, op };
   }
 
   /** The writing is still this press: nothing ended or replaced it while a call was out. */
@@ -187,11 +210,11 @@ export class CardWriting {
 
   /** The card is there, written or found. */
   private ended(id: KnowledgeId, run: Run, view: KnowledgeView, saved: boolean): void {
-    this.erase(id, run);
+    this.release(id, run, 'ready');
     this.drop(id);
     this.deps.loaders.ready(id, this.deps.clock.now());
-    const { kind } = run;
-    this.deps.outcomes.settled({ id, kind, result: 'ready', own: true, name: view.star.name, reason: '' });
+    const { kind, own } = run;
+    this.deps.outcomes.settled({ id, kind, result: 'ready', own, name: view.star.name, reason: '' });
     if (saved) this.deps.onSaved?.(id);
   }
 
@@ -200,22 +223,28 @@ export class CardWriting {
    * `reason` is what the message adds after the name: empty when the text only repeats the message's words.
    */
   private failed(id: KnowledgeId, run: Run, text: string, final: boolean, reason = text): void {
-    if (final) this.erase(id, run);
+    if (final) this.release(id, run, 'failed');
     this.set(id, { ...run, phase: 'failed', error: text, noted: run.noted && !final });
     this.deps.loaders.failed(id, this.deps.clock.now());
     const name = this.deps.book.peekView(id)?.star.name ?? '';
-    this.deps.outcomes.settled({ id, kind: run.kind, result: 'failed', own: true, name, reason });
+    this.deps.outcomes.settled({ id, kind: run.kind, result: 'failed', own: run.own, name, reason });
   }
 
   /** The press is forgotten without a word: the ring goes out, the button is back. */
-  private forgotten(id: KnowledgeId, run: Run): void {
-    this.erase(id, run);
+  private forgotten(id: KnowledgeId, run: Run, gone: boolean): void {
+    this.release(id, run, 'forgotten', gone);
     this.drop(id);
     this.deps.loaders.failed(id, this.deps.clock.now());
   }
 
-  private erase(id: KnowledgeId, run: Run): void {
-    if (run.noted) this.deps.notes.remove(id, run.op);
+  /**
+   * The note of an ended writing: the tab that pressed erases it; another tab writes the outcome into it and
+   * keeps it. The service's «not found» erases it in any tab.
+   */
+  private release(id: KnowledgeId, run: Run, result: WritingOutcome['result'], gone = false): void {
+    if (!run.noted) return;
+    if (run.own || gone) this.deps.notes.remove(id, run.op);
+    else this.deps.notes.settle(this.noteOf(id, run), { result, at: this.deps.clock.now() });
   }
 
   private search(id: KnowledgeId, op: string, immediate: boolean): Promise<void> {

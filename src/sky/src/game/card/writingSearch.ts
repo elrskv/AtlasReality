@@ -2,7 +2,7 @@
 // then by the schedule, while the press is live. Taken out of `cardWriting.ts` (plan F002 1.2, task T18); it
 // works over a narrow view of the writing it serves.
 
-import { searchOutcome, searchPause, type WritingKind } from './cardSearch';
+import { FORGET_AFTER_MS, searchOutcome, searchPause, type WritingKind } from './cardSearch';
 import { listening, rest, untilVisible } from './cardSearchWait';
 import type { KnowledgeId, KnowledgeView } from '../core/model';
 import type { AtlasApi, Clock, PageSight } from '../core/ports';
@@ -13,6 +13,8 @@ export interface SearchRun {
   readonly pressedAt: number;
   readonly seenWriting: boolean;
   readonly op: string;
+  /** Another tab saw the end: the wait of 10 s is over. */
+  readonly lifted: boolean;
 }
 
 /** The writing a search serves: its record and its ends. */
@@ -28,7 +30,8 @@ export interface SearchHost<R extends SearchRun> {
   live(id: KnowledgeId, op: string): boolean;
   ended(id: KnowledgeId, run: R, view: KnowledgeView, saved: boolean): void;
   failed(id: KnowledgeId, run: R, text: string, final: boolean, reason: string): void;
-  forgotten(id: KnowledgeId, run: R): void;
+  /** `gone`: the service no longer has the knowledge. */
+  forgotten(id: KnowledgeId, run: R, gone: boolean): void;
   sawWriting(id: KnowledgeId, run: R): void;
 }
 
@@ -52,7 +55,10 @@ export async function searchFor<R extends SearchRun>(
     first = returned;
     const run = host.run(id);
     if (!host.live(id, op) || run === undefined) return;
-    const outcome = searchOutcome(run.kind, answer, run, clock.now());
+    // A wait another tab saw end is over: the table reads it as past its 10 s.
+    const now = clock.now();
+    const at = run.lifted ? Math.max(now, run.pressedAt + FORGET_AFTER_MS) : now;
+    const outcome = searchOutcome(run.kind, answer, run, at);
     if (outcome === 'ready' && answer.ok) {
       host.ended(id, run, answer.value, true);
       return;
@@ -63,7 +69,7 @@ export async function searchFor<R extends SearchRun>(
       return;
     }
     if (outcome === 'forget' || outcome === 'gone') {
-      host.forgotten(id, run);
+      host.forgotten(id, run, outcome === 'gone');
       return;
     }
     if (answer.ok && answer.value.cardWriting && !run.seenWriting) host.sawWriting(id, run);
