@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { bench } from './linksShowTesting';
 import { showControls } from './showControls';
 import type { Controls } from '../input/input';
+import { knowledgeView, way } from '../core/testing';
 
 function controlsBench(picked: number | null = null, threadAt: number | null = null) {
   const t = bench();
@@ -24,8 +25,12 @@ function controlsBench(picked: number | null = null, threadAt: number | null = n
     },
     back: () => calls.push('back'),
   };
-  const controls = showControls(inner, t.show, { pick: () => picked }, { at: () => threadAt });
-  return { ...t, calls, controls };
+  // The star under the pointer is what the test says it is at the moment of each question.
+  const under = { picked };
+  const controls = showControls(inner, t.show, { pick: () => under.picked }, t.standingAt, {
+    at: () => threadAt,
+  });
+  return { ...t, calls, controls, under };
 }
 
 describe('showControls', () => {
@@ -57,6 +62,49 @@ describe('showControls', () => {
     t.controls.tap(5, 5, 'mouse');
     expect(t.calls).toEqual(['back']);
     expect(t.show.active).toBe(false);
+  });
+
+  it('the click acts on what was under the pointer when it was let go, not on what is under it later', () => {
+    const t = controlsBench(null);
+    t.show.begin(2);
+    t.settle();
+    t.controls.mark(5, 5, 'mouse');
+    t.under.picked = 5;
+    t.controls.tap(5, 5, 'mouse');
+    expect(t.show.active).toBe(false);
+    const u = controlsBench(5);
+    u.show.begin(2);
+    u.settle();
+    u.controls.mark(5, 5, 'mouse');
+    u.under.picked = null;
+    u.controls.tap(5, 5, 'mouse');
+    expect(u.show.active).toBe(true);
+    expect(u.calls).toEqual(['mark', 'tap mouse']);
+  });
+
+  it('a finger keeps its mark for the double tap, as the game controls do', () => {
+    const t = controlsBench(5);
+    t.show.begin(2);
+    t.settle();
+    t.controls.mark(5, 5, 'touch');
+    t.under.picked = null;
+    t.controls.tap(5, 5, 'touch');
+    expect(t.show.active).toBe(true);
+    expect(t.calls).toEqual(['mark', 'tap touch']);
+  });
+
+  it('a click on the star the author stands at, shown among the neighbours, ends the show', () => {
+    const t = controlsBench(1);
+    t.book.set(knowledgeView(2, [way(1, 'cause'), way(5, 'cause')]));
+    t.show.begin(2);
+    t.settle();
+    expect(t.standingAt.value).toBe(1);
+    t.controls.mark(5, 5, 'mouse');
+    t.controls.tap(5, 5, 'mouse');
+    expect(t.calls).toEqual(['mark', 'tap mouse']);
+    expect(t.show.active).toBe(false);
+    expect(t.show.at.value).toBeNull();
+    expect(t.camera.log).not.toContain('restore');
   });
 
   it('13c: a tap on empty sky ends the show', () => {

@@ -15,6 +15,8 @@ import type { WaysTurn } from '../sky/waysTurn';
 
 /** The batch of the stars the show puts around the star shown. */
 export const SHOW_BATCH = 'links-show';
+/** The one star of the show whose card was opened: it stays until the next show puts its own stars. */
+export const KEPT_BATCH = 'links-show-kept';
 
 /** Why a show ended: Escape or «Назад»; a tap on the empty sky; a flight; a window; an answer; no ways left. */
 export type ShowEnd = 'escape' | 'empty' | 'flight' | 'window' | 'answer' | 'ways';
@@ -201,6 +203,7 @@ export class LinksShow {
     this.shown.value = id;
     this.drawnView.value = view;
     putWays(this.deps.store, SHOW_BATCH, view.star, ways);
+    this.deps.store.remove(KEPT_BATCH);
   }
 
   /** The author or the answer changed what the show stands on. */
@@ -223,10 +226,14 @@ export class LinksShow {
     const ways = view === undefined ? [] : starWays(view);
     const drawn = this.drawnView.peek();
     if (ways.length === 0) this.end('ways');
-    else if (this.shown.peek() === target && (drawn === null || !sameWays(ways, starWays(drawn)))) {
+    else if (this.shown.peek() !== target || view === undefined) return;
+    else if (drawn === null || !sameWays(ways, starWays(drawn))) {
       this.turnTo(() => {
         this.swap(target);
       });
+    } else if (view !== drawn) {
+      // The same threads, other marks («✓», «создано ИИ», a card in place of proposed links): no new fade.
+      this.drawnView.value = view;
     }
   }
 
@@ -255,6 +262,13 @@ export class LinksShow {
     this.coming.value = false;
     this.shown.value = null;
     this.drawnView.value = null;
+    // The star whose card is open stays on the sky even if only the show placed it: «Связи» in that card needs it.
+    const open = this.deps.journey.card.peek();
+    const keep =
+      open !== null && this.deps.store.shows(SHOW_BATCH, open) ? this.deps.store.get(open) : undefined;
     this.deps.store.remove(SHOW_BATCH);
+    if (keep !== undefined && this.deps.store.get(keep.id) === undefined) {
+      this.deps.store.put(KEPT_BATCH, { stars: [keep], threads: [] });
+    }
   }
 }

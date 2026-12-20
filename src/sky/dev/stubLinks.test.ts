@@ -6,7 +6,7 @@ import type { Result } from '../src/game/core/result';
 import type { Clock } from './stubCards.ts';
 import { STARS } from './stubLinks.ts';
 import { StubService } from './stubService.ts';
-import { KNOWLEDGE, WITH_CARD as UNIVERSE_CARDS } from './universe.ts';
+import { KNOWLEDGE, RESERVED, WITH_CARD as UNIVERSE_CARDS } from './universe.ts';
 
 /** A clock that moves only when told: a sleeping writing wakes when the time passes its end. */
 function manualClock(): Clock & { advance(ms: number): void; sleeping(): number } {
@@ -253,6 +253,29 @@ describe('POST …/links of the stand-in service: the lock shared with the card'
     clock.advance(20_000);
     value(await written);
     expect(value(await api.knowledge(created)).star.name).toBe('Лунный хор');
+  });
+
+  it('answers 404 to every writing address on a knowledge not created yet', async () => {
+    const { api } = setup();
+    const created = idOf('Лунный хор');
+    const missing = { ok: false, error: { code: 'not-found', status: 404 } };
+    expect(await api.proposeLinks(created)).toMatchObject(missing);
+    expect(await api.writeCard(created)).toMatchObject(missing);
+    expect(await api.writeMore(created)).toMatchObject(missing);
+    expect(await api.fly(created)).toMatchObject({ ok: false, error: { status: 404 } });
+  });
+
+  it('keeps the reserved stars out of the routes of generated questions', () => {
+    const service = new StubService();
+    for (let i = 0; i < 40; i += 1) {
+      const reply = service.ask(`вопрос номер ${String(i)}`, false);
+      const route: unknown = Reflect.get(Object(reply.body), 'route');
+      const ids = Array.isArray(route)
+        ? route.map((step: unknown): unknown => Reflect.get(Object(step), 'knowledgeId'))
+        : [];
+      expect(ids.length).toBeGreaterThan(0);
+      for (const id of ids) expect(RESERVED.has(Number(id))).toBe(false);
+    }
   });
 
   it('never proposes a star to itself by default', async () => {

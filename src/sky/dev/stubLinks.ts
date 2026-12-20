@@ -180,6 +180,7 @@ export class StubLinks extends StubCards {
   /** The card's writing takes the lock; a star held by links is 409 `links-in-progress`. */
   override async write(request: WriteRequest): Promise<StubReply> {
     const id = request.star?.id;
+    if (id !== undefined && !this.exists(id)) return problem(404, 'not-found', 'такого знания нет');
     const holder = id === undefined ? undefined : this.holders.get(id);
     if (id === undefined || holder === 'card') return super.write(request);
     if (holder === 'links') return busy('links');
@@ -200,7 +201,7 @@ export class StubLinks extends StubCards {
   async propose(url: URL): Promise<StubReply> {
     const id = Number(url.pathname.split('/')[3]);
     const star = WORLD.find((entry) => entry.id === id);
-    if (star === undefined) return problem(404, 'not-found', 'такого знания нет');
+    if (star === undefined || !this.exists(id)) return problem(404, 'not-found', 'такого знания нет');
     const holder = this.holders.get(id);
     if (holder !== undefined) return busy(holder);
     const dry = url.searchParams.get('dry') === 'true';

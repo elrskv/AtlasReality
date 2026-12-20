@@ -162,5 +162,8 @@ export const QUESTIONS: readonly StubQuestion[] = [
   },
 ];
 
+/** The stars of the links scenarios and the knowledge the AI creates (dev/stubLinks.ts): not for generated routes. */
+export const RESERVED: ReadonlySet<number> = new Set([101, 102, 103, 104, 111, 112, 113, 114, 115]);
+
 /** Knowledge with a card; the rest have only the article start and ways from the fog. */
 export const WITH_CARD: ReadonlySet<number> = new Set([1, 3, 5, 9, 15, 31, 32]);

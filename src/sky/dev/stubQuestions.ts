@@ -6,7 +6,10 @@
 // route of that scene.
 
 import { sceneRoute } from './stubScenes.ts';
-import { KNOWLEDGE, QUESTIONS } from './universe.ts';
+import { KNOWLEDGE as ALL_KNOWLEDGE, QUESTIONS, RESERVED } from './universe.ts';
+
+/** The stars a generated question may pass through: not the reserved ones. */
+const KNOWLEDGE = ALL_KNOWLEDGE.filter((entry) => !RESERVED.has(entry.id));
 
 /** How many knowledge a made-up route takes. */
 const ROUTE_LENGTH = 5;
