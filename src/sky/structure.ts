@@ -60,6 +60,8 @@ const shortestImport: Rule.RuleModule = {
     messages: {
       longer: 'Write this import as {{shortest}}.',
       suffix: 'A relative import has no ?query or #hash: the import rules read the path up to its end.',
+      sibling:
+        "import() takes a file of its own folder, written out ('./x'): the layer and order rules do not see it.",
     },
   },
   create(context) {
@@ -73,12 +75,12 @@ const shortestImport: Rule.RuleModule = {
       if (shortest !== specifier) context.report({ node, messageId: 'longer', data: { shortest } });
     };
     return {
-      // Tests may import dynamically: a path written out in full is held to the same spelling.
+      // A test loads a module of its own folder after `vi.mock`: only that, so no layer is crossed unseen.
       ImportExpression: (node) => {
         const source = node.source;
-        if (source.type === 'Literal') check(source.value, node);
-        else if (source.type === 'TemplateLiteral' && source.expressions.length === 0) {
-          check(source.quasis[0]?.value.cooked, node);
+        const written = source.type === 'Literal' ? source.value : undefined;
+        if (typeof written !== 'string' || !/^\.\/[\w@-][\w.@-]*$/.test(written)) {
+          context.report({ node, messageId: 'sibling' });
         }
       },
       ImportDeclaration: (node) => {

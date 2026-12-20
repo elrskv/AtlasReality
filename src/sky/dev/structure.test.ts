@@ -60,8 +60,9 @@ describe('the folders on disk', () => {
   });
 
   // The rule against one assembly file importing another reads `./`: a folder inside wiring/ would walk round it.
-  it('wiring/ is flat', () => {
-    expect(folders(join(SRC, 'wiring'))).toEqual([]);
+  it('wiring/ is flat, hidden folders included', () => {
+    const inside = entries(join(SRC, 'wiring')).filter((entry) => entry.isDirectory());
+    expect(inside.map((entry) => entry.name)).toEqual([]);
   });
 });
 
@@ -92,6 +93,17 @@ describe('the import rules', () => {
     expect(flagged('src/game/core/a.test.ts', "export const m = import('../core/model');")).toBe(true);
     expect(flagged('src/game/core/a.test.ts', 'export const m = import(`../core/model`);')).toBe(true);
     expect(flagged('src/game/core/a.test.ts', "export const m = import('./model');")).toBe(false);
+  });
+
+  it('let a test import() only a file of its own folder, written out', () => {
+    const dynamic = (from: string) => flagged('src/game/core/a.test.ts', `export const m = import(${from});`);
+    expect(dynamic("'../../engine/core/random'")).toBe(true);
+    expect(dynamic("'../sky/stars'")).toBe(true);
+    expect(dynamic("'./model?copy'")).toBe(true);
+    expect(flagged('src/game/core/a.test.ts', "const p = './model';\nexport const m = import(p);")).toBe(
+      true,
+    );
+    expect(dynamic("'./model'")).toBe(false);
   });
 
   it('take no ?query or #hash on a relative import, which would hide the end of the path', () => {
