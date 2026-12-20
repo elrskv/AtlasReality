@@ -7,7 +7,7 @@ For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file
 - **Documents:** the spec is `docs/specs/backend/B004-proposed-links.ru.md` 1.0.1, the plan is revision 2, and the tasks are in `tasks.ru.md`. T01–T33 and T37–T40 are done; findings are in its «Что всплыло» section.
 - **Code:** on main up to 347a39f. The full suite is green on a seeded `atlas_test` (1455 tests).
 - **QA:** B004 went to AtlasReality-QA at 347a39f on 20 Dec. QA deploys with `Deploy-Qa.ps1`, which migrates and seeds `atlas_qa`. Bugs come back to this session; QA tells the PO only "no open blocker/major".
-- **Next:** the release step (T34–T36), only when the PO relays the author's word on timing (it may wait for F002 1.2).
+- **Next:** the release step (T34–T36) ships with F002 1.2 as one release (§188, 645180d: «ок, вместе с F002 1.2»). Hold it until the PO sends the go after F002 1.2 is accepted.
   1. The PO stops 5090.
   2. A fresh `backup.ps1 -Scope author`, checked with `verify.ps1`.
   3. `Compare-Content -Database atlas_probe -Phase before`.
