@@ -51,8 +51,6 @@ internal sealed class SkyFiles(IOptions<SkyOptions> options, IHostEnvironment en
 
         // The root is looked at every time too: a junction as the folder itself, or a folder swapped for a link by a rebuild, would
         // hand out whatever it points at.
-        // The root is looked at every time too: a junction as the folder itself, or a folder swapped for a link by a rebuild, would
-        // hand out whatever it points at.
         PhysicalFileProvider? provider = IsLink(_root) ? null : Provider();
         if (provider is null)
         {
