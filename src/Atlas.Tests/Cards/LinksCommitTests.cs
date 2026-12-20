@@ -64,10 +64,12 @@ public sealed class LinksCommitTests(TestDatabase database, CardChecksFactory fa
         Hooks.Commit = CommitMode.Real;
         KnowledgeView during = await ReadKnowledgeAsync(star);
         HttpResponseMessage second = await ProposeAsync(star);
+        // The commit ends before the outcome is read: a read that saw it still running would wait a second on the clock of the test,
+        // which nobody moves (the wait itself is CommitOutcomeTests' to check).
         Hooks.LateCommit.Open();
-        looked.Open();
         await Hooks.LateCommitted!.WaitAsync(TimeSpan.FromSeconds(30), Ct);
-        WrittenKnowledgeView written = await ReadAsync<WrittenKnowledgeView>(await proposing);
+        looked.Open();
+        WrittenKnowledgeView written = await ReadAsync<WrittenKnowledgeView>(await proposing.WaitAsync(TimeSpan.FromSeconds(30), Ct));
 
         Assert.True(during.LinksWriting);
         Assert.False(during.CardWriting);
