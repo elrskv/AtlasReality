@@ -43,7 +43,10 @@ export interface World {
   readonly loaders?: CardLoaders;
   /** The turn of the ways after a card changed them (spec F002): their visibility and the share of their length drawn. */
   readonly waysTurn?: { readonly alpha: number; readonly grow: number };
-  /** The knowledges whose stars burn in full brightness, the neighbours of the star shown (F002 1.2); none by default. */
+  /**
+   * The knowledges whose stars burn in full brightness, the neighbours of the star shown (F002 1.2); none by
+   * default. A new set for every change: a set changed in place is not seen.
+   */
   readonly lit?: () => ReadonlySet<KnowledgeId>;
 }
 

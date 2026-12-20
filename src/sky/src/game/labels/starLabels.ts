@@ -103,6 +103,12 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
     const note = input.notes?.get(id);
     return note === undefined ? {} : { note };
   };
+  // A confirmed way keeps its «✓» whatever else names the star (the standing star, a route star, the cursor's).
+  const sure = new Set<KnowledgeId>();
+  const waysOf = input.waysOf ?? null;
+  if (input.marks !== undefined && waysOf !== null) {
+    for (const way of input.ways) if (input.marks(waysOf, way).confirmed) sure.add(way.to);
+  }
   const set: LabelCandidate[] = [
     {
       id: standing,
@@ -111,15 +117,10 @@ export function labelCandidates(input: LabelInput): readonly LabelCandidate[] {
       kind: LabelKind.Current,
       order: 0,
       ...noteOf(standing),
+      ...(sure.has(standing) ? { confirmed: true as const } : {}),
     },
   ];
   const taken = new Set<KnowledgeId>([standing]);
-  // A confirmed way keeps its «✓» whatever else names the star (a route star, the cursor's).
-  const sure = new Set<KnowledgeId>();
-  const waysOf = input.waysOf ?? null;
-  if (input.marks !== undefined && waysOf !== null) {
-    for (const way of input.ways) if (input.marks(waysOf, way).confirmed) sure.add(way.to);
-  }
   const add = (id: KnowledgeId, kind: LabelKindValue, order: number, name?: string): void => {
     const star = stars.get(id);
     if (star === undefined || taken.has(id)) return;

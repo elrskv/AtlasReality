@@ -202,6 +202,13 @@ describe('the «✓» of a confirmed way (F002 1.2, clarification 24)', () => {
     expect(set.find((c) => c.id === 2)).toMatchObject({ kind: LabelKind.Route, confirmed: true });
   });
 
+  it('marks the standing star when the ways shown (of another star) lead to it by a confirmed way', () => {
+    const set = labelCandidates(
+      input({ ways: [way(1)], marks: () => ({ aiMade: true, confirmed: true }), waysOf: knowledgeView(7) }),
+    );
+    expect(set.find((c) => c.id === 1)).toMatchObject({ kind: LabelKind.Current, confirmed: true });
+  });
+
   it('gives the marks the view the ways came from, and marks nothing without it', () => {
     const seen: KnowledgeView[] = [];
     const spy = (v: KnowledgeView): { aiMade: boolean; confirmed: boolean } => {

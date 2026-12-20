@@ -137,6 +137,18 @@ describe('localCardNotes', () => {
     ]);
   });
 
+  it('a resend after another tab settled the old press starts clean, and the old press writes over it no more', () => {
+    const storage = memory();
+    local(storage).save(note(5, 'a'));
+    local(storage).settle(note(5, 'a'), { result: 'forgotten', at: 1500 });
+    local(storage).update(note(5, 'a', { pressedAt: 2000 }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
+    // Tab B still holds the first press.
+    local(storage).settle(note(5, 'a', { seenWriting: true }), { result: 'ready', at: 2500 });
+    local(storage).update(note(5, 'a', { seenWriting: true }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
+  });
+
   it('erases the keys of version 1 on the first read', () => {
     const storage = memory();
     storage.items.set('atlas.card-writing.v1.5.a', JSON.stringify({ ...note(5, 'a'), tab: undefined }));

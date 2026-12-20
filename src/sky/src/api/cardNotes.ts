@@ -82,11 +82,16 @@ function rewrite(storage: LocalStorageLike, note: WritingNote): void {
     const text = storage.getItem(key);
     if (text === null) return;
     const stored = parse(key, text);
-    const merged: WritingNote = {
-      ...note,
-      outcome: stored?.outcome ?? note.outcome,
-      seenWriting: note.seenWriting || (stored?.pressedAt === note.pressedAt && stored.seenWriting),
-    };
+    // `pressedAt` is the generation of the press: a writer that holds an older one writes nothing.
+    if (stored !== null && stored.pressedAt > note.pressedAt) return;
+    const same = stored?.pressedAt === note.pressedAt;
+    const merged: WritingNote = same
+      ? {
+          ...note,
+          outcome: stored.outcome ?? note.outcome,
+          seenWriting: note.seenWriting || stored.seenWriting,
+        }
+      : note;
     storage.setItem(key, valueOf(merged));
   });
 }
