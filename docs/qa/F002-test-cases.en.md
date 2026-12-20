@@ -143,3 +143,16 @@ F002 on the stub: every check in the hand-over has run. Still open: the page-sta
 | 8d (5093, `?dry`) Гравитация with a saved card | PASS: no «Написать карточку» and no «карточка не сохранена» mark; «Ещё» gives a second paragraph followed by «пробный прогон — продолжение не сохранено», the «Ещё» button is gone; the server card is unchanged (`extended` false, 458 characters); after a reload one paragraph and «Ещё» again |
 
 Not run, left to the author's daily use as agreed: 9b, 9d; 6b is TD-32. The real AI (5092) was not needed.
+
+## Run log 6 — T18 refactor (cardWriting split), build 11e6065
+
+Light regression, QA deploy 11e6065 (qa-write 5190, replay AI, atlas_qa, headless Chrome). All PASS, same message lines and controls as 1.1:
+
+| Check | Result |
+|---|---|
+| Write a card on a foreign star (window closed while writing) | PASS: wait line «ИИ пишет карточку… N с обычно около 8 с», no flight, notice «Карточка «…» написана» |
+| Failure (Музыка, `card-broken`) | PASS: «ИИ ответил не по форме: в нём нет объекта JSON.» and «Повторить»; Повторить re-sends |
+| «Ещё» on a card | PASS: «ИИ дописывает карточку… N с», then the card is extended (`extended` true), button gone |
+| Reload during writing (Ветер, 20 s) | PASS: the wait line resumes after reload with the server's elapsed time, then the card appears, «Ещё» shown |
+
+Not covered: buzz on a phone, the search-after-lost-answer path in isolation (only the resume-by-`cardWriting` path was seen), the notice after a reload.
