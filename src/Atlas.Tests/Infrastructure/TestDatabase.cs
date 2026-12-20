@@ -52,13 +52,21 @@ public sealed class TestDatabase : IAsyncLifetime
     }
 
     /// <summary>
+    /// The connection string of a migration: a migration that cannot get its lock in 5 s fails instead of waiting behind another
+    /// session, as the <c>migrate</c> mode of the product does (spec B001, clarification 14; <c>MigrateCommand</c> has the same option).
+    /// </summary>
+    /// <param name="connectionString">The ordinary connection string.</param>
+    internal static string WithLockTimeout(string connectionString)
+        => new NpgsqlConnectionStringBuilder(connectionString) { Options = "-c lock_timeout=5s" }.ConnectionString;
+
+    /// <summary>
     /// Brings the copy to the migrations of the product (the guard and the mark above passed: this is atlas_test, a copy). A new
     /// migration reaches the copy with the first test run after it; the working database is never migrated here.
     /// </summary>
     private async Task MigrateCopyAsync()
     {
         var options = new DbContextOptionsBuilder<AtlasDbContext>();
-        options.UseAtlas(ConnectionString);
+        options.UseAtlas(WithLockTimeout(ConnectionString));
         await using var context = new AtlasDbContext(options.Options);
         string[] pending = [.. await context.Database.GetPendingMigrationsAsync()];
         await context.Database.MigrateAsync();

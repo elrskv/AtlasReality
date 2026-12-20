@@ -1,3 +1,4 @@
+using Atlas.Api.Platform.Network;
 using Atlas.Infrastructure.Settings;
 using Microsoft.Extensions.Options;
 
@@ -12,8 +13,18 @@ internal static class SkySetup
     /// </summary>
     /// <param name="services">The service collection of the host.</param>
     /// <param name="configuration">Where <c>Atlas:Sky</c> is read from.</param>
-    public static IServiceCollection AddAtlasSky(this IServiceCollection services, IConfiguration configuration)
+    /// <param name="descriptionBuild">
+    /// Whether the host is the build of the OpenAPI description (the entry assembly tells when null): it serves nothing, so a wrong
+    /// sky path must not stop it and nothing is registered (spec B002, T12).
+    /// </param>
+    public static IServiceCollection AddAtlasSky(
+        this IServiceCollection services, IConfiguration configuration, bool? descriptionBuild = null)
     {
+        if (descriptionBuild ?? BuildMode.IsDescriptionBuild)
+        {
+            return services;
+        }
+
         services.AddOptions<SkyOptions>().Bind(configuration.GetSection(SkyOptions.Section)).ValidateOnStart();
         services.AddSingleton<IValidateOptions<SkyOptions>, SkyOptionsValidator>();
         services.AddSingleton<ISkyFiles, SkyFiles>();
@@ -25,8 +36,14 @@ internal static class SkySetup
     /// incomplete build are not given out (and not cached for a year). Every request looks, no restart is needed.
     /// </summary>
     /// <param name="app">The pipeline.</param>
-    public static IApplicationBuilder UseAtlasSky(this IApplicationBuilder app)
+    /// <param name="descriptionBuild">Whether the host is the build of the OpenAPI description; then nothing is added.</param>
+    public static IApplicationBuilder UseAtlasSky(this IApplicationBuilder app, bool? descriptionBuild = null)
     {
+        if (descriptionBuild ?? BuildMode.IsDescriptionBuild)
+        {
+            return app;
+        }
+
         ISkyFiles sky = app.ApplicationServices.GetRequiredService<ISkyFiles>();
         app.UseMiddleware<SkyMissingStep>();
         return app.UseWhen(_ => sky.HasIndex, branch => branch.UseSkyFiles());

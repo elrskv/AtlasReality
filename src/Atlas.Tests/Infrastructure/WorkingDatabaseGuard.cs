@@ -1,3 +1,5 @@
+using Atlas.Infrastructure.Settings;
+
 namespace Atlas.Tests.Infrastructure;
 
 /// <summary>Tests never touch the working database (section 35, spec B001, criterion 3).</summary>
@@ -28,6 +30,32 @@ internal static class WorkingDatabaseGuard
             throw new InvalidOperationException(
                 $"The tests are pointed at '{database}'. They run only on the copy {TestDatabase} (src/tools/New-Copy.ps1 -Name " +
                     $"{TestDatabase}).");
+        }
+    }
+
+    /// <summary>
+    /// Throws when the service would connect somewhere other than where the fixture verified the copy marker: another host, port,
+    /// database or role (a factory may override them in <c>Extra</c>, and another server's <c>atlas_test</c> has no marker checked).
+    /// </summary>
+    /// <param name="verified">The target the fixture of the run checked.</param>
+    /// <param name="service">The target the service under test will use.</param>
+    public static void CheckTarget(DbOptions verified, DbOptions service)
+    {
+        string[] differs =
+        [
+            .. new[]
+            {
+                (Name: "Atlas:Db:Host", Same: string.Equals(verified.Host, service.Host, StringComparison.OrdinalIgnoreCase)),
+                (Name: "Atlas:Db:Port", Same: verified.Port == service.Port),
+                (Name: "Atlas:Db:Database", Same: string.Equals(verified.Database, service.Database, StringComparison.Ordinal)),
+                (Name: "Atlas:Db:User", Same: string.Equals(verified.User, service.User, StringComparison.Ordinal)),
+            }.Where(s => !s.Same).Select(s => s.Name),
+        ];
+        if (differs.Length > 0)
+        {
+            throw new InvalidOperationException(
+                $"The service under test would connect elsewhere than the copy the run verified: {string.Join(", ", differs)} differ " +
+                    $"(verified {verified.Host}:{verified.Port}). The tests refuse to run.");
         }
     }
 

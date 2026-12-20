@@ -34,6 +34,9 @@ internal sealed class KestrelSetup(ListenPlan plan, IConfiguration configuration
                 "PreferHostingUrls is on: Kestrel would take Urls instead of the endpoints of the plan (spec B002). Turn it off.");
         }
 
+        // The host defaults watch the Kestrel section and open what is added to it later. Replace their loader with one that reads
+        // nothing and never reloads: the endpoints are the plan's alone, for the whole life of the service (article 8).
+        options.Configure();
         foreach (IPAddress address in plan.Addresses)
         {
             options.Listen(address, plan.Port);

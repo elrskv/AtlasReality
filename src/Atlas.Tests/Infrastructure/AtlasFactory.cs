@@ -86,6 +86,8 @@ public class AtlasFactory : WebApplicationFactory<Program>
             IConfigurationRoot built = config.Build();
             // The name the service will build, after every source of settings, not only TestSettings (criterion 3)
             WorkingDatabaseGuard.Check(built["Atlas:Db:Database"] ?? "");
+            // Not only the name: the server too. The fixture verified the copy marker on one server and port (article 25).
+            WorkingDatabaseGuard.CheckTarget(TestSettings.Db(TestSettings.Build()), TestSettings.Db(built));
             RefuseRealAi(built);
             RefuseHomeAddress(built);
             RefuseRealNetworkFolder(built);
@@ -145,8 +147,15 @@ public class AtlasFactory : WebApplicationFactory<Program>
 
     private static void RefuseRealAi(IConfiguration configuration)
     {
+        // The value as the binder of the service reads it: a name in any case or a number ("0" is Cli); not set is the default, Cli.
         string? mode = configuration["Atlas:Ai:Mode"];
-        if (!string.Equals(mode, nameof(AiMode.Cli), StringComparison.OrdinalIgnoreCase))
+        AiMode bound = AiMode.Cli;
+        if (!string.IsNullOrWhiteSpace(mode) && (!Enum.TryParse(mode, ignoreCase: true, out bound) || !Enum.IsDefined(bound)))
+        {
+            throw new InvalidOperationException($"Tests must not call the real AI: Atlas:Ai:Mode ('{mode}') is not a known mode.");
+        }
+
+        if (bound != AiMode.Cli)
         {
             return;
         }

@@ -7,7 +7,7 @@ namespace Atlas.Api.Platform.Sky;
 
 /// <summary>
 /// Files of the sky folder, found lazily: the folder may not exist when the service starts (the sky is built later) and may be cleaned
-/// and refilled while the service runs. Links are refused: the file and every folder on its path from the sky root must not be a
+/// and refilled while the service runs. Links are refused: the sky root itself, the file and every folder on its path must not be a
 /// reparse point (a symbolic link or a junction), otherwise the answer is "not found". So a link inside the folder cannot hand out a
 /// file from elsewhere, one of the data folder included (plan of B002: the sky folder serves only the sky's own files).
 /// A hard link is not a reparse point and is not detected: what lies in the folder is trusted.
@@ -49,7 +49,11 @@ internal sealed class SkyFiles(IOptions<SkyOptions> options, IHostEnvironment en
             return null;
         }
 
-        PhysicalFileProvider? provider = Provider();
+        // The root is looked at every time too: a junction as the folder itself, or a folder swapped for a link by a rebuild, would
+        // hand out whatever it points at.
+        // The root is looked at every time too: a junction as the folder itself, or a folder swapped for a link by a rebuild, would
+        // hand out whatever it points at.
+        PhysicalFileProvider? provider = IsLink(_root) ? null : Provider();
         if (provider is null)
         {
             return null;

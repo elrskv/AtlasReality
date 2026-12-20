@@ -87,19 +87,34 @@ public sealed class DatabaseTests(TestDatabase database)
         long before = await CountAsync(connection, ct);
         RowWatermark mark = await RowWatermark.TakeAsync(connection, ct);
 
-        await using (var insert = new NpgsqlCommand(
-            "insert into atlas.draft_load (dump_name, articles, names, candidates, knowledge_new, knowledge_back, knowledge_gone, " +
-                "renamed) " +
-            "values ('test', 0, 0, 0, 0, 0, 0, 0)", connection))
+        try
         {
+            await using var insert = new NpgsqlCommand(
+                "insert into atlas.draft_load (dump_name, articles, names, candidates, knowledge_new, knowledge_back, knowledge_gone, " +
+                    "renamed) " +
+                "values ('test', 0, 0, 0, 0, 0, 0, 0)", connection);
             await insert.ExecuteNonQueryAsync(ct);
+
+            Assert.Equal(before + 1, await CountAsync(connection, ct));
+        }
+        finally
+        {
+            // Whatever happened above, also a cancelled test: the row must not stay in the baseline of the tests after this one.
+            await mark.RestoreAsync(connection, CancellationToken.None);
         }
 
-        Assert.Equal(before + 1, await CountAsync(connection, ct));
-
-        await mark.RestoreAsync(connection, ct);
-
         Assert.Equal(before, await CountAsync(connection, ct));
+    }
+
+    [Fact]
+    public async Task The_migration_of_the_copy_waits_for_a_lock_five_seconds_at_most()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var connection = new NpgsqlConnection(TestDatabase.WithLockTimeout(database.ConnectionString));
+        await connection.OpenAsync(ct);
+        await using var command = new NpgsqlCommand("show lock_timeout", connection);
+
+        Assert.Equal("5s", await command.ExecuteScalarAsync(ct));
     }
 
     private static async Task<long> CountAsync(NpgsqlConnection connection, CancellationToken ct)
