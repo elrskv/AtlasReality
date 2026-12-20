@@ -76,9 +76,12 @@ internal interface ICheckBoard
 
     /// <summary>
     /// The row of an attempt may or may not be written (its save broke, or the answer of the database was lost): the board no longer
-    /// knows the attempts of the day and gives no free room out until it is told a count read from the database.
+    /// knows the attempts of the day and gives no free room out until it is told a count read from the database. The doubt stays with
+    /// the check of the version until it ends: its place is free then and is not handed over, whatever is counted meanwhile.
     /// </summary>
-    void Doubt();
+    /// <param name="knowledgeId">The knowledge.</param>
+    /// <param name="descriptionId">The version the attempt is for.</param>
+    void Doubt(int knowledgeId, int descriptionId);
 
     /// <summary>
     /// The attempts of the day were counted in the database under the gate, with no operation of a card (an attempt counts them

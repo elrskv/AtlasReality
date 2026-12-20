@@ -68,6 +68,9 @@ internal sealed partial class CardBoard
         public int Version { get; } = version;
 
         public long? Place { get; set; } = place;
+
+        // The save of the row of its attempt broke (Doubt): the place is spent or not, so it is never handed over.
+        public bool Doubted { get; set; }
     }
 
     // The checks of one knowledge.

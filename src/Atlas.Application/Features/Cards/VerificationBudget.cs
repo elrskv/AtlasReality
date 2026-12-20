@@ -71,7 +71,7 @@ internal sealed class VerificationBudget(IAtlasDb db, ICheckBoard board, IOption
         {
             // The row may be there all the same (the answer of the database was lost): the board must not count the day by what
             // it knew. The check fails by the exception; its place is not given to another card until the day is counted again.
-            board.Doubt();
+            board.Doubt(knowledgeId, descriptionId);
             throw;
         }
 

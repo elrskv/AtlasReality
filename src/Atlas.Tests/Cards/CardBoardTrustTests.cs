@@ -29,7 +29,7 @@ public sealed class CardBoardTrustTests
         board.Confirm(2, 201);
         VerificationTicket? taken = await TakeNow(board);
 
-        board.Doubt();
+        board.Doubt(1, 101);
         board.Settle(1, 101, CardCheck.Failed);
         board.Complete(taken!.Value);
 
@@ -76,7 +76,7 @@ public sealed class CardBoardTrustTests
         Assert.False(board.Reserve(1, 102, 0, 1));
         board.Confirm(1, 102);
 
-        board.Doubt();
+        board.Doubt(1, 101);
         board.Settle(1, 101, CardCheck.Failed);
         board.Complete(taken!.Value);
 
@@ -86,6 +86,29 @@ public sealed class CardBoardTrustTests
         Assert.Equal(RequestOutcome.NoRoom, board.Request(1, 102, 1, 1));
         // And when the row was not written after all, the next count gives the place back.
         Assert.Equal(1, board.Refill([new QueuedCard(1, 102)], 0, 1));
+    }
+
+    // TD-49 (GPT on the fix of TD-45): the same, and between the lost answer and the end of the check a request for another knowledge
+    // reads a fresh count. The board is sure of the day again, yet the doubt stays with the flight: its place is still not handed over.
+    [Fact]
+    public async Task A_fresh_count_before_the_check_ends_does_not_hand_over_the_place_of_the_flight_in_doubt()
+    {
+        using var board = new CardBoard(new ManualTimeProvider());
+        board.Refill([], 0, 1);
+        Assert.True(board.Reserve(1, 101, 0, 1));
+        board.Confirm(1, 101);
+        VerificationTicket? taken = await TakeNow(board);
+        Assert.False(board.Reserve(1, 102, 0, 1));
+        board.Confirm(1, 102);
+
+        board.Doubt(1, 101);
+        Assert.Equal(RequestOutcome.NoRoom, board.Request(2, 201, 1, 1));
+        board.Settle(1, 101, CardCheck.Failed);
+        board.Complete(taken!.Value);
+
+        Assert.Equal(0, board.Places);
+        Assert.Equal(CardCheck.Deferred, StateOf(board, 1, 102));
+        Assert.Equal(RequestOutcome.NoRoom, board.Request(1, 102, 1, 1));
     }
 
     // Finding 2: cap 2; yesterday 201 failed and 101 was deferred. A card is written after midnight, before the rescan of the day.

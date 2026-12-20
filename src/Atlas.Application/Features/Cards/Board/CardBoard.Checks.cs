@@ -230,11 +230,17 @@ internal sealed partial class CardBoard
     }
 
     /// <inheritdoc />
-    public void Doubt()
+    public void Doubt(int knowledgeId, int descriptionId)
     {
         lock (_gate)
         {
             _counted = false;
+
+            // The doubt is of this flight, and a count that comes before the check ends does not take it off (End).
+            if (_tracks.TryGetValue(knowledgeId, out Track? track) && track.Flight is { } flight && flight.Version == descriptionId)
+            {
+                flight.Doubted = true;
+            }
         }
     }
 
@@ -480,11 +486,13 @@ internal sealed partial class CardBoard
         if (flew)
         {
             long? place = track.Flight?.Place;
+            bool doubted = track.Flight?.Doubted == true;
             track.Flight = null;
-            if (track.Newest == version || !_counted)
+            if (track.Newest == version || doubted || !_counted)
             {
-                // Also a flight that ends while an attempt is in doubt: its place may be spent by a row nobody has counted yet, so
-                // it is not handed to the newer version; the next count of the database gives the room there is.
+                // Also a flight whose own attempt is in doubt, or that ends while another one is: its place may be spent by a row
+                // of an attempt, so it is not handed to the newer version, whatever was counted since the doubt; the room there is
+                // comes from the count of the database.
                 Free(place);
             }
             else

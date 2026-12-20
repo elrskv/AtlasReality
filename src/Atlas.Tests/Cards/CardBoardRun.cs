@@ -384,6 +384,8 @@ internal sealed class CardBoardRun : IDisposable
         // One attempt in twelve: the save of its row breaks. The row is there or not (the answer of the database was lost), the board
         // is told only that it is not known, and the check fails by the exception.
         // The attempt counts the day before it saves its row, and tells the board (TD-46).
+        // The count is one transition and the save that breaks is another: the board is looked at between them (TD-51), or room
+        // given out rightly by the count would be seen only after the next doubt.
         _board.Counted(_attempts, _cap);
         _doubt = false;
         bool broken = _random.Next(12) == 0;
@@ -396,7 +398,7 @@ internal sealed class CardBoardRun : IDisposable
 
         if (broken)
         {
-            _board.Doubt();
+            _board.Doubt(star.Id, version);
             _doubt = true;
             _board.Settle(star.Id, version, CardCheck.Failed);
             Note($"attempt {star.Id}:{version} not known ({(written ? "written" : "not written")})");
