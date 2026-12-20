@@ -45,7 +45,33 @@ internal static partial class AnswerReader
 
         using (document)
         {
+            if (!Storable(document.RootElement))
+            {
+                throw new AiBadAnswerException(MessageKey.AiNotJson.With());
+            }
+
             return read(document.RootElement, json);
+        }
+    }
+
+    // The object is stored as jsonb, which refuses a NUL and a lone surrogate: such an answer is a bad one, never a failed write. A
+    // lone surrogate makes GetString throw.
+    private static bool Storable(JsonElement element)
+    {
+        try
+        {
+            return element.ValueKind switch
+            {
+                JsonValueKind.String => !element.GetString()!.Contains('\0', StringComparison.Ordinal),
+                JsonValueKind.Array => element.EnumerateArray().All(Storable),
+                JsonValueKind.Object => element.EnumerateObject()
+                    .All(p => !p.Name.Contains('\0', StringComparison.Ordinal) && Storable(p.Value)),
+                _ => true,
+            };
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
         }
     }
 

@@ -86,4 +86,16 @@ public sealed class LinksAnswerParserTests
     [InlineData("{\"links\": [}")]
     public void An_answer_without_an_object_or_not_json_is_ai_bad_answer(string text) =>
         Assert.Equal(ProblemCode.AiBadAnswer, Assert.Throws<AiBadAnswerException>(() => Parse(text)).Code);
+
+    // PostgreSQL's jsonb refuses a NUL and a lone surrogate: such an answer is a bad answer (502), never a failed write (500).
+    [Theory]
+    [InlineData("{\"links\": [LINK], \"note\": \"a\\u0000b\"}")]
+    [InlineData("{\"links\": [LINK], \"a\\u0000\": 1}")]
+    [InlineData("{\"links\": [{\"to\": \"\\ud800\", \"family\": \"context\", \"kind\": \"вид\", \"claim\": \"Утверждение.\"}]}")]
+    public void An_answer_the_database_cannot_store_is_ai_bad_answer(string text)
+    {
+        string answer = text.Replace("LINK", Link(), StringComparison.Ordinal);
+
+        Assert.Equal(ProblemCode.AiBadAnswer, Assert.Throws<AiBadAnswerException>(() => Parse(answer)).Code);
+    }
 }
