@@ -214,6 +214,18 @@ internal static class SourceMask
         return n;
     }
 
+    // The index after the comment that starts at the given index: a line comment stops before the line break.
+    private static int CommentEnd(string s, int from)
+    {
+        if (s[from + 1] == '/')
+        {
+            return LineEnd(s, from);
+        }
+
+        int close = s.IndexOf("*/", from + 2, StringComparison.Ordinal);
+        return close < 0 ? s.Length : close + 2;
+    }
+
     // Skips the code of an interpolation hole (it may hold strings and chars) and returns the index after its closing brace.
     private static int HoleEnd(string s, int from)
     {
@@ -230,6 +242,12 @@ internal static class SourceMask
             if (s[i] == '\'')
             {
                 i = CharEnd(s, i);
+                continue;
+            }
+
+            if (s[i] == '/' && (At(s, i + 1) == '/' || At(s, i + 1) == '*'))
+            {
+                i = CommentEnd(s, i);
                 continue;
             }
 

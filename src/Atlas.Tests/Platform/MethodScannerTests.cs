@@ -183,4 +183,84 @@ public sealed class MethodScannerTests
         Assert.Equal(2, method.ParameterCount);
         Assert.Equal(1, method.Length);
     }
+
+    [Fact]
+    public void A_tuple_in_the_return_type_or_in_generic_arguments_does_not_hide_the_method()
+    {
+        const string source = """
+            class C
+            {
+                System.Collections.Generic.IReadOnlyList<(int Step, string Name)> Attach(int a, (int, int) b)
+                {
+                    return null;
+                }
+
+                (int A, int B) Pair()
+                {
+                    return (1, 2);
+                }
+
+                System.Collections.Generic.Dictionary<string, (int, System.Collections.Generic.List<(int, int)>)> Nested()
+                {
+                    return null;
+                }
+
+                (int, int) Value
+                {
+                    get
+                    {
+                        return (1, 2);
+                    }
+                }
+            }
+            """;
+
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+
+        Assert.Equal(["Attach", "Pair", "Nested", "Value.get"], found.Select(m => m.Name));
+        Assert.Equal([2, 0, 0, 0], found.Select(m => m.ParameterCount));
+    }
+
+    [Fact]
+    public void A_constructor_initializer_and_a_global_alias_do_not_confuse_the_parameter_list()
+    {
+        const string source = """
+            class C(int x) : Base(x)
+            {
+                public C(int a, int b) : this(a)
+                {
+                    Init();
+                }
+
+                global::System.Collections.Generic.List<int> Make(int n)
+                {
+                    return null;
+                }
+            }
+            """;
+
+        IReadOnlyList<ScannedMethod> found = MethodScanner.Scan(source);
+
+        Assert.Equal(["C", "Make"], found.Select(m => m.Name));
+        Assert.Equal([2, 1], found.Select(m => m.ParameterCount));
+    }
+
+    [Fact]
+    public void A_comment_in_an_interpolation_hole_is_skipped()
+    {
+        const string source = """"
+            class C
+            {
+                string M()
+                {
+                    string a = $"{1 /* don't round */}";
+                    string b = $"{2 // it's a line comment
+                        }";
+                    return a + b;
+                }
+            }
+            """";
+
+        Assert.Equal(4, Single(source).Length);
+    }
 }

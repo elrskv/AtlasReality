@@ -32,6 +32,7 @@ public sealed class MethodLengthTests
         ["Atlas.Application.Features.Cards.CardRows.AttachLink"] = 43,
         ["Atlas.Application.Features.Cards.WriteMore.Handler.WriteAsync"] = 53,
         ["Atlas.Application.Features.Questions.NameSettling.LockNewAsync"] = 31,
+        ["Atlas.Application.Features.Questions.QuestionAnswering.Attach"] = 45,
         ["Atlas.Application.Features.Questions.Submissions.SubmissionBehavior.HandleAsync"] = 36,
         ["Atlas.Infrastructure.Ai.ClaudeCliGateway.Parse"] = 31,
         ["Atlas.Infrastructure.Ai.ClaudeCliGateway.RunAsync"] = 32,

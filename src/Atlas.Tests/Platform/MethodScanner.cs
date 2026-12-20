@@ -134,10 +134,10 @@ internal static class MethodScanner
     private static Scope ClassifyMember(string header, int open)
     {
         Match op = OperatorName.Match(header);
-        int paren = header.IndexOf('(');
-        if (op.Success && paren > 0)
+        int paren = ParameterListStart(header);
+        if (op.Success && paren > op.Groups[1].Index)
         {
-            return new Scope(Kind.Method, "operator " + op.Groups[1].Value[..op.Groups[1].Value.IndexOf('(')].Trim(), open,
+            return new Scope(Kind.Method, "operator " + header[op.Groups[1].Index..paren].Trim(), open,
                 CountParameters(header, paren));
         }
 
@@ -157,6 +157,51 @@ internal static class MethodScanner
         return method.Success
             ? new Scope(Kind.Method, method.Value.Trim(), open, CountParameters(header, paren))
             : new Scope(Kind.Other, "", open, 0);
+    }
+
+    // The "(" of the parameter list: the parenthesised group that ends the header once the "where" constraints and the
+    // ": base(...)" or ": this(...)" initializer are cut off. Parentheses of a tuple type in the return type or in generic
+    // arguments are not it. -1 when the header does not end with such a group (a property, for example).
+    private static int ParameterListStart(string header)
+    {
+        string head = header[..CutOfTail(header)].TrimEnd();
+        if (!head.EndsWith(')'))
+        {
+            return -1;
+        }
+
+        int depth = 0;
+        for (int i = head.Length - 1; i >= 0; i--)
+        {
+            depth += head[i] == ')' ? 1 : head[i] == '(' ? -1 : 0;
+            if (depth == 0)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
+
+    // Where the tail starts: the first top-level " where " or ":" (an initializer or a constraint), else the whole header.
+    private static int CutOfTail(string header)
+    {
+        int depth = 0;
+        for (int i = 0; i < header.Length; i++)
+        {
+            char c = header[i];
+            depth += c is '(' or '[' ? 1 : c is ')' or ']' ? -1 : 0;
+            if (c == ':' && i + 1 < header.Length && header[i + 1] == ':')
+            {
+                i++;
+            }
+            else if (depth == 0 && (c == ':' || string.CompareOrdinal(header, i, " where ", 0, 7) == 0))
+            {
+                return i;
+            }
+        }
+
+        return header.Length;
     }
 
     private static bool HasTopLevelAssignment(string header)
