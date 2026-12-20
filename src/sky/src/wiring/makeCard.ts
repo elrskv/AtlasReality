@@ -102,6 +102,7 @@ function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState)
 /** Whether the author is free; the question field, the answer window and the reveal join it in task T28. */
 function makeAuthor(journey: Journey): AuthorState {
   return new AuthorState({
+    flying: () => journey.flying,
     windowOpen: () => journey.card.peek() !== null,
     field: browserFieldFocus,
     sight: browserPageSight,

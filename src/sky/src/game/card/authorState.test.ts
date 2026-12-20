@@ -52,6 +52,22 @@ describe('AuthorState', () => {
     expect(s.author.free()).toBe(true);
   });
 
+  it('reads a flight begun between two frames at once, when it can', () => {
+    const sight = new FakeSight();
+    let flying = false;
+    const author = new AuthorState({
+      flying: () => flying,
+      windowOpen: () => false,
+      field: { inField: () => false },
+      sight,
+    });
+    flying = true;
+    expect(author.free()).toBe(false);
+    author.feed(true, false);
+    flying = false;
+    expect(author.free()).toBe(true);
+  });
+
   it('is blocked during a flight or a reveal only: the line of messages does not act then', () => {
     const s = setup();
     expect(s.author.blocked.value).toBe(false);
