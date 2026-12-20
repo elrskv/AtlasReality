@@ -1,4 +1,5 @@
 using Atlas.Application.Features.Cards;
+using Atlas.Tests.Features;
 using Atlas.Tests.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -93,6 +94,38 @@ public sealed class CardSourceReaderTests(
             .ArticleLinksAsync(light, asked, Ct);
 
         Assert.Equal(new[] { source.Candidates[0].Id, beyond }.Order(), found.Order());
+    }
+
+    [Fact]
+    public async Task A_star_without_proposed_links_has_an_empty_proposed_list()
+    {
+        CardSource light = (await ReadAsync(await IdOfAsync("Свет")))!;
+        CardSource withCard = (await ReadAsync(await IdOfAsync("Энтропия")))!;
+
+        Assert.Empty(light.Proposed);
+        Assert.Empty(withCard.Proposed);
+    }
+
+    [Fact]
+    public async Task The_proposed_list_has_the_live_targets_of_links_with_their_titles_and_leaves_traces_and_retired_ones_out()
+    {
+        int star = await ScalarAsync<int>(
+            "INSERT INTO atlas.knowledge (title, origin) VALUES ('Звезда для предложенных', 'ai') RETURNING id");
+        await using NpgsqlConnection connection = await OpenAsync();
+        int first = await LinkSeed.KnowledgeAsync(connection, "ai", Ct);
+        int second = await LinkSeed.KnowledgeAsync(connection, "ai", Ct);
+        int retired = await LinkSeed.KnowledgeAsync(connection, "ai", Ct);
+        int trace = await LinkSeed.KnowledgeAsync(connection, "ai", Ct);
+        List<int> links = await LinkSeed.LinksAsync(connection, star, "links", [first, second, retired], Ct);
+        await LinkSeed.LinksAsync(connection, star, "card", [trace], Ct);
+        await ScalarAsync<int>($"UPDATE atlas.link SET retired_at = now() WHERE id = {links[2]} RETURNING id");
+
+        CardSource source = (await ReadAsync(star))!;
+
+        Assert.Equal([first, second], source.Proposed.Select(c => c.Id));
+        Assert.Equal(
+            [await ScalarAsync<string>($"SELECT title FROM atlas.knowledge WHERE id = {first}")], [source.Proposed[0].Title]);
+        Assert.Equal(new[] { first, second, trace }.Order(), source.Taken.Order());
     }
 
     private async Task<CardSource?> ReadAsync(int id)

@@ -18,10 +18,12 @@ public sealed record LinkFamilyInfo(short Id, string Code, string Label);
 /// <param name="Candidates">Up to a hundred article links in the order of their weight as first ways (probe 018).</param>
 /// <param name="Families">The link families, in the order of the compass.</param>
 /// <param name="Taken">Targets of the live links the star already has (traces of the probe on a star without a description).</param>
+/// <param name="Proposed">Targets of the live links of the call for links (B004), in the order of the compass; empty when none.</param>
 public sealed record CardSource(
     int KnowledgeId,
     string Title,
     string? ArticleStart,
     IReadOnlyList<Candidate> Candidates,
     IReadOnlyList<LinkFamilyInfo> Families,
-    IReadOnlySet<int> Taken);
+    IReadOnlySet<int> Taken,
+    IReadOnlyList<Candidate> Proposed);

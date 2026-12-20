@@ -59,10 +59,10 @@
 
 После П4.
 
-- [ ] T25 — `CardSource.Proposed`, `CardSourceReader` заполняет его (действующие связи `links`, порядок компаса, названия целей) · файлы: `Features/Cards/CardSource.cs`, `ICardSourceReader.cs`, `Atlas.Infrastructure/Readers/CardSourceReader.cs` · проверка: `CardSourceReaderTests` — список пуст без связей и полон с ними
-- [ ] T26 — `CardPrompt` версии `product-card-2`, блок «Proposed earlier» только при непустом списке; литерал `product-card-1` в тестах → `CardPrompt.Version` там, где речь о текущей версии · файлы: `Features/Cards/Ai/CardPrompt.cs`, тесты · проверка: `CardPromptTests` — без списка текст равен прежнему, со списком блок есть
-- [ ] T27 — Описания 409 у `…/card` и `…/card/more`: оба кода; `openapi/v1.json` заново; `DocumentationTests` проверяет оба кода 409 у всех трёх адресов · файлы: `Atlas.Api/Features/Cards/WriteCard/Endpoint.cs`, `WriteMore/Endpoint.cs`, `openapi/v1.json` · проверка: `ContractTests`, `DocumentationTests`
-- [ ] T28 — `CardAfterLinksTests`, `MoreAfterLinksTests` (К 9) · проверка: запрос карточки после связей содержит «Proposed earlier» с целями и `product-card-2`; после записи предложенные сняты (`retired_at`, строки и `ai_created` на месте), `ways` = связи карточки; «ещё» цель снятой предложенной связи отбрасывает; прежние тесты карточки зелёные
+- [x] T25 — `CardSource.Proposed`, `CardSourceReader` заполняет его (действующие связи `links`, порядок компаса, названия целей) · файлы: `Features/Cards/CardSource.cs`, `ICardSourceReader.cs`, `Atlas.Infrastructure/Readers/CardSourceReader.cs` · проверка: `CardSourceReaderTests` — список пуст без связей и полон с ними
+- [x] T26 — `CardPrompt` версии `product-card-2`, блок «Proposed earlier» только при непустом списке; литерал `product-card-1` в тестах → `CardPrompt.Version` там, где речь о текущей версии · файлы: `Features/Cards/Ai/CardPrompt.cs`, тесты · проверка: `CardPromptTests` — без списка текст равен прежнему, со списком блок есть
+- [x] T27 — Описания 409 у `…/card` и `…/card/more`: оба кода; `openapi/v1.json` заново; `DocumentationTests` проверяет оба кода 409 у всех трёх адресов · файлы: `Atlas.Api/Features/Cards/WriteCard/Endpoint.cs`, `WriteMore/Endpoint.cs`, `openapi/v1.json` · проверка: `ContractTests`, `DocumentationTests`
+- [x] T28 — `CardAfterLinksTests`, `MoreAfterLinksTests` (К 9) · проверка: запрос карточки после связей содержит «Proposed earlier» с целями и `product-card-2`; после записи предложенные сняты (`retired_at`, строки и `ai_created` на месте), `ways` = связи карточки; «ещё» цель снятой предложенной связи отбрасывает; прежние тесты карточки зелёные
 
 ## П6 — записанные ответы и засев копий (для F002 1.2, критерий 14)
 

@@ -38,7 +38,9 @@ internal sealed class Endpoint : IEndpoint
     /// forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy.
     /// </response>
     /// <response code="404">not-found: there is no such knowledge; card-missing: it has no card yet.</response>
-    /// <response code="409">card-in-progress: the card of this knowledge is being written now.</response>
+    /// <response code="409">
+    /// card-in-progress: the card of this knowledge is being written now; links-in-progress: its links are being searched for now.
+    /// </response>
     /// <response code="502">The AI could not be reached or answered in a wrong form.</response>
     /// <response code="504">The AI did not answer in time.</response>
     private static async Task<Ok<WrittenKnowledgeView>> WriteAsync(

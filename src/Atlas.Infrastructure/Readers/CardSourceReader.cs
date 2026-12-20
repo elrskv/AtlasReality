@@ -1,4 +1,5 @@
 using Atlas.Application.Features.Cards;
+using Atlas.Domain.Codes;
 using Atlas.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,7 +37,21 @@ internal sealed class CardSourceReader(AtlasReadDbContext db) : ICardSourceReade
             .Select(f => new LinkFamilyInfo(f.Id, f.Code, f.Label))
             .ToListAsync(ct);
         List<int> taken = await db.Links.Where(l => l.FromId == id && l.RetiredAt == null).Select(l => l.ToId).ToListAsync(ct);
-        return new CardSource(id, title, string.IsNullOrWhiteSpace(lead) ? null : lead, candidates, families, taken.ToHashSet());
+        List<Candidate> proposed = await ProposedAsync(id, ct);
+        string? start = string.IsNullOrWhiteSpace(lead) ? null : lead;
+        return new CardSource(id, title, start, candidates, families, taken.ToHashSet(), proposed);
+    }
+
+    // The live links of the call for links, by the compass (family position, then age); a target shows once.
+    private async Task<List<Candidate>> ProposedAsync(int id, CancellationToken ct)
+    {
+        List<Candidate> links = await db.Links
+            .Where(l => l.FromId == id && l.RetiredAt == null && l.Generation!.Purpose == GenerationPurpose.Links)
+            .OrderBy(l => l.Kind!.Family!.Position)
+            .ThenBy(l => l.Id)
+            .Select(l => new Candidate(l.ToId, l.To!.Title))
+            .ToListAsync(ct);
+        return [.. links.DistinctBy(c => c.Id)];
     }
 
     /// <inheritdoc />

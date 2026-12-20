@@ -101,14 +101,25 @@ public sealed class DocumentationTests(AtlasFactory factory) : IClassFixture<Atl
     }
 
     [Fact]
-    public async Task The_links_address_describes_its_responses_and_both_409_codes()
+    public async Task The_links_address_describes_its_responses()
     {
         JsonElement operation = (await OperationsAsync()).Single(o => o.Address == "POST /api/knowledge/{id}/links").Operation;
 
         Assert.Equal("ProposeLinks", Text(operation, "operationId"));
         JsonElement responses = operation.GetProperty("responses");
         Assert.All(["200", "403", "404", "409", "502", "504"], code => Assert.True(responses.TryGetProperty(code, out _), code));
-        string conflict = Text(responses.GetProperty("409"), "description") ?? "";
+    }
+
+    [Theory]
+    [InlineData("POST /api/knowledge/{id}/links")]
+    [InlineData("POST /api/knowledge/{id}/card")]
+    [InlineData("POST /api/knowledge/{id}/card/more")]
+    public async Task The_writing_addresses_of_a_card_describe_both_409_codes(string address)
+    {
+        JsonElement operation = (await OperationsAsync()).Single(o => o.Address == address).Operation;
+
+        string conflict = Text(operation.GetProperty("responses").GetProperty("409"), "description") ?? "";
+
         Assert.Contains("links-in-progress", conflict, StringComparison.Ordinal);
         Assert.Contains("card-in-progress", conflict, StringComparison.Ordinal);
     }

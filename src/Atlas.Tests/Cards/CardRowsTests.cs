@@ -123,7 +123,7 @@ public sealed class CardRowsTests(
     {
         return new CardRowsInput(
             star,
-            "product-card-1",
+            CardPrompt.Version,
             new AiReply("test", "text", 7, "{}"),
             """{"description":"x"}""",
             "Текст [[Статья один]] и [[" + NewName + "]].",

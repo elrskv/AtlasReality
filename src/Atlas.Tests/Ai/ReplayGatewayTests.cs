@@ -379,7 +379,7 @@ public sealed class ReplayGatewayTests(AtlasFactory factory) : IClassFixture<Atl
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     private static AiRequest CardRequest(string key, string? variant) =>
-        new("card", "product-card-1", "system", "prompt", key, variant);
+        new("card", CardPrompt.Version, "system", "prompt", key, variant);
 
     private static AiRequest VerifyRequest(string key) => new("verify", "product-verify-1", "system", "prompt", key);
 

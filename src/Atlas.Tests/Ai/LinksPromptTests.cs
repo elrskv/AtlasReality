@@ -11,7 +11,7 @@ public sealed class LinksPromptTests
     [Fact]
     public void The_request_is_for_links_and_keyed_by_the_title()
     {
-        var source = new CardSource(7, "Свет", "Свет — излучение.", [], Families, new HashSet<int>());
+        var source = new CardSource(7, "Свет", "Свет — излучение.", [], Families, new HashSet<int>(), []);
 
         AiRequest request = LinksPrompt.For(source);
 
@@ -30,7 +30,7 @@ public sealed class LinksPromptTests
     [Fact]
     public void A_star_without_an_article_has_no_start_and_the_candidates_never_appear()
     {
-        var source = new CardSource(7, "Свет", null, [new Candidate(1, "Оптика")], Families, new HashSet<int>());
+        var source = new CardSource(7, "Свет", null, [new Candidate(1, "Оптика")], Families, new HashSet<int>(), []);
 
         AiRequest request = LinksPrompt.For(source);
 

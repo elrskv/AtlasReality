@@ -184,12 +184,13 @@ public sealed class CardAnswerParserTests
             7, "Свет", "Свет — излучение.",
             [new Candidate(1, "Оптика"), new Candidate(2, "Фотон")],
             [new LinkFamilyInfo(1, "context", "Контекст")],
-            new HashSet<int>());
+            new HashSet<int>(),
+            []);
 
         AiRequest request = CardPrompt.For(source);
 
         Assert.Equal("card", request.Purpose);
-        Assert.Equal("product-card-1", request.PromptVersion);
+        Assert.Equal(CardPrompt.Version, request.PromptVersion);
         Assert.Equal("Свет", request.ReplayKey);
         Assert.Equal("card", request.ReplayVariant);
         Assert.Contains("Title: Свет", request.Prompt, StringComparison.Ordinal);
@@ -201,7 +202,7 @@ public sealed class CardAnswerParserTests
     [Fact]
     public void A_star_without_candidates_says_every_link_is_the_AIs_own()
     {
-        var source = new CardSource(7, "Свет", null, [], [new LinkFamilyInfo(1, "context", "Контекст")], new HashSet<int>());
+        var source = new CardSource(7, "Свет", null, [], [new LinkFamilyInfo(1, "context", "Контекст")], new HashSet<int>(), []);
 
         AiRequest request = CardPrompt.For(source);
 

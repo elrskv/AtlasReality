@@ -1,4 +1,5 @@
 using Atlas.Application.Features.Cards;
+using Atlas.Application.Features.Cards.Ai;
 using Atlas.Domain.Codes;
 
 namespace Atlas.Tests.Domain;
@@ -55,7 +56,7 @@ public sealed class VerifyScopeTests
     }
 
     [Theory]
-    [InlineData("product-card-1")]
+    [InlineData(CardPrompt.Version)]
     [InlineData("product-verify-1")]
     [InlineData("проба 007, смешанный способ")]
     [InlineData(null)]

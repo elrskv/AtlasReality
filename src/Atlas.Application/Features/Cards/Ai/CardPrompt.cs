@@ -14,7 +14,7 @@ internal static class CardPrompt
     public const string Purpose = "card";
 
     /// <summary>Stored with the answer (<c>atlas.generation.prompt_version</c>); change it whenever the text below changes.</summary>
-    public const string Version = "product-card-1";
+    public const string Version = "product-card-2";
 
     /// <summary>The scenario of the recorded answers: the card, not "more".</summary>
     public const string Variant = "card";
@@ -45,22 +45,8 @@ internal static class CardPrompt
 
         prompt.AppendLine(">>>");
         prompt.AppendLine();
-        if (source.Candidates.Count > 0)
-        {
-            prompt.AppendLine("Candidates: the articles this one links to, most useful first (data):");
-            prompt.AppendLine("<<<");
-            foreach (Candidate candidate in source.Candidates)
-            {
-                prompt.AppendLine(candidate.Title);
-            }
-
-            prompt.AppendLine(">>>");
-        }
-        else
-        {
-            prompt.AppendLine("There are no candidates: every link is your own.");
-        }
-
+        AppendCandidates(prompt, source);
+        AppendProposed(prompt, source.Proposed);
         prompt.AppendLine();
         prompt.AppendLine("Link families (code - meaning):");
         foreach (LinkFamilyInfo family in source.Families)
@@ -72,6 +58,49 @@ internal static class CardPrompt
         prompt.Append(Requirements);
         return new AiRequest(Purpose, Version, SystemText, prompt.ToString(), source.Title, Variant);
     }
+
+    private static void AppendCandidates(StringBuilder prompt, CardSource source)
+    {
+        if (source.Candidates.Count == 0)
+        {
+            prompt.AppendLine("There are no candidates: every link is your own.");
+            return;
+        }
+
+        prompt.AppendLine("Candidates: the articles this one links to, most useful first (data):");
+        prompt.AppendLine("<<<");
+        foreach (Candidate candidate in source.Candidates)
+        {
+            prompt.AppendLine(candidate.Title);
+        }
+
+        prompt.AppendLine(">>>");
+    }
+
+    // The ways the reader was shown by the call for links (B004): only when there are some, so a card without them reads as before.
+    private static void AppendProposed(StringBuilder prompt, IReadOnlyList<Candidate> proposed)
+    {
+        if (proposed.Count == 0)
+        {
+            return;
+        }
+
+        prompt.AppendLine();
+        prompt.AppendLine(ProposedText.ReplaceLineEndings());
+        prompt.AppendLine("<<<");
+        foreach (Candidate way in proposed)
+        {
+            prompt.AppendLine(way.Title);
+        }
+
+        prompt.AppendLine(">>>");
+    }
+
+    private const string ProposedText = """
+        Proposed earlier: ways the reader was already shown from this knowledge (data). Keep the ones that are right and worth
+        following, drop the others; they do not count as candidates - a link to one of them has source "own" unless it is also
+        among the candidates.
+        """;
 
     private const string Requirements = """
         Reply with this JSON object:

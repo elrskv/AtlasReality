@@ -1,3 +1,4 @@
+using Atlas.Application.Features.Cards.Ai;
 using Atlas.Application.Features.Cards.Board;
 using Atlas.Application.Features.Stars;
 using Atlas.Infrastructure.Persistence;
@@ -226,14 +227,14 @@ public sealed class KnowledgeReaderTests(
         return await new KnowledgeReader(db, new CardReader(), marks, options).ReadAsync(id, Ct);
     }
 
-    // A card of the service (a prompt version "product-card-1"); the clean-up removes the rows afterwards. Gives the number of the
+    // A card of the service (the current prompt version); the clean-up removes the rows afterwards. Gives the number of the
     // version of the description.
     private async Task<int> AddServiceCardAsync(int knowledgeId)
     {
         await using NpgsqlConnection connection = await OpenAsync();
         await using var command = new NpgsqlCommand($"""
             WITH g AS (
-                INSERT INTO atlas.generation (purpose, model, prompt_version) VALUES ('card', 'test', 'product-card-1') RETURNING id)
+                INSERT INTO atlas.generation (purpose, model, prompt_version) VALUES ('card', 'test', '{CardPrompt.Version}') RETURNING id)
             INSERT INTO atlas.description (knowledge_id, generation_id, body) SELECT {knowledgeId}, id, 'test card' FROM g RETURNING id
             """, connection);
         return (int)(await command.ExecuteScalarAsync(Ct))!;

@@ -398,7 +398,7 @@
             }
           },
           "409": {
-            "description": "card-in-progress: the card of this knowledge is being written now.",
+            "description": "card-in-progress: the card of this knowledge is being written now; links-in-progress: its links are being searched for now.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -568,7 +568,7 @@
             }
           },
           "409": {
-            "description": "card-in-progress: the card of this knowledge is being written now.",
+            "description": "card-in-progress: the card of this knowledge is being written now; links-in-progress: its links are being searched for now.",
             "content": {
               "application/problem+json": {
                 "schema": {

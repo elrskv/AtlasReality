@@ -23,7 +23,6 @@ public sealed class MethodLengthTests
         ["Atlas.Api.Platform.Background.VerificationWorker.StepAsync"] = 31,
         ["Atlas.Application.Common.Ai.AnswerJson.Words"] = 36,
         ["Atlas.Application.Features.Cards.Ai.AnswerReader.Links"] = 40,
-        ["Atlas.Application.Features.Cards.Ai.CardPrompt.For"] = 33,
         ["Atlas.Application.Features.Cards.Ai.MorePrompt.For"] = 50,
         ["Atlas.Application.Features.Cards.Ai.VerifyAnswerParser.ReadLinks"] = 35,
         ["Atlas.Application.Features.Cards.Ai.VerifyFixes.Apply"] = 36,
