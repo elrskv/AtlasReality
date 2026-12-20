@@ -25,11 +25,15 @@ internal sealed class Handler(IKnowledgeReader reader, ITrailStore store, ITrail
             throw new NothingBehindException();
         }
 
+        // The star behind is read before anything is saved: a failed read does not consume the step, and a star merged since the flight
+        // is replaced in the trail by the one it was merged into, so the answer, the trail and the next flight's origin agree.
+        // It always exists: knowledge is never deleted, only merged, and the reader follows the merge.
+        int behind = trail[^2];
+        KnowledgeView knowledge = await reader.ReadAsync(behind, ct)
+            ?? throw new InvalidOperationException($"Knowledge {behind} from the trail is gone.");
         trail.RemoveAt(trail.Count - 1);
+        trail[^1] = knowledge.Id;
         await store.SaveAsync(trail, ct);
-        // The star behind always exists: knowledge is never deleted, only merged, and the reader follows the merge.
-        KnowledgeView knowledge = await reader.ReadAsync(trail[^1], ct)
-            ?? throw new InvalidOperationException($"Knowledge {trail[^1]} from the trail is gone.");
         return new Arrival(TrailView.Of(trail), knowledge, false);
     }
 }

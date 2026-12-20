@@ -30,6 +30,11 @@ internal sealed partial class AtlasExceptionHandler(IProblemWriter writer, ILogg
                 status = bad.StatusCode;
                 LogBadRequest(logger, bad.StatusCode, bad.Message);
             }
+            else if (ProblemTable.IsUnknownBodyCharset(exception))
+            {
+                status = StatusCodes.Status400BadRequest;
+                LogBadRequest(logger, status, exception.Message);
+            }
             else
             {
                 // The exception middleware of the framework does not log an exception that a handler took, so it is logged here: once.

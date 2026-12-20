@@ -17,6 +17,8 @@ internal static class Problems
     public static IServiceCollection AddAtlasProblems(this IServiceCollection services)
     {
         services.AddSingleton<IProblemWriter, ProblemWriter>();
+        // Before the writer of the framework (AddProblemDetails adds its own after ours): the first that can write is used.
+        services.AddSingleton<IProblemDetailsWriter, AnyAcceptProblemDetailsWriter>();
         return services.AddProblemDetails(o => o.CustomizeProblemDetails = Customize);
     }
 

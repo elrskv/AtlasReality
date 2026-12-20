@@ -71,6 +71,26 @@ public sealed class TrailTests(TestDatabase database, AtlasFactory factory) : Sc
         Assert.Equal(HttpStatusCode.Conflict, (await Client.PostAsync("/api/trail/back", null, Ct)).StatusCode);
     }
 
+    // The star behind was merged into another after the flight: the traveller arrives at the other one, and the trail says so.
+    [Fact]
+    public async Task Back_to_a_star_merged_after_the_flight_arrives_at_the_star_it_was_merged_into()
+    {
+        int light = await IdOfAsync("Свет");
+        int photon = await IdOfAsync("Фотон");
+        int heir = await UnvisitedAsync();
+        int old = await ScalarAsync<int>("INSERT INTO atlas.knowledge (title, origin) VALUES ('Слитая звезда', 'ai') RETURNING id");
+        await FlyAsync(light);
+        await FlyAsync(old);
+        await FlyAsync(photon);
+        await ScalarAsync<int>("UPDATE atlas.knowledge SET merged_into_id = $1 WHERE id = $2 RETURNING id", heir, old);
+
+        Arrival back = await ReadAsync<Arrival>(await Client.PostAsync("/api/trail/back", null, Ct));
+
+        Assert.Equal(heir, back.Knowledge.Id);
+        Assert.Equal(new TrailView(heir, light), back.Trail);
+        Assert.Equal(back.Trail, await ReadAsync<TrailView>(await Client.GetAsync("/api/trail", Ct)));
+    }
+
     [Fact]
     public async Task A_flight_to_an_unknown_knowledge_is_not_found()
     {

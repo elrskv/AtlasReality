@@ -81,6 +81,18 @@ internal static class ProblemTable
     }
 
     /// <summary>
+    /// True for the exception the JSON reader of the framework throws for a <c>charset</c> of the <c>Content-Type</c> it does not know:
+    /// the fault is the client's. Recognised by where it is thrown, not by its text, so that no other
+    /// <see cref="InvalidOperationException"/> is taken for a client's error.
+    /// </summary>
+    /// <param name="exception">What was thrown, if anything was.</param>
+    public static bool IsUnknownBodyCharset(Exception? exception)
+    {
+        return exception is InvalidOperationException { InnerException: ArgumentException, TargetSite.DeclaringType: { } thrower }
+            && thrower == typeof(HttpRequestJsonExtensions);
+    }
+
+    /// <summary>
     /// The row and the <c>detail</c> for an answer that has no <see cref="AtlasException"/> behind it: an answer of the framework by its
     /// status, an error the framework raised while reading the request, or anything nobody expected (500, with an exception or
     /// without).
@@ -90,7 +102,8 @@ internal static class ProblemTable
     public static (ProblemInfo Info, Message Detail) Describe(int status, Exception? exception)
     {
         bool unreadable = exception is BadHttpRequestException { StatusCode: Status400BadRequest }
-            || (exception is JsonException && status == Status400BadRequest);
+            || (exception is JsonException && status == Status400BadRequest)
+            || (IsUnknownBodyCharset(exception) && status == Status400BadRequest);
         if (exception is BadHttpRequestException bad)
         {
             status = bad.StatusCode;

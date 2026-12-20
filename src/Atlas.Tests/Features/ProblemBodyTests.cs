@@ -84,6 +84,49 @@ public sealed class ProblemBodyTests(AtlasFactory factory) : IClassFixture<Atlas
             response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Неверный запрос.");
     }
 
+    // The attribute validation of the framework writes its own answer before the status-code pages can: it must still be the four
+    // fields in Russian, whatever the Accept header says (constitution article 15, spec B001 clarifications 4 and 19).
+    [Fact]
+    public async Task Invalid_input_from_the_attribute_validation_for_a_client_that_accepts_only_html()
+    {
+        using HttpClient client = factory.CreateClient();
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/questions?size=0");
+        request.Headers.Accept.ParseAdd("text/html");
+
+        HttpResponseMessage response = await client.SendAsync(request, Ct);
+
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Неверный запрос.");
+    }
+
+    [Fact]
+    public async Task Json_binding_of_a_broken_body_keeps_its_detail_for_a_client_that_accepts_only_html()
+    {
+        using HttpClient client = factory.CreateClient();
+        using var content = new StringContent("{ not json", Encoding.UTF8, "application/json");
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/questions?dry=true") { Content = content };
+        request.Headers.Accept.ParseAdd("text/html");
+
+        HttpResponseMessage response = await client.SendAsync(request, Ct);
+
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Тело или параметр запроса не удаётся прочитать.");
+    }
+
+    // The JSON reader of the framework throws InvalidOperationException for a charset it does not know; the fault is the client's.
+    [Fact]
+    public async Task An_unknown_charset_of_the_body_is_invalid_input()
+    {
+        using HttpClient client = factory.CreateClient();
+        using var content = new ByteArrayContent("{\"question\":\"x\"}"u8.ToArray());
+        content.Headers.TryAddWithoutValidation("Content-Type", "application/json; charset=unknown-encoding");
+
+        HttpResponseMessage response = await client.PostAsync("/api/questions?dry=true", content, Ct);
+
+        await Expect.AssertAsync(
+            response, HttpStatusCode.BadRequest, "invalid-input", "Неверный запрос", "Тело или параметр запроса не удаётся прочитать.");
+    }
+
     // The framework raises BadHttpRequestException when the body cannot be bound; it is invalid input (plan B001, "Ошибки"), not
     // unexpected.
     [Fact]

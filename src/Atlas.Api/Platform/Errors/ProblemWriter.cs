@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Atlas.Api.Platform.Localization;
 using Atlas.Application.Common.Errors;
 using Microsoft.AspNetCore.Mvc;
@@ -16,16 +15,10 @@ internal sealed class ProblemWriter(IProblemDetailsService problems, IStringLoca
         context.Response.StatusCode = info.Status;
         var problem = new ProblemDetails();
         Fill(problem, info, detail, localizer);
-        // Through IProblemDetailsService, not written by hand, when it takes the request: its writers run CustomizeProblemDetails
-        // (Problems.cs), so every failure in the service has the same shape. Customize leaves a problem with our type alone.
+        // Through IProblemDetailsService: its writer (AnyAcceptProblemDetailsWriter) takes every request, whatever the Accept header
+        // says, and runs Customize (Problems.cs), so every failure in the service has the same shape.
         var details = new ProblemDetailsContext { HttpContext = context, ProblemDetails = problem, Exception = exception };
-        if (await problems.TryWriteAsync(details))
-        {
-            return;
-        }
-
-        // No writer accepted the request (an Accept header without JSON): the status must not be lost, so write the body anyway.
-        await context.Response.WriteAsJsonAsync(problem, (JsonSerializerOptions?)null, "application/problem+json", cancellationToken);
+        await problems.TryWriteAsync(details);
     }
 
     /// <summary>
