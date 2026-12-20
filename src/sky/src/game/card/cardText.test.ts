@@ -153,6 +153,7 @@ describe('mentionStar', () => {
     label: null,
     claim: null,
     status: null,
+    confirmed: true,
   } as const;
 
   it('takes the name from the text and the kind from the link with the same target', () => {

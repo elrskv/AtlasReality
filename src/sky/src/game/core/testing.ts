@@ -1,7 +1,7 @@
 // Test doubles for the game's ports. Only tests import this module.
 
 import type { Card, CardLink, KnowledgeView, LinkFamily, SkySnapshot, StarInfo, Way } from './model';
-import type { AtlasApi, Clock, PageSight, WritingNote, WritingNotes } from './ports';
+import type { AtlasApi, Clock, PageSight, WritingNote, WritingNotes, WritingOutcome } from './ports';
 import { fail, type Result } from './result';
 
 /** A clock whose waits resolve at once and are counted. */
@@ -93,6 +93,10 @@ export class MemoryNotes implements WritingNotes {
   remove(id: number, op: string): void {
     if (this.held.get(id)?.op === op) this.held.delete(id);
   }
+
+  settle(note: WritingNote, outcome: WritingOutcome): void {
+    this.update({ ...note, outcome });
+  }
 }
 
 const notStubbed = <T>(): Promise<Result<T>> =>
@@ -112,6 +116,7 @@ export function stubApi(overrides: Partial<AtlasApi> = {}): AtlasApi {
     back: notStubbed,
     writeCard: notStubbed,
     writeMore: notStubbed,
+    proposeLinks: notStubbed,
     ...overrides,
   };
 }
@@ -137,6 +142,7 @@ export const way = (to: number, family: LinkFamily | null = null): Way => ({
   label: family === null ? null : 'связано',
   claim: null,
   status: null,
+  confirmed: true,
 });
 
 /** A card with the fields a test does not care about filled in. */
@@ -166,6 +172,8 @@ export const knowledgeView = (
   fogCount: 0,
   card,
   cardWriting: false,
+  linksWriting: false,
+  linksAsk: true,
   cardWritingP50Seconds: 8,
   trial: null,
 });

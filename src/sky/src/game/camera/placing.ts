@@ -71,6 +71,7 @@ export function placedNear(
     label: null,
     claim: null,
     status: null,
+    confirmed: false,
   };
   const taken = store.all().map((s) => s.position);
   const here: Star = {

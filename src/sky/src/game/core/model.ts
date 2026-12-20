@@ -178,6 +178,8 @@ export interface CardLink {
   readonly claim: string | null;
   /** `null` for a way made by the rule. */
   readonly status: LinkStatus | null;
+  /** The target is in the registry or the author's own (B004: `Way.confirmed`); a service without it reads as false. */
+  readonly confirmed: boolean;
 }
 
 /** A way out of a star: a link from a card or a candidate from the fog (glossary: «путь»). It always has a target. */
@@ -226,13 +228,17 @@ export interface KnowledgeView {
   readonly card: Card | null;
   /** A card is being written now (some device asked the service to write it). */
   readonly cardWriting: boolean;
+  /** The AI is proposing links for this knowledge now (B004); apart from `cardWriting`. */
+  readonly linksWriting: boolean;
+  /** The service carried `linksWriting`: it has the «ask the AI for links» address. False hides that branch (until T30). */
+  readonly linksAsk: boolean;
   /** The median time of writing a card, seconds (the service's own figure, 8 until it has data). */
   readonly cardWritingP50Seconds: number;
   /**
    * Set by the game, never by the decoder of a read: this knowledge came from a dry run, and the card or
    * its extension in it is a trial one.
    */
-  readonly trial: 'card' | 'more' | null;
+  readonly trial: 'card' | 'more' | 'links' | null;
   /**
    * Set only by the page's own view of a star the service does not know (an unkept trial answer named it,
    * BUG-017): no card can be written there (spec F002 1.1, §161).
@@ -245,6 +251,8 @@ export interface WrittenKnowledge {
   readonly view: KnowledgeView;
   /** The service did not save it: a trial run. */
   readonly dry: boolean;
+  /** How many ways of the answer came without a target (a trial names a star the service does not know yet). */
+  readonly untargeted: number;
 }
 
 /** One step of a route: the knowledge and why it is here. */

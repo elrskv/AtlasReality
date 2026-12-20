@@ -25,7 +25,8 @@ const link = (to: number | null): CardLink => ({ ...way(1), to });
 const pending = (id: number): KnowledgeView => knowledgeView(id, [], cardOf([], { check: 'pending' }));
 const done = (id: number): KnowledgeView => knowledgeView(id, [], cardOf([], { check: 'done' }));
 
-const written = (view: KnowledgeView, dry = false): Result<WrittenKnowledge> => ok({ view, dry });
+const written = (view: KnowledgeView, dry = false): Result<WrittenKnowledge> =>
+  ok({ view, dry, untargeted: 0 });
 
 describe('KnowledgeBook generations', () => {
   it('does not bring back an older view when a late flight answer arrives after a newer one was accepted', async () => {

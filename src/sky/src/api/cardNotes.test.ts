@@ -23,6 +23,8 @@ const memory = (): LocalStorageLike & { readonly items: Map<string, string> } =>
 const note = (id: number, op: string, overrides: Partial<WritingNote> = {}): WritingNote => ({
   id,
   kind: 'card',
+  tab: '',
+  outcome: null,
   pressedAt: 1000,
   seenWriting: false,
   op,

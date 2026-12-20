@@ -49,7 +49,9 @@ describe('review of T04', () => {
     expect(r.writing.writingInput(1)).toEqual({ phase: 'writing', kind: 'card', error: null });
     expect(r.writing.entries.value.get(1)?.pressedAt).toBe(3_000);
     // A reload now would find the same press.
-    expect(r.notes.load()).toEqual([{ id: 1, kind: 'card', pressedAt: 3_000, seenWriting: true, op: 'op2' }]);
+    expect(r.notes.load()).toEqual([
+      { id: 1, kind: 'card', tab: '', outcome: null, pressedAt: 3_000, seenWriting: true, op: 'op2' },
+    ]);
     await r.clock.advance(2_000);
     expect(r.notes.held.size).toBe(1);
     await r.clock.advance(2_000);

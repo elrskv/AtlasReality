@@ -47,6 +47,12 @@ import {
   oneOf,
   type Decoder,
 } from './decode';
+import {
+  maybeBool,
+  type KnowledgeLinksWire,
+  type ProposedKnowledgeWire,
+  type WayLinksWire,
+} from './linksWire.interim';
 import type { components } from './types.gen';
 
 type Wire = components['schemas'];
@@ -122,7 +128,7 @@ function linkOf<To extends number | null>(
   path: string,
   to: To,
 ): CardLink & { readonly to: To } {
-  const f = fields<Omit<WireWay, 'to'>>(value, path);
+  const f = fields<Omit<WireWay, 'to'> & WayLinksWire>(value, path);
   return {
     to,
     name: f.get('name', str),
@@ -131,6 +137,7 @@ function linkOf<To extends number | null>(
     label: f.get('label', nullable(str)),
     claim: f.get('claim', nullable(str)),
     status: f.get('status', nullable(known(LINK_STATUSES))),
+    confirmed: f.get('confirmed', maybeBool) ?? false,
   };
 }
 
@@ -200,7 +207,8 @@ const areaNode: Decoder<{ readonly id: number; readonly name: string }, Wire['Ar
 
 /** A knowledge with its ways and card, already decoded against their own schema. */
 function viewOf(value: unknown, path: string, parts: Pick<KnowledgeView, 'ways' | 'card'>): KnowledgeView {
-  const f = fields<Omit<WireKnowledgeView, 'ways' | 'card'>>(value, path);
+  const f = fields<Omit<WireKnowledgeView, 'ways' | 'card'> & KnowledgeLinksWire>(value, path);
+  const linksWriting = f.get('linksWriting', maybeBool);
   const largeAreas = f.get('largeAreas', array(known(LARGE_AREAS))).filter((area) => area !== null);
   return {
     star: {
@@ -218,6 +226,8 @@ function viewOf(value: unknown, path: string, parts: Pick<KnowledgeView, 'ways' 
     fogCount: f.get('fogCount', count),
     card: parts.card,
     cardWriting: f.get('cardWriting', bool),
+    linksWriting: linksWriting ?? false,
+    linksAsk: linksWriting !== undefined,
     cardWritingP50Seconds: f.get('cardWritingP50Seconds', num),
     trial: null,
   };
@@ -236,9 +246,24 @@ export const decodeKnowledge: Decoder<KnowledgeView, WireKnowledgeView> = (value
 export const decodeWritten: Decoder<WrittenKnowledge, WrittenKnowledgeView> = (value, path) => {
   const f = fields<WrittenKnowledgeView>(value, path);
   const dry = f.get('dry', bool);
-  const ways = f.get('ways', array(writtenLink(dry))).filter((link): link is Way => link.to !== null);
-  return { view: viewOf(value, path, { ways, card: f.get('card', writtenCard(dry)) }), dry };
+  const { ways, untargeted } = withTargets(f.get('ways', array(writtenLink(dry))));
+  return { view: viewOf(value, path, { ways, card: f.get('card', writtenCard(dry)) }), dry, untargeted };
 };
+
+/** The answer of asking for links (B004): as a written one, but a star with no card has none. */
+export const decodeProposed: Decoder<WrittenKnowledge, ProposedKnowledgeWire> = (value, path) => {
+  const f = fields<ProposedKnowledgeWire>(value, path);
+  const dry = f.get('dry', bool);
+  const { ways, untargeted } = withTargets(f.get('ways', array(writtenLink(dry))));
+  const card = f.get('card', nullable(writtenCard(dry)));
+  return { view: viewOf(value, path, { ways, card }), dry, untargeted };
+};
+
+/** The links that lead somewhere, as ways, and how many did not. */
+function withTargets(links: readonly CardLink[]): { ways: Way[]; untargeted: number } {
+  const ways = links.filter((link): link is Way => link.to !== null);
+  return { ways, untargeted: links.length - ways.length };
+}
 
 const routeStep: Decoder<RouteStep, Wire['RouteStepView']> = (value, path) => {
   const f = fields<Wire['RouteStepView']>(value, path);

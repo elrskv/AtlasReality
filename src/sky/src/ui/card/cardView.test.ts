@@ -17,6 +17,7 @@ const link = (overrides: Partial<CardLink> = {}): CardLink => ({
   label: null,
   claim: null,
   status: null,
+  confirmed: true,
   ...overrides,
 });
 

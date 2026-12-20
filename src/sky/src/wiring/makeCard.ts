@@ -45,7 +45,13 @@ function browserNotes(): WritingNotes {
   try {
     return localCardNotes(window.localStorage);
   } catch {
-    return { load: () => [], save: () => undefined, update: () => undefined, remove: () => undefined };
+    return {
+      load: () => [],
+      save: () => undefined,
+      update: () => undefined,
+      remove: () => undefined,
+      settle: () => undefined,
+    };
   }
 }
 

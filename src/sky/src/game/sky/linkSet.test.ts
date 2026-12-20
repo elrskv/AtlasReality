@@ -21,6 +21,7 @@ const way = (to: number): Way => ({
   label: null,
   claim: null,
   status: null,
+  confirmed: true,
 });
 const thread = (from: number, to: number, family: StarThread['family'] = null): StarThread => ({
   from,

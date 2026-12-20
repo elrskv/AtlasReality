@@ -25,7 +25,8 @@ function parse(key: string, text: string | null): WritingNote | null {
     if (kind !== 'card' && kind !== 'more') return null;
     if (typeof pressedAt !== 'number' || !Number.isFinite(pressedAt)) return null;
     if (typeof seenWriting !== 'boolean' || typeof op !== 'string' || op !== match[2]) return null;
-    return { id, kind, pressedAt, seenWriting, op };
+    // The tab and the outcome are kept by version 2 of the note (plan F002 1.2, task T20); until then none.
+    return { id, kind, tab: '', outcome: null, pressedAt, seenWriting, op };
   } catch {
     return null;
   }
@@ -87,5 +88,7 @@ export function localCardNotes(storage: LocalStorageLike): WritingNotes {
         storage.removeItem(keyOf(id, op));
       });
     },
+    // The outcome is kept by version 2 of the note (plan F002 1.2, task T20); until then it is not written.
+    settle: () => undefined,
   };
 }

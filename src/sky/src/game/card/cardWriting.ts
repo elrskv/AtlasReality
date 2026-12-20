@@ -121,7 +121,8 @@ export class CardWriting {
   /** At the start of the page: every note found is a writing to look for, with a read at once. */
   resume(): void {
     for (const note of this.deps.notes.load()) {
-      if (this.runs.has(note.id)) continue;
+      // A note of the links is not written by this machine yet (plan F002 1.2, task T20).
+      if (this.runs.has(note.id) || note.kind === 'links') continue;
       const run = this.begin(note.id, note.kind, note.pressedAt, note.seenWriting, note.op, true);
       void this.search(note.id, run.op, true);
     }
@@ -217,7 +218,16 @@ export class CardWriting {
   }
 
   private noteOf(id: KnowledgeId, run: Run): WritingNote {
-    return { id, kind: run.kind, pressedAt: run.pressedAt, seenWriting: run.seenWriting, op: run.op };
+    // The tab and the outcome of a note are filled by task T20 of plan F002 1.2.
+    return {
+      id,
+      kind: run.kind,
+      tab: '',
+      outcome: null,
+      pressedAt: run.pressedAt,
+      seenWriting: run.seenWriting,
+      op: run.op,
+    };
   }
 
   /** The writing is still this press: nothing ended or replaced it while a call was out. */

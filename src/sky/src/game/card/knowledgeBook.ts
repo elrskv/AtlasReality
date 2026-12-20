@@ -64,6 +64,8 @@ export class KnowledgeBook implements AtlasApi {
     this.api.bySubmission(submission, timeoutMs);
   question: AtlasApi['question'] = (id) => this.api.question(id);
   trail: AtlasApi['trail'] = () => this.api.trail();
+  // The book does not keep the answer of asking for links yet (plan F002 1.2, task T21 takes it in).
+  proposeLinks: AtlasApi['proposeLinks'] = (id) => this.api.proposeLinks(id);
 
   async knowledge(id: KnowledgeId): Promise<Result<KnowledgeView>> {
     const generation = this.next();
@@ -110,8 +112,8 @@ export class KnowledgeBook implements AtlasApi {
   ): Result<WrittenKnowledge> {
     if (!result.ok) return result;
     // A write answer takes its generation when it arrives, so it is newer than every read started before.
-    const { view, dry } = result.value;
-    return ok({ view: this.accept(id, view, this.next(), kind, dry), dry });
+    const { view, dry, untargeted } = result.value;
+    return ok({ view: this.accept(id, view, this.next(), kind, dry), dry, untargeted });
   }
 
   /** Stores the answer if it is the newest for its knowledge; returns the view that stands in the book. */

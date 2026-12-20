@@ -15,7 +15,15 @@ describe('a press that gets an answer', () => {
       },
     });
     await r.writing.write(1);
-    expect(noteAtPost).toEqual({ id: 1, kind: 'card', pressedAt: 0, seenWriting: false, op: 'op1' });
+    expect(noteAtPost).toEqual({
+      id: 1,
+      kind: 'card',
+      tab: '',
+      outcome: null,
+      pressedAt: 0,
+      seenWriting: false,
+      op: 'op1',
+    });
     expect(r.notes.held.size).toBe(0);
     expect(r.writing.entries.value.size).toBe(0);
     expect(r.events).toEqual(['begin 1 0 8', 'ready 1', 'buzz', 'written 1 star 1']);

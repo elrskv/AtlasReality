@@ -29,7 +29,8 @@ async function rig() {
   const book = new KnowledgeBook(
     stubApi({
       fly: (to) => Promise.resolve(ok(arrival(to, 4, to === 1 ? FOG : [way(20)]))),
-      writeCard: () => Promise.resolve(ok({ view: answers.shift() ?? withCard([]), dry: false })),
+      writeCard: () =>
+        Promise.resolve(ok({ view: answers.shift() ?? withCard([]), dry: false, untargeted: 0 })),
     }),
   );
   const journey = bench.make(book);

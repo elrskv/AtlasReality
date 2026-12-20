@@ -47,12 +47,25 @@ export interface AtlasApi {
   writeCard(id: KnowledgeId): Promise<Result<WrittenKnowledge>>;
   /** Extend the card with one more paragraph («ещё», B003). Slow: the AI writes. */
   writeMore(id: KnowledgeId): Promise<Result<WrittenKnowledge>>;
+  /** Ask the AI to propose links of a knowledge (B004); the answer is the knowledge, its `card` may be empty. Slow. */
+  proposeLinks(id: KnowledgeId): Promise<Result<WrittenKnowledge>>;
 }
 
-/** What the browser remembers of a press of «Написать карточку» or «Ещё», to find the card after a reload. */
+/** How a writing ended, as the note keeps it for the tab that did not press. */
+export interface WritingOutcome {
+  readonly result: 'ready' | 'failed' | 'forgotten';
+  /** When it ended, ms by the device's clock. */
+  readonly at: number;
+}
+
+/** What the browser remembers of a press of «Написать карточку», «Ещё» or «Связи», to find the answer after a reload. */
 export interface WritingNote {
   readonly id: KnowledgeId;
-  readonly kind: 'card' | 'more';
+  readonly kind: 'card' | 'more' | 'links';
+  /** The number of the tab that pressed (`TabId`); '' in a note written before tabs were told apart. */
+  readonly tab: string;
+  /** How the writing ended; `null` while it goes on. */
+  readonly outcome: WritingOutcome | null;
   /** When it was pressed, ms by the device's clock. */
   readonly pressedAt: number;
   /** The sky has seen the service say the card is being written. */
@@ -71,6 +84,28 @@ export interface WritingNotes {
   update(note: WritingNote): void;
   /** Erases the note of `id` only if the stored one has the same `op`. */
   remove(id: KnowledgeId, op: string): void;
+  /** Writes the outcome into the note of `note.id` with the same `op`, without erasing it. */
+  settle(note: WritingNote, outcome: WritingOutcome): void;
+}
+
+/** The number of this browser tab: the same for the whole life of the page, different in another tab. */
+export interface TabId {
+  get(): string;
+}
+
+/** Whether the author is typing in a field now (a window must not be opened under their hands). */
+export interface FieldFocus {
+  inField(): boolean;
+}
+
+/** Where the end of a writing is told; `own` is true when this tab pressed the button (implemented later). */
+export interface OutcomeSink {
+  settled(outcome: {
+    readonly id: KnowledgeId;
+    readonly kind: WritingNote['kind'];
+    readonly result: WritingOutcome['result'];
+    readonly own: boolean;
+  }): void;
 }
 
 /** Whether the page is in front of the author (a hidden tab does not poll). */

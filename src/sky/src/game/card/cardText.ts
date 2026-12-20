@@ -113,7 +113,12 @@ export function cardMarks(view: KnowledgeView, savedBase: SavedBase | null = nul
       trial: 'more',
     };
   }
-  return { first: checkMark(card), corrections: card.corrections, trial: view.trial };
+  // A trial of the links has no card to mark (it is `null` here by the check above); the type does not know.
+  return {
+    first: checkMark(card),
+    corrections: card.corrections,
+    trial: view.trial === 'links' ? null : view.trial,
+  };
 }
 
 /** The star a word of the card flies to: the name is the word itself, the kind is the link's with the same target. */

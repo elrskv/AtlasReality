@@ -2,7 +2,7 @@ import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { CardViews } from './cardViews';
 import { CardWatch, dueReads } from './cardWatch';
-import { rig } from './cardWritingTesting';
+import { rig, written } from './cardWritingTesting';
 import type { CardCheck, KnowledgeId, KnowledgeView } from '../core/model';
 import { ok } from '../core/result';
 import { cardOf, flush, knowledgeView } from '../core/testing';
@@ -37,8 +37,8 @@ function setup(initial: Record<number, KnowledgeView>, options: { dry?: boolean 
       writeCard: (id) =>
         hangWrite
           ? new Promise(() => undefined)
-          : Promise.resolve(ok({ view: served.get(id) ?? knowledgeView(id), dry: options.dry ?? false })),
-      writeMore: (id) => Promise.resolve(ok({ view: served.get(id) ?? knowledgeView(id), dry: false })),
+          : Promise.resolve(written(served.get(id) ?? knowledgeView(id), options.dry ?? false)),
+      writeMore: (id) => Promise.resolve(written(served.get(id) ?? knowledgeView(id))),
     },
     options,
   );

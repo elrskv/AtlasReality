@@ -42,6 +42,8 @@ export const pageView = (id: KnowledgeId, name: string): KnowledgeView => ({
   card: null,
   // Spec F002: no card is being written for a star the service does not know; 8 s is the service's default.
   cardWriting: false,
+  linksWriting: false,
+  linksAsk: false,
   cardWritingP50Seconds: 8,
   trial: null,
   // Spec F002 1.1 (§161): the window offers no «Написать карточку» here — the service would answer 404.

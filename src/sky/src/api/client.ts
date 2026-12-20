@@ -7,6 +7,7 @@ import {
   decodeAnswer,
   decodeArrival,
   decodeKnowledge,
+  decodeProposed,
   decodeSky,
   decodeTrail,
   decodeWritten,
@@ -57,5 +58,7 @@ export function createAtlasApi(options: HttpOptions): AtlasApi {
     back: () => post('/api/trail/back', decodeArrival),
     writeCard: (knowledge: KnowledgeId) => write(`/api/knowledge/${at(knowledge)}/card`),
     writeMore: (knowledge: KnowledgeId) => write(`/api/knowledge/${at(knowledge)}/card/more`),
+    proposeLinks: (knowledge: KnowledgeId) =>
+      post(`/api/knowledge/${at(knowledge)}/links`, decodeProposed, undefined, AI_CALL_TIMEOUT_MS),
   };
 }

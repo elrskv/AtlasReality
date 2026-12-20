@@ -22,6 +22,7 @@ const way = (to: number): Way => ({
   label: null,
   claim: null,
   status: null,
+  confirmed: true,
 });
 const shown = (...to: number[]): WaysShown => ({ ways: to.map(way), remaining: 0, canPage: false });
 

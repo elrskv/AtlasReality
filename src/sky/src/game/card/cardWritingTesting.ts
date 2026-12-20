@@ -15,7 +15,8 @@ export const view = (id: number, card: 'none' | 'plain' | 'extended', writing = 
   cardWriting: writing,
 });
 
-export const written = (v: KnowledgeView, dry = false): Result<WrittenKnowledge> => ok({ view: v, dry });
+export const written = (v: KnowledgeView, dry = false): Result<WrittenKnowledge> =>
+  ok({ view: v, dry, untargeted: 0 });
 
 /** The answers of the service, scripted: the last of them repeats. */
 export function script<T>(first: Result<T>, ...rest: Result<T>[]): () => Promise<Result<T>> {
@@ -86,4 +87,4 @@ export const note = (
   kind: 'card' | 'more',
   pressedAt: number,
   seenWriting: boolean,
-): WritingNote => ({ id, kind, pressedAt, seenWriting, op: `old${String(id)}` });
+): WritingNote => ({ id, kind, tab: '', outcome: null, pressedAt, seenWriting, op: `old${String(id)}` });

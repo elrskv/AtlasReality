@@ -62,7 +62,8 @@ describe('CardViews', () => {
           asked.push(id);
           return Promise.resolve(ok(knowledgeView(id)));
         },
-        writeCard: (id) => Promise.resolve(ok({ view: knowledgeView(id, [], cardOf()), dry: true })),
+        writeCard: (id) =>
+          Promise.resolve(ok({ view: knowledgeView(id, [], cardOf()), dry: true, untargeted: 0 })),
       }),
     );
     await spy.writeCard(4);
@@ -143,7 +144,8 @@ describe('CardViews', () => {
     const book = new KnowledgeBook(
       stubApi({
         knowledge: (id) => Promise.resolve(ok(knowledgeView(id))),
-        writeCard: (id) => Promise.resolve(ok({ view: knowledgeView(id, [], cardOf()), dry: false })),
+        writeCard: (id) =>
+          Promise.resolve(ok({ view: knowledgeView(id, [], cardOf()), dry: false, untargeted: 0 })),
       }),
     );
     const views = new CardViews(book, signal<KnowledgeId | null>(2));
