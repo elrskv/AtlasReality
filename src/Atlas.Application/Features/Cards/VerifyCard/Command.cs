@@ -72,7 +72,42 @@ internal sealed partial class Handler(
 
     private async Task VerifyAsync(int id, int version, CancellationToken ct)
     {
-        // 1. The version is still the current one and is not checked: otherwise the ticket is out of date and ends by its own number.
+        if (!await IsToCheckAsync(id, version, ct))
+        {
+            return;
+        }
+
+        // 3. The attempt: a row of its own, saved before the AI is asked, so that the count of the day survives a stop. 2. The cap is
+        // checked again in the same step, under the gate of the budget, which also dates the row: its start and the day the cap is
+        // counted for come from one reading of the clock.
+        Generation attempt = NewAttempt(id);
+        if (!await budget.AttemptAsync(attempt, id, version, ct))
+        {
+            board.Settle(id, version, CardCheck.Deferred);
+            return;
+        }
+
+        Description description = await db.Descriptions.Include(d => d.Generation).SingleAsync(d => d.Id == version, ct);
+        Prepared prepared = await PrepareAsync(id, description, ct);
+        Reading? reading = await AskAndReadAsync(id, version, description, prepared, ct);
+        if (reading is null)
+        {
+            return;
+        }
+
+        // 7. The write of a check waits its turn behind a card or a "more" that is being written.
+        await using CardHold hold = await locks.EnterApplyingAsync(id, ct);
+        if (!await IsStillCurrentAsync(id, version, ct))
+        {
+            return;
+        }
+
+        await WriteAsync(id, version, description, attempt, prepared, reading, ct);
+    }
+
+    // 1. The version is still the current one and is not checked: otherwise the ticket is out of date and ends by its own number.
+    private async Task<bool> IsToCheckAsync(int id, int version, CancellationToken ct)
+    {
         var current = await db.Descriptions
             .AsNoTracking()
             .Where(d => d.KnowledgeId == id && d.IsCurrent)
@@ -83,96 +118,114 @@ internal sealed partial class Handler(
         {
             // A newer version is committed, perhaps not yet confirmed by its write: the place of this ticket goes to it.
             board.Superseded(id, version, current.Id);
-            return;
+            return false;
         }
 
         if (current is null || current.Id != version || current.Verification == Verification.AiVerified)
         {
-            board.Settle(id, version,null);
-            return;
+            board.Settle(id, version, null);
+            return false;
         }
 
-        // 3. The attempt: a row of its own, saved before the AI is asked, so that the count of the day survives a stop. 2. The cap is
-        // checked again in the same step, under the gate of the budget, which also dates the row: its start and the day the cap is
-        // counted for come from one reading of the clock.
-        var attempt = new Generation
+        return true;
+    }
+
+    private static Generation NewAttempt(int id)
+    {
+        return new Generation
         {
             Purpose = GenerationPurpose.Verify,
             PromptVersion = VerifyPrompt.Version,
             KnowledgeId = id,
             Model = "",
         };
-        if (!await budget.AttemptAsync(attempt, id, version, ct))
-        {
-            board.Settle(id, version,CardCheck.Deferred);
-            return;
-        }
+    }
 
-        // 4. What the AI is asked about.
-        Description description = await db.Descriptions.Include(d => d.Generation).SingleAsync(d => d.Id == version, ct);
+    // 4. What the AI is asked about.
+    private async Task<Prepared> PrepareAsync(int id, Description description, CancellationToken ct)
+    {
         List<Link> links = await LiveLinksAsync(id, ct);
         List<Claim> claims = await ClaimsOfAsync(links, ct);
         VerifyScope scope = await ScopeOfAsync(id, description, ct);
         CardSource source = await sources.ReadAsync(id, ct) ?? throw new InvalidOperationException($"The knowledge {id} is not there.");
         VerifyLink[] asked = [.. links.Select(l => AskedLink(l, NewestClaim(claims, l.Id)))];
         var input = new VerifyInput(source.Title, source.ArticleStart, description.Body, scope, asked);
+        return new Prepared(links, claims, scope, asked, input);
+    }
 
-        // 5. The AI answers outside any transaction; a limit or a missing AI is a failed check, the attempt stays without an answer.
-        AiReply reply;
+    // 5 and 6. Asks the AI and reads the answer; null when the check ended here (its outcome is on the board).
+    private async Task<Reading?> AskAndReadAsync(int id, int version, Description description, Prepared prepared, CancellationToken ct)
+    {
+        AiReply? reply = await AskAsync(id, version, prepared.Input, ct);
+        return reply is null ? null : ReadAnswer(id, version, description, prepared, reply);
+    }
+
+    // 5. The AI answers outside any transaction; a limit or a missing AI is a failed check, the attempt stays without an answer.
+    private async Task<AiReply?> AskAsync(int id, int version, VerifyInput input, CancellationToken ct)
+    {
         try
         {
-            reply = await ai.AskAsync(VerifyPrompt.For(input), ct);
+            return await ai.AskAsync(VerifyPrompt.For(input), ct);
         }
         catch (Exception exception) when (exception is AiTimeoutException or AiUnavailableException)
         {
             LogNotAnswered(logger, id, version, exception.GetType().Name);
-            board.Settle(id, version,CardCheck.Failed);
-            return;
+            board.Settle(id, version, CardCheck.Failed);
+            return null;
         }
+    }
 
-        // 6. The answer is read and its edits are made on the text that was checked.
-        VerifyAnswer answer;
-        string body;
+    // 6. The answer is read and its edits are made on the text that was checked.
+    private Reading? ReadAnswer(int id, int version, Description description, Prepared prepared, AiReply reply)
+    {
         try
         {
             // After "more" only the links under CHECK THIS may be changed: naming one that was checked before is a bad answer.
-            int[] named = [.. asked.Where(a => !scope.OnlyAdded || a.Step != Verification.AiVerified).Select(a => a.Id)];
-            answer = VerifyAnswerParser.Parse(reply.Text, named);
-            body = VerifyFixes.Apply(description.Body, answer.Fixes, scope.Start);
+            int[] named =
+                [.. prepared.Asked.Where(a => !prepared.Scope.OnlyAdded || a.Step != Verification.AiVerified).Select(a => a.Id)];
+            VerifyAnswer answer = VerifyAnswerParser.Parse(reply.Text, named);
+            string body = VerifyFixes.Apply(description.Body, answer.Fixes, prepared.Scope.Start);
+            return new Reading(reply, answer, body);
         }
         catch (BadVerifyAnswerException exception)
         {
             LogBadAnswer(logger, id, version, exception.Message);
-            board.Settle(id, version,CardCheck.Failed);
-            return;
+            board.Settle(id, version, CardCheck.Failed);
+            return null;
         }
+    }
 
-        // 7. The write of a check waits its turn behind a card or a "more" that is being written.
-        await using CardHold hold = await locks.EnterApplyingAsync(id, ct);
-
-        // 8. Fresh read under the lock: "more" may have been written meanwhile, then this result is for a text that is gone.
+    // 8. Fresh read under the lock: "more" may have been written meanwhile, then this result is for a text that is gone.
+    private async Task<bool> IsStillCurrentAsync(int id, int version, CancellationToken ct)
+    {
         int? now = await db.Descriptions
             .AsNoTracking()
             .Where(d => d.KnowledgeId == id && d.IsCurrent)
             .OrderByDescending(d => d.Id)
             .Select(d => (int?)d.Id)
             .FirstOrDefaultAsync(ct);
-        if (now != version)
+        if (now == version)
         {
-            LogDiscarded(logger, id, version);
-            if (now > version)
-            {
-                board.Superseded(id, version, now.Value);
-            }
-            else
-            {
-                board.Settle(id, version,null);
-            }
-
-            return;
+            return true;
         }
 
-        // 9. The names of the new text: those that were marked before keep their rows, the others are reconciled.
+        LogDiscarded(logger, id, version);
+        if (now > version)
+        {
+            board.Superseded(id, version, now.Value);
+        }
+        else
+        {
+            board.Settle(id, version, null);
+        }
+
+        return false;
+    }
+
+    // 9. The names of the new text: those that were marked before keep their rows, the others are reconciled.
+    private async Task<(IReadOnlyList<Reconciliation> Carried, IReadOnlyList<Resolution> Resolved)> ResolveNamesAsync(
+        int id, Description description, string body, List<Link> links, CancellationToken ct)
+    {
         IReadOnlyList<Reconciliation> carried = await PriorMentionsAsync(description, body, ct);
         string[] fresh = [.. CardText.Read(body).Mentions
             .Select(m => m.Target)
@@ -180,27 +233,34 @@ internal sealed partial class Handler(
             .Where(n => carried.All(r => r.Said.Trim() != n))];
         int[] neighbours = [id, .. links.Select(l => l.ToId).Distinct()];
         IReadOnlyList<Resolution> resolved = fresh.Length == 0 ? [] : await reconciler.ResolveAsync(fresh, neighbours, ct);
+        return (carried, resolved);
+    }
 
-        // 10-11. One short transaction writes the result; the commit makes it true.
+    // 9-11. The names, then one short transaction writes the result; the commit makes it true.
+    private async Task WriteAsync(
+        int id, int version, Description description, Generation attempt, Prepared prepared, Reading reading, CancellationToken ct)
+    {
+        (IReadOnlyList<Reconciliation> carried, IReadOnlyList<Resolution> resolved) =
+            await ResolveNamesAsync(id, description, reading.Body, prepared.Links, ct);
         await using IWriteTransaction transaction = await transactions.BeginAsync(ct);
         NamesSettled settled = await settling.LockNewAsync(transaction, resolved, ct);
         IReadOnlyList<Knowledge?> made = settling.Materialize(settled.Resolutions);
 
         description.IsCurrent = false;
         await db.SaveChangesAsync(ct);
-        attempt.Model = reply.Model;
-        attempt.DurationMs = reply.DurationMs;
-        attempt.RawOutput = answer.Json;
+        attempt.Model = reading.Reply.Model;
+        attempt.DurationMs = reading.Reply.DurationMs;
+        attempt.RawOutput = reading.Answer.Json;
         var verified = new Description
         {
             KnowledgeId = id,
             Generation = attempt,
-            Body = body,
+            Body = reading.Body,
             Verification = Verification.AiVerified,
             IsCurrent = true,
         };
         db.Descriptions.Add(verified);
-        ApplyToLinks(links, claims, answer, attempt);
+        ApplyToLinks(prepared.Links, prepared.Claims, reading.Answer, attempt);
         AddMentionRows(attempt, carried, settled.Resolutions, made);
         await db.SaveChangesAsync(ct);
 
@@ -221,35 +281,40 @@ internal sealed partial class Handler(
         }
         catch (CommitOutcomeUnknownException)
         {
-            bool? stored = null;
-            try
-            {
-                stored = await outcome.DescriptionOfGenerationExistsAsync(attemptId, ct);
-            }
-            finally
-            {
-                // Not told by the database: if the version is not written the next scan picks the card up, if it is, "done" is read.
-                // The transition is "forget", not "failed"; it is recorded here, and the exception goes on, unchanged, to the loop of
-                // the background service, which writes it to the log whole.
-                if (stored is null)
-                {
-                    LogOutcomeUnknown(logger, version);
-                    board.Settle(id, version,null);
-                    _settled = true;
-                }
-            }
-
-            if (stored.Value)
+            if (await WasStoredAsync(id, version, attemptId, ct))
             {
                 board.Verified(id, version, written.Written);
                 return;
             }
 
-            board.Settle(id, version,CardCheck.Failed);
+            board.Settle(id, version, CardCheck.Failed);
             return;
         }
 
         board.Verified(id, version, written.Written);
+    }
+
+    private async Task<bool> WasStoredAsync(int id, int version, int attemptId, CancellationToken ct)
+    {
+        bool? stored = null;
+        try
+        {
+            stored = await outcome.DescriptionOfGenerationExistsAsync(attemptId, ct);
+        }
+        finally
+        {
+            // Not told by the database: if the version is not written the next scan picks the card up, if it is, "done" is read.
+            // The transition is "forget", not "failed"; it is recorded here, and the exception goes on, unchanged, to the loop of
+            // the background service, which writes it to the log whole.
+            if (stored is null)
+            {
+                LogOutcomeUnknown(logger, version);
+                board.Settle(id, version, null);
+                _settled = true;
+            }
+        }
+
+        return stored.Value;
     }
 
     // The links of the card in the order of the compass: family, then number. The recorded answers count by this order.
@@ -395,4 +460,10 @@ internal sealed partial class Handler(
 
     // The version that was checked and the version the check wrote.
     private readonly record struct VerifiedVersion(int KnowledgeId, int Checked, int Written);
+
+    // What the AI is asked about: the live links with their claims, the part of the text to check, and the input built from them.
+    private sealed record Prepared(List<Link> Links, List<Claim> Claims, VerifyScope Scope, VerifyLink[] Asked, VerifyInput Input);
+
+    // The answer of the AI and what was read from it: the edits and the new text.
+    private sealed record Reading(AiReply Reply, VerifyAnswer Answer, string Body);
 }

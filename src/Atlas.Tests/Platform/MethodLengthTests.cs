@@ -30,8 +30,6 @@ public sealed class MethodLengthTests
         ["Atlas.Application.Features.Cards.Board.CardBoard.CheckInvariants"] = 32,
         ["Atlas.Application.Features.Cards.CardRows.AttachAsync"] = 37,
         ["Atlas.Application.Features.Cards.CardRows.AttachLink"] = 43,
-        ["Atlas.Application.Features.Cards.VerifyCard.Handler.CommitAsync"] = 31,
-        ["Atlas.Application.Features.Cards.VerifyCard.Handler.VerifyAsync"] = 108,
         ["Atlas.Application.Features.Cards.WriteMore.Handler.WriteAsync"] = 53,
         ["Atlas.Application.Features.Questions.NameSettling.LockNewAsync"] = 31,
         ["Atlas.Application.Features.Questions.Submissions.SubmissionBehavior.HandleAsync"] = 36,
