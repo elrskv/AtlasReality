@@ -15,7 +15,7 @@ import {
   type LoaderPose,
 } from '../../game/card/loaderPose';
 import { STRAIN } from './look';
-import { FLASH_HALO } from './reveal';
+import { FLASH_HALO } from './ignition';
 
 const {
   haloJitter: HALO_JITTER,

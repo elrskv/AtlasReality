@@ -4,7 +4,7 @@
 
 import type { Journey } from '../game/journey/journey';
 import type { RevealGate } from '../game/reveal/revealGate';
-import type { SkyJourney } from '../ui/card/SkyWindows';
+import type { SkyJourney } from '../ui/core/skyJourney';
 
 /** `journey` for the windows, its actions absorbed while `gate` says a button does nothing. */
 export function gatedJourney(journey: Journey, gate: Pick<RevealGate, 'input'>): SkyJourney {

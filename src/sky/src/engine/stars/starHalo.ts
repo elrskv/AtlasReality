@@ -11,7 +11,7 @@ import {
 import { STAR_EMERGE_SECONDS } from '../core/emergence';
 import { emergeShare } from '../core/emergenceNodes';
 import { KNOWLEDGE_STAR } from '../core/look';
-import { catching, FLASH_HALO, FLASH_RAYS, RING_GAIN, RING_RUN, RING_WIDTH } from '../core/reveal';
+import { catching, FLASH_HALO, FLASH_RAYS, RING_GAIN, RING_RUN, RING_WIDTH } from '../core/ignition';
 import { strained } from '../core/strain';
 
 /** Halo: how fast the glow falls off; how thin and how long the rays are. */

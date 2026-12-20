@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Bench, land, sky } from './journeyTesting';
 import { fail } from '../core/result';
-import { failed, offline, Service, type Unknown } from './unknownService';
+import { failed, offline, Service, type Unknown } from './unknownServiceFakes';
 
 let bench: Bench;
 

@@ -13,7 +13,7 @@ import { Areas, Links } from './CardLinks';
 import { ArticleStart, CardText } from './CardText';
 import { CardWriting } from './CardWriting';
 import { textLayout, waitOf } from './cardView';
-import type { SkyJourney } from './SkyWindows';
+import type { SkyJourney } from '../core/skyJourney';
 import { locale } from '../locales/locale';
 import { useModal } from '../core/useModal';
 import './card.css';

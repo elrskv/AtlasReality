@@ -52,7 +52,7 @@ import {
   RING_RUN,
   RING_WIDTH,
   type RevealBook,
-} from '../core/reveal';
+} from '../core/ignition';
 import { gasBoost, strained } from '../core/strain';
 
 /** How the close-up is framed and how it moves. */

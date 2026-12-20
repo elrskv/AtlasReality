@@ -1,6 +1,6 @@
 // The sky's folders on disk against structure.ts (frontend standard, section 2; TD-54), and the import
 // rules built from it, run on made-up paths.
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Linter } from 'eslint';
@@ -23,6 +23,21 @@ const files = (dir: string) =>
     .filter((entry) => entry.isFile())
     .map((entry) => entry.name);
 const isCode = (name: string) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name);
+const isHelper = (name: string) => /(\.test|^testing|Testing|Fakes)\.tsx?$/.test(name);
+const walk = (dir: string): string[] =>
+  entries(dir).flatMap((entry) => {
+    if (entry.name.startsWith('.')) return [];
+    const path = join(dir, entry.name);
+    return entry.isDirectory() ? walk(path) : [path];
+  });
+
+// `no-restricted-imports` does not see `import(...)`, so production code keeps to static imports (TD-55).
+it('production code has no dynamic import, which the import rules could not see', () => {
+  const dynamic = walk(SRC)
+    .filter((path) => isCode(path) && !isHelper(path.split(/[/\\]/).pop() ?? ''))
+    .filter((path) => /\bimport\s*\(/.test(readFileSync(path, 'utf8')));
+  expect(dynamic).toEqual([]);
+});
 
 describe('the folders on disk', () => {
   const split = LAYERS.filter((layer) => ORDER[layer].length > 0);
@@ -106,7 +121,7 @@ describe('the import rules', () => {
     expect(reported('src/engine/scene/a.ts', '../../game/core/testing')).toBe(true);
     expect(reported('src/ui/shell/a.tsx', '../core/uiTesting')).toBe(true);
     expect(reported('src/api/a.ts', './testing.js')).toBe(true);
-    expect(reported('src/wiring/a.ts', '../game/journey/unknownService')).toBe(true);
+    expect(reported('src/wiring/a.ts', '../game/journey/unknownServiceFakes')).toBe(true);
     expect(reported('src/main.ts', './game/core/testing')).toBe(true);
     expect(reported('src/game/sky/a.ts', '../core/windows14Testing')).toBe(true);
     expect(reported('src/game/core/a.ts', './boot.test')).toBe(true);

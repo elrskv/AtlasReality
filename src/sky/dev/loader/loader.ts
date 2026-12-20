@@ -22,7 +22,7 @@ import { FrameChain } from '../../src/engine/scene/frame';
 import { KnowledgeStars, starRadius } from '../../src/engine/stars/knowledgeStars';
 import { EXPOSURE, SPACE_COLOUR, TIER_LOOK, type TierLook } from '../../src/engine/core/look';
 import { FrameClock } from '../../src/engine/meter/meter';
-import { RevealBook } from '../../src/engine/core/reveal';
+import { RevealBook } from '../../src/engine/core/ignition';
 import { strainFlash, strainLevel } from '../../src/engine/core/strain';
 import { requestWebGl, webGlRenderer } from '../../src/engine/platform/webgl';
 import { WritingRing, type Locate } from '../../src/engine/card/writingRing';

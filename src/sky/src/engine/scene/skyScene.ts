@@ -18,7 +18,7 @@ import { KnowledgeStars, starRadius } from '../stars/knowledgeStars';
 import { SPACE_COLOUR, type TierLook } from '../core/look';
 import { Nebula } from '../nebula/nebula';
 import { Picker, type PickTarget } from '../stars/pick';
-import { RevealBook } from '../core/reveal';
+import { RevealBook } from '../core/ignition';
 import { Ribbons } from '../links/ribbons';
 import { SkyReveal } from '../reveal/skyReveal';
 import { Traveller } from '../stars/traveller';

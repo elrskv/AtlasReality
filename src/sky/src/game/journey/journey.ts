@@ -35,7 +35,7 @@ import { TrailCheck } from './trailCheck';
 import { TrailMarks } from './trailMarks';
 import type { Level } from '../camera/views';
 import { Moves, type ServiceTrail } from './moves';
-import { unconfirmed, type Notice } from './notice';
+import { unconfirmed, type Notice } from './flightNotice';
 import { WaysView } from './waysView';
 import { familyTo, type WaysMode, type WaysShown } from '../sky/ways';
 

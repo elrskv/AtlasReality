@@ -2,7 +2,7 @@
 // and «⌖» at the right. «Назад» is always there: with nothing behind it draws the camera back. The line lets touches through to the sky except on its buttons.
 
 import type { JSX } from 'preact';
-import type { SkyJourney } from '../card/SkyWindows';
+import type { SkyJourney } from '../core/skyJourney';
 import { locale } from '../locales/locale';
 import './topbar.css';
 

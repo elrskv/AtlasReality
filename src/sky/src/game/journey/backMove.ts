@@ -6,7 +6,7 @@ import { remember } from './flightMemory';
 import type { Framing } from '../camera/framing';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, KnownStar, LinkFamily } from '../core/model';
 import { NOTHING_BEHIND, type Moves, type ServiceTrail } from './moves';
-import { unconfirmed, type Notice } from './notice';
+import { unconfirmed, type Notice } from './flightNotice';
 import type { AtlasApi } from '../core/ports';
 import { isRefusal } from '../core/result';
 import type { Spark } from '../camera/spark';

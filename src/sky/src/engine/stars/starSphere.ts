@@ -22,7 +22,7 @@ import { STAR_EMERGE_SECONDS } from '../core/emergence';
 import { emergeShare } from '../core/emergenceNodes';
 import { KNOWLEDGE_STAR } from '../core/look';
 import { plasma } from './plasma';
-import { catching, FLASH_COLOUR, FLASH_SURFACE } from '../core/reveal';
+import { catching, FLASH_COLOUR, FLASH_SURFACE } from '../core/ignition';
 import { strained } from '../core/strain';
 
 /** Luminance of a burning surface, whatever its hue: its hot cells bloom. */

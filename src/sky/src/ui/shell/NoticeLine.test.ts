@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals';
 import { describe, expect, it } from 'vitest';
-import type { Notice } from '../../game/journey/notice';
+import type { Notice } from '../../game/journey/flightNotice';
 import { NoticeLine, type NoticeModel } from './NoticeLine';
 import { draw } from '../core/uiTesting';
 

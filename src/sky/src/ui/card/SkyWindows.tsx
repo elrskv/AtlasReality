@@ -1,31 +1,12 @@
 // What the windows of the journey read and call (tasks T21, T24, T35): the model they share and the card,
-// which stands apart from the rest because it lies above them all.
+// which stands apart from the rest because it lies above them all. The journey they see is `ui/core/skyJourney.ts`.
 
 import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import type { CardState } from '../../game/card/cardViews';
-import type { Journey } from '../../game/journey/journey';
 import type { KnowledgeId } from '../../game/core/model';
+import type { SkyJourney } from '../core/skyJourney';
 import { CardWindow, type CardDeps } from './CardWindow';
-
-/** What these windows read from the journey and which of its actions they call. */
-export type SkyJourney = Pick<
-  Journey,
-  | 'standingAt'
-  | 'standingName'
-  | 'knowledge'
-  | 'ways'
-  | 'nextStep'
-  | 'mode'
-  | 'back'
-  | 'flyTo'
-  | 'flyFromCard'
-  | 'standingArea'
-  | 'openCard'
-  | 'closeCard'
-  | 'setMode'
-  | 'moreWays'
->;
 
 export interface SkyWindowsModel {
   readonly journey: SkyJourney;

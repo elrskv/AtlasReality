@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { Bench, land, sky } from './journeyTesting';
 import { fail } from '../core/result';
-import { lostFlight, Service, type Unknown } from './unknownService';
+import { lostFlight, Service, type Unknown } from './unknownServiceFakes';
 
 let bench: Bench;
 

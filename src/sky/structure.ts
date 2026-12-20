@@ -32,11 +32,10 @@ export const HELPERS = [
   '**/*Testing.tsx',
   '**/*Fakes.ts',
   '**/*Fakes.tsx',
-  '**/unknownService.ts',
 ] as const;
 
 // The same files as HELPERS, as an import path: a test is not imported by production code either.
-const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|unknownService|[^/]+\\.test)(\\.[jt]sx?)?$';
+const HELPER_IMPORT = '(^|/)(testing|[^/]+Testing|[^/]+Fakes|[^/]+\\.test)(\\.[jt]sx?)?$';
 const HELPER_MESSAGE =
   'Production code does not import a test or a test helper (frontend standard, section 2).';
 

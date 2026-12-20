@@ -21,7 +21,7 @@ import type { KnowledgeId } from '../../game/core/model';
 import { burns, type Star } from '../../game/sky/stars';
 import { EmergenceBook, NO_EMERGE, type StarTimes } from '../core/emergence';
 import { KNOWLEDGE_STAR, type Rgb, type StarBody } from '../core/look';
-import { NO_REVEAL, type RevealBook } from '../core/reveal';
+import { NO_REVEAL, type RevealBook } from '../core/ignition';
 import { discStarMaterial } from './starDisc';
 import { haloMaterial } from './starHalo';
 import { generalityShare, temperature } from '../core/starColour';
