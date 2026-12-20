@@ -130,9 +130,11 @@ Invoke-Step "$QaDb migrated" {
     } finally { Pop-Location; Remove-Item Env:Atlas__Db__PasswordFile }
 }
 # The stars and targets of the recorded answers for the proposed links (idempotent; B004 plan, "Recorded answers").
-# The seed is the deployed commit's own, so the data matches its recorded answers; a commit from before B004 has none.
+# The seed is the deployed commit's own, so the data matches its recorded answers; a commit from before B004 has none. Asked of the
+# commit, not of the disk: an untracked file left in the checkout is never run (edits of a tracked one are refused above).
 $seed = Join-Path $checkout 'src\Atlas.Tests\replay\links-stars.sql'
-if (Test-Path $seed) {
+& git -C $repo cat-file -e "${sha}:src/Atlas.Tests/replay/links-stars.sql" 2>$null
+if ($LASTEXITCODE -eq 0) {
     Invoke-Step "$QaDb seeded" { & (Join-Path $PSScriptRoot 'Seed-Replay.ps1') -Database $QaDb -SqlFile $seed }
 } else {
     "$QaDb not seeded: the commit has no links-stars.sql"
