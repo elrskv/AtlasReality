@@ -125,6 +125,22 @@ describe('the note of a press that waits for the other operation', () => {
     expect(r.notes.held.get(1)).toMatchObject({ busy: true, outcome: null });
   });
 
+  it('a resend seen at the deadline (the tab was hidden across it) is searched for, not let go', async () => {
+    const r = rig(
+      { knowledge: script(ok(linksView({ writing: true })), ok(linksView()), ok(view(1, 'plain'))) },
+      { tab: 'tab2' },
+    );
+    r.notes.save({ ...note(1, 'card', 0, true, 'tab1'), busy: true });
+    r.writing.resume();
+    await r.clock.advance(2_000);
+    r.sight.set(false);
+    await r.clock.advance(250_000);
+    r.notes.update({ ...note(1, 'card', 240_000, false, 'tab1') });
+    r.sight.set(true);
+    await r.clock.advance(5_000);
+    expect(r.ends).toMatchObject([{ kind: 'card', result: 'ready', own: false }]);
+  });
+
   it('another tab whose followed note is gone looks once without the note', async () => {
     const r = rig({ knowledge: script(ok(linksView({ writing: true })), ok(linksView())) }, { tab: 'tab2' });
     r.notes.save({ ...note(1, 'card', 0, true, 'tab1'), busy: true });

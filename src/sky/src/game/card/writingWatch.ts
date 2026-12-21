@@ -47,12 +47,17 @@ export async function followOwner<R extends WatchRun>(
       host.adopt(id, run, null);
       return;
     }
-    if (note.outcome !== null || host.clock.now() - since >= FAST_FOR_MS) {
+    if (note.outcome !== null) {
       host.leave(id, run);
       return;
     }
+    // A resend seen is searched for, however late it is seen; the deadline counts only while the owner waits.
     if (note.busy !== true && note.pressedAt > run.pressedAt) {
       host.adopt(id, run, note);
+      return;
+    }
+    if (host.clock.now() - since >= FAST_FOR_MS) {
+      host.leave(id, run);
       return;
     }
   }
