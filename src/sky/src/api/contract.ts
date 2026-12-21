@@ -47,12 +47,6 @@ import {
   oneOf,
   type Decoder,
 } from './decode';
-import {
-  maybeBool,
-  type KnowledgeLinksWire,
-  type ProposedKnowledgeWire,
-  type WayLinksWire,
-} from './linksWire.interim';
 import type { components } from './types.gen';
 
 type Wire = components['schemas'];
@@ -128,7 +122,7 @@ function linkOf<To extends number | null>(
   path: string,
   to: To,
 ): CardLink & { readonly to: To } {
-  const f = fields<Omit<WireWay, 'to'> & WayLinksWire>(value, path);
+  const f = fields<Omit<WireWay, 'to'>>(value, path);
   return {
     to,
     name: f.get('name', str),
@@ -137,7 +131,7 @@ function linkOf<To extends number | null>(
     label: f.get('label', nullable(str)),
     claim: f.get('claim', nullable(str)),
     status: f.get('status', nullable(known(LINK_STATUSES))),
-    confirmed: f.get('confirmed', maybeBool) ?? false,
+    confirmed: f.get('confirmed', bool),
   };
 }
 
@@ -207,8 +201,7 @@ const areaNode: Decoder<{ readonly id: number; readonly name: string }, Wire['Ar
 
 /** A knowledge with its ways and card, already decoded against their own schema. */
 function viewOf(value: unknown, path: string, parts: Pick<KnowledgeView, 'ways' | 'card'>): KnowledgeView {
-  const f = fields<Omit<WireKnowledgeView, 'ways' | 'card'> & KnowledgeLinksWire>(value, path);
-  const linksWriting = f.get('linksWriting', maybeBool);
+  const f = fields<Omit<WireKnowledgeView, 'ways' | 'card'>>(value, path);
   const largeAreas = f.get('largeAreas', array(known(LARGE_AREAS))).filter((area) => area !== null);
   return {
     star: {
@@ -226,8 +219,9 @@ function viewOf(value: unknown, path: string, parts: Pick<KnowledgeView, 'ways' 
     fogCount: f.get('fogCount', count),
     card: parts.card,
     cardWriting: f.get('cardWriting', bool),
-    linksWriting: linksWriting ?? false,
-    linksAsk: linksWriting !== undefined,
+    linksWriting: f.get('linksWriting', bool),
+    // Every knowledge of the service may ask for links (B004); only a star of the page cannot.
+    linksAsk: true,
     cardWritingP50Seconds: f.get('cardWritingP50Seconds', num),
     trial: null,
   };
@@ -251,8 +245,8 @@ export const decodeWritten: Decoder<WrittenKnowledge, WrittenKnowledgeView> = (v
 };
 
 /** The answer of asking for links (B004): as a written one, but a star with no card has none. */
-export const decodeProposed: Decoder<WrittenKnowledge, ProposedKnowledgeWire> = (value, path) => {
-  const f = fields<ProposedKnowledgeWire>(value, path);
+export const decodeProposed: Decoder<WrittenKnowledge, WrittenKnowledgeView> = (value, path) => {
+  const f = fields<WrittenKnowledgeView>(value, path);
   const dry = f.get('dry', bool);
   const { ways, untargeted } = withTargets(f.get('ways', array(writtenLink(dry))));
   const card = f.get('card', nullable(writtenCard(dry)));

@@ -4,6 +4,23 @@
  */
 
 export interface paths {
+  '/api/knowledge/{id}/links': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Proposes up to five ways onward for a knowledge that has neither a card nor ways; one that has them is answered as it is. */
+    post: operations['ProposeLinks'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/knowledge/{id}/card/verification': {
     parameters: {
       query?: never;
@@ -308,8 +325,8 @@ export interface components {
       /** @description The title. */
       name: string;
       /**
-       * @description Where the knowledge comes from: `wikipedia`, or `ai` for one the AI named that no article has
-       *     (constitution, article 10: what the AI made is marked as such).
+       * @description Where the knowledge comes from: `wikipedia`, `author` for one the author made, or `ai` for one the AI named that no
+       *     article has (constitution, article 10: what the AI made is marked as such).
        */
       origin: components['schemas']['KnowledgeOrigin'];
       kind: null | components['schemas']['KnowledgeKind'];
@@ -324,7 +341,7 @@ export interface components {
       areaNodes: components['schemas']['AreaNodeView'][];
       /** @description The start of the article; null for a knowledge without one. */
       articleStart: null | string;
-      /** @description A star with a card: exactly the live links of its card, no candidates. A star without a card: the first candidates of its article (B001, refinement 20; B003). */
+      /** @description A star with a card: exactly the live links of its card, no candidates. A star without a card: the live links the AI proposed for it (B004), if there are any; otherwise the first candidates of its article (B001, refinement 20; B003). */
       ways: components['schemas']['Way'][];
       /**
        * Format: int32
@@ -339,6 +356,8 @@ export interface components {
        * @description The median time of writing a card, seconds with one decimal; 8 when there are too few.
        */
       cardWritingP50Seconds: number;
+      /** @description Links of this knowledge are being proposed right now; never true together with `cardWriting`. */
+      linksWriting: boolean;
     };
     /** @description A piece of the card text that names another knowledge (spec B003, criterion 13). */
     Mention: {
@@ -478,7 +497,7 @@ export interface components {
      * @enum {unknown}
      */
     Verification: 'ai_created' | 'ai_verified' | 'has_source' | 'human_verified';
-    /** @description A way from a knowledge to another: a link of its card or a candidate from the article. */
+    /** @description A way from a knowledge to another: a link of its card, a link the AI proposed (B004; it has a family, label and claim like a card link), or a candidate from the article. */
     Way: {
       /**
        * Format: int32
@@ -495,6 +514,8 @@ export interface components {
       /** @description The newest claim of the link, one sentence; null for a candidate. */
       claim: null | string;
       status: null | components['schemas']['EpistemicStatus'];
+      /** @description The target is a knowledge a source stands behind (its origin is not `ai`); false for one the AI named that no article has. */
+      confirmed: boolean;
     };
     /** @description The card in the answer of a write: the same as CardView with ways and mentions that may have no number. */
     WrittenCardView: {
@@ -513,7 +534,7 @@ export interface components {
       /** @description The pieces of the description that name another knowledge. */
       mentions: components['schemas']['WrittenMention'][];
     };
-    /** @description The answer of a write (`POST .../card`, `.../card/more`): what KnowledgeView shows, plus `dry`. The type stands apart from KnowledgeView so that `to` may be empty here and nowhere else (plan B003, "Адреса"). */
+    /** @description The answer of a write (`POST .../card`, `.../card/more`, `.../links`): what KnowledgeView shows, plus `dry`. The type stands apart from KnowledgeView so that `to` may be empty here and nowhere else (plan B003, "Адреса"). */
     WrittenKnowledgeView: {
       /**
        * Format: int32
@@ -522,7 +543,7 @@ export interface components {
       id: number;
       /** @description The title. */
       name: string;
-      /** @description Where the knowledge comes from: `wikipedia` or `ai`. */
+      /** @description Where the knowledge comes from: `wikipedia`, `author` or `ai`. */
       origin: components['schemas']['KnowledgeOrigin'];
       kind: null | components['schemas']['KnowledgeKind'];
       /** @description Codes of the large areas, the main one first; at most two. */
@@ -551,6 +572,8 @@ export interface components {
        * @description The median time of writing a card, seconds with one decimal.
        */
       cardWritingP50Seconds: number;
+      /** @description Always false here: no proposal of links is the answer of a write. */
+      linksWriting: boolean;
       /** @description True for a trial run: nothing of this was saved. */
       dry: boolean;
     };
@@ -589,6 +612,8 @@ export interface components {
       /** @description The newest claim of the link; null for a candidate. */
       claim: null | string;
       status: null | components['schemas']['EpistemicStatus'];
+      /** @description The target is a knowledge a source stands behind (its origin is not `ai`). */
+      confirmed: boolean;
     };
   };
   responses: never;
@@ -599,6 +624,140 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+  ProposeLinks: {
+    parameters: {
+      query?: {
+        /** @description True for a dry run: everything is done and answered, nothing stays in the database. */
+        dry?: boolean;
+      };
+      header?: never;
+      path: {
+        /** @description The knowledge number. */
+        id: number;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The knowledge with its proposed ways, as the knowledge is read afterwards. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          /**
+           * @example {
+           *       "id": 12034,
+           *       "name": "Свет",
+           *       "origin": "wikipedia",
+           *       "kind": "natural_object",
+           *       "largeAreas": [
+           *         "physics",
+           *         "space"
+           *       ],
+           *       "generality": 18240,
+           *       "areaNodes": [
+           *         {
+           *           "id": 3110,
+           *           "name": "Оптика"
+           *         }
+           *       ],
+           *       "articleStart": "Свет — электромагнитное излучение, воспринимаемое человеческим глазом.",
+           *       "ways": [
+           *         {
+           *           "to": 3110,
+           *           "name": "Оптика",
+           *           "kind": "concept",
+           *           "family": "application",
+           *           "label": "изучается в",
+           *           "claim": "Свет изучает оптика.",
+           *           "status": "established",
+           *           "confirmed": true
+           *         }
+           *       ],
+           *       "fogCount": 212,
+           *       "card": {
+           *         "description": "Свет — излучение, которое видит глаз. Изучает его Оптика.",
+           *         "verification": "ai_created",
+           *         "links": [
+           *           {
+           *             "to": 3110,
+           *             "name": "Оптика",
+           *             "kind": "concept",
+           *             "family": "application",
+           *             "label": "изучается в",
+           *             "claim": "Свет изучает оптика.",
+           *             "status": "established",
+           *             "confirmed": true
+           *           }
+           *         ],
+           *         "check": "pending",
+           *         "extended": false,
+           *         "corrections": [],
+           *         "mentions": [
+           *           {
+           *             "start": 50,
+           *             "length": 6,
+           *             "to": 3110
+           *           }
+           *         ]
+           *       },
+           *       "cardWriting": false,
+           *       "cardWritingP50Seconds": 8,
+           *       "linksWriting": false,
+           *       "dry": false
+           *     }
+           */
+          'application/json': components['schemas']['WrittenKnowledgeView'];
+        };
+      };
+      /** @description forbidden-origin: the request came from a foreign site; dry-run-forbidden: dry=true on a database that is not a copy. */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description There is no such knowledge. */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description links-in-progress: the links of this knowledge are being searched for now; card-in-progress: its card is being written now. */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description The AI could not be reached or answered in a wrong form. */
+      502: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+      /** @description The AI did not answer in time. */
+      504: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/problem+json': components['schemas']['ProblemDetails'];
+        };
+      };
+    };
+  };
   RequestVerification: {
     parameters: {
       query?: {
@@ -704,7 +863,8 @@ export interface operations {
            *           "family": "application",
            *           "label": "изучается в",
            *           "claim": "Свет изучает оптика.",
-           *           "status": "established"
+           *           "status": "established",
+           *           "confirmed": true
            *         }
            *       ],
            *       "fogCount": 212,
@@ -719,7 +879,8 @@ export interface operations {
            *             "family": "application",
            *             "label": "изучается в",
            *             "claim": "Свет изучает оптика.",
-           *             "status": "established"
+           *             "status": "established",
+           *             "confirmed": true
            *           }
            *         ],
            *         "check": "pending",
@@ -735,6 +896,7 @@ export interface operations {
            *       },
            *       "cardWriting": false,
            *       "cardWritingP50Seconds": 8,
+           *       "linksWriting": false,
            *       "dry": false
            *     }
            */
@@ -759,7 +921,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description card-in-progress: the card of this knowledge is being written now. */
+      /** @description card-in-progress: the card of this knowledge is being written now; links-in-progress: its links are being searched for now. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -835,7 +997,8 @@ export interface operations {
            *           "family": "application",
            *           "label": "изучается в",
            *           "claim": "Свет изучает оптика.",
-           *           "status": "established"
+           *           "status": "established",
+           *           "confirmed": true
            *         }
            *       ],
            *       "fogCount": 212,
@@ -850,7 +1013,8 @@ export interface operations {
            *             "family": "application",
            *             "label": "изучается в",
            *             "claim": "Свет изучает оптика.",
-           *             "status": "established"
+           *             "status": "established",
+           *             "confirmed": true
            *           }
            *         ],
            *         "check": "pending",
@@ -866,6 +1030,7 @@ export interface operations {
            *       },
            *       "cardWriting": false,
            *       "cardWritingP50Seconds": 8,
+           *       "linksWriting": false,
            *       "dry": false
            *     }
            */
@@ -890,7 +1055,7 @@ export interface operations {
           'application/problem+json': components['schemas']['ProblemDetails'];
         };
       };
-      /** @description card-in-progress: the card of this knowledge is being written now. */
+      /** @description card-in-progress: the card of this knowledge is being written now; links-in-progress: its links are being searched for now. */
       409: {
         headers: {
           [name: string]: unknown;
@@ -1481,7 +1646,8 @@ export interface operations {
            *           "family": null,
            *           "label": null,
            *           "claim": null,
-           *           "status": null
+           *           "status": null,
+           *           "confirmed": true
            *         },
            *         {
            *           "to": 3110,
@@ -1490,13 +1656,15 @@ export interface operations {
            *           "family": null,
            *           "label": null,
            *           "claim": null,
-           *           "status": null
+           *           "status": null,
+           *           "confirmed": true
            *         }
            *       ],
            *       "fogCount": 212,
            *       "card": null,
            *       "cardWriting": false,
-           *       "cardWritingP50Seconds": 8
+           *       "cardWritingP50Seconds": 8,
+           *       "linksWriting": false
            *     }
            */
           'application/json': components['schemas']['KnowledgeView'];
@@ -1571,13 +1739,15 @@ export interface operations {
            *             "family": null,
            *             "label": null,
            *             "claim": null,
-           *             "status": null
+           *             "status": null,
+           *             "confirmed": true
            *           }
            *         ],
            *         "fogCount": 212,
            *         "card": null,
            *         "cardWriting": false,
-           *         "cardWritingP50Seconds": 8
+           *         "cardWritingP50Seconds": 8,
+           *         "linksWriting": false
            *       },
            *       "firstVisit": false
            *     }
@@ -1689,13 +1859,15 @@ export interface operations {
            *             "family": null,
            *             "label": null,
            *             "claim": null,
-           *             "status": null
+           *             "status": null,
+           *             "confirmed": true
            *           }
            *         ],
            *         "fogCount": 212,
            *         "card": null,
            *         "cardWriting": false,
-           *         "cardWritingP50Seconds": 8
+           *         "cardWritingP50Seconds": 8,
+           *         "linksWriting": false
            *       },
            *       "firstVisit": false
            *     }

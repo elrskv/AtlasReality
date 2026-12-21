@@ -15,6 +15,7 @@ const wayJson = (to: number | null, overrides: Record<string, unknown> = {}): Re
   label: 'причина',
   claim: 'одно предложение',
   status: 'theory',
+  confirmed: true,
   ...overrides,
 });
 
@@ -43,6 +44,7 @@ const viewJson = (overrides: Record<string, unknown> = {}): Record<string, unkno
   card: cardJson(),
   cardWriting: false,
   cardWritingP50Seconds: 8.5,
+  linksWriting: false,
   ...overrides,
 });
 

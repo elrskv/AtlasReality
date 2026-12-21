@@ -42,7 +42,7 @@
 - [x] T27 — `linksOffer` в `cardText.ts`, кнопка «Связи» и ошибка с «Повторить» в `CardWriting.tsx`, `CardDeps` с `actions` и сигналом `flying`, ключ `linksFailed`
 - [x] T28 — `wiring/makeShow.ts`, `game/card/showWiring.ts` (`Late`, `ShowSide`), `api/browserCard.ts`; `main.ts` 324 строки
 - [ ] T29
-- [ ] T30
+- [x] T30 — `types.gen.ts` из `openapi/v1.json` B004; `linksWire.interim.ts` удалён; `linksWriting` и `confirmed` обязательны, `linksAsk` истинно у всякого знания сервиса; 5091 (`atlas_test`) отдаёт оба поля
 - [ ] T31
 - [ ] T32
 

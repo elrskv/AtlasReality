@@ -38,6 +38,7 @@ const knowledge = {
   card: null,
   cardWriting: false,
   cardWritingP50Seconds: 8,
+  linksWriting: false,
 };
 
 describe('call', () => {

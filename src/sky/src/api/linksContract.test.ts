@@ -54,13 +54,11 @@ describe('linksWriting and confirmed in a read', () => {
     expect(decodeKnowledge(viewJson(), 'k')).toMatchObject({ linksWriting: false, linksAsk: true });
   });
 
-  it('tolerates a missing linksWriting and a missing confirmed: no B004 yet', () => {
-    const old = decodeKnowledge(
-      without(viewJson({ ways: [without(wayJson(7), 'confirmed')] }), 'linksWriting'),
-      'k',
+  it('rejects a missing linksWriting or a missing confirmed: the contract of B004 requires them (T30)', () => {
+    expect(() => decodeKnowledge(without(viewJson(), 'linksWriting'), 'k')).toThrow(DecodeError);
+    expect(() => decodeKnowledge(viewJson({ ways: [without(wayJson(7), 'confirmed')] }), 'k')).toThrow(
+      DecodeError,
     );
-    expect(old).toMatchObject({ linksWriting: false, linksAsk: false });
-    expect(old.ways[0]?.confirmed).toBe(false);
   });
 
   it('reads them inside an arrival and in the links of a card', () => {
