@@ -4,8 +4,11 @@
 
 import { useContext, useEffect, useRef } from 'preact/hooks';
 import { InertContext } from './Layer';
+import { tabCycle } from './tabCycle';
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
+/** What stands over a window that covers the sky and belongs to it: the floating line of messages. */
+const ALONGSIDE = '.notice-float';
 
 /** The element takes keys of its own: a field, or anything inside another window. */
 const keepsKeys = (element: Element): boolean =>
@@ -88,15 +91,15 @@ function useKeys(
       }
       // Tab stays inside a window that covers the sky; from one that does not, it goes on to the sky's buttons.
       if (event.key !== 'Tab' || !blocking) return;
-      const items = [...inside.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const first = items[0];
-      const last = items.at(-1);
-      if (first === undefined || last === undefined) return;
-      const edge = event.shiftKey ? first : last;
-      if (focus === edge || focus === inside || !inside.contains(focus)) {
-        event.preventDefault();
-        (event.shiftKey ? last : first).focus();
-      }
+      // The line of messages floats over the window and is pressed with it open: its buttons are walked too.
+      const items = [
+        ...inside.querySelectorAll<HTMLElement>(FOCUSABLE),
+        ...document.querySelectorAll<HTMLElement>(`${ALONGSIDE} :is(${FOCUSABLE})`),
+      ];
+      const next = tabCycle(items, focus instanceof HTMLElement ? focus : null, event.shiftKey);
+      if (next === null) return;
+      event.preventDefault();
+      next.focus();
     };
     document.addEventListener('keydown', onKey);
     return () => {

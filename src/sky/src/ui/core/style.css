@@ -190,15 +190,23 @@ body {
 .notice-float {
   position: fixed;
   bottom: max(1rem, env(safe-area-inset-bottom));
-  left: 50%;
+  /* Both edges, not `left: 50%` with a shift back: that caps the line at half the screen, and on a phone the
+     message wraps into a tall pill over the card's buttons (BUG-025). */
+  right: 1rem;
+  left: 1rem;
   /* Over the card's backdrop (10): «Читать», «Открыть», «Показать» are pressed with the card open. */
   z-index: 11;
-  max-width: calc(100% - 2rem);
-  transform: translateX(-50%);
+  /* The empty sides of the line let the presses through to the card; the messages take their own. */
+  pointer-events: none;
   /* The failure of a question may stand under the notices: one column, centred. */
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+/* Centred in the column, each part is as wide as its content: it takes the presses that fall on it. */
+.notice-float > * {
+  pointer-events: auto;
 }
 
 .notice-float .question__notice {
