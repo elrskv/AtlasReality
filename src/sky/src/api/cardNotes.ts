@@ -33,13 +33,14 @@ function parse(key: string, text: string | null): WritingNote | null {
     const value: unknown = JSON.parse(text);
     if (typeof value !== 'object' || value === null) return null;
     const fields: Record<string, unknown> = Object.fromEntries(Object.entries(value));
-    const { kind, tab, pressedAt, seenWriting, op } = fields;
+    const { kind, tab, pressedAt, seenWriting, op, busy } = fields;
     const outcome = outcomeOf(fields['outcome']);
     if (kind !== 'card' && kind !== 'more' && kind !== 'links') return null;
     if (typeof tab !== 'string' || outcome === undefined) return null;
     if (typeof pressedAt !== 'number' || !Number.isFinite(pressedAt)) return null;
     if (typeof seenWriting !== 'boolean' || typeof op !== 'string' || op !== match[2]) return null;
-    return { id, kind, tab, outcome, pressedAt, seenWriting, op };
+    const note: WritingNote = { id, kind, tab, outcome, pressedAt, seenWriting, op };
+    return busy === true ? { ...note, busy } : note;
   } catch {
     return null;
   }
@@ -48,8 +49,9 @@ function parse(key: string, text: string | null): WritingNote | null {
 const keyOf = (id: number, op: string): string => `${PREFIX}${String(id)}.${op}`;
 
 const valueOf = (note: WritingNote): string => {
-  const { kind, tab, outcome, pressedAt, seenWriting, op } = note;
-  return JSON.stringify({ kind, tab, outcome, pressedAt, seenWriting, op });
+  const { kind, tab, outcome, pressedAt, seenWriting, op, busy } = note;
+  const waits = busy === true ? { busy } : {};
+  return JSON.stringify({ kind, tab, outcome, pressedAt, seenWriting, op, ...waits });
 };
 
 const keysOf = (storage: LocalStorageLike): string[] =>
@@ -85,9 +87,12 @@ function rewrite(storage: LocalStorageLike, note: WritingNote): void {
     // `pressedAt` is the generation of the press: a writer that holds an older one writes nothing.
     if (stored !== null && stored.pressedAt > note.pressedAt) return;
     const same = stored?.pressedAt === note.pressedAt;
+    // A wait for the other operation, once begun, stays begun within the same press.
+    const busy = same && stored.busy === true ? { busy: true as const } : {};
     const merged: WritingNote = same
       ? {
           ...note,
+          ...busy,
           outcome: stored.outcome ?? note.outcome,
           seenWriting: note.seenWriting || stored.seenWriting,
         }

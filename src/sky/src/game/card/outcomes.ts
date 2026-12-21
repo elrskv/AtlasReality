@@ -44,7 +44,8 @@ export class Outcomes implements OutcomeSink {
     const { deps } = this;
     if (end.result === 'ready') deps.buzz.buzz();
     const open = deps.opened.peek();
-    if (open !== null && deps.same(open, end.id)) return;
+    // The open window of the star shows the end itself; trial links to new knowledge change nothing there.
+    if (open !== null && deps.same(open, end.id) && end.onlyNew !== true) return;
     // Trial links that lead only to new knowledge have nothing to show: a message, never the show.
     if (!end.own || !deps.author.free() || end.onlyNew === true) {
       deps.notices.say(end);

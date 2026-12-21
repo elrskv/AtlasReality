@@ -155,43 +155,43 @@ describe('postOutcome by the code of a 409', () => {
   const busy = (code: string | null) => fail('service', 'занято', code, 409);
 
   it('the own code is a search; the other operation is busy', () => {
-    expect(postOutcome(busy('card-in-progress'), false, false, 'card')).toBe('search');
-    expect(postOutcome(busy('card-in-progress'), false, false, 'more')).toBe('search');
-    expect(postOutcome(busy('links-in-progress'), false, false, 'links')).toBe('search');
-    expect(postOutcome(busy('links-in-progress'), false, false, 'card')).toBe('busy');
-    expect(postOutcome(busy('links-in-progress'), false, false, 'more')).toBe('busy');
-    expect(postOutcome(busy('card-in-progress'), false, false, 'links')).toBe('busy');
+    expect(postOutcome(busy('card-in-progress'), false, 'card')).toBe('search');
+    expect(postOutcome(busy('card-in-progress'), false, 'more')).toBe('search');
+    expect(postOutcome(busy('links-in-progress'), false, 'links')).toBe('search');
+    expect(postOutcome(busy('links-in-progress'), false, 'card')).toBe('busy');
+    expect(postOutcome(busy('links-in-progress'), false, 'more')).toBe('busy');
+    expect(postOutcome(busy('card-in-progress'), false, 'links')).toBe('busy');
   });
 
   it('a 409 without a service code is a search, as before', () => {
-    expect(postOutcome(busy(null), false, false, 'links')).toBe('search');
-    expect(postOutcome(busy(null), false, false, 'card')).toBe('search');
+    expect(postOutcome(busy(null), false, 'links')).toBe('search');
+    expect(postOutcome(busy(null), false, 'card')).toBe('search');
   });
 
   it('on a trial page any 409 is the service text and «Повторить» (clarification 6)', () => {
     for (const kind of ['card', 'more', 'links'] as const) {
       for (const code of ['card-in-progress', 'links-in-progress', null]) {
-        expect(postOutcome(busy(code), true, false, kind)).toEqual({ failed: 'занято', retry: true });
+        expect(postOutcome(busy(code), true, kind)).toEqual({ failed: 'занято', retry: true });
       }
     }
   });
 
   it('403 dry-run-forbidden and 404 give the text without «Повторить»', () => {
-    expect(postOutcome(fail('service', 'нельзя', 'dry-run-forbidden', 403), true, false, 'links')).toEqual({
+    expect(postOutcome(fail('service', 'нельзя', 'dry-run-forbidden', 403), true, 'links')).toEqual({
       failed: 'нельзя',
       retry: false,
     });
-    expect(postOutcome(fail('service', 'нет', 'not-found', 404), false, false, 'links')).toEqual({
+    expect(postOutcome(fail('service', 'нет', 'not-found', 404), false, 'links')).toEqual({
       failed: 'нет',
       retry: false,
     });
   });
 
   it('other refusals keep «Повторить»; the kind defaults to the card', () => {
-    expect(postOutcome(fail('service', 'ИИ молчит', 'ai-timeout', 504), false, false, 'links')).toEqual({
+    expect(postOutcome(fail('service', 'ИИ молчит', 'ai-timeout', 504), false, 'links')).toEqual({
       failed: 'ИИ молчит',
       retry: true,
     });
-    expect(postOutcome(busy('links-in-progress'), false, false)).toBe('busy');
+    expect(postOutcome(busy('links-in-progress'), false)).toBe('busy');
   });
 });

@@ -66,33 +66,31 @@ describe('searchPause', () => {
 
 describe('postOutcome', () => {
   it('ready on an answer', () => {
-    expect(postOutcome(ok(1), false, false)).toBe('ready');
+    expect(postOutcome(ok(1), false)).toBe('ready');
   });
 
   it('409 is a search, not an error', () => {
-    expect(postOutcome(fail('service', 'пишется', 'card-in-progress', 409), false, false)).toBe('search');
+    expect(postOutcome(fail('service', 'пишется', 'card-in-progress', 409), false)).toBe('search');
   });
 
-  it('no link on an ordinary page is a search; on a trial page and for a retry it is no link', () => {
-    expect(postOutcome(fail('offline', 'x'), false, false)).toBe('search');
-    expect(postOutcome(fail('offline', 'x'), true, false)).toBe('no-link');
-    expect(postOutcome(fail('offline', 'x'), false, true)).toBe('no-link');
+  it('no link on an ordinary page is a search, the first press and «Повторить» alike; on a trial page no link', () => {
+    expect(postOutcome(fail('offline', 'x'), false)).toBe('search');
+    expect(postOutcome(fail('offline', 'x'), true)).toBe('no-link');
   });
 
   it('any other answer of the service fails with its text', () => {
-    expect(postOutcome(fail('service', 'ИИ не ответил', 'ai-timeout', 504), false, false)).toEqual({
+    expect(postOutcome(fail('service', 'ИИ не ответил', 'ai-timeout', 504), false)).toEqual({
       failed: 'ИИ не ответил',
       retry: true,
     });
-    expect(postOutcome(fail('service', 'boom', 'internal', 500), true, true)).toEqual({
+    expect(postOutcome(fail('service', 'boom', 'internal', 500), true)).toEqual({
       failed: 'boom',
       retry: true,
     });
   });
 
   it('an error with no code of the service (a proxy 500) proves nothing: a search, or no link', () => {
-    expect(postOutcome(fail('service', 'boom', null, 500), false, false)).toBe('search');
-    expect(postOutcome(fail('service', 'boom', null, 500), true, false)).toBe('no-link');
-    expect(postOutcome(fail('service', 'boom', null, 500), false, true)).toBe('no-link');
+    expect(postOutcome(fail('service', 'boom', null, 500), false)).toBe('search');
+    expect(postOutcome(fail('service', 'boom', null, 500), true)).toBe('no-link');
   });
 });

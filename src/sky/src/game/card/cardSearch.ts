@@ -106,7 +106,7 @@ export type PostOutcome =
   | 'busy'
   /** The service refused: its text; «Повторить» unless `retry` is false (the same refusal would come again). */
   | { readonly failed: string; readonly retry: boolean }
-  /** No answer where nothing can be searched (a trial page, a retry): «нет связи с атласом» and «Повторить». */
+  /** No answer where nothing can be searched (a trial page): «нет связи с атласом» and «Повторить». */
   | 'no-link';
 
 /** The code of a 409 that names the operation which holds the knowledge: the card's for links, links' for the rest. */
@@ -117,13 +117,12 @@ const otherCode = (writing: WritingKind): string =>
  * The verdict on the answer to `POST …/card`, `…/card/more` or `…/links`. A 409 is not an error: someone is
  * writing it (clarification 3), told apart only by its code: the other operation's is waited for, any other is
  * searched for as before; on a trial page every 409 is the service's text and «Повторить» (clarification 6).
- * Without an answer of the service the result is searched for, except on a trial page and for «Повторить»,
- * which only say there is no link (clarifications 5, 6, 14).
+ * Without an answer of the service the result is searched for, the first press and «Повторить» alike; a
+ * trial page only says there is no link (clarifications 5, 6, 14).
  */
 export function postOutcome(
   result: Result<unknown>,
   dryPage: boolean,
-  isRetry: boolean,
   writing: WritingKind = 'card',
 ): PostOutcome {
   if (result.ok) return 'ready';
@@ -136,5 +135,5 @@ export function postOutcome(
   if (kind === 'service' && code !== null) {
     return { failed: message, retry: status !== 404 && code !== 'dry-run-forbidden' };
   }
-  return dryPage || isRetry ? 'no-link' : 'search';
+  return dryPage ? 'no-link' : 'search';
 }

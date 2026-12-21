@@ -157,7 +157,7 @@ describe('errors and «Повторить»', () => {
     expect(r.notes.held.size).toBe(0);
   });
 
-  it('a failed «Повторить» says no link and keeps the note', async () => {
+  it('a «Повторить» whose answer is lost is searched for, like the first press (clarification 6)', async () => {
     const post = script(
       fail<WrittenKnowledge>('service', 'ошибка', 'ai-bad-answer', 502),
       fail<WrittenKnowledge>('offline', 'нет связи'),
@@ -165,8 +165,9 @@ describe('errors and «Повторить»', () => {
     const r = rig({ writeCard: post, knowledge: script(ok(view(1, 'none', true))) });
     await r.writing.write(1);
     await r.writing.retry(1);
-    expect(r.writing.writingInput(1)).toEqual({ phase: 'failed', kind: 'card', error: TEXTS.noLink });
-    expect(r.reads).toEqual([]);
+    await flush();
+    expect(r.writing.writingInput(1)).toEqual({ phase: 'writing', kind: 'card', error: null });
+    expect(r.reads.length).toBeGreaterThan(0);
     expect(r.notes.held.get(1)?.op).toBe('op2');
   });
 });

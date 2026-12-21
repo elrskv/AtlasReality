@@ -147,6 +147,14 @@ describe('Outcomes (clarification 22)', () => {
     expect(s.events).toEqual(['buzz', 'say 7 links ready']);
   });
 
+  it('the only-new message is said with the window of that star open too: the window shows no change', async () => {
+    const s = setup();
+    s.opened.value = 7;
+    s.outcomes.settled({ ...end(7, 'links', 'ready'), onlyNew: true });
+    await flush();
+    expect(s.events).toEqual(['buzz', 'say 7 links ready']);
+  });
+
   it('passes «Повторить» to the line', () => {
     const s = setup();
     s.outcomes.retried(7);

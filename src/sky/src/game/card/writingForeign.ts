@@ -10,8 +10,8 @@ export interface ForeignRun {
   readonly kind: WritingKind;
   readonly phase: 'writing' | 'failed';
   readonly seenWriting: boolean;
-  /** A note of this press is in the browser. */
-  readonly noted: boolean;
+  /** It waits for the other operation. */
+  readonly busy: boolean;
 }
 
 /** The writings the rule looks through and the steps it takes. */
@@ -19,8 +19,6 @@ export interface ForeignHost<R extends ForeignRun> {
   canonicalId(id: KnowledgeId): KnowledgeId;
   runs(): Iterable<readonly [KnowledgeId, R]>;
   sawWriting(id: KnowledgeId, run: R): void;
-  /** A failed press that left its note: its search goes on under the same note. */
-  again(id: KnowledgeId, run: R): void;
   /** A writing of another device begins, with no button. */
   foreign(id: KnowledgeId, kind: WritingKind, view: KnowledgeView): void;
 }
@@ -40,13 +38,9 @@ export function noticeForeign<R extends ForeignRun>(host: ForeignHost<R>, view: 
     // Only the sign of the operation a press waits for is the press seen writing (the other is not its own).
     const own = signOf(run.kind, view);
     if (run.phase === 'writing') {
-      // A writing seen while waiting for the answer is a writing seen (clarification 5).
-      if (own && !run.seenWriting) host.sawWriting(id, run);
-      return;
-    }
-    if (run.noted && own) {
-      // The link was down: the POST may have reached the service, so its search goes on until a final outcome.
-      host.again(id, run);
+      // A writing seen while waiting for the answer is a writing seen (clarification 5); a press that waits for
+      // the other operation reads the other's sign in its own wait (`writingBusy.ts`).
+      if (own && !run.seenWriting && !run.busy) host.sawWriting(id, run);
       return;
     }
   }

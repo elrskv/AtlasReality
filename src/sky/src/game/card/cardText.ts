@@ -195,10 +195,11 @@ export function linksOffer(view: KnowledgeView, writing: WritingInput, flying: b
   if (view.pageOnly === true) return { offer: 'none' };
   if (writing.kind === 'links' && writing.phase === 'writing') return { offer: 'waiting' };
   if (view.linksWriting) return { offer: 'waiting' };
-  // A card begun on another device wins over a local failure of the links (clarification 7).
-  if (view.cardWriting && writing.kind === 'links' && writing.phase === 'failed') return { offer: 'none' };
-  if (writing.kind === 'links' && writing.phase === 'failed') {
-    return { offer: 'failed', error: writing.error, retry: writing.retry !== false };
+  // A card or ways that came since, here or elsewhere, win over a local failure of the links (clarification 7).
+  const overtaken = view.cardWriting || view.card !== null || view.ways.length > 0;
+  if (writing.kind === 'links' && writing.phase === 'failed' && !overtaken) {
+    // During a flight the text stays, «Повторить» waits with the other buttons.
+    return { offer: 'failed', error: writing.error, retry: writing.retry !== false && !flying };
   }
   if (flying) return { offer: 'none' };
   if (view.ways.length > 0) return { offer: 'show' };

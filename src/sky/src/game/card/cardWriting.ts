@@ -5,9 +5,10 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { WritingInput } from './cardText';
-import { postOutcome, writtenOutcome, type WritingKind } from './cardSearch';
-import { sendWriting, waitBusy, type BusyHost } from './writingBusy';
+import { writtenOutcome, type WritingKind } from './cardSearch';
+import { waitBusy, type BusyHost } from './writingBusy';
 import { noticeForeign, type ForeignHost } from './writingForeign';
+import { postWriting, type PostHost } from './writingPost';
 import { searchFor, type SearchHost } from './writingSearch';
 import type { CardWritingDeps, Writing } from './writingTypes';
 import type { KnowledgeId, KnowledgeView, WrittenKnowledge } from '../core/model';
@@ -29,13 +30,15 @@ interface Run extends Writing {
   readonly lifted: boolean;
   /** The outcome the note holds, kept when the note is rewritten (a note with an outcome stays dead for others). */
   readonly outcome: WritingOutcome | null;
+  /** It waits for the other operation (`writingBusy.ts`); `seenWriting` is then the other's sign. */
+  readonly busy: boolean;
 }
 
 /** What a writing begins with. */
 type Start = Omit<Run, 'phase' | 'p50' | 'error' | 'retry'>;
 
-/** What no note has decided: no outcome, the wait of 10 s not lifted. */
-const UNSETTLED = { lifted: false, outcome: null } as const;
+/** What no note has decided: no outcome, the wait of 10 s not lifted, no wait for the other operation. */
+const UNSETTLED = { lifted: false, outcome: null, busy: false } as const;
 /** A press of this tab. */
 const PRESS = { ...UNSETTLED, seenWriting: false, own: true } as const;
 /** A writing of another device, seen in a snapshot: no note, no button. */
@@ -57,19 +60,17 @@ export class CardWriting {
     canonicalId: (id) => this.deps.book.canonicalId(id),
     runs: () => this.runs,
     sawWriting: this.sawWriting.bind(this),
-    again: (id, run) => {
-      const again: Run = { ...run, phase: 'writing', error: null, seenWriting: true };
-      this.set(id, again);
-      this.deps.notes.update(this.noteOf(id, again));
-      this.deps.loaders.begin(id, again.pressedAt, again.kind === 'links' ? null : again.p50);
-      void this.search(id, again.op, false);
-    },
     foreign: (id, kind, view) => {
       const start = { ...FOREIGN, kind, pressedAt: this.deps.clock.now(), op: this.mark() };
       const run = this.begin(id, start, view);
       void this.search(id, run.op, false);
     },
   };
+
+  /** The same wait for a note of another tab: the tab that pressed sends again; this one only looks on. */
+  private readonly watching: BusyHost<Run>;
+
+  private readonly posting: PostHost<Run>;
 
   constructor(private readonly deps: CardWritingDeps) {
     const { texts } = deps;
@@ -89,11 +90,31 @@ export class CardWriting {
       ...this.searching,
       sawOther: this.sawWriting.bind(this),
       resend: (id, run) => {
-        const again: Run = { ...run, pressedAt: deps.clock.now(), seenWriting: false };
+        const again: Run = { ...run, pressedAt: deps.clock.now(), seenWriting: false, busy: false };
         this.set(id, again);
-        deps.notes.update(this.noteOf(id, again));
-        void this.post(id, again, false, true);
+        if (again.noted) deps.notes.update(this.noteOf(id, again));
+        // The count of the window and the ring both begin anew from the resend.
+        deps.loaders.begin(id, again.pressedAt, again.kind === 'links' ? null : again.p50);
+        void postWriting(this.posting, id, again, true);
       },
+    };
+    this.watching = {
+      ...this.waiting,
+      // The tab that pressed sends now and owns the note: this one looks for the end without touching the note.
+      resend: (id, run) => {
+        this.set(id, { ...run, pressedAt: deps.clock.now(), busy: false, seenWriting: false, noted: false });
+        void this.search(id, run.op, true);
+      },
+    };
+    this.posting = {
+      book: deps.book,
+      dryPage: deps.dryPage,
+      noLink: texts.noLink,
+      live: (id, op) => this.live(id, op),
+      answered: this.answered.bind(this),
+      search: (id, op) => void this.search(id, op, true),
+      wait: this.wait.bind(this),
+      failed: this.failed.bind(this),
     };
   }
 
@@ -119,17 +140,17 @@ export class CardWriting {
 
   /** «Связи»: the AI proposes links for a knowledge with no card and no ways (B004). */
   links(id: KnowledgeId): Promise<void> {
-    return this.press(id, 'links', false);
+    return this.press(id, 'links');
   }
 
   /** «Написать карточку». */
   write(id: KnowledgeId): Promise<void> {
-    return this.press(id, 'card', false);
+    return this.press(id, 'card');
   }
 
   /** «Ещё». */
   more(id: KnowledgeId): Promise<void> {
-    return this.press(id, 'more', false);
+    return this.press(id, 'more');
   }
 
   /** «Повторить» after a failure: the same kind of writing again. */
@@ -138,13 +159,14 @@ export class CardWriting {
     const failed = this.runs.get(key);
     if (failed?.phase !== 'failed' || failed.retry === false) return Promise.resolve();
     this.deps.outcomes.retried(key);
-    return this.press(key, failed.kind, true);
+    return this.press(key, failed.kind);
   }
 
   /**
    * At the start of the page: every live note is a writing to look for, with a read at once. This tab's own
    * note is its own writing; another tab's is looked for without the right to erase it; a note whose outcome
-   * another tab already wrote is dead for every tab but the one that pressed.
+   * another tab already wrote is dead for every tab but the one that pressed. A note that waits for the other
+   * operation goes on waiting; only the tab that pressed sends again.
    */
   resume(): void {
     const tab = this.deps.tab.get();
@@ -155,9 +177,12 @@ export class CardWriting {
       const { kind, pressedAt, seenWriting, op, tab: noteTab, outcome } = note;
       // Another tab saw it fail or forgot it: no use waiting 10 s for the press to reach the service.
       const lifted = outcome !== null && outcome.result !== 'ready';
-      const start = { kind, pressedAt, seenWriting, op, tab: noteTab, noted: true, own, lifted, outcome };
+      const busy = note.busy === true && outcome === null;
+      const pressed = { kind, pressedAt, seenWriting, op, tab: noteTab };
+      const start = { ...pressed, noted: true, own, lifted, outcome, busy };
       const run = this.begin(note.id, start);
-      void this.search(note.id, run.op, true);
+      if (busy) void waitBusy(own ? this.waiting : this.watching, note.id, run.op);
+      else void this.search(note.id, run.op, true);
     }
   }
 
@@ -194,36 +219,22 @@ export class CardWriting {
     return run;
   }
 
-  private async press(id: KnowledgeId, kind: WritingKind, isRetry: boolean): Promise<void> {
+  private async press(id: KnowledgeId, kind: WritingKind): Promise<void> {
     if (this.runs.get(id)?.phase === 'writing') return;
     const noted = !this.deps.dryPage;
     const tab = noted ? this.deps.tab.get() : '';
     const pressedAt = this.deps.clock.now();
     const run = this.begin(id, { ...PRESS, kind, pressedAt, op: this.mark(), noted, tab });
     if (noted) this.deps.notes.save(this.noteOf(id, run));
-    await this.post(id, run, isRetry, false);
+    await postWriting(this.posting, id, run, false);
   }
 
-  /** Sends the request of a writing and acts on the answer; `resent`: the one send after waiting for the other operation. */
-  private async post(id: KnowledgeId, run: Run, isRetry: boolean, resent: boolean): Promise<void> {
-    const result = await sendWriting(this.deps.book, run.kind, id);
-    if (!this.live(id, run.op)) return;
-    const verdict = postOutcome(result, this.deps.dryPage, isRetry, run.kind);
-    // The other operation holds it a second time: no more waiting, the service's text and «Повторить».
-    const outcome =
-      verdict === 'busy' && resent && !result.ok ? { failed: result.error.message, retry: true } : verdict;
-    if (outcome === 'ready' && result.ok) {
-      this.answered(id, run, result.value);
-    } else if (outcome === 'search') {
-      void this.search(id, run.op, true);
-    } else if (outcome === 'busy') {
-      void waitBusy(this.waiting, id, run.op);
-    } else if (outcome === 'no-link') {
-      // The note stays: the request may have reached the service, and a reload looks for the card.
-      this.failed(id, run, this.deps.texts.noLink, false);
-    } else if (typeof outcome === 'object') {
-      this.failed(id, run, outcome.failed, true, outcome.failed, outcome.retry);
-    }
+  /** The other operation holds the knowledge: the note says so, so a reload or another tab waits too. */
+  private wait(id: KnowledgeId, run: Run): void {
+    const waiting: Run = { ...run, busy: true, seenWriting: false };
+    this.set(id, waiting);
+    if (waiting.noted) this.deps.notes.update(this.noteOf(id, waiting));
+    void waitBusy(this.waiting, id, run.op);
   }
 
   /** The service answered 200: the end, or for links with nothing to show, silence. */
@@ -234,8 +245,9 @@ export class CardWriting {
   }
 
   private noteOf(id: KnowledgeId, run: Run): WritingNote {
-    const { kind, tab, outcome, pressedAt, seenWriting, op } = run;
-    return { id, kind, tab, outcome, pressedAt, seenWriting, op };
+    const { kind, tab, outcome, pressedAt, seenWriting, op, busy } = run;
+    const note: WritingNote = { id, kind, tab, outcome, pressedAt, seenWriting, op };
+    return busy ? { ...note, busy } : note;
   }
 
   /** The writing is still this press: nothing ended or replaced it while a call was out. */

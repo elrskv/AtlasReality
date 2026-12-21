@@ -34,7 +34,7 @@ describe('review of T04', () => {
     expect(r.notes.held.size).toBe(0);
   });
 
-  it('2: a failed «Повторить» keeps its note; a writing seen then carries on under the same note', async () => {
+  it('2: a «Повторить» whose answer is lost searches under its own note and finds the card', async () => {
     const post = script(
       fail<WrittenKnowledge>('service', 'ошибка', 'ai-bad-answer', 502),
       fail<WrittenKnowledge>('offline', 'нет связи'),
@@ -43,17 +43,13 @@ describe('review of T04', () => {
     await r.writing.write(1);
     r.clock.time = 3_000;
     await r.writing.retry(1);
-    expect(r.writing.writingInput(1).phase).toBe('failed');
-    r.clock.time = 5_000;
-    r.writing.noticed(view(1, 'none', true));
+    await flush();
     expect(r.writing.writingInput(1)).toEqual({ phase: 'writing', kind: 'card', error: null });
     expect(r.writing.entries.value.get(1)?.pressedAt).toBe(3_000);
     // A reload now would find the same press.
     expect(r.notes.load()).toEqual([
       { id: 1, kind: 'card', tab: TAB, outcome: null, pressedAt: 3_000, seenWriting: true, op: 'op2' },
     ]);
-    await r.clock.advance(2_000);
-    expect(r.notes.held.size).toBe(1);
     await r.clock.advance(2_000);
     expect(r.events).toContain('written 1 star 1');
     expect(r.notes.held.size).toBe(0);

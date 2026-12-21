@@ -149,6 +149,18 @@ describe('localCardNotes', () => {
     expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
   });
 
+  it('keeps the wait for the other operation within a press; the resend drops it', () => {
+    const storage = memory();
+    local(storage).save(note(5, 'a'));
+    local(storage).update(note(5, 'a', { busy: true }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { busy: true })]);
+    // A late writer of the same press that does not know of the wait keeps it.
+    local(storage).update(note(5, 'a', { seenWriting: true }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { busy: true, seenWriting: true })]);
+    local(storage).update(note(5, 'a', { pressedAt: 2000 }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
+  });
+
   it('erases the keys of version 1 on the first read', () => {
     const storage = memory();
     storage.items.set('atlas.card-writing.v1.5.a', JSON.stringify({ ...note(5, 'a'), tab: undefined }));

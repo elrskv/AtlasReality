@@ -83,6 +83,22 @@ describe('linksOffer', () => {
   });
 });
 
+describe('a failed links search overtaken (review of T21)', () => {
+  it('gives way to ways or a card that came since', () => {
+    expect(linksOffer(withWays, failed('AI is down'), false)).toEqual({ offer: 'show' });
+    const carded = knowledgeView(1, [], cardOf());
+    expect(linksOffer(carded, failed('AI is down'), false)).toEqual({ offer: 'none' });
+  });
+
+  it('keeps its text during a flight, without «Повторить»', () => {
+    expect(linksOffer(bare, failed('AI is down'), true)).toEqual({
+      offer: 'failed',
+      error: 'AI is down',
+      retry: false,
+    });
+  });
+});
+
 describe('cardOffer beside a links search', () => {
   it('offers nothing in the writing slot while the links are searched, here or elsewhere', () => {
     expect(cardOffer(bare, searching)).toEqual({ offer: 'nothing' });

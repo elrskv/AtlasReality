@@ -68,10 +68,15 @@ export interface WritingNote {
   readonly outcome: WritingOutcome | null;
   /** When it was pressed, ms by the device's clock. */
   readonly pressedAt: number;
-  /** The sky has seen the service say the card is being written. */
+  /** The sky has seen the service say the card is being written; while `busy`, the sign of the other operation. */
   readonly seenWriting: boolean;
   /** A random mark of the press: a tab changes or erases only the note it wrote. */
   readonly op: string;
+  /**
+   * The press waits for the other operation (409 with its code): the note is read by the wait, not by the search
+   * table, and its own request is still to be sent once. Absent when false.
+   */
+  readonly busy?: true;
 }
 
 /** The notes of the writings in progress, one per knowledge. A store that does not work holds no notes, silently. */
