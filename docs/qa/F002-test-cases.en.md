@@ -156,3 +156,27 @@ Light regression, QA deploy 11e6065 (qa-write 5190, replay AI, atlas_qa, headles
 | Reload during writing (Ветер, 20 s) | PASS: the wait line resumes after reload with the server's elapsed time, then the card appears, «Ещё» shown |
 
 Not covered: buzz on a phone, the search-after-lost-answer path in isolation (only the resume-by-`cardWriting` path was seen), the notice after a reload.
+
+## Run log 7 — F002 1.2 T21–T28 on the dev stub, build 9408de2
+
+Own QA deploy of 9408de2 (frozen checkout `data/qa/checkout`), `vite --mode stub` on 5193, headless Chrome (ANGLE/D3D11 on the real GPU) with CDP; full tier and `?tier=simple`, PC 1600×900 and phone 390×844 (touch emulation). The stub is in memory, so each star scenario was run after a restart.
+
+| Case | Result |
+|---|---|
+| UC-1 / 14a: «Связи» on «Эхо дальней звезды» (20 s) | PASS: window closes, «ищутся связи…» under the name for 20.2 s, the star tense, no ring or burst; the paths grow and the show starts; «✓» on «Оптика» (confirmed), none on the AI-made ones |
+| Plates (T26), full and simple | PASS on hover: «зависит от · создано ИИ · из Википедии или ваше», «состоит из · создано ИИ», «история · создано ИИ» |
+| Star with only new targets («Пустой берег», phone, both tiers) | PASS: no «✓» anywhere |
+| 14c / error: «Тихий шторм» (502, then ok) | PASS: the window opens by itself with «ИИ ответил не по форме; попробуйте ещё раз» and «Повторить»; «Повторить» closes it, «ищутся связи…», paths arrive |
+| Links arrive during a flight (12a analogue) | PASS: message «Связи «…» найдены · Показать»; «Показать» starts the show; no «Другие пути» during the show; «← Назад» ends it with no flight and no back-step; the message goes after 8 s |
+| Card ready while free (12) | PASS: window opens by itself at 20.3 s, no message |
+| Card ready while another star's window is open (12b) | PASS: message «Карточка «…» написана · Читать»; «Читать» opens the card window, no flight |
+| 14f two tabs, card first, then «Связи» in the other | PASS: the second shows «ищутся связи…», then the card's ways; the server has a card and no proposed links |
+| 14f two tabs, «Связи» first, then «Написать карточку» in the other | PASS: waits ~21 s, then the card is written, ways are the card's |
+| 13g phone (simple, then full): one touch on a neighbour names it, double touch flies | PASS (trail unchanged after one touch, standing at the neighbour after two) |
+
+Observations, not filed:
+- In the full tier on a PC, «Нить знаний» (a lit neighbour at the bottom, above the button strip) stays unnamed during the show, while the other lit neighbours are named; its plate shows on hover. «Свет» is off screen from that camera. Asked to confirm that the strip hides labels by design.
+- A hidden tab (the first tab after a second one opens) does not resolve until it is shown again — as the spec says (polling stops while hidden).
+- The debug panel (`?debug`) covers a star at the top of a 390 px screen, so a touch there hits the panel; dev only.
+
+Not run: 14 on the real backend (T29–T31), 13a–e, 13f, 13h, 12c, 12e–h, 14b, 14d, 14e, 14g, the real-tier screenshots of lit neighbours on a phone beyond the two shots, `?meter`, 9b/9d (author).
