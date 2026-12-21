@@ -202,3 +202,15 @@ Frozen deploy of c198a9a (`Deploy-Qa -ResetDatabase`): stub on 5193 for T29; the
 | c198a9a 2–3: paged-away star's card / «Показать» with no ways | not run (needs paging scenarios) |
 
 Not run: 13a–d, 13f, 13h, 12c, 12g, 12h as a whole, 14g (unit), leaks, spec-reviewer, `?meter`; 9a/9b stay with the author.
+
+## Run log 9 — F002 1.2 fixes up to 5f014d4 (stub)
+
+Frozen deploy of 5f014d4, dev stub on 5193 (stopped). The service did not change after c198a9a (run log 8), so T31 was not repeated.
+
+| Case | Result |
+|---|---|
+| 5720f37/5f014d4: window of a way star without card or ways, «Связи», page away so it leaves the sky, answer arrives | PASS: message «Связи «Нить знаний» найдены · Показать»; «Показать» opens its window, no «Связи» button, three ways each with «создано ИИ» and «✓» where confirmed |
+| Links arrive while flown away from the star | unchanged: the star stays on the route, «Показать» starts the show, «← Назад» ends it with no back-step |
+| c198a9a/BUG-025 at 390 px | still open: the line is the same five-line pill covering the bottom controls; Tab cycles only inside an open card |
+
+Not run: camera distance while zooming toward the shown star (BUG-003; no camera hook in the build), «Показать» with the question field or the answer window open.
