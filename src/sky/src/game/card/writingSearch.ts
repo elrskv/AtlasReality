@@ -2,7 +2,7 @@
 // then by the schedule, while the press is live. Taken out of `cardWriting.ts` (plan F002 1.2, task T18); it
 // works over a narrow view of the writing it serves.
 
-import { FORGET_AFTER_MS, searchOutcome, searchPause, type WritingKind } from './cardSearch';
+import { FORGET_AFTER_MS, searchOutcome, searchPause, signOf, type WritingKind } from './cardSearch';
 import { listening, rest, untilVisible } from './cardSearchWait';
 import type { KnowledgeId, KnowledgeView } from '../core/model';
 import type { AtlasApi, Clock, PageSight } from '../core/ports';
@@ -72,6 +72,6 @@ export async function searchFor<R extends SearchRun>(
       host.forgotten(id, run, outcome === 'gone');
       return;
     }
-    if (answer.ok && answer.value.cardWriting && !run.seenWriting) host.sawWriting(id, run);
+    if (answer.ok && signOf(run.kind, answer.value) && !run.seenWriting) host.sawWriting(id, run);
   }
 }

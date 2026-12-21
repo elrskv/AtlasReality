@@ -5,7 +5,8 @@
 // Query: `?p50=8` the median the ring walks by, seconds; `?answer=12` the card is ready after this many seconds,
 // `?answer=fail` the writing fails after 4 s, none: no answer (the strain goes on); `?at=3` freezes the page at 3
 // seconds after the press (a still for comparing with the probe's strip); `?tier=simple` WebGL 2 and the simple
-// tier's chain; `?dim` the star is not yet visited (a foreign star: it flashes and stays dim).
+// tier's chain; `?dim` the star is not yet visited (a foreign star: it flashes and stays dim); `?kind=links` the
+// wait for links (T24): the strain at once, no ring, a quiet end (`?answer=` and `?answer=fail` work the same).
 
 import {
   ACESFilmicToneMapping,
@@ -76,7 +77,7 @@ function fitCamera(
 /** The writing under way: pressed now, ended as the query says. */
 function press(loaders: CardLoaders): number {
   const pressedAt = performance.now();
-  loaders.begin(ID, pressedAt, number('p50') ?? 8);
+  loaders.begin(ID, pressedAt, query.get('kind') === 'links' ? null : (number('p50') ?? 8));
   const seconds = number('answer');
   if (query.get('answer') === 'fail') loaders.failed(ID, pressedAt + FAIL_AT * MS);
   else if (seconds !== null) loaders.ready(ID, pressedAt + seconds * MS);

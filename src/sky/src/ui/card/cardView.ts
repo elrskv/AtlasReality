@@ -13,24 +13,25 @@ import type { CardLink, KnowledgeView, LinkStatus } from '../../game/core/model'
 
 /** The wait of a writing as the window words it: the counter and the usual time (spec F002, item 2). */
 export interface Wait {
-  readonly kind: 'card' | 'more';
+  readonly kind: 'card' | 'more' | 'links';
   /** Whole seconds since the press; `null` when the sky has no press to count from. */
   readonly elapsed: number | null;
-  /** The service's median time, whole seconds; `null` when it is not known. */
+  /** The service's median time, whole seconds; `null` when it is not known (never known for the links). */
   readonly typical: number | null;
 }
 
 /**
  * The counter of a wait. `writing` is the writing of the knowledge, if the sky holds one; a clock that stands
- * behind the press (another device's clock) counts zero, never a negative time.
+ * behind the press (another device's clock) counts zero, never a negative time. The search of links has no
+ * median (clarification 24): the window counts the seconds and says nothing of the usual time.
  */
 export function waitOf(
-  kind: 'card' | 'more',
+  kind: 'card' | 'more' | 'links',
   writing: Writing | undefined,
   now: number,
   viewMedian: number,
 ): Wait {
-  const median = writing?.p50 ?? viewMedian;
+  const median = kind === 'links' ? 0 : (writing?.p50 ?? viewMedian);
   return {
     kind,
     elapsed: writing === undefined ? null : Math.max(0, Math.floor((now - writing.pressedAt) / 1000)),

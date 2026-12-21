@@ -12,6 +12,7 @@ const TEXTS = {
   moreFailed: 'more failed {name}: {text}',
   linksFound: 'links of «{name}» found',
   linksFailed: 'links of «{name}» not found: {text}',
+  linksOnlyNew: 'trial: links only to new knowledge',
 };
 
 const end = (
@@ -161,6 +162,16 @@ describe('Notices', () => {
     const s = setup();
     s.notices.say(end(7, 'card', 'ready', '$& cost'));
     expect(s.notices.current.value?.text).toBe('written $& cost');
+  });
+
+  it('trial links only to new knowledge: its own words, «Открыть»', () => {
+    const s = setup();
+    s.notices.say({ ...end(7, 'links', 'ready'), onlyNew: true });
+    expect(s.notices.current.value).toEqual({
+      id: 7,
+      text: 'trial: links only to new knowledge',
+      action: 'open',
+    });
   });
 
   it('nothing to act on does nothing', () => {

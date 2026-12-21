@@ -8,6 +8,7 @@ import { sessionTabId } from '../api/tabId';
 import { browserCardBuzz, browserFieldFocus, browserPageSight } from '../engine/card/cardDevice';
 import { browserClock } from '../engine/platform/device';
 import { AuthorState } from '../game/card/authorState';
+import { CardActions } from '../game/card/cardActions';
 import { CardSky } from '../game/card/cardSky';
 import { CardWatch } from '../game/card/cardWatch';
 import { CardWriting } from '../game/card/cardWriting';
@@ -92,6 +93,7 @@ function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState)
       moreFailed: strings.noticeMoreFailed,
       linksFound: strings.noticeLinksFound,
       linksFailed: strings.noticeLinksFailed,
+      linksOnlyNew: strings.noticeLinksOnlyNew,
     },
     beforeShow: () => {
       journey.dismissNotice();
@@ -118,7 +120,7 @@ function frames(sky: CardSky, author: AuthorState, journey: Journey): Pick<CardP
     },
     // No frame comes after the loss: nothing flies, the line of messages must not stay blocked.
     lost: () => {
-      author.feed(false, false);
+      author.lose();
     },
   };
 }
@@ -184,6 +186,32 @@ function stopAtPageEnd(...stops: (() => void)[]): void {
   });
 }
 
+/** What the card window reads and the presses it hands on; each press shuts the window first (clarification 22). */
+function makeWindow(
+  book: KnowledgeBook,
+  journey: Journey,
+  writing: CardWriting,
+  author: AuthorState,
+): CardDeps {
+  const actions = new CardActions({
+    close: () => {
+      journey.closeCard();
+    },
+    view: (id) => book.view(id),
+    writing,
+    propose: (id) => writing.links(id),
+    // The show of the links is assembled by task T28; until then «Связи» of a star with ways does nothing.
+    show: () => undefined,
+  });
+  return {
+    writing,
+    actions,
+    savedBaseOf: (id) => book.savedBaseOf(id),
+    now: () => browserClock.now(),
+    flying: author.flying,
+  };
+}
+
 /** The sky's reaction to the card: the turn of the ways and the second line under the names. */
 function makeSky(book: KnowledgeBook, journey: Journey, writing: CardWriting): CardSky {
   const { strings } = locale;
@@ -193,6 +221,7 @@ function makeSky(book: KnowledgeBook, journey: Journey, writing: CardWriting): C
     writing,
     texts: {
       writing: strings.cardWritingNote,
+      linksWriting: strings.linksSearchingNote,
       noWays: strings.noWaysNote,
       noWaysMore: strings.noWaysMoreNote,
     },
@@ -246,7 +275,7 @@ export function makeCard(
     loaders,
     ...frames(sky, author, journey),
     notices: noticeModel(journey, notices, author),
-    window: { writing, savedBaseOf: (id) => book.savedBaseOf(id), now: () => clock.now() },
+    window: makeWindow(book, journey, writing, author),
     labels: (stars) => skyLabels(journey, sky, stars, choice),
     resume: writing.resume.bind(writing),
   };

@@ -2,10 +2,10 @@
 // test environment, so what to draw is tested here as pure functions; the drawing is checked in the browser (T11).
 
 import { describe, expect, it } from 'vitest';
-import { cardOffer, type SavedBase, type WritingInput } from '../../game/card/cardText';
+import { cardOffer, linksOffer, type SavedBase, type WritingInput } from '../../game/card/cardText';
 import type { Writing } from '../../game/card/cardWriting';
 import type { CardLink } from '../../game/core/model';
-import { cardOf, knowledgeView } from '../../game/core/testing';
+import { cardOf, knowledgeView, way } from '../../game/core/testing';
 import { linkParts, textLayout, waitOf } from './cardView';
 import { locale } from '../locales/locale';
 
@@ -47,6 +47,40 @@ describe('waitOf', () => {
 
   it('says nothing of the usual time when no median is known', () => {
     expect(waitOf('card', writing({ p50: 0 }), 11_000, 0).typical).toBeNull();
+  });
+
+  it('counts the search of links with no usual time, whatever median the card has', () => {
+    expect(waitOf('links', writing({ kind: 'links', p50: 8 }), 22_900, 5)).toEqual({
+      kind: 'links',
+      elapsed: 12,
+      typical: null,
+    });
+    expect(waitOf('links', undefined, 22_900, 7)).toEqual({ kind: 'links', elapsed: null, typical: null });
+  });
+});
+
+describe('the links part with its words', () => {
+  const input = (overrides: Partial<WritingInput>): WritingInput => ({
+    phase: 'none',
+    kind: 'card',
+    error: null,
+    ...overrides,
+  });
+
+  it('draws the states of the links button and the search line side by side with the card offer', () => {
+    const bare = knowledgeView(1);
+    expect(linksOffer(bare, input({}), false)).toEqual({ offer: 'ask' });
+    expect(cardOffer(bare, input({}))).toEqual({ offer: 'write' });
+    const searching = input({ phase: 'writing', kind: 'links' });
+    expect(linksOffer(bare, searching, false)).toEqual({ offer: 'waiting' });
+    expect(cardOffer(bare, searching)).toEqual({ offer: 'nothing' });
+    expect(linksOffer(knowledgeView(1, [way(2)]), input({}), false)).toEqual({ offer: 'show' });
+  });
+
+  it('has words in the locale for the button, the line and the error of the links', () => {
+    const s = locale.strings;
+    for (const text of [s.linksButton, s.linksSearching, s.linksFailed]) expect(text).not.toBe('');
+    expect(locale.errors['links-in-progress']).not.toBe('');
   });
 });
 

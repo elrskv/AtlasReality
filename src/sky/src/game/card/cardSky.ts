@@ -15,6 +15,8 @@ import { sameWays, starWays } from '../sky/ways';
 export interface CardSkyTexts {
   /** Under a star whose card is being written. */
   readonly writing: string;
+  /** Under a star whose links are being sought (a writing of the kind `links`); `writing` when not given. */
+  readonly linksWriting?: string;
   /** Under the current star whose saved card has no way: «Назад» is the way out. */
   readonly noWays: string;
   /** The same while the card can still be extended with «Ещё». */
@@ -46,8 +48,9 @@ export class CardSky {
       for (const [id, entry] of writing.entries.value) {
         // A writing is kept by the number pressed; the star may be drawn under it or under the canonical one.
         if (entry.phase === 'writing') {
-          notes.set(id, texts.writing);
-          notes.set(deps.book.canonicalId(id), texts.writing);
+          const text = entry.kind === 'links' ? (texts.linksWriting ?? texts.writing) : texts.writing;
+          notes.set(id, text);
+          notes.set(deps.book.canonicalId(id), text);
         }
       }
       const at = journey.standingAt.value;

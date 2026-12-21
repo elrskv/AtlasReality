@@ -18,7 +18,7 @@ interface Entry {
   readonly base: SavedBase | null;
 }
 
-type Kind = 'read' | 'card' | 'more';
+type Kind = 'read' | 'card' | 'more' | 'links';
 
 export class KnowledgeBook implements AtlasApi {
   private readonly entries = new Map<KnowledgeId, Entry>();
@@ -64,8 +64,6 @@ export class KnowledgeBook implements AtlasApi {
     this.api.bySubmission(submission, timeoutMs);
   question: AtlasApi['question'] = (id) => this.api.question(id);
   trail: AtlasApi['trail'] = () => this.api.trail();
-  // The book does not keep the answer of asking for links yet (plan F002 1.2, task T21 takes it in).
-  proposeLinks: AtlasApi['proposeLinks'] = (id) => this.api.proposeLinks(id);
 
   async knowledge(id: KnowledgeId): Promise<Result<KnowledgeView>> {
     const generation = this.next();
@@ -93,6 +91,10 @@ export class KnowledgeBook implements AtlasApi {
     return this.written(id, 'more', await this.api.writeMore(id));
   }
 
+  async proposeLinks(id: KnowledgeId): Promise<Result<WrittenKnowledge>> {
+    return this.written(id, 'links', await this.api.proposeLinks(id));
+  }
+
   private next(): number {
     this.counter += 1;
     return this.counter;
@@ -107,7 +109,7 @@ export class KnowledgeBook implements AtlasApi {
 
   private written(
     id: KnowledgeId,
-    kind: 'card' | 'more',
+    kind: 'card' | 'more' | 'links',
     result: Result<WrittenKnowledge>,
   ): Result<WrittenKnowledge> {
     if (!result.ok) return result;
@@ -134,6 +136,8 @@ export class KnowledgeBook implements AtlasApi {
     if (kind === 'read' && before !== undefined && (before.pinned || before.generation > generation)) {
       return before.view;
     }
+    // A trial answer of links with no way to a knowledge of the sky shows nothing: the book keeps what it has.
+    if (dry && kind === 'links' && answer.ways.length === 0) return answer;
     const entry: Entry =
       dry && kind !== 'read'
         ? {
@@ -165,7 +169,13 @@ export class KnowledgeBook implements AtlasApi {
   }
 
   /** A trial answer as the book shows it: marked, and with the ways kept when the answer has none with a target. */
-  private trialView(answer: KnowledgeView, trial: 'card' | 'more', before: Entry | undefined): KnowledgeView {
+  private trialView(
+    answer: KnowledgeView,
+    trial: 'card' | 'more' | 'links',
+    before: Entry | undefined,
+  ): KnowledgeView {
+    // Links: the answer's ways are the point, and it comes here only with one (a target).
+    if (trial === 'links') return { ...answer, trial };
     // Ways: the answer's, unless none of its links has a target (clarification 17), then the previous ones.
     const targeted = answer.card?.links.some((link) => link.to !== null) ?? false;
     const ways = targeted || before === undefined ? answer.ways : before.view.ways;

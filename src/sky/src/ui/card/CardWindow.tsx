@@ -3,10 +3,12 @@
 // or the error of a writing; the links; the areas that are knowledge as buttons. Opening it never flies
 // anywhere (spec F001, «Поведение»). The content changes in place: the window and its scroll are never rebuilt.
 
+import type { ReadonlySignal } from '@preact/signals';
 import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
+import type { CardActions } from '../../game/card/cardActions';
 import type { CardState } from '../../game/card/cardViews';
-import { cardOffer, type SavedBase } from '../../game/card/cardText';
+import { cardOffer, linksOffer, type SavedBase } from '../../game/card/cardText';
 import type { CardWriting as WritingMachine } from '../../game/card/cardWriting';
 import type { KnowledgeId, KnowledgeView, KnownStar } from '../../game/core/model';
 import { Areas, Links } from './CardLinks';
@@ -20,11 +22,15 @@ import './card.css';
 
 /** What the window needs of the writing of cards, and of the clock for its counter. */
 export interface CardDeps {
-  readonly writing: Pick<WritingMachine, 'entries' | 'keyOf' | 'writingInput' | 'write' | 'more' | 'retry'>;
+  readonly writing: Pick<WritingMachine, 'entries' | 'keyOf' | 'writingInput'>;
+  /** The presses of the window; each shuts the window first (clarification 22). */
+  readonly actions: Pick<CardActions, 'write' | 'more' | 'retry' | 'links'>;
   /** What a trial «more» keeps of the saved card under it (`KnowledgeBook.savedBaseOf`). */
   readonly savedBaseOf: (id: KnowledgeId) => SavedBase | null;
   /** The game's clock, ms since the epoch (the press is stamped by it). */
   readonly now: () => number;
+  /** Whether a flight is on: the button of the links waits for the arrival (clarification 23). */
+  readonly flying: ReadonlySignal<boolean>;
 }
 
 interface Fly {
@@ -39,24 +45,21 @@ interface Dealing {
 function Writing({ view, deps }: Dealing & { readonly view: KnowledgeView }): JSX.Element | null {
   if (deps === undefined) return null;
   const id = view.star.id;
-  const { writing } = deps;
-  const offer = cardOffer(view, writing.writingInput(id));
+  const { writing, actions } = deps;
+  const input = writing.writingInput(id);
   return (
     <CardWriting
-      offer={offer}
+      offer={cardOffer(view, input)}
+      links={linksOffer(view, input, deps.flying.value)}
       now={deps.now}
-      waitFor={(now) =>
-        waitOf(
-          offer.offer === 'waiting' ? offer.kind : 'card',
-          writing.entries.value.get(writing.keyOf(id)),
-          now,
-          view.cardWritingP50Seconds,
-        )
+      waitFor={(now, kind) =>
+        waitOf(kind, writing.entries.value.get(writing.keyOf(id)), now, view.cardWritingP50Seconds)
       }
       actions={{
-        write: () => void writing.write(id),
-        more: () => void writing.more(id),
-        retry: () => void writing.retry(id),
+        write: () => void actions.write(id),
+        more: () => void actions.more(id),
+        retry: () => void actions.retry(id),
+        links: () => void actions.links(id),
       }}
     />
   );

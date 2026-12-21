@@ -19,6 +19,8 @@ export interface NoticeTexts {
   readonly moreFailed: string;
   readonly linksFound: string;
   readonly linksFailed: string;
+  /** A trial answer of links: every way leads to new knowledge, which the sky does not have. */
+  readonly linksOnlyNew: string;
 }
 
 /** The words of each kind of writing: when it is ready, when it failed. */
@@ -74,6 +76,10 @@ export class Notices {
   /** The end of a writing, worded with its button. */
   say(end: WritingEnd): void {
     const ready = end.result === 'ready';
+    if (end.onlyNew === true) {
+      this.show({ id: end.id, text: this.fill(this.deps.texts.linksOnlyNew, end.name, ''), action: 'open' });
+      return;
+    }
     const template = this.deps.texts[WORDS[end.kind][ready ? 0 : 1]];
     const action: NoticeAction = !ready ? 'open' : end.kind === 'links' ? 'show' : 'read';
     this.show({ id: end.id, text: this.fill(template, end.name, ready ? '' : end.reason), action });

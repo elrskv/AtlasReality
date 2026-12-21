@@ -5,12 +5,13 @@
 
 import { signal, type ReadonlySignal } from '@preact/signals-core';
 import type { WritingInput } from './cardText';
-import { postOutcome, type WritingKind } from './cardSearch';
+import { postOutcome, writtenOutcome, type WritingKind } from './cardSearch';
+import { sendWriting, waitBusy, type BusyHost } from './writingBusy';
 import { noticeForeign, type ForeignHost } from './writingForeign';
 import { searchFor, type SearchHost } from './writingSearch';
 import type { CardWritingDeps, Writing } from './writingTypes';
-import type { KnowledgeId, KnowledgeView } from '../core/model';
-import type { WritingNote, WritingOutcome } from '../core/ports';
+import type { KnowledgeId, KnowledgeView, WrittenKnowledge } from '../core/model';
+import type { WritingEnd, WritingNote, WritingOutcome } from '../core/ports';
 
 export type { CardWritingDeps, Writing, WritingTexts } from './writingTypes';
 
@@ -31,7 +32,7 @@ interface Run extends Writing {
 }
 
 /** What a writing begins with. */
-type Start = Omit<Run, 'phase' | 'p50' | 'error'>;
+type Start = Omit<Run, 'phase' | 'p50' | 'error' | 'retry'>;
 
 /** What no note has decided: no outcome, the wait of 10 s not lifted. */
 const UNSETTLED = { lifted: false, outcome: null } as const;
@@ -49,6 +50,9 @@ export class CardWriting {
 
   private readonly searching: SearchHost<Run>;
 
+  /** The wait for the other operation (`writingBusy.ts`): the own request goes again once, the count restarts. */
+  private readonly waiting: BusyHost<Run>;
+
   private readonly foreign: ForeignHost<Run> = {
     canonicalId: (id) => this.deps.book.canonicalId(id),
     runs: () => this.runs,
@@ -57,7 +61,7 @@ export class CardWriting {
       const again: Run = { ...run, phase: 'writing', error: null, seenWriting: true };
       this.set(id, again);
       this.deps.notes.update(this.noteOf(id, again));
-      this.deps.loaders.begin(id, again.pressedAt, again.p50);
+      this.deps.loaders.begin(id, again.pressedAt, again.kind === 'links' ? null : again.p50);
       void this.search(id, again.op, false);
     },
     foreign: (id, kind, view) => {
@@ -73,13 +77,23 @@ export class CardWriting {
       clock: deps.clock,
       sight: deps.sight,
       read: (id) => deps.book.knowledge(id),
-      notWritten: (kind) => (kind === 'card' ? texts.notWritten : texts.notExtended),
+      notWritten: (kind) => (kind === 'more' ? texts.notExtended : texts.notWritten),
       run: (id) => this.runs.get(id),
       live: (id, op) => this.live(id, op),
       ended: this.ended.bind(this),
       failed: this.failed.bind(this),
       forgotten: this.forgotten.bind(this),
       sawWriting: this.sawWriting.bind(this),
+    };
+    this.waiting = {
+      ...this.searching,
+      sawOther: this.sawWriting.bind(this),
+      resend: (id, run) => {
+        const again: Run = { ...run, pressedAt: deps.clock.now(), seenWriting: false };
+        this.set(id, again);
+        deps.notes.update(this.noteOf(id, again));
+        void this.post(id, again, false, true);
+      },
     };
   }
 
@@ -98,9 +112,14 @@ export class CardWriting {
   /** What the window needs to choose the button or the wait; reactive. */
   writingInput(id: KnowledgeId): WritingInput {
     const writing = this.shown.value.get(this.keyOf(id));
-    return writing === undefined
-      ? { phase: 'none', kind: 'card', error: null }
-      : { phase: writing.phase, kind: writing.kind, error: writing.error };
+    if (writing === undefined) return { phase: 'none', kind: 'card', error: null };
+    const { phase, kind, error } = writing;
+    return writing.retry === false ? { phase, kind, error, retry: false } : { phase, kind, error };
+  }
+
+  /** «Связи»: the AI proposes links for a knowledge with no card and no ways (B004). */
+  links(id: KnowledgeId): Promise<void> {
+    return this.press(id, 'links', false);
   }
 
   /** «Написать карточку». */
@@ -117,7 +136,7 @@ export class CardWriting {
   retry(id: KnowledgeId): Promise<void> {
     const key = this.keyOf(id);
     const failed = this.runs.get(key);
-    if (failed?.phase !== 'failed') return Promise.resolve();
+    if (failed?.phase !== 'failed' || failed.retry === false) return Promise.resolve();
     this.deps.outcomes.retried(key);
     return this.press(key, failed.kind, true);
   }
@@ -130,8 +149,7 @@ export class CardWriting {
   resume(): void {
     const tab = this.deps.tab.get();
     for (const note of this.deps.notes.load()) {
-      // A note of the links is not written by this machine yet (plan F002 1.2, task T21).
-      if (this.runs.has(note.id) || note.kind === 'links') continue;
+      if (this.runs.has(note.id)) continue;
       const own = note.tab === tab;
       if (!own && note.outcome !== null) continue;
       const { kind, pressedAt, seenWriting, op, tab: noteTab, outcome } = note;
@@ -169,9 +187,10 @@ export class CardWriting {
   /** Starts a writing in the books: the entry, the ring. */
   private begin(id: KnowledgeId, start: Start, view?: KnowledgeView): Run {
     const p50 = (view ?? this.deps.book.peekView(id))?.cardWritingP50Seconds ?? DEFAULT_P50_SECONDS;
-    const run: Run = { ...start, phase: 'writing', p50, error: null };
+    const run: Run = { ...start, phase: 'writing', p50, error: null, retry: true };
     this.set(id, run);
-    this.deps.loaders.begin(id, run.pressedAt, p50);
+    // A search of links has no usual time: no ring, no burst (clarification 24).
+    this.deps.loaders.begin(id, run.pressedAt, run.kind === 'links' ? null : p50);
     return run;
   }
 
@@ -182,19 +201,36 @@ export class CardWriting {
     const pressedAt = this.deps.clock.now();
     const run = this.begin(id, { ...PRESS, kind, pressedAt, op: this.mark(), noted, tab });
     if (noted) this.deps.notes.save(this.noteOf(id, run));
-    const result = await (kind === 'card' ? this.deps.book.writeCard(id) : this.deps.book.writeMore(id));
+    await this.post(id, run, isRetry, false);
+  }
+
+  /** Sends the request of a writing and acts on the answer; `resent`: the one send after waiting for the other operation. */
+  private async post(id: KnowledgeId, run: Run, isRetry: boolean, resent: boolean): Promise<void> {
+    const result = await sendWriting(this.deps.book, run.kind, id);
     if (!this.live(id, run.op)) return;
-    const outcome = postOutcome(result, this.deps.dryPage, isRetry);
+    const verdict = postOutcome(result, this.deps.dryPage, isRetry, run.kind);
+    // The other operation holds it a second time: no more waiting, the service's text and «Повторить».
+    const outcome =
+      verdict === 'busy' && resent && !result.ok ? { failed: result.error.message, retry: true } : verdict;
     if (outcome === 'ready' && result.ok) {
-      this.ended(id, run, result.value.view, !result.value.dry);
+      this.answered(id, run, result.value);
     } else if (outcome === 'search') {
       void this.search(id, run.op, true);
+    } else if (outcome === 'busy') {
+      void waitBusy(this.waiting, id, run.op);
     } else if (outcome === 'no-link') {
       // The note stays: the request may have reached the service, and a reload looks for the card.
       this.failed(id, run, this.deps.texts.noLink, false);
     } else if (typeof outcome === 'object') {
-      this.failed(id, run, outcome.failed, true);
+      this.failed(id, run, outcome.failed, true, outcome.failed, outcome.retry);
     }
+  }
+
+  /** The service answered 200: the end, or for links with nothing to show, silence. */
+  private answered(id: KnowledgeId, run: Run, written: WrittenKnowledge): void {
+    const verdict = writtenOutcome(run.kind, written);
+    if (verdict === 'silent') this.forgotten(id, run, false);
+    else this.ended(id, run, written.view, !written.dry, verdict === 'only-new');
   }
 
   private noteOf(id: KnowledgeId, run: Run): WritingNote {
@@ -209,22 +245,25 @@ export class CardWriting {
   }
 
   /** The card is there, written or found. */
-  private ended(id: KnowledgeId, run: Run, view: KnowledgeView, saved: boolean): void {
+  private ended(id: KnowledgeId, run: Run, view: KnowledgeView, saved: boolean, onlyNew = false): void {
     this.release(id, run, 'ready');
     this.drop(id);
     this.deps.loaders.ready(id, this.deps.clock.now());
-    const { kind, own } = run;
-    this.deps.outcomes.settled({ id, kind, result: 'ready', own, name: view.star.name, reason: '' });
-    if (saved) this.deps.onSaved?.(id);
+    // Links that ended with a card are told as a card; the check of a card is watched, ways have none.
+    const asCard = run.kind !== 'links' || view.card !== null;
+    const kind = run.kind === 'links' && asCard ? 'card' : run.kind;
+    const end: WritingEnd = { id, kind, result: 'ready', own: run.own, name: view.star.name, reason: '' };
+    this.deps.outcomes.settled(onlyNew ? { ...end, onlyNew } : end);
+    if (saved && asCard) this.deps.onSaved?.(id);
   }
 
   /**
    * The writing ended with nothing: the text, «Повторить», the message; the note goes when the end is final.
    * `reason` is what the message adds after the name: empty when the text only repeats the message's words.
    */
-  private failed(id: KnowledgeId, run: Run, text: string, final: boolean, reason = text): void {
+  private failed(id: KnowledgeId, run: Run, text: string, final: boolean, reason = text, retry = true): void {
     if (final) this.release(id, run, 'failed');
-    this.set(id, { ...run, phase: 'failed', error: text, noted: run.noted && !final });
+    this.set(id, { ...run, phase: 'failed', error: text, retry, noted: run.noted && !final });
     this.deps.loaders.failed(id, this.deps.clock.now());
     const name = this.deps.book.peekView(id)?.star.name ?? '';
     this.deps.outcomes.settled({ id, kind: run.kind, result: 'failed', own: run.own, name, reason });

@@ -109,6 +109,8 @@ export interface WritingEnd {
   readonly name: string;
   /** What a message adds after the name of a failure; '' when the window's text says it already. */
   readonly reason: string;
+  /** A trial answer of links whose every way leads to new knowledge, which the sky does not have: nothing to show. */
+  readonly onlyNew?: boolean;
 }
 
 /** Where the end of a writing is told: the one place that decides what the author sees (plan F002 1.2, decision 1). */
@@ -132,8 +134,11 @@ export interface CardBuzz {
 
 /** Where the writing of a card shows as the ring and the burst around its star (implemented by `CardLoaders`). */
 export interface LoaderSink {
-  /** The writing began: `pressedAt` by the device's clock, `p50Seconds` the service's median. */
-  begin(id: KnowledgeId, pressedAt: number, p50Seconds: number): void;
+  /**
+   * The writing began: `pressedAt` by the device's clock, `p50Seconds` the service's median; `null` for a search
+   * of links, which has none — no ring, no burst (F002 1.2, clarification 24).
+   */
+  begin(id: KnowledgeId, pressedAt: number, p50Seconds: number | null): void;
   /** The card is ready at `atMs`. */
   ready(id: KnowledgeId, atMs: number): void;
   /** The writing failed at `atMs`. */

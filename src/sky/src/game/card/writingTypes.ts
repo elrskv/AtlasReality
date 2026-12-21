@@ -20,6 +20,8 @@ export interface Writing {
   readonly op: string;
   /** The text for a failed writing. */
   readonly error: string | null;
+  /** «Повторить» is offered unless this is false: the same refusal would come again (404, 403 `dry-run-forbidden`). */
+  readonly retry?: boolean;
 }
 
 /** The words the state machine itself has to say (from the locale). */

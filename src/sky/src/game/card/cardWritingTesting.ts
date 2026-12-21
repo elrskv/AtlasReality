@@ -5,7 +5,7 @@ import { KnowledgeBook } from './knowledgeBook';
 import type { KnowledgeView, WrittenKnowledge } from '../core/model';
 import type { AtlasApi, OutcomeSink, WritingEnd, WritingNote } from '../core/ports';
 import { ok, type Result } from '../core/result';
-import { cardOf, FakeSight, knowledgeView, ManualClock, MemoryNotes, stubApi } from '../core/testing';
+import { cardOf, FakeSight, knowledgeView, ManualClock, MemoryNotes, stubApi, way } from '../core/testing';
 
 export const TEXTS = { noLink: 'no link', notWritten: 'not written', notExtended: 'not extended' };
 
@@ -13,6 +13,15 @@ export const TEXTS = { noLink: 'no link', notWritten: 'not written', notExtended
 export const view = (id: number, card: 'none' | 'plain' | 'extended', writing = false): KnowledgeView => ({
   ...knowledgeView(id, [], card === 'none' ? null : cardOf([], { extended: card === 'extended' })),
   cardWriting: writing,
+});
+
+/** Knowledge 1 as the service shows it while links are asked for, or after: with or without ways. */
+export const linksView = (
+  opts: { writing?: boolean; ways?: boolean; cardWriting?: boolean } = {},
+): KnowledgeView => ({
+  ...view(1, 'none', opts.cardWriting ?? false),
+  linksWriting: opts.writing ?? false,
+  ways: opts.ways === true ? [way(2), way(3)] : [],
 });
 
 export const written = (v: KnowledgeView, dry = false): Result<WrittenKnowledge> =>
@@ -112,7 +121,7 @@ export function rig(api: Partial<AtlasApi>, options: RigOptions = {}): Rig {
 
 export const note = (
   id: number,
-  kind: 'card' | 'more',
+  kind: 'card' | 'more' | 'links',
   pressedAt: number,
   seenWriting: boolean,
   tab = TAB,

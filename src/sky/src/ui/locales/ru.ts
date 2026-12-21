@@ -54,6 +54,8 @@ export const ru = {
     /** The line of the window while the links are searched, and the second line of the star in the sky. */
     linksSearching: 'ищутся связи…',
     linksSearchingNote: 'ищутся связи…',
+    /** The line of the window when the search failed and the service gave no text of its own. */
+    linksFailed: 'связи не найдены',
     /** Before the name of a proposed way whose target is in the registry or the author's; not «checked» (article 10). */
     wayConfirmedMark: '✓',
     wayConfirmedLabel: 'из Википедии или ваше',

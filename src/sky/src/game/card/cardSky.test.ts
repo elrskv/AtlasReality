@@ -1,6 +1,6 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it, vi } from 'vitest';
-import { CardSky } from './cardSky';
+import { CardSky, type CardSkyTexts } from './cardSky';
 import type { Writing } from './cardWriting';
 import { arrival, Bench, flush, land, sky } from '../journey/journeyTesting';
 import { KnowledgeBook } from './knowledgeBook';
@@ -23,7 +23,7 @@ const withCard = (
 ): KnowledgeView => ({ ...knowledgeView(1, FOG, cardOf(links, overrides)), trial });
 
 /** The author at star 1, the sky's knowledge of it being the fog's ways; `answers` are the next snapshots. */
-async function rig() {
+async function rig(texts: CardSkyTexts = TEXTS) {
   const bench = new Bench();
   const answers: KnowledgeView[] = [];
   const book = new KnowledgeBook(
@@ -35,7 +35,7 @@ async function rig() {
   );
   const journey = bench.make(book);
   const entries = signal<ReadonlyMap<KnowledgeId, Writing>>(new Map());
-  const cardSky = new CardSky({ book, journey, writing: { entries }, texts: TEXTS });
+  const cardSky = new CardSky({ book, journey, writing: { entries }, texts });
   const refresh = vi.spyOn(journey, 'refresh');
   journey.enter(sky);
   await journey.flyTo(1);
@@ -218,6 +218,19 @@ describe('the second line of a label', () => {
     r.cardSky.advance(WAYS_FADE_SECONDS + WAYS_GROW_SECONDS);
     // A trial card with no link that has a target keeps the ways the star had.
     expect(r.cardSky.notes.value.size).toBe(0);
+  });
+
+  it('«ищутся связи…» stands under a star whose links are being sought, «пишется…» under a card', async () => {
+    const r = await rig({ ...TEXTS, linksWriting: 'seeking' });
+    r.entries.value = new Map([
+      [5, { ...write('card', 'writing'), kind: 'links' }],
+      [6, write('card', 'writing')],
+      [7, { ...write('card', 'failed'), kind: 'links' }],
+    ]);
+    expect([...r.cardSky.notes.value]).toEqual([
+      [5, 'seeking'],
+      [6, 'writing'],
+    ]);
   });
 
   it('«пишется…» wins over «путей нет…» on the current star', async () => {

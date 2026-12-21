@@ -36,6 +36,8 @@ export class AuthorState {
 
   /** A flight or a reveal goes on: the buttons of the line of messages do not act, its time stands still. */
   readonly blocked: ReadonlySignal<boolean> = computed(() => this.flight.value || this.reveal.value);
+  /** A flight as the frames tell it: for what is drawn (the window's «Связи»), not for deciding at a moment. */
+  readonly flying: ReadonlySignal<boolean> = this.flight;
 
   constructor(private readonly deps: AuthorStateDeps) {}
 

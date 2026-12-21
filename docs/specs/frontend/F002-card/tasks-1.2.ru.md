@@ -33,13 +33,13 @@
 - [x] T18 — `writingSearch.ts`, `writingForeign.ts`, `writingTypes.ts`; `cardWriting.ts` 230 строк; порт `OutcomeSink` с `retried`, именем и причиной, переходник `Notices.sink`
 - [x] T19 — `authorState.ts`, `outcomes.ts`, `cardActions.ts`, `notices.ts` (действие у сообщения, срок стоит, пока автор занят), `browserFieldFocus`
 - [x] T20 — `api/tabId.ts`; `api/cardNotes.ts` версии 2 (вкладка, исход, `settle`, сутки, ключи версии 1 и битые стираются); в автомате своё и чужое по вкладке, исход в заметке не теряется при перезаписи
-- [ ] T21
+- [x] T21 — `writingBusy.ts` (ожидание чужой операции), вид `links` в `cardSearch.ts`, `writingSearch.ts`, `writingForeign.ts`, `knowledgeBook.ts` (`proposeLinks`)
 - [x] T22 — `linksShow.ts`, `showFocus.ts`, `showControls.ts`, `proposed.ts`; правки `stars.ts`, `skyLinks.ts`, `waysView.ts`, `waysTurn.ts` (`holds`), `journeyStage.ts`, `cardWatch.ts`, `cardSky.ts` (смена путей во время хода не теряется)
 - [x] T23 — `dev/stubLinks.ts`: пять случаев 200, общий замок, оба 409, `dry`, 404; звёзды «Эхо дальней звезды», «Тихий шторм», «Пустой берег», «Медленная гавань» на маршруте «Как растения едят свет?»
-- [ ] T24
+- [x] T24 — поза связей в `loaderPose.ts` (`p50Seconds: null`: без круга и взрыва, натяжение 0,25 с, угасание 0,4 с), вторая строка неба `linksWriting` в `cardSky.ts`, `dev/loader/?kind=links`
 - [x] T25
 - [x] T26
-- [ ] T27
+- [x] T27 — `linksOffer` в `cardText.ts`, кнопка «Связи» и ошибка с «Повторить» в `CardWriting.tsx`, `CardDeps` с `actions` и сигналом `flying`, ключ `linksFailed`
 - [ ] T28
 - [ ] T29
 - [ ] T30
@@ -54,3 +54,4 @@
 - 20 декабря, T23: `dev/stubService.ts` вырос на две строки (импорт и маршрут), `dev/stubCards.ts` — на одну строку сценария.
 - 20 декабря, T25: горящий сосед показа — тот же флаг, что у посещённой звезды (поверхность, ореол, лучи), без вспышки; переписывается только при смене набора (`LitMemory` в `litSet.ts`). Соседи гаснут сразу, а нити тают 0,4 с — T28 держит `lit` до конца угасания. Снимки обоих режимов — в T28, когда `lit` подключён.
 - 20 декабря, T26: метки идут через функцию `WayMarks(view, way)` (подписи не импортируют `card`); `LabelInput.waysOf` — знание, из которого взяты пути (при показе — показываемое). Звезда маршрута, которая и подтверждённый путь, получает «✓». Подключение и проверка на подставном сервисе — T28. Ключ `errors['links-in-progress']` — формулировка ассистента.
+- 21 декабря, T21/T24/T27: `Writing.retry` и `WritingEnd.onlyNew` необязательны (старые проверки не меняются); `LoaderSink.begin` принимает `p50Seconds: null` для связей. Страница `dev/loader/?kind=links` глазами не проверена — снимки в T28. До T28 «Показать» у `CardActions` — заглушка. Ревью (Opus) нашло: перезагрузка и чужая вкладка во время ожидания чужой операции читают заметку как обычный поиск — правится следующим коммитом вместе с мелкими находками (§189: ревью не блокирует).

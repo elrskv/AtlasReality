@@ -135,9 +135,11 @@ export function mentionStar(card: Card, mention: Mention): KnownStar | null {
 /** What a writing of the knowledge is doing, as the state machine of the game reports it. */
 export interface WritingInput {
   readonly phase: 'none' | 'writing' | 'failed';
-  readonly kind: 'card' | 'more';
+  readonly kind: 'card' | 'more' | 'links';
   /** The text of the service for a failed writing. */
   readonly error: string | null;
+  /** Whether «Повторить» is offered after a failure; absent means yes (the service forbade it for a dry run). */
+  readonly retry?: boolean;
 }
 
 /** What the window offers in the place of the button (clarifications 2 and 21). */
@@ -154,15 +156,52 @@ export type CardOffer =
  * The offer of the window: «write» for a knowledge with no card (with an article, without it, a foreign
  * star), «waiting» while a writing is on (here or on another device), «failed» with a retry of what failed,
  * «more» for a saved card that is not extended, nothing for a trial or an extended card, and «unsaved» for
- * a star the service does not know.
+ * a star the service does not know. While the links are searched (here or elsewhere) the slot is empty: the
+ * line of the search is `linksOffer`'s, and the one lock of the knowledge would refuse a card; a failed
+ * search leaves the slot as it was.
  */
 export function cardOffer(view: KnowledgeView, writing: WritingInput): CardOffer {
   if (view.pageOnly === true) return { offer: 'unsaved' };
-  if (writing.phase === 'writing') return { offer: 'waiting', kind: writing.kind };
+  if (writing.phase === 'writing') {
+    return writing.kind === 'links' ? { offer: 'nothing' } : { offer: 'waiting', kind: writing.kind };
+  }
   // A writing begun elsewhere after a local failure wins: wait, no «Повторить» (clarification 7).
   if (view.cardWriting) return { offer: 'waiting', kind: view.card === null ? 'card' : 'more' };
-  if (writing.phase === 'failed') return { offer: 'failed', kind: writing.kind, error: writing.error };
+  if (view.linksWriting) return { offer: 'nothing' };
+  if (writing.phase === 'failed' && writing.kind !== 'links') {
+    return { offer: 'failed', kind: writing.kind, error: writing.error };
+  }
   if (view.card === null) return { offer: 'write' };
   if (view.trial !== null || view.card.extended) return { offer: 'nothing' };
   return { offer: 'more' };
+}
+
+/** What the window offers about the links of the star (clarifications 23 and 24). */
+export type LinksOffer =
+  | { readonly offer: 'show' }
+  | { readonly offer: 'ask' }
+  | { readonly offer: 'waiting' }
+  | { readonly offer: 'failed'; readonly error: string | null; readonly retry: boolean }
+  | { readonly offer: 'none' };
+
+/**
+ * The links part of the window. A search going on (here or elsewhere) is a line without a button; a failed one
+ * is its error with «Повторить». Otherwise the button: «show» where the star has ways, «ask» where it has no
+ * card and no ways (the press calls the AI, as `CardActions.links` decides), nothing for a card with no ways, a
+ * star only the page knows, a service without the address, and during a flight. A card written, here or
+ * elsewhere, keeps the AI out; the ways of the star are still shown.
+ */
+export function linksOffer(view: KnowledgeView, writing: WritingInput, flying: boolean): LinksOffer {
+  if (view.pageOnly === true) return { offer: 'none' };
+  if (writing.kind === 'links' && writing.phase === 'writing') return { offer: 'waiting' };
+  if (view.linksWriting) return { offer: 'waiting' };
+  // A card begun on another device wins over a local failure of the links (clarification 7).
+  if (view.cardWriting && writing.kind === 'links' && writing.phase === 'failed') return { offer: 'none' };
+  if (writing.kind === 'links' && writing.phase === 'failed') {
+    return { offer: 'failed', error: writing.error, retry: writing.retry !== false };
+  }
+  if (flying) return { offer: 'none' };
+  if (view.ways.length > 0) return { offer: 'show' };
+  const cardBusy = view.cardWriting || writing.phase === 'writing';
+  return view.card === null && view.linksAsk && !cardBusy ? { offer: 'ask' } : { offer: 'none' };
 }

@@ -82,8 +82,12 @@ describe('postOutcome', () => {
   it('any other answer of the service fails with its text', () => {
     expect(postOutcome(fail('service', 'ИИ не ответил', 'ai-timeout', 504), false, false)).toEqual({
       failed: 'ИИ не ответил',
+      retry: true,
     });
-    expect(postOutcome(fail('service', 'boom', 'internal', 500), true, true)).toEqual({ failed: 'boom' });
+    expect(postOutcome(fail('service', 'boom', 'internal', 500), true, true)).toEqual({
+      failed: 'boom',
+      retry: true,
+    });
   });
 
   it('an error with no code of the service (a proxy 500) proves nothing: a search, or no link', () => {

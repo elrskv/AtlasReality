@@ -42,10 +42,13 @@ const MS = 1000;
 
 export type LoaderOutcome = 'none' | 'ready' | 'failed';
 
-/** One writing: when it was pressed, the median to walk by, and how it ended (`outcomeAt`, ms, when it did). */
+/**
+ * One writing: when it was pressed, the median to walk by, and how it ended (`outcomeAt`, ms, when it did).
+ * No median (`null`) is the wait for links: the strain at once, no ring, and the end has no burst.
+ */
 export interface LoaderTimeline {
   pressedAt: number;
-  p50Seconds: number;
+  p50Seconds: number | null;
   outcome: LoaderOutcome;
   outcomeAt: number;
 }
@@ -86,8 +89,27 @@ function wayAt(seconds: number, p50: number): number {
   return Math.min(RING_FAST_WAY + ((1 - RING_FAST_WAY) * (seconds - fast)) / (p50 - fast), 1);
 }
 
+/** The wait for links: the strain comes up from the press as a card's does, no ring; any end (answer or error) just lets the strain go. */
+function linksPoseAt(timeline: LoaderTimeline, nowMs: number, into: LoaderPose): void {
+  const ended = timeline.outcome !== 'none';
+  const fade = ended ? clamp01((nowMs - timeline.outcomeAt) / (ERROR_FADE_SECONDS * MS)) : 0;
+  into.arc = 0;
+  into.radius = RING_FROM_RADIUS;
+  into.ringAlpha = 0;
+  const sincePress = Math.max((nowMs - timeline.pressedAt) / MS, 0);
+  into.strain = clamp01(sincePress / RING_INTO_STAR_SECONDS) * (1 - fade);
+  into.strainTime = sincePress;
+  into.burst = -1;
+  into.flash = 0;
+  into.done = ended && fade >= 1;
+}
+
 /** The pose of `timeline` at page time `nowMs`; writes into `into` and allocates nothing. */
 export function poseAt(timeline: LoaderTimeline, nowMs: number, into: LoaderPose): void {
+  if (timeline.p50Seconds === null) {
+    linksPoseAt(timeline, nowMs, into);
+    return;
+  }
   const p50 = timeline.p50Seconds > 0 ? timeline.p50Seconds : DEFAULT_P50_SECONDS;
   const closeAt = timeline.pressedAt + p50 * MS;
   const ready = timeline.outcome === 'ready';
@@ -159,7 +181,8 @@ export class CardLoaders implements LoaderSink {
     poseAt(this.entry(i).timeline, nowMs, into);
   }
 
-  begin(id: KnowledgeId, pressedAt: number, p50Seconds: number): void {
+  /** `p50Seconds` null: the wait for links (the strain with no ring, a quiet end). */
+  begin(id: KnowledgeId, pressedAt: number, p50Seconds: number | null): void {
     const timeline: LoaderTimeline = { pressedAt, p50Seconds, outcome: 'none', outcomeAt: 0 };
     const found = this.entries.find((e) => e.id === id);
     if (found) found.timeline = timeline;

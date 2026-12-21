@@ -140,6 +140,13 @@ describe('Outcomes (clarification 22)', () => {
     expect(s.events).toEqual(['open 7']);
   });
 
+  it('trial links that lead only to new knowledge: the message, never the show or the window', async () => {
+    const s = setup();
+    s.outcomes.settled({ ...end(7, 'links', 'ready'), onlyNew: true });
+    await flush();
+    expect(s.events).toEqual(['buzz', 'say 7 links ready']);
+  });
+
   it('passes «Повторить» to the line', () => {
     const s = setup();
     s.outcomes.retried(7);
