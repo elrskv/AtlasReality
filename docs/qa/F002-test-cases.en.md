@@ -214,3 +214,19 @@ Frozen deploy of 5f014d4, dev stub on 5193 (stopped). The service did not change
 | c198a9a/BUG-025 at 390 px | still open: the line is the same five-line pill covering the bottom controls; Tab cycles only inside an open card |
 
 Not run: camera distance while zooming toward the shown star (BUG-003; no camera hook in the build), «Показать» with the question field or the answer window open.
+
+## Run log 10 — F002 1.2 at 249d72a (real service on atlas_qa 5190, stub 5193; all stopped)
+
+| Case | Result |
+|---|---|
+| BUG-025 extras: card has no `aria-modal`; the sky behind stays inert/aria-hidden | PASS |
+| Tab to the message's text button with a card open, Enter | PASS: message goes, focus lands on the card title (H2), card stays open, Escape then closes it |
+| 13a (star 9, own star, «Связи») | PASS: window closes, all nine ways at once with names; Escape returns to the usual set |
+| 13b/c (other star's window, «Связи», Escape) | PASS (neighbour press→flight not repeated here; stub run 7 covered it); standing star unchanged |
+| 13d first part (N 2132571, `verify-drop-all`) | PASS: card written, ways 0, window has no «Связи». Second part (camera from far away) not run |
+| 13f full tier, J2 with 9 ways, no card | PASS: all nine at once. Simple tier: at most six named |
+| 12g answer reveal (`?debug`, 20 s) with a card finishing in it | PASS: message at 21 s, «Читать» does nothing until the reveal ends (~35 s), then opens the window |
+| «Показать» with the question field open (stub) | PASS: field closes, show starts |
+| 12h two tabs | PARTIAL: second tab shows the message, first tab (hidden) resolves only when shown (as specified); the first-tab-window-on-return part not cleanly captured |
+
+Not run: 12c (two cards at once), 12h in full, «Показать» with an answer window open, camera distance in a show (BUG-003; no hook), leaks, spec-reviewer, 9a/9b (author).
