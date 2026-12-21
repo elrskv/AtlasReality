@@ -251,3 +251,28 @@ Not run: reading the accessibility tree through a screen reader; pressing «Пе
 | Note: without a GC and a 3 s settle the counts swing (nodes up to 340) while windows animate away; they return to the baseline |
 
 T31 leak item complete.
+
+## Run log 13 — T31 browser checks at aa430e5 (real service, own copy `atlas_qa`)
+
+Setup, for the record (answers FRONT's question about log 8): all real-service runs (log 8 on c198a9a, this log on aa430e5) are on my own frozen deploy and its copy `atlas_qa` (qa-write 5190 / qa-replay 5191, replay AI), **not** `atlas_try`/5093. `Deploy-Qa.ps1 -ResetDatabase` builds the copy and runs `Seed-Replay.ps1` itself, the same seed as the README (R, R2–R5, S, J2, T2, T3 got the same numbers as the `atlas_try` column), so the recorded answers and star numbers are identical; the code is the frozen worktree of the commit. Headless Chrome, full tier.
+
+| Case | Result |
+|---|---|
+| 12c (A R3 slow 20 s, B R4 instant, author free) | PASS: B's window opens by itself, the second card (A) gives the message «Карточка «Закон убывающего эха» написана · Читать» |
+| 12d card error (Музыка 261, `card-broken`) | PASS: the window opens by itself with «Повторить»; nothing stored (no card) |
+| 12a card during a flight (Луна 60 s, J2 20 s; flight started by a touch double tap on a neighbour a few seconds before the card) | INCONCLUSIVE: the flight happened (trail moved to the neighbour) but it is only a few seconds long, so the card arrived after the arrival and its window opened by itself; the message-line path is covered by 12b and by the stub's links analogue. A card timed inside a flight needs a longer flight |
+| 3a on the real service (12c and 12d runs) | PASS: window opens by itself, no message in the line for the first card |
+| 2 on the real service | PASS: «Написать карточку» closes the window, «пишется…» appears (all runs) |
+| 3d on the real service | NOT RUN: no slow card star left on this copy (4418, 4201, 5905, 602134 were used by the earlier cases); stub run 7 covered it |
+| 13e (R after 14a, reload, reopen, «Связи») | PASS: the show gives the same ways with «✓ Домашняя обсерватория автора», and `generation` for R stays `links=1` (no AI call) |
+| 13h | PARTIAL: with the answer already in, a window opened afterwards and «Связи» closes it and shows the ways. The ordering «answer arrives while the window is open» did not complete (the replay question did not resolve in two attempts), not judged |
+| 13d second half (camera from the whole sky) | NOT RUN (no camera hook) |
+| 12h return to the first tab | NOT RUN beyond the first-tab-hidden behaviour (resolves when shown) |
+| 14e second-tab part (qa-replay) | PASS (run `h2`): both tabs show «ищутся связи…» and it goes out silently at ~7 s, no message, no ways stored; after a reload «Связи» is back |
+| T13 regression: 7 (Атом 310, `card-retry`) | PASS: error window with «Повторить», retry gives the card |
+| T13: 4a (Электричество 1093, `card-checked` + `verify-fixes`) | PASS: card, then the check changes the text and a link is withdrawn («Связь со статическим электричеством снята…») |
+| T13: 8a (`?dry`, Математика 645) | PASS: probe card in the window, nothing stored, after reload «Написать карточку» is back |
+| T13: 11a (Урбанизация 73, `card-more-slow`) | PASS with a note: «Ещё» closes the window, «пишется…» runs, then `extended` true; it took about 40 s on this copy (the 20 s recorded delay plus the verification queue) |
+| T13: 5a/5b, 6, 8b/d/e, 4c–e, 9 | not run this time (6a/8e/12e/f ran in log 8; the light regression passed in log 6) |
+
+Leak check at 22ba05b is in log 12 (nothing changed in the sky since).
