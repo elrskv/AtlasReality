@@ -240,3 +240,14 @@ Not run: 12c (two cards at once), 12h in full, «Показать» with an answ
 | Lost WebGL context (forced via `WEBGL_lose_context`) with a card open | PASS: «Перезагрузить» present with an inert ancestor, Tab cycles only inside the card; after Escape the ancestor is not inert and the button takes focus |
 
 Not run: reading the accessibility tree through a screen reader; pressing «Перезагрузить» (would reload).
+
+## Run log 12 — leaks on 22ba05b (stub; headless Chrome; `Memory.getDOMCounters` after a forced GC, `atlasMemory()`, localStorage)
+
+| Case | Result |
+|---|---|
+| 12 card open/close cycles during a links wait | PASS: DOM nodes 166 → 168, listeners 42 → 42 (full tier); simple tier 191 → 193, 43 → 43 |
+| 12 shows on a star with ways (6 with Escape, 6 with «← Назад»), reload | PASS: nodes 178 / listeners 43 flat after shows 2, 6, 12 and after reload; geometries 8 and textures 17 unchanged (simple 7 and 20 unchanged) |
+| localStorage notes | PASS: one `atlas.card-writing.v2.<id>.<op>` key while the wait runs (visible in both tabs), none after the wait ends, in either tab, nor after a reload |
+| Note: without a GC and a 3 s settle the counts swing (nodes up to 340) while windows animate away; they return to the baseline |
+
+T31 leak item complete.
