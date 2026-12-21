@@ -3,7 +3,11 @@
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 import { bench, waysTo } from './linksShowTesting';
-import { showFocus } from './showFocus';
+import { guardFocus, showFocus } from './showFocus';
+import { CameraRig } from '../camera/camera';
+import { Framing } from '../camera/framing';
+import { closeUpNearest } from '../camera/views';
+import { StarStore, type Star } from '../sky/stars';
 import { WAYS_BATCH } from '../journey/waysView';
 import { knowledgeView } from '../core/testing';
 import type { KnowledgeId, KnowledgeView } from '../core/model';
@@ -80,5 +84,37 @@ describe('showFocus', () => {
     t.turn.advance(0.4);
     expect(t.focus.ways.value?.ways).toHaveLength(7);
     expect(t.focus.ways.value?.ways).toEqual(starWays(knowledgeView(2, waysTo(3, 7))));
+  });
+});
+
+describe('guardFocus (BUG-003)', () => {
+  const lone = (id: number, x: number): Star => ({
+    ...knowledgeView(id, []).star,
+    position: [x, 0, 0],
+    visited: false,
+  });
+
+  it('a zoom toward the star shown stops short of it, not of the star stood at', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [lone(1, -300), lone(2, 300)], threads: [] });
+    const at = signal<KnowledgeId | null>(2);
+    const show = { at, view: signal<KnowledgeView | null>(null) };
+    const journey = {
+      standingAt: signal<KnowledgeId | null>(1),
+      knowledge: signal(null),
+      cameFrom: signal(null),
+    };
+    const focus = showFocus(show, { canonicalId: (id) => id }, { ...journey, ways: signal(null) });
+    const rig = new CameraRig({ target: [300, 0, 0], distance: 222, yaw: 0, pitch: 0 });
+    const framing = new Framing(rig);
+    const nearest = closeUpNearest(rig.aspect);
+    for (let i = 0; i < 400; i++) {
+      framing.refresh(store, journey.standingAt.peek()); // the journey's own, every frame
+      guardFocus(framing, store, focus);
+      rig.dolly(3);
+      rig.update(1 / 60);
+      expect(Math.hypot(rig.eye.x - 300, rig.eye.y, rig.eye.z)).toBeGreaterThanOrEqual(nearest - 1e-6);
+    }
+    expect(journey.standingAt.value).toBe(1);
   });
 });

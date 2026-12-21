@@ -12,8 +12,10 @@ import type { LinksShow } from './linksShow';
  * no window, nothing busy».
  */
 export interface Late {
-  /** Begin the show of the links of a star («Показать», «Связи»). */
-  show: (id: KnowledgeId) => void;
+  /** Shut the open windows, then begin the show of the links of a star («Связи», an outcome); `false` if refused. */
+  show: (id: KnowledgeId) => boolean;
+  /** «Показать» of a message: the show, else the star's window when the sky no longer shows it (`ShowPress`). */
+  press: (id: KnowledgeId) => void;
   /** The question field or the answer window is open. */
   windows: () => boolean;
   /** The constellation of an answer is showing itself. */
@@ -27,7 +29,8 @@ export interface Late {
 export function lateParts(): Late {
   return {
     shownAt: signal(null),
-    show: () => undefined,
+    show: () => false,
+    press: () => undefined,
     windows: () => false,
     revealing: () => false,
     busy: () => false,

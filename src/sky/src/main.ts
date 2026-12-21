@@ -267,6 +267,22 @@ function makeGestures(game: Game, engine: () => Engine | null): Gestures {
   return new Gestures(game.show.controls(controls, picker, game.aim), game.answer.gestures);
 }
 
+/** One frame of the game; the order matters. */
+function frameStep(game: Game, gestures: Gestures, engine: () => Engine | null): (seconds: number) => void {
+  return (seconds) => {
+    const drawn = engine();
+    if (drawn !== null) game.journey.fit(drawn.aspect);
+    game.card.advance(seconds);
+    game.show.advance(); // after the card's turn: a swap it left waiting starts here
+    game.answer.director.advance(seconds);
+    game.card.feed(); // after the director: a held answer that gathers this frame holds the author
+    game.journey.update(seconds);
+    game.show.guard(); // after the journey's: the eye keeps out of the star shown (BUG-003)
+    game.show.links.advance(seconds);
+    gestures.tick(performance.now());
+  };
+}
+
 async function main(): Promise<void> {
   const api = createAtlasApi({
     dryRun: query.has('dry'),
@@ -291,15 +307,7 @@ async function main(): Promise<void> {
     tier: choice.tier,
     meter,
     timeGpu: query.has('meter') || query.has('debug'),
-    update: (seconds) => {
-      if (engine !== null) game.journey.fit(engine.aspect);
-      game.card.advance(seconds);
-      game.show.advance(); // after the card's turn: a swap it left waiting starts here
-      game.answer.director.advance(seconds);
-      game.journey.update(seconds);
-      game.show.links.advance(seconds);
-      gestures.tick(performance.now());
-    },
+    update: frameStep(game, gestures, () => engine),
     requestedChain: query.get('chain'),
     lost: () => {
       boot.graphicsLost();

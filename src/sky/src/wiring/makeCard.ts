@@ -32,8 +32,10 @@ import type { NoticeModel } from '../ui/shell/NoticeLine';
 export interface CardParts {
   /** The sky's reaction: the turn of the ways and the second line under the names. */
   readonly sky: CardSky;
-  /** Once a frame: the sky's reaction moves on, the author's state is fed. */
+  /** Once a frame: the sky's reaction moves on. */
   readonly advance: (seconds: number) => void;
+  /** Once a frame, after the director: the author's state is fed, a reveal begun this frame included. */
+  readonly feed: () => void;
   /** The video card is lost: the author's state stops waiting for frames. */
   readonly lost: () => void;
   /** The rings of the writings in progress, drawn by the engine. */
@@ -62,7 +64,7 @@ function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState,
     blocked: author.blocked,
     open,
     show: (id) => {
-      late.show(id);
+      late.press(id);
     },
     same: (a, b) => book.canonicalId(a) === book.canonicalId(b),
     texts: {
@@ -84,6 +86,7 @@ function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState,
 function makeAuthor(journey: Journey, late: Late): AuthorState {
   return new AuthorState({
     flying: () => journey.flying,
+    revealing: () => late.revealing(),
     windowOpen: () => journey.card.peek() !== null || late.windows(),
     field: browserFieldFocus,
     sight: browserPageSight,
@@ -96,10 +99,12 @@ function frames(
   author: AuthorState,
   journey: Journey,
   late: Late,
-): Pick<CardParts, 'advance' | 'lost'> {
+): Pick<CardParts, 'advance' | 'feed' | 'lost'> {
   return {
     advance: (seconds) => {
       sky.advance(seconds);
+    },
+    feed: () => {
       author.feed(journey.flying, late.revealing());
     },
     // No frame comes after the loss: nothing flies, the line of messages must not stay blocked.
@@ -128,9 +133,7 @@ function makeOutcomes(
     buzz: browserCardBuzz,
     notices,
     open,
-    show: (id) => {
-      late.show(id);
-    },
+    show: (id) => late.show(id),
   });
 }
 

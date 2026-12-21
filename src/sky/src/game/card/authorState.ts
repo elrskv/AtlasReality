@@ -23,6 +23,8 @@ export function isFree(input: FreeInput): boolean {
 export interface AuthorStateDeps {
   /** A flight goes on this moment (a flight starts between frames; the fed state lags by one). */
   readonly flying?: () => boolean;
+  /** A reveal goes on this moment: a held answer may begin to gather after the frame fed the state. */
+  readonly revealing?: () => boolean;
   /** Any window is open now: a card, the question field, the answer. */
   readonly windowOpen: () => boolean;
   readonly field: FieldFocus;
@@ -60,9 +62,11 @@ export class AuthorState {
   /** Free at this moment (clarification 22). */
   free(): boolean {
     const live = this.lost ? undefined : this.deps.flying?.();
+    // A reveal begun since the last frame holds at once; one ended since frees a frame later.
+    const revealing = !this.lost && this.deps.revealing?.() === true;
     return isFree({
       flying: live ?? this.flight.peek(),
-      revealing: this.reveal.peek(),
+      revealing: revealing || this.reveal.peek(),
       windowOpen: this.deps.windowOpen(),
       inField: this.deps.field.inField(),
       visible: this.deps.sight.visible(),

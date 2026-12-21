@@ -68,6 +68,21 @@ describe('AuthorState', () => {
     expect(author.free()).toBe(true);
   });
 
+  it('reads a reveal begun after the frame fed it: a held answer that gathers in the same frame', () => {
+    let revealing = false;
+    const author = new AuthorState({
+      revealing: () => revealing,
+      windowOpen: () => false,
+      field: { inField: () => false },
+      sight: new FakeSight(),
+    });
+    author.feed(false, false);
+    revealing = true;
+    expect(author.free()).toBe(false);
+    revealing = false;
+    expect(author.free()).toBe(true);
+  });
+
   it('after the video card is lost, a flight frozen mid-way does not hold the author', () => {
     const author = new AuthorState({
       flying: () => true,

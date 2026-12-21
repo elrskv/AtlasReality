@@ -9,7 +9,8 @@ import type { KnowledgeBook } from './knowledgeBook';
 import type { Journey } from '../journey/journey';
 import { WAYS_BATCH } from '../journey/waysView';
 import type { KnowledgeId, KnowledgeView } from '../core/model';
-import type { BatchId } from '../sky/stars';
+import type { BatchId, StarStore } from '../sky/stars';
+import type { Framing } from '../camera/framing';
 import { starWays, type WaysShown } from '../sky/ways';
 
 export interface ShowFocus {
@@ -30,6 +31,18 @@ export interface ShowFocus {
 }
 
 const NONE: ReadonlySet<KnowledgeId> = new Set();
+
+/**
+ * The eye keeps out of the star in focus (BUG-003): the star shown is drawn in close-up, not the one stood at.
+ * Called once a frame after the journey's own `refresh`, whose star it replaces; the journey's state is untouched.
+ */
+export function guardFocus(
+  framing: Pick<Framing, 'refresh'>,
+  store: StarStore,
+  focus: Pick<ShowFocus, 'standingAt'>,
+): void {
+  framing.refresh(store, focus.standingAt.peek());
+}
 
 export function showFocus(
   show: Pick<LinksShow, 'at' | 'view'>,

@@ -21,8 +21,8 @@ export interface OutcomesDeps {
   readonly notices: Pick<Notices, 'say' | 'retried'>;
   /** Open the window of a star, without flying. */
   readonly open: (id: KnowledgeId) => void;
-  /** Begin the show of the links of a star. */
-  readonly show: (id: KnowledgeId) => void;
+  /** Begin the show of the links of a star; `false` when it was refused (the sky no longer shows the star). */
+  readonly show: (id: KnowledgeId) => boolean;
 }
 
 export class Outcomes implements OutcomeSink {
@@ -50,7 +50,8 @@ export class Outcomes implements OutcomeSink {
     if (!end.own || !deps.author.free() || end.onlyNew === true) {
       deps.notices.say(end);
     } else if (end.kind === 'links' && end.result === 'ready') {
-      deps.show(end.id);
+      // A refused show (the author paged or flew on while the links were sought) is told, not lost.
+      if (!deps.show(end.id)) deps.notices.say(end);
     } else {
       deps.open(end.id);
     }

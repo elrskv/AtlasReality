@@ -16,8 +16,9 @@ const end = (
 function setup(merged: Record<number, number> = {}) {
   const sight = new FakeSight();
   const opened = signal<KnowledgeId | null>(null);
-  const other = { window: false, field: false };
+  const other = { window: false, field: false, revealing: false, refused: false };
   const author = new AuthorState({
+    revealing: () => other.revealing,
     windowOpen: () => opened.peek() !== null || other.window,
     field: { inField: () => other.field },
     sight,
@@ -37,7 +38,10 @@ function setup(merged: Record<number, number> = {}) {
       events.push(`open ${String(id)}`);
       opened.value = id;
     },
-    show: (id) => events.push(`show ${String(id)}`),
+    show: (id) => {
+      events.push(`show ${String(id)}`);
+      return !other.refused;
+    },
   });
   return { sight, opened, other, author, events, outcomes };
 }
@@ -131,6 +135,25 @@ describe('Outcomes (clarification 22)', () => {
     s.outcomes.settled(end(8, 'links'));
     await flush();
     expect(s.events).toEqual(['buzz', 'show 7', 'buzz', 'say 8 links ready']);
+  });
+
+  it('links found for a star the sky no longer shows: the show refuses, the line says «Показать»', async () => {
+    const s = setup();
+    s.other.refused = true;
+    s.outcomes.settled(end(7, 'links'));
+    await flush();
+    expect(s.events).toEqual(['buzz', 'show 7', 'say 7 links ready']);
+  });
+
+  it('an end settled right after a held answer began to gather: a message, never the window or the show', async () => {
+    const s = setup();
+    // The frame fed the author before the director moved; the held answer gathers in the same frame.
+    s.author.feed(false, false);
+    s.other.revealing = true;
+    s.outcomes.settled(end(7, 'links'));
+    s.outcomes.settled(end(8));
+    await flush();
+    expect(s.events).toEqual(['buzz', 'say 7 links ready', 'buzz', 'say 8 card ready']);
   });
 
   it('links not found: the window with the text, like a card', async () => {
