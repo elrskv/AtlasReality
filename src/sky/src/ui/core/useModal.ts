@@ -8,7 +8,7 @@ import { tabCycle } from './tabCycle';
 
 const FOCUSABLE = 'button:not([disabled]), textarea:not([disabled]), [tabindex="0"]';
 /** What stands over a window that covers the sky and belongs to it: the floating line of messages. */
-const ALONGSIDE = '.notice-float';
+export const ALONGSIDE = '.notice-float';
 
 /** The element takes keys of its own: a field, or anything inside another window. */
 const keepsKeys = (element: Element): boolean =>

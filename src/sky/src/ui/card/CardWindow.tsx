@@ -17,7 +17,7 @@ import { CardWriting } from './CardWriting';
 import { textLayout, waitOf } from './cardView';
 import type { SkyJourney } from '../core/skyJourney';
 import { locale } from '../locales/locale';
-import { useModal } from '../core/useModal';
+import { ALONGSIDE, useModal } from '../core/useModal';
 import './card.css';
 
 /** What the window needs of the writing of cards, and of the clock for its counter. */
@@ -114,21 +114,28 @@ function useFocusKeeper(root: { current: HTMLElement | null }): void {
   useEffect(() => {
     const element = root.current;
     if (element === null) return undefined;
+    // The window's own buttons, and those of the line of messages over it, which Tab reaches (BUG-025).
+    const ours = (target: EventTarget | null): target is Element =>
+      target instanceof Element && (element.contains(target) || target.closest(ALONGSIDE) !== null);
     const onIn = (event: FocusEvent): void => {
-      held.current = event.target instanceof Element ? event.target : null;
+      held.current = ours(event.target) ? event.target : null;
     };
-    element.addEventListener('focusin', onIn);
-    // A part of the window redraws by itself (a signal), not through this component: watch the DOM.
+    document.addEventListener('focusin', onIn);
+    // A part of the window redraws by itself (a signal), not through this component, and a message goes when it
+    // is dismissed: watch the DOM of both.
     const watch = new MutationObserver(() => {
       const gone = held.current;
       if (gone === null || gone.isConnected) return;
       held.current = null;
+      // Another control took the focus already: leave it there.
+      if (ours(document.activeElement)) return;
       // The reader keeps their place in the text: the content changes in place (clarification 13).
       element.querySelector<HTMLElement>('#card-title')?.focus({ preventScroll: true });
     });
     watch.observe(element, { childList: true, subtree: true });
+    watch.observe(document.body, { childList: true, subtree: true });
     return () => {
-      element.removeEventListener('focusin', onIn);
+      document.removeEventListener('focusin', onIn);
       watch.disconnect();
     };
   }, [root]);
@@ -161,7 +168,9 @@ function Frame({ close, children }: FrameProps): JSX.Element {
         if (event.target === event.currentTarget) event.preventDefault();
       }}
     >
-      <section class="card" role="dialog" aria-modal="true" aria-labelledby="card-title" ref={root}>
+      {/* No aria-modal: the layer behind is `inert`, which shuts it for the reader too, and the line of messages
+          over the card (outside this subtree) belongs to the window while it is open (BUG-025). */}
+      <section class="card" role="dialog" aria-labelledby="card-title" ref={root}>
         <button type="button" class="card__close" aria-label={locale.strings.closeLabel} onClick={close}>
           <span aria-hidden="true">×</span>
         </button>
