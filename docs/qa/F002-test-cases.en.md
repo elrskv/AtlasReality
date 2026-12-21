@@ -230,3 +230,13 @@ Not run: camera distance while zooming toward the shown star (BUG-003; no camera
 | 12h two tabs | PARTIAL: second tab shows the message, first tab (hidden) resolves only when shown (as specified); the first-tab-window-on-return part not cleanly captured |
 
 Not run: 12c (two cards at once), 12h in full, «Показать» with an answer window open, camera distance in a show (BUG-003; no hook), leaks, spec-reviewer, 9a/9b (author).
+
+## Run log 11 — keyboard/inert fixes on 22ba05b (stub, simple tier; stopped)
+
+| Case | Result |
+|---|---|
+| Tab to the message's text button with a card open, Enter | PASS: focus on the card title, card open, Escape closes it |
+| Sky controls inert with a card open | PASS: inert roots present, no `aria-modal` |
+| Lost WebGL context (forced via `WEBGL_lose_context`) with a card open | PASS: «Перезагрузить» present with an inert ancestor, Tab cycles only inside the card; after Escape the ancestor is not inert and the button takes focus |
+
+Not run: reading the accessibility tree through a screen reader; pressing «Перезагрузить» (would reload).
