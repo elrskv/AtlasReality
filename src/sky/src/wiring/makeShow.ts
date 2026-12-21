@@ -82,7 +82,11 @@ function fillLate(deps: ShowDeps, show: LinksShow, windows: ReadonlySignal<boole
     press.press(id);
   };
   late.windows = () => windows.peek();
-  late.onSky = (id) => deps.stars.get(deps.book.canonicalId(id)) !== undefined;
+  // Read under the store's revision: a window that asks it redraws when a batch of stars comes or goes.
+  late.onSky = (id) => {
+    const revision = deps.stars.revision.value;
+    return revision >= 0 && deps.stars.get(deps.book.canonicalId(id)) !== undefined;
+  };
   late.revealing = () => deps.director.revealing.peek();
   late.busy = () => show.busy();
 }

@@ -8,7 +8,7 @@ import type { JSX } from 'preact';
 import { useCallback, useEffect, useRef } from 'preact/hooks';
 import type { CardActions } from '../../game/card/cardActions';
 import type { CardState } from '../../game/card/cardViews';
-import { cardOffer, linksOffer, type SavedBase } from '../../game/card/cardText';
+import { cardOffer, linksOffer, listedLinks, type SavedBase } from '../../game/card/cardText';
 import type { CardWriting as WritingMachine } from '../../game/card/cardWriting';
 import type { KnowledgeId, KnowledgeView, KnownStar } from '../../game/core/model';
 import { Areas, Links } from './CardLinks';
@@ -73,6 +73,7 @@ function Shown({ view, fly, deps }: Fly & Dealing & { readonly view: KnowledgeVi
   const noArticle = view.origin !== 'wikipedia';
   const { card } = view;
   const layout = textLayout(view, view.trial === 'more' ? (deps?.savedBaseOf(view.star.id) ?? null) : null);
+  const listed = listedLinks(view, deps?.onSky(view.star.id) ?? true);
   return (
     <>
       <header class="card__head">
@@ -88,7 +89,7 @@ function Shown({ view, fly, deps }: Fly & Dealing & { readonly view: KnowledgeVi
       )}
       {card === null && noArticle && <p class="card__dim">{locale.strings.cardNoArticle}</p>}
       <Writing view={view} deps={deps} />
-      {card !== null && card.links.length > 0 && <Links links={card.links} fly={fly} />}
+      {listed.length > 0 && <Links links={listed} fly={fly} />}
       {view.areaNodes.length > 0 && <Areas areas={view.areaNodes} fly={fly} />}
     </>
   );

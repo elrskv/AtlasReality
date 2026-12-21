@@ -2,7 +2,7 @@
 // how the writing slot behaves while a links search goes on.
 
 import { describe, expect, it } from 'vitest';
-import { cardOffer, linksOffer, type WritingInput } from './cardText';
+import { cardOffer, linksOffer, listedLinks, type WritingInput } from './cardText';
 import { pageView } from '../journey/pageStars';
 import { cardOf, knowledgeView, way } from '../core/testing';
 
@@ -87,6 +87,13 @@ describe('a star the sky no longer shows', () => {
   it('offers no «Связи» for its ways: the card lists them, the sky has nowhere to show them', () => {
     expect(linksOffer(withWays, idle, false, false)).toEqual({ offer: 'none' });
     expect(linksOffer(bare, idle, false, false)).toEqual({ offer: 'ask' });
+  });
+
+  it('the window lists the ways of a star without a card when the sky does not show it', () => {
+    expect(listedLinks(withWays, false)).toEqual(withWays.ways);
+    expect(listedLinks(withWays, true)).toEqual([]);
+    const carded = knowledgeView(1, [way(2)], cardOf());
+    expect(listedLinks(carded, false)).toBe(carded.card?.links);
   });
 });
 

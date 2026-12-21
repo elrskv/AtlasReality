@@ -4,6 +4,7 @@
 import type {
   Card,
   CardCheck,
+  CardLink,
   KnowledgeId,
   KnowledgeView,
   KnownStar,
@@ -198,6 +199,16 @@ export type LinksOffer =
  * star only the page knows, a service without the address, and during a flight. A card written, here or
  * elsewhere, keeps the AI out; the ways of the star are still shown.
  */
+/**
+ * The links the window lists: the card's. A star without a card that the sky no longer shows (its page was
+ * turned) cannot show its ways in the sky, so the window lists them: links the AI found stay in reach
+ * (clarification 24).
+ */
+export function listedLinks(view: KnowledgeView, onSky: boolean): readonly CardLink[] {
+  if (view.card !== null) return view.card.links;
+  return onSky ? [] : view.ways;
+}
+
 export function linksOffer(
   view: KnowledgeView,
   writing: WritingInput,
