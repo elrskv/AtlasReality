@@ -166,6 +166,14 @@ describe('localCardNotes', () => {
     expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
   });
 
+  it('entering the wait drops what another tab settled or saw in the search phase just before', () => {
+    const storage = memory();
+    local(storage).save(note(5, 'a'));
+    local(storage).settle(note(5, 'a', { seenWriting: true }), { result: 'forgotten', at: 1500 });
+    local(storage).update(note(5, 'a', { busy: true }));
+    expect(local(storage).load()).toEqual([note(5, 'a', { busy: true })]);
+  });
+
   it('erases the keys of version 1 on the first read', () => {
     const storage = memory();
     storage.items.set('atlas.card-writing.v1.5.a', JSON.stringify({ ...note(5, 'a'), tab: undefined }));

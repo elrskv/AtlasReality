@@ -101,6 +101,30 @@ describe('the note of a press that waits for the other operation', () => {
     expect(r.notes.held.get(1)).toMatchObject({ pressedAt: 32_000, outcome: { result: 'ready' } });
   });
 
+  it('another tab lets the press go in silence when the followed note is settled by a third tab', async () => {
+    const r = rig({ knowledge: script(ok(linksView({ writing: true })), ok(linksView())) }, { tab: 'tab2' });
+    r.notes.save({ ...note(1, 'card', 0, true, 'tab1'), busy: true });
+    r.writing.resume();
+    await r.clock.advance(2_000);
+    r.notes.settle({ ...note(1, 'card', 0, true, 'tab1'), busy: true }, { result: 'ready', at: 2_500 });
+    await r.clock.advance(2_000);
+    expect(r.ends).toEqual([]);
+    expect(r.writing.entries.value.size).toBe(0);
+    expect(r.events.at(-1)).toBe('failed 1');
+  });
+
+  it('an owner that never sends again is taken for closed after 200 s: the press goes, the note stays', async () => {
+    const r = rig({ knowledge: script(ok(linksView({ writing: true })), ok(linksView())) }, { tab: 'tab2' });
+    r.notes.save({ ...note(1, 'card', 0, true, 'tab1'), busy: true });
+    r.writing.resume();
+    await r.clock.advance(190_000);
+    expect(r.writing.entries.value.get(1)?.phase).toBe('writing');
+    await r.clock.advance(20_000);
+    expect(r.ends).toEqual([]);
+    expect(r.writing.entries.value.size).toBe(0);
+    expect(r.notes.held.get(1)).toMatchObject({ busy: true, outcome: null });
+  });
+
   it('another tab whose followed note is gone looks once without the note', async () => {
     const r = rig({ knowledge: script(ok(linksView({ writing: true })), ok(linksView())) }, { tab: 'tab2' });
     r.notes.save({ ...note(1, 'card', 0, true, 'tab1'), busy: true });

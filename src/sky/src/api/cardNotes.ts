@@ -90,13 +90,16 @@ function rewrite(storage: LocalStorageLike, note: WritingNote): void {
     // A writer that read the press before it began to wait for the other operation judges it by the search
     // table, which the wait suspends: its outcome and its sign are not this press's.
     if (same && stored.busy === true && note.busy !== true) return;
-    const merged: WritingNote = same
-      ? {
-          ...note,
-          outcome: stored.outcome ?? note.outcome,
-          seenWriting: note.seenWriting || stored.seenWriting,
-        }
-      : note;
+    // Entering the wait is a new phase of the press: what the search phase settled or saw is not carried over.
+    const entering = same && note.busy === true && stored.busy !== true;
+    const merged: WritingNote =
+      same && !entering
+        ? {
+            ...note,
+            outcome: stored.outcome ?? note.outcome,
+            seenWriting: note.seenWriting || stored.seenWriting,
+          }
+        : note;
     storage.setItem(key, valueOf(merged));
   });
 }

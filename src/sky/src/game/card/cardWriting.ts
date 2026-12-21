@@ -209,6 +209,10 @@ export class CardWriting {
         this.set(id, { ...run, ...from, busy: false });
         void this.search(id, run.op, true);
       },
+      leave: (id) => {
+        this.drop(id);
+        this.deps.loaders.failed(id, clock.now());
+      },
     };
   }
 
