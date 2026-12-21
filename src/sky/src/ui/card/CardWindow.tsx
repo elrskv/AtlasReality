@@ -168,7 +168,8 @@ function Frame({ close, children }: FrameProps): JSX.Element {
         if (event.target === event.currentTarget) event.preventDefault();
       }}
     >
-      {/* No aria-modal: the layer behind is `inert`, which shuts it for the reader too, and the line of messages
+      {/* No aria-modal: the layers behind (the sky's, the boot screen's) are `inert`, which shuts them for the
+          reader too, and the line of messages
           over the card (outside this subtree) belongs to the window while it is open (BUG-025). */}
       <section class="card" role="dialog" aria-labelledby="card-title" ref={root}>
         <button type="button" class="card__close" aria-label={locale.strings.closeLabel} onClick={close}>

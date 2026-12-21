@@ -126,14 +126,18 @@ function Overlay({ model }: { readonly model: UiModel }): JSX.Element {
   const failureFloats = phase === 'ready' && cardOpen;
   return (
     <>
-      <BootScreen
-        phase={model.phase}
-        problem={model.problem}
-        simpleHref={model.simpleHref}
-        reload={model.reload}
-      />
-      {/* The meter is a tool beside the game: the answer and the card, drawn later, lie above it. */}
-      {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
+      {/* Under the open card these are switched off too: the lost sky's «Перезагрузить» would drop a trial card
+          (clarification 20), and the card is no aria-modal window — the line of messages over it is its own. */}
+      <Layer inert={cardOpen}>
+        <BootScreen
+          phase={model.phase}
+          problem={model.problem}
+          simpleHref={model.simpleHref}
+          reload={model.reload}
+        />
+        {/* The meter is a tool beside the game: the answer and the card, drawn later, lie above it. */}
+        {model.meter !== null && <Meter model={model.meter} tier={model.tier} />}
+      </Layer>
       {/* Later siblings lie above: the labels under the windows, the game's cursor above everything. */}
       {phase === 'ready' && (
         <>
