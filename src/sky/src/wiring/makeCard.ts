@@ -3,8 +3,7 @@
 // layer and holds no logic.
 
 import { effect } from '@preact/signals-core';
-import { localCardNotes } from '../api/cardNotes';
-import { sessionTabId } from '../api/tabId';
+import { browserNotes, browserTab } from '../api/browserCard';
 import { browserCardBuzz, browserFieldFocus, browserPageSight } from '../engine/card/cardDevice';
 import { browserClock } from '../engine/platform/device';
 import { AuthorState } from '../game/card/authorState';
@@ -17,8 +16,11 @@ import type { KnowledgeBook } from '../game/card/knowledgeBook';
 import { CardLoaders } from '../game/card/loaderPose';
 import { Notices } from '../game/card/notices';
 import { Outcomes } from '../game/card/outcomes';
+import { wayMark } from '../game/card/proposed';
+import type { ShowFocus } from '../game/card/showFocus';
+import type { Late } from '../game/card/showWiring';
+import type { WritingTexts } from '../game/card/writingTypes';
 import type { KnowledgeId } from '../game/core/model';
-import type { TabId, WritingNotes } from '../game/core/ports';
 import type { RouteChoice } from '../game/sky/routeChoice';
 import { SkyLabels } from '../game/labels/skyLabels';
 import type { StarStore } from '../game/sky/stars';
@@ -40,8 +42,8 @@ export interface CardParts {
   readonly notices: NoticeModel;
   /** What the card window needs to write. */
   readonly window: CardDeps;
-  /** The labels of the sky, with the second lines of the card. */
-  readonly labels: (stars: StarStore) => SkyLabels;
+  /** The labels of the sky, with the second lines of the card; they follow the show's focus (T28). */
+  readonly labels: (stars: StarStore, focus: ShowFocus) => SkyLabels;
   /**
    * Look for the writings the notes of this browser hold (a reload during a writing). Called once the sky is up:
    * an outcome found earlier would spend its 8 s of message before the line of messages can show it.
@@ -49,32 +51,8 @@ export interface CardParts {
   readonly resume: () => void;
 }
 
-/** The notes of the writings, in `localStorage`; where the browser gives none the page keeps none. */
-function browserNotes(): WritingNotes {
-  try {
-    return localCardNotes(window.localStorage, () => browserClock.now());
-  } catch {
-    return {
-      load: () => [],
-      save: () => undefined,
-      update: () => undefined,
-      remove: () => undefined,
-      settle: () => undefined,
-    };
-  }
-}
-
-/** The number of this tab, in `sessionStorage`; where the browser gives none it lives as long as the page. */
-function browserTab(): TabId {
-  try {
-    return sessionTabId(window.sessionStorage);
-  } catch {
-    return sessionTabId(null);
-  }
-}
-
 /** The messages about the end of a writing; one line with the flights' messages: the newest is on it. */
-function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState): Notices {
+function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState, late: Late): Notices {
   const { strings } = locale;
   const open = (id: KnowledgeId): void => {
     journey.openCard(id);
@@ -83,8 +61,9 @@ function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState)
     clock: browserClock,
     blocked: author.blocked,
     open,
-    // The show of the links is assembled by task T28 of plan F002 1.2; until then «Показать» opens the window.
-    show: open,
+    show: (id) => {
+      late.show(id);
+    },
     same: (a, b) => book.canonicalId(a) === book.canonicalId(b),
     texts: {
       written: strings.noticeWritten,
@@ -101,22 +80,27 @@ function makeNotices(book: KnowledgeBook, journey: Journey, author: AuthorState)
   });
 }
 
-/** Whether the author is free; the question field, the answer window and the reveal join it in task T28. */
-function makeAuthor(journey: Journey): AuthorState {
+/** Whether the author is free: a flight, a reveal, a card window, the question field or the answer window stop it. */
+function makeAuthor(journey: Journey, late: Late): AuthorState {
   return new AuthorState({
     flying: () => journey.flying,
-    windowOpen: () => journey.card.peek() !== null,
+    windowOpen: () => journey.card.peek() !== null || late.windows(),
     field: browserFieldFocus,
     sight: browserPageSight,
   });
 }
 
 /** What the card does once a frame, and when the frames stop for good. */
-function frames(sky: CardSky, author: AuthorState, journey: Journey): Pick<CardParts, 'advance' | 'lost'> {
+function frames(
+  sky: CardSky,
+  author: AuthorState,
+  journey: Journey,
+  late: Late,
+): Pick<CardParts, 'advance' | 'lost'> {
   return {
     advance: (seconds) => {
       sky.advance(seconds);
-      author.feed(journey.flying, false);
+      author.feed(journey.flying, late.revealing());
     },
     // No frame comes after the loss: nothing flies, the line of messages must not stay blocked.
     lost: () => {
@@ -131,6 +115,7 @@ function makeOutcomes(
   journey: Journey,
   author: AuthorState,
   notices: Notices,
+  late: Late,
 ): Outcomes {
   const open = (id: KnowledgeId): void => {
     journey.openCard(id);
@@ -143,8 +128,9 @@ function makeOutcomes(
     buzz: browserCardBuzz,
     notices,
     open,
-    // The show of the links is assembled by task T28.
-    show: open,
+    show: (id) => {
+      late.show(id);
+    },
   });
 }
 
@@ -160,19 +146,27 @@ function noticeModel(journey: Journey, notices: Notices, author: AuthorState): N
 }
 
 /** The labels follow the journey's signals and the second lines of the card. */
-function skyLabels(journey: Journey, sky: CardSky, stars: StarStore, choice: RouteChoice): SkyLabels {
+function skyLabels(
+  journey: Journey,
+  sky: CardSky,
+  stars: StarStore,
+  choice: RouteChoice,
+  focus: ShowFocus,
+): SkyLabels {
   return new SkyLabels(
     {
       choice,
-      knowledge: journey.knowledge,
+      knowledge: focus.knowledge,
       constellations: journey.constellations,
       hinted: journey.hinted,
       hintedArea: journey.hintedArea,
       level: journey.level,
-      standingAt: journey.standingAt,
-      cameFrom: journey.cameFrom,
-      ways: journey.ways,
+      standingAt: focus.standingAt,
+      cameFrom: focus.cameFrom,
+      ways: focus.ways,
       notes: sky.notes,
+      marks: wayMark,
+      waysOf: focus.knowledge,
     },
     stars,
   );
@@ -192,6 +186,7 @@ function makeWindow(
   journey: Journey,
   writing: CardWriting,
   author: AuthorState,
+  late: Late,
 ): CardDeps {
   const actions = new CardActions({
     close: () => {
@@ -200,8 +195,9 @@ function makeWindow(
     view: (id) => book.view(id),
     writing,
     propose: (id) => writing.links(id),
-    // The show of the links is assembled by task T28; until then «Связи» of a star with ways does nothing.
-    show: () => undefined,
+    show: (id) => {
+      late.show(id);
+    },
   });
   return {
     writing,
@@ -228,41 +224,54 @@ function makeSky(book: KnowledgeBook, journey: Journey, writing: CardWriting): C
   });
 }
 
+/** The watch over the checks: the star stood at, the one with its window open and the one the show shows. */
+function makeWatch(book: KnowledgeBook, writing: CardWriting, journey: Journey, late: Late): CardWatch {
+  const sight = browserPageSight;
+  return new CardWatch(book, writing, browserClock, sight, journey.standingAt, journey.card, late.shownAt);
+}
+
+/** The words of a writing that did not end well. */
+function writingTexts(): WritingTexts {
+  const { strings } = locale;
+  return {
+    noLink: locale.api.offline,
+    notWritten: strings.cardWritingFailed,
+    notExtended: strings.cardMoreFailed,
+  };
+}
+
 /**
  * @param dry the page is a trial page (`?dry`): nothing is saved, so no notes are kept
  * @param choice the route the author walks: the labels name the route «Дальше по маршруту» leads along
+ * @param late what is assembled after the card (the links show, the windows of a question): see `Late`
  */
 export function makeCard(
   book: KnowledgeBook,
   journey: Journey,
   dry: boolean,
   choice: RouteChoice,
+  late: Late,
 ): CardParts {
   const clock = browserClock;
-  const { strings } = locale;
   const loaders = new CardLoaders();
-  const author = makeAuthor(journey);
-  const notices = makeNotices(book, journey, author);
+  const author = makeAuthor(journey, late);
+  const notices = makeNotices(book, journey, author, late);
   let watch: CardWatch | null = null;
   const writing = new CardWriting({
     book,
     clock,
     sight: browserPageSight,
-    notes: browserNotes(),
+    notes: browserNotes(() => clock.now()),
     loaders,
-    outcomes: makeOutcomes(book, journey, author, notices),
+    outcomes: makeOutcomes(book, journey, author, notices, late),
     tab: browserTab(),
-    texts: {
-      noLink: locale.api.offline,
-      notWritten: strings.cardWritingFailed,
-      notExtended: strings.cardMoreFailed,
-    },
+    texts: writingTexts(),
     dryPage: dry,
     onSaved: (id) => {
       watch?.kick(id);
     },
   });
-  const checks = new CardWatch(book, writing, clock, browserPageSight, journey.standingAt, journey.card);
+  const checks = makeWatch(book, writing, journey, late);
   watch = checks;
   const sky = makeSky(book, journey, writing);
   // A message of a flight takes the line from a message about a card.
@@ -273,10 +282,10 @@ export function makeCard(
   return {
     sky,
     loaders,
-    ...frames(sky, author, journey),
+    ...frames(sky, author, journey, late),
     notices: noticeModel(journey, notices, author),
-    window: makeWindow(book, journey, writing, author),
-    labels: (stars) => skyLabels(journey, sky, stars, choice),
+    window: makeWindow(book, journey, writing, author, late),
+    labels: (stars, focus) => skyLabels(journey, sky, stars, choice, focus),
     resume: writing.resume.bind(writing),
   };
 }

@@ -1,0 +1,41 @@
+// What the assembly of the links show hands between its parts (spec F002 1.2, task T28). The card, the answer and
+// asking are made before the show they call and the show reads them in turn, so they hold a `Late` the assembly
+// fills in at the end. No logic: the types and the empty beginning of the one object.
+
+import { signal, type ReadonlySignal, type Signal } from '@preact/signals-core';
+import type { KnowledgeId } from '../core/model';
+import type { WaysShown } from '../sky/ways';
+import type { LinksShow } from './linksShow';
+
+/**
+ * What the card and the answer need of parts assembled after them. Until the show is made these answer «no show,
+ * no window, nothing busy».
+ */
+export interface Late {
+  /** Begin the show of the links of a star («Показать», «Связи»). */
+  show: (id: KnowledgeId) => void;
+  /** The question field or the answer window is open. */
+  windows: () => boolean;
+  /** The constellation of an answer is showing itself. */
+  revealing: () => boolean;
+  /** The show holds the camera or its threads fade: the transfer to an answer waits. */
+  busy: () => boolean;
+  /** The star the show shows, for the card's watch over the checks (`LinksShow.at`, copied by the assembly). */
+  readonly shownAt: Signal<KnowledgeId | null>;
+}
+
+export function lateParts(): Late {
+  return {
+    shownAt: signal(null),
+    show: () => undefined,
+    windows: () => false,
+    revealing: () => false,
+    busy: () => false,
+  };
+}
+
+/** The links show as the windows meet it: the ways it draws, and the show to end by «Назад». */
+export interface ShowSide {
+  readonly ways: ReadonlySignal<WaysShown | null>;
+  readonly show: Pick<LinksShow, 'active' | 'end'>;
+}

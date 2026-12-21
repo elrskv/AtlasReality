@@ -105,6 +105,31 @@ describe('SkyLabels', () => {
     expect(labels.areas.value).toEqual([]);
   });
 
+  it('marks the ways of the knowledge they came from (a show of another star has its own)', () => {
+    const store = new StarStore();
+    store.put('sky', { stars: [star(1, null), star(2, null)], threads: [] });
+    const shown = signal<KnowledgeView | null>(knowledgeView(1, [way(2, 'cause')]));
+    const labels = new SkyLabels(
+      {
+        knowledge: signal(null),
+        constellations: signal([]),
+        hinted: signal(null),
+        hintedArea: signal(null),
+        level: signal<Level>('star'),
+        standingAt: signal(1),
+        cameFrom: signal(null),
+        ways: signal<WaysShown | null>({ ways: [way(2, 'cause')], remaining: 0, canPage: false }),
+        choice: new RouteChoice(),
+        marks: (view) => ({ aiMade: view === shown.value, confirmed: view === shown.value }),
+        waysOf: shown,
+      },
+      store,
+    );
+    expect(labels.starLabels.value.find((c) => c.id === 2)?.confirmed).toBe(true);
+    shown.value = null;
+    expect(labels.starLabels.value.find((c) => c.id === 2)?.confirmed).toBeUndefined();
+  });
+
   it('follows the stars the sky shows', () => {
     const { labels, store } = bench();
     store.put('more', { stars: [star(4, 'math')], threads: [] });

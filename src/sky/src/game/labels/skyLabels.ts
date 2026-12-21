@@ -4,7 +4,7 @@
 // the labels every frame.
 
 import { computed, type ReadonlySignal } from '@preact/signals-core';
-import { areaLabels, plateFor, type AreaLabel, type Plate } from './labels';
+import { areaLabels, plateFor, type AreaLabel, type Plate, type WayMarks } from './labels';
 import type { ConstellationInfo, KnowledgeId, KnowledgeView, LargeArea } from '../core/model';
 import type { RouteChoice } from '../sky/routeChoice';
 import { labelCandidates, type LabelCandidate } from './starLabels';
@@ -29,6 +29,10 @@ export interface LabelSources {
   readonly choice: RouteChoice;
   /** The second line under the names of the stars that have one (`CardSky.notes`); none without the card. */
   readonly notes?: ReadonlySignal<ReadonlyMap<KnowledgeId, string>>;
+  /** The marks of a way (`wayMark`), filled by the assembly: «создано ИИ» in the plate, «✓» in the name. */
+  readonly marks?: WayMarks;
+  /** The knowledge the `ways` came from: the one shown by a links show, else the star stood at. */
+  readonly waysOf?: ReadonlySignal<KnowledgeView | null>;
 }
 
 const NONE: readonly AreaLabel[] = [];
@@ -69,6 +73,7 @@ export class SkyLabels {
         sources.knowledge.value,
         { get: (id) => stars.find((star) => star.id === id) },
         sources.hintedArea.value,
+        sources.marks,
       );
     });
     this.starLabels = computed(() => {
@@ -84,6 +89,8 @@ export class SkyLabels {
         choice: sources.choice,
         ways: sources.ways.value?.ways ?? [],
         ...(sources.notes === undefined ? {} : { notes: sources.notes.value }),
+        ...(sources.marks === undefined ? {} : { marks: sources.marks }),
+        ...(sources.waysOf === undefined ? {} : { waysOf: sources.waysOf.value }),
         stars: byId,
       });
     });

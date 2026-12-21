@@ -42,6 +42,8 @@ export interface AnswerDeps {
   readonly debug: boolean;
   /** `prefers-reduced-motion`. */
   readonly reducedMotion: boolean;
+  /** A links show still holds the camera or fades its threads: the transfer to the answer waits (F002 1.2). */
+  readonly busy?: () => boolean;
 }
 
 export interface AnswerAssembly {
@@ -96,7 +98,7 @@ export function makeAnswer(deps: AnswerDeps): AnswerAssembly {
   const fog = new AnswerFog();
   const gate = new RevealGate();
   const store = deps.storage === null ? memoryRecord() : sessionLastAnswer(deps.storage, deps.dry);
-  const stage = new JourneyStage(journey, stars);
+  const stage = new JourneyStage(journey, stars, deps.busy);
   const engine = engineReveal(deps.surface, fog);
   const reveal = new AnswerReveal(stage, fog, stars, store, {
     keepAnswer: deps.dry,

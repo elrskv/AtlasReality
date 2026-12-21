@@ -6,7 +6,6 @@ import { sessionPending } from './api/pending';
 import { Asking } from './game/answer/asking';
 import { CanvasInput } from './engine/platform/canvasInput';
 import { browserClock, browserEntropy, browserHaptics } from './engine/platform/device';
-import { exposeLinks } from './engine/links/debugLinks';
 import { exposeStarAt } from './engine/stars/debugStars';
 import type { Engine } from './engine/scene/engine';
 import type { LaunchRefusal } from './engine/platform/launch';
@@ -30,7 +29,6 @@ import type { LayerDensity } from './ui/meter/Meter';
 import { signal } from '@preact/signals-core';
 import type { SkyLabels } from './game/labels/skyLabels';
 import type { WayAim } from './game/input/wayAim';
-import { linksOff, SkyLinks } from './game/sky/skyLinks';
 import { StarStore } from './game/sky/stars';
 import type { SkySnapshot } from './game/core/model';
 import { skyOrbit } from './game/camera/views';
@@ -40,6 +38,8 @@ import { errorText, locale } from './ui/locales/locale';
 import { watchPageInput } from './engine/platform/pageInput';
 import { makeCard, type CardParts } from './wiring/makeCard';
 import { makeAim, makeRouteChoice } from './wiring/makeRoute';
+import { makeShow, type ShowParts } from './wiring/makeShow';
+import { lateParts } from './game/card/showWiring';
 import { startEngine } from './wiring/startEngine';
 import { mountUi, type UiModel } from './ui/shell/mount';
 import type { SkyWindowsModel } from './ui/card/SkyWindows';
@@ -67,7 +67,8 @@ interface Game {
   labels: SkyLabels;
   placer: LabelPlacer;
   asking: Asking;
-  links: SkyLinks;
+  /** The links in the sky: the show, its focus, the threads. */
+  show: ShowParts;
   card: CardParts;
   /** The route the author walks: «Дальше по маршруту» and the labels read it; `restore` it once the sky is read. */
   route: RouteChoice;
@@ -77,31 +78,16 @@ interface Game {
   answer: AnswerAssembly;
 }
 
-/** The threads between the stars: what the journey stands at and shows. */
-function makeLinks(stars: StarStore, journey: Journey): SkyLinks {
-  const links = new SkyLinks(
-    {
-      store: stars,
-      constellations: journey.constellations,
-      standingAt: journey.standingAt,
-      ways: journey.ways,
-      hinted: journey.hinted,
-    },
-    { off: linksOff(query.get('links'), !import.meta.env.PROD || query.has('debug')) },
-  );
-  exposeLinks(links, window.location.search);
-  return links;
-}
-
 function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | null): Game {
   const stars = new StarStore();
   const camera = new CameraRig(skyOrbit([]));
   const route = makeRouteChoice(query.has('dry'));
   const journey = new Journey(book, stars, camera, browserHaptics, route);
   watchFlights(route, journey); // lives as long as the page
-  const card = makeCard(book, journey, query.has('dry'), route);
-  const links = makeLinks(stars, journey);
+  const late = lateParts(); // the card and the answer are made before the show they call; makeShow fills it in
+  const card = makeCard(book, journey, query.has('dry'), route, late);
   const answer = makeAnswer({
+    busy: () => late.busy(),
     api: page,
     stars,
     journey,
@@ -116,15 +102,17 @@ function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | nul
   // The director is asking's stage: the answer is laid by it and the transfer opens its route (`answerOpened`).
   const pending = sessionPending(window.sessionStorage, query.has('dry'));
   const asking = new Asking(book, browserClock, pending, answer.director, browserEntropy);
-  const aim = makeAim(journey, stars, engine);
+  const { director } = answer;
+  const show = makeShow({ book, stars, journey, camera, turn: card.sky.turn, director, asking, late });
+  const aim = makeAim(show.aimSky, stars, engine);
   return {
     stars,
     camera,
     journey,
-    labels: card.labels(stars),
+    labels: card.labels(stars, show.focus),
     placer: new LabelPlacer(),
     asking,
-    links,
+    show,
     card,
     route,
     aim,
@@ -136,7 +124,7 @@ function makeGame(book: KnowledgeBook, page: PageApi, engine: () => Engine | nul
 function skyWindows(book: KnowledgeBook, game: ReturnType<typeof makeGame>): SkyWindowsModel {
   return {
     // The buttons do nothing while the answer reveals itself: only a skip acts (the input gate).
-    journey: gatedJourney(game.journey, game.answer.gate),
+    journey: gatedJourney(game.journey, game.answer.gate, game.show.side),
     card: new CardViews(book, game.journey.card).state,
     starName: (id) => game.stars.get(id)?.name,
     resetView: () => {
@@ -148,16 +136,17 @@ function skyWindows(book: KnowledgeBook, game: ReturnType<typeof makeGame>): Sky
 
 /** Hand the canvas's input to the game and the game's world to the engine. */
 function play(engine: Engine, game: ReturnType<typeof makeGame>, gestures: Gestures): void {
-  const { stars, camera, journey, placer, links } = game;
+  const { stars, camera, journey, placer, show } = game;
   engine.show({
     stars,
     eye: camera.eye,
     target: camera.target,
     traveller: journey.traveller,
     travellerShown: () => journey.travellerShown,
-    standing: () => journey.standingAt.peek(),
-    links: () => links.set.peek(),
-    glow: links.glow,
+    standing: () => show.focus.standingAt.peek(), // the star shown, else the one stood at
+    links: () => show.links.set.peek(),
+    glow: show.links.glow,
+    lit: () => show.focus.lit.peek(),
     loaders: game.card.loaders,
     waysTurn: game.card.sky.turn,
   });
@@ -265,22 +254,17 @@ function watchedMeter(): FrameMeter {
 
 /** The hand's gestures: what they do in the game, and what the reveal of an answer lets through. */
 function makeGestures(game: Game, engine: () => Engine | null): Gestures {
-  return new Gestures(
+  const picker = {
     // A name drawn over the sky is its star's (BUG-016): it is looked for first.
-    gameControls(
-      game.journey,
-      game.camera,
-      {
-        pick: (x, y) => {
-          const id = game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine()?.pick(x, y) ?? null;
-          // A star the fog has not reached is not there to be named or flown to.
-          return id !== null && game.stars.isHidden(id) ? null : id;
-        },
-      },
-      game.aim,
-    ),
-    game.answer.gestures,
-  );
+    pick: (x: number, y: number) => {
+      const id = game.placer.nameAt(x, y, game.journey.hinted.value) ?? engine()?.pick(x, y) ?? null;
+      // A star the fog has not reached is not there to be named or flown to.
+      return id !== null && game.stars.isHidden(id) ? null : id;
+    },
+  };
+  const controls = gameControls(game.journey, game.camera, picker, game.aim);
+  // Escape and a tap on the empty sky end a links show; everything else is the game's.
+  return new Gestures(game.show.controls(controls, picker, game.aim), game.answer.gestures);
 }
 
 async function main(): Promise<void> {
@@ -310,9 +294,10 @@ async function main(): Promise<void> {
     update: (seconds) => {
       if (engine !== null) game.journey.fit(engine.aspect);
       game.card.advance(seconds);
+      game.show.advance(); // after the card's turn: a swap it left waiting starts here
       game.answer.director.advance(seconds);
       game.journey.update(seconds);
-      game.links.advance(seconds);
+      game.show.links.advance(seconds);
       gestures.tick(performance.now());
     },
     requestedChain: query.get('chain'),

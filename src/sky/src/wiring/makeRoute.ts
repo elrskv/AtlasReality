@@ -4,11 +4,10 @@
 
 import { sessionRouteChoice } from '../api/routeChoice';
 import type { Projector } from '../game/labels/labels';
-import type { Journey } from '../game/journey/journey';
 import { RouteChoice } from '../game/sky/routeChoice';
 import type { StarStore } from '../game/sky/stars';
 import { WayAim } from '../game/input/wayAim';
-import { wayProjector } from '../game/input/wayProjector';
+import { wayProjector, type WaySky } from '../game/input/wayProjector';
 
 /**
  * The one route choice of the page, kept in the tab's session storage so that a reload goes on along it. The
@@ -28,8 +27,9 @@ export function makeRouteChoice(dry: boolean): RouteChoice {
 
 /**
  * The naming of a way by a finger's tap on its thread, over the engine's projection. `projector` gives the
- * engine once it exists; the game's controls ask it for a tap that has no star under it.
+ * engine once it exists; the game's controls ask it for a tap that has no star under it. `sky` is the journey, or,
+ * with the links show on, the journey's level and the focus's star and ways (`showFocus`).
  */
-export function makeAim(journey: Journey, stars: StarStore, projector: () => Projector | null): WayAim {
-  return new WayAim(wayProjector(journey, stars, projector));
+export function makeAim(sky: WaySky, stars: StarStore, projector: () => Projector | null): WayAim {
+  return new WayAim(wayProjector(sky, stars, projector));
 }

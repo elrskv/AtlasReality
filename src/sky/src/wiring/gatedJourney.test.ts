@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { signal } from '@preact/signals-core';
+import { describe, expect, it, vi } from 'vitest';
+import type { WaysShown } from '../game/sky/ways';
 import { CameraRig } from '../game/camera/camera';
 import { Journey } from '../game/journey/journey';
 import type { RevealPhase } from '../game/reveal/answerReveal';
@@ -44,6 +46,75 @@ describe('gatedJourney', () => {
     expect(journey.card.value).toBeNull();
     expect(journey.mode.value).not.toBe('atlas');
     expect(await windows.flyTo(1)).toBe('refused');
+  });
+
+  describe('during a links show', () => {
+    function shown(active: boolean) {
+      const { journey } = bench('held');
+      const ways = signal<WaysShown | null>({ ways: [], remaining: 0, canPage: false });
+      const ended: string[] = [];
+      const gate = new RevealGate();
+      gate.set('held');
+      const windows = gatedJourney(journey, gate, {
+        ways,
+        show: {
+          active,
+          end: (why) => {
+            ended.push(why);
+          },
+        },
+      });
+      return { journey, windows, ways, ended };
+    }
+
+    it('reads the ways of the focus, not the journey', () => {
+      const { windows, ways, journey } = shown(true);
+      expect(windows.ways).toBe(ways);
+      expect(windows.ways).not.toBe(journey.ways);
+    });
+
+    it('ends the show on «Назад» and does not step back', async () => {
+      const { windows, ended, journey } = shown(true);
+      const back = vi.spyOn(journey, 'back');
+      await windows.back();
+      expect(ended).toEqual(['escape']);
+      expect(back).not.toHaveBeenCalled();
+    });
+
+    it('steps back when no show is on', async () => {
+      const { windows, ended, journey } = shown(false);
+      const back = vi.spyOn(journey, 'back');
+      await windows.back();
+      expect(ended).toEqual([]);
+      expect(back).toHaveBeenCalled();
+    });
+
+    it('does not page the ways while a show is on', () => {
+      const { windows, journey } = shown(true);
+      const more = vi.spyOn(journey, 'moreWays');
+      windows.moreWays();
+      expect(more).not.toHaveBeenCalled();
+    });
+
+    it('pages the ways when no show is on', () => {
+      const { windows, journey } = shown(false);
+      const more = vi.spyOn(journey, 'moreWays');
+      windows.moreWays();
+      expect(more).toHaveBeenCalled();
+    });
+
+    it('does not end the show in the reveal: the button does nothing there', async () => {
+      const { journey } = bench('gather');
+      const gate = new RevealGate();
+      gate.set('gather');
+      const ended: string[] = [];
+      const windows = gatedJourney(journey, gate, {
+        ways: journey.ways,
+        show: { active: true, end: (why) => void ended.push(why) },
+      });
+      await windows.back();
+      expect(ended).toEqual([]);
+    });
   });
 
   it('reads the journey as it is during the reveal', () => {
