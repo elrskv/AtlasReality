@@ -18,6 +18,8 @@ export interface Late {
   press: (id: KnowledgeId) => void;
   /** The question field or the answer window is open. */
   windows: () => boolean;
+  /** The sky shows the star of `id` now: only such a star can show its links. */
+  onSky: (id: KnowledgeId) => boolean;
   /** The constellation of an answer is showing itself. */
   revealing: () => boolean;
   /** The show holds the camera or its threads fade: the transfer to an answer waits. */
@@ -32,6 +34,7 @@ export function lateParts(): Late {
     show: () => false,
     press: () => undefined,
     windows: () => false,
+    onSky: () => false,
     revealing: () => false,
     busy: () => false,
   };

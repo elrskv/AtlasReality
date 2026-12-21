@@ -83,6 +83,13 @@ describe('linksOffer', () => {
   });
 });
 
+describe('a star the sky no longer shows', () => {
+  it('offers no «Связи» for its ways: the card lists them, the sky has nowhere to show them', () => {
+    expect(linksOffer(withWays, idle, false, false)).toEqual({ offer: 'none' });
+    expect(linksOffer(bare, idle, false, false)).toEqual({ offer: 'ask' });
+  });
+});
+
 describe('a failed links search overtaken (review of T21)', () => {
   it('gives way to ways or a card that came since', () => {
     expect(linksOffer(withWays, failed('AI is down'), false)).toEqual({ offer: 'show' });

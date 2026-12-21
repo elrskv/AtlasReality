@@ -198,7 +198,12 @@ export type LinksOffer =
  * star only the page knows, a service without the address, and during a flight. A card written, here or
  * elsewhere, keeps the AI out; the ways of the star are still shown.
  */
-export function linksOffer(view: KnowledgeView, writing: WritingInput, flying: boolean): LinksOffer {
+export function linksOffer(
+  view: KnowledgeView,
+  writing: WritingInput,
+  flying: boolean,
+  onSky = true,
+): LinksOffer {
   if (view.pageOnly === true) return { offer: 'none' };
   if (writing.kind === 'links' && writing.phase === 'writing') return { offer: 'waiting' };
   if (view.linksWriting) return { offer: 'waiting' };
@@ -209,7 +214,8 @@ export function linksOffer(view: KnowledgeView, writing: WritingInput, flying: b
     return { offer: 'failed', error: writing.error, retry: writing.retry !== false && !flying };
   }
   if (flying) return { offer: 'none' };
-  if (view.ways.length > 0) return { offer: 'show' };
+  // A star the sky no longer shows (its page was turned) has nowhere to show its ways: the card lists them.
+  if (view.ways.length > 0) return onSky ? { offer: 'show' } : { offer: 'none' };
   const cardBusy = view.cardWriting || writing.phase === 'writing';
   return view.card === null && view.linksAsk && !cardBusy ? { offer: 'ask' } : { offer: 'none' };
 }

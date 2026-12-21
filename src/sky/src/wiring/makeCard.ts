@@ -208,6 +208,7 @@ function makeWindow(
     savedBaseOf: (id) => book.savedBaseOf(id),
     now: () => browserClock.now(),
     flying: author.flying,
+    onSky: (id) => late.onSky(id),
   };
 }
 

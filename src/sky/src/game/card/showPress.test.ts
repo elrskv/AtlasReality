@@ -20,6 +20,7 @@ function pressBench() {
     ],
     begin: (id) => t.show.begin(id),
     onSky: (id) => t.store.get(id) !== undefined,
+    hasWays: (id) => (t.book.view(id)?.ways.length ?? 0) > 0,
     answering: () => t.ready.peek() || t.revealing.peek(),
     open: (id) => opened.push(id),
   });
@@ -53,6 +54,7 @@ describe('ShowPress', () => {
       windows: [{ open: () => false, close: () => (closed += 1) }],
       begin: () => true,
       onSky: () => true,
+      hasWays: () => true,
       answering: () => false,
       open: () => undefined,
     });
@@ -80,6 +82,14 @@ describe('ShowPress', () => {
   it('24: a star with no ways left: nothing, the message just goes', () => {
     const t = pressBench();
     t.press.press(3);
+    expect(t.show.active).toBe(false);
+    expect(t.opened).toEqual([]);
+  });
+
+  it('24: a star gone from the sky whose ways are gone too: nothing, the message just goes', () => {
+    const t = pressBench();
+    t.book.set(knowledgeView(12, []));
+    t.press.press(12);
     expect(t.show.active).toBe(false);
     expect(t.opened).toEqual([]);
   });

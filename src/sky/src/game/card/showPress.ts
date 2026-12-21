@@ -19,6 +19,8 @@ export interface ShowPressDeps {
   readonly begin: (id: KnowledgeId) => boolean;
   /** The sky shows the star of `id` now. */
   readonly onSky: (id: KnowledgeId) => boolean;
+  /** The knowledge of `id`, as the book holds it now, has ways. */
+  readonly hasWays: (id: KnowledgeId) => boolean;
   /** An answer waits for its transfer or reveals itself. */
   readonly answering: () => boolean;
   /** Open the window of a star, without flying. */
@@ -37,7 +39,8 @@ export class ShowPress {
   /** «Показать» of a message: the show, else the star's window when the sky no longer shows the star. */
   press(id: KnowledgeId): void {
     const { deps } = this;
-    if (this.show(id) || deps.answering() || deps.onSky(id)) return;
+    // A star gone from the sky with no ways left has nothing to show: the message just goes, as for one on it.
+    if (this.show(id) || deps.answering() || deps.onSky(id) || !deps.hasWays(id)) return;
     deps.open(id);
   }
 }

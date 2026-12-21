@@ -62,6 +62,7 @@ function showPress(deps: ShowDeps, show: LinksShow): ShowPress {
     ],
     begin: (id) => show.begin(id),
     onSky: (id) => stars.get(book.canonicalId(id)) !== undefined,
+    hasWays: (id) => (book.view(id)?.ways.length ?? 0) > 0,
     answering: () => director.ready.peek() || director.revealing.peek(),
     open: (id) => {
       journey.openCard(id);
@@ -81,6 +82,7 @@ function fillLate(deps: ShowDeps, show: LinksShow, windows: ReadonlySignal<boole
     press.press(id);
   };
   late.windows = () => windows.peek();
+  late.onSky = (id) => deps.stars.get(deps.book.canonicalId(id)) !== undefined;
   late.revealing = () => deps.director.revealing.peek();
   late.busy = () => show.busy();
 }

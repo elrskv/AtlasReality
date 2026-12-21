@@ -191,7 +191,8 @@ body {
   position: fixed;
   bottom: max(1rem, env(safe-area-inset-bottom));
   left: 50%;
-  z-index: 3;
+  /* Over the card's backdrop (10): «Читать», «Открыть», «Показать» are pressed with the card open. */
+  z-index: 11;
   max-width: calc(100% - 2rem);
   transform: translateX(-50%);
   /* The failure of a question may stand under the notices: one column, centred. */

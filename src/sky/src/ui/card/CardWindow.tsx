@@ -31,6 +31,8 @@ export interface CardDeps {
   readonly now: () => number;
   /** Whether a flight is on: the button of the links waits for the arrival (clarification 23). */
   readonly flying: ReadonlySignal<boolean>;
+  /** The sky shows the star of `id` now: only such a star can show its ways («Связи», clarification 24). */
+  readonly onSky: (id: KnowledgeId) => boolean;
 }
 
 interface Fly {
@@ -50,7 +52,7 @@ function Writing({ view, deps }: Dealing & { readonly view: KnowledgeView }): JS
   return (
     <CardWriting
       offer={cardOffer(view, input)}
-      links={linksOffer(view, input, deps.flying.value)}
+      links={linksOffer(view, input, deps.flying.value, deps.onSky(id))}
       now={deps.now}
       waitFor={(now, kind) =>
         waitOf(kind, writing.entries.value.get(writing.keyOf(id)), now, view.cardWritingP50Seconds)
