@@ -88,11 +88,44 @@ describe('the note of a press that waits for the other operation', () => {
     r.writing.resume();
     await flush();
     expect(r.writing.entries.value.get(1)?.phase).toBe('writing');
-    // The other ends: the tab that pressed would send now; this one looks for the card and finds it.
-    await r.clock.advance(2_000);
+    // The other ends; the owner is hidden and has not sent yet: this tab waits, however long.
+    await r.clock.advance(30_000);
+    expect(calls).toEqual([]);
+    expect(r.ends).toEqual([]);
+    expect(r.writing.entries.value.get(1)?.phase).toBe('writing');
+    // The owner sends again: this tab searches from that moment and settles the outcome into the note.
+    r.notes.update({ ...note(1, 'card', 32_000, false, 'tab1') });
+    await r.clock.advance(5_000);
     expect(calls).toEqual([]);
     expect(r.ends).toMatchObject([{ kind: 'card', result: 'ready', own: false }]);
-    expect(r.notes.held.get(1)).toMatchObject({ busy: true, outcome: null });
+    expect(r.notes.held.get(1)).toMatchObject({ pressedAt: 32_000, outcome: { result: 'ready' } });
+  });
+
+  it('another tab whose followed note is gone looks once without the note', async () => {
+    const r = rig({ knowledge: script(ok(linksView({ writing: true })), ok(linksView())) }, { tab: 'tab2' });
+    r.notes.save({ ...note(1, 'card', 0, true, 'tab1'), busy: true });
+    r.writing.resume();
+    await r.clock.advance(2_000);
+    r.notes.remove(1, 'old1');
+    await r.clock.advance(14_000);
+    expect(r.ends).toEqual([]);
+    expect(r.writing.entries.value.size).toBe(0);
+  });
+
+  it('a second 409 of either code ends the wait with the service text and «Повторить»', async () => {
+    for (const [first, second, press] of [
+      ['card-in-progress', 'links-in-progress', 'links'],
+      ['links-in-progress', 'card-in-progress', 'card'],
+    ] as const) {
+      const r = rig({
+        proposeLinks: script(busy(first), busy(second)),
+        writeCard: script(busy(first), busy(second)),
+        knowledge: script(ok(linksView())),
+      });
+      await (press === 'links' ? r.writing.links(1) : r.writing.write(1));
+      await r.clock.advance(10_000);
+      expect(r.writing.writingInput(1)).toEqual({ phase: 'failed', kind: press, error: 'занято' });
+    }
   });
 
   it('a snapshot with its own sign does not count as seen while it waits for the other', async () => {

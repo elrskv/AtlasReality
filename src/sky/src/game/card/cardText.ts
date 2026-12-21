@@ -147,7 +147,13 @@ export type CardOffer =
   | { readonly offer: 'write' }
   | { readonly offer: 'more' }
   | { readonly offer: 'waiting'; readonly kind: 'card' | 'more' }
-  | { readonly offer: 'failed'; readonly kind: 'card' | 'more'; readonly error: string | null }
+  | {
+      readonly offer: 'failed';
+      readonly kind: 'card' | 'more';
+      readonly error: string | null;
+      /** No «Повторить»: the same refusal would come again (404, 403 `dry-run-forbidden`). Absent when offered. */
+      readonly retry?: false;
+    }
   | { readonly offer: 'nothing' }
   /** A star only the page knows: the line «знание из пробного ответа — карточку не написать» (F002 1.1). */
   | { readonly offer: 'unsaved' };
@@ -169,7 +175,8 @@ export function cardOffer(view: KnowledgeView, writing: WritingInput): CardOffer
   if (view.cardWriting) return { offer: 'waiting', kind: view.card === null ? 'card' : 'more' };
   if (view.linksWriting) return { offer: 'nothing' };
   if (writing.phase === 'failed' && writing.kind !== 'links') {
-    return { offer: 'failed', kind: writing.kind, error: writing.error };
+    const failed = { offer: 'failed', kind: writing.kind, error: writing.error } as const;
+    return writing.retry === false ? { ...failed, retry: false } : failed;
   }
   if (view.card === null) return { offer: 'write' };
   if (view.trial !== null || view.card.extended) return { offer: 'nothing' };

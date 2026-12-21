@@ -54,9 +54,11 @@ export function searchOutcome(
     return answer.error.kind === 'service' && status === 404 && code === 'not-found' ? 'gone' : 'again';
   }
   const view = answer.value;
-  // Links end with a card as well, or with ways; with neither the service has nothing to say (clarification 24).
-  if (finished(kind, view) || (kind === 'links' && view.ways.length > 0)) return 'ready';
+  // Links end with a card as well, or with ways once the sign is down; with neither the service has nothing to
+  // say (clarification 24). Ways seen while the sign is still up are not the end yet.
+  if (finished(kind, view)) return 'ready';
   if (signOf(kind, view)) return 'wait';
+  if (kind === 'links' && view.ways.length > 0) return 'ready';
   if (note.seenWriting) return kind === 'links' ? 'forget' : 'not-written';
   return now - note.pressedAt < FORGET_AFTER_MS ? 'wait' : 'forget';
 }

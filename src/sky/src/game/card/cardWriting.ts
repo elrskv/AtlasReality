@@ -9,6 +9,7 @@ import { writtenOutcome, type WritingKind } from './cardSearch';
 import { waitBusy, type BusyHost } from './writingBusy';
 import { noticeForeign, type ForeignHost } from './writingForeign';
 import { postWriting, type PostHost } from './writingPost';
+import { followOwner, type WatchHost } from './writingWatch';
 import { searchFor, type SearchHost } from './writingSearch';
 import type { CardWritingDeps, Writing } from './writingTypes';
 import type { KnowledgeId, KnowledgeView, WrittenKnowledge } from '../core/model';
@@ -70,6 +71,8 @@ export class CardWriting {
   /** The same wait for a note of another tab: the tab that pressed sends again; this one only looks on. */
   private readonly watching: BusyHost<Run>;
 
+  private readonly following: WatchHost<Run>;
+
   private readonly posting: PostHost<Run>;
 
   constructor(private readonly deps: CardWritingDeps) {
@@ -100,12 +103,10 @@ export class CardWriting {
     };
     this.watching = {
       ...this.waiting,
-      // The tab that pressed sends now and owns the note: this one looks for the end without touching the note.
-      resend: (id, run) => {
-        this.set(id, { ...run, pressedAt: deps.clock.now(), busy: false, seenWriting: false, noted: false });
-        void this.search(id, run.op, true);
-      },
+      // The tab that pressed sends now: this one follows the note (`writingWatch.ts`).
+      resend: (id, run) => void followOwner(this.following, id, run.op),
     };
+    this.following = this.follower();
     this.posting = {
       book: deps.book,
       dryPage: deps.dryPage,
@@ -189,6 +190,26 @@ export class CardWriting {
   /** An accepted knowledge: a writing it tells of and no writing here knows is another device's. */
   noticed(view: KnowledgeView): void {
     noticeForeign(this.foreign, view);
+  }
+
+  /** Following another tab's note while it waits for the other operation (`writingWatch.ts`). */
+  private follower(): WatchHost<Run> {
+    const { clock, sight, notes } = this.deps;
+    return {
+      clock,
+      sight,
+      run: (id) => this.runs.get(id),
+      live: (id, op) => this.live(id, op),
+      note: (id, op) => notes.load().find((n) => n.id === id && n.op === op),
+      adopt: (id, run, note) => {
+        const from =
+          note === null
+            ? { noted: false, pressedAt: clock.now(), seenWriting: false }
+            : { noted: true, pressedAt: note.pressedAt, seenWriting: note.seenWriting };
+        this.set(id, { ...run, ...from, busy: false });
+        void this.search(id, run.op, true);
+      },
+    };
   }
 
   private mark(): string {

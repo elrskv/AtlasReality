@@ -40,9 +40,9 @@ export async function postWriting<R extends PostRun>(
   const result = await sendWriting(host.book, run.kind, id);
   if (!host.live(id, run.op)) return;
   const verdict = postOutcome(result, host.dryPage, run.kind);
-  // The other operation holds it a second time: no more waiting, the service's text and «Повторить».
-  const outcome =
-    verdict === 'busy' && resent && !result.ok ? { failed: result.error.message, retry: true } : verdict;
+  // A second 409, whatever its code: no more waiting, the service's text and «Повторить» (clarification 5).
+  const again = resent && !result.ok && result.error.status === 409;
+  const outcome = again ? { failed: result.error.message, retry: true } : verdict;
   if (outcome === 'ready' && result.ok) {
     host.answered(id, run, result.value);
   } else if (outcome === 'search') {

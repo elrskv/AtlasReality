@@ -221,6 +221,16 @@ describe('cardOffer', () => {
     });
   });
 
+  it('keeps «Повторить» away when the same refusal would come again (403, 404)', () => {
+    const refused = { phase: 'failed', kind: 'card', error: 'нельзя', retry: false } as const;
+    expect(cardOffer(knowledgeView(1), refused)).toEqual({
+      offer: 'failed',
+      kind: 'card',
+      error: 'нельзя',
+      retry: false,
+    });
+  });
+
   it('waits, without «Повторить», when another tab began writing after a local failure', () => {
     const writing = { ...knowledgeView(1), cardWriting: true };
     expect(cardOffer(writing, { phase: 'failed', kind: 'card', error: 'timeout' })).toEqual({

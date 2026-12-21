@@ -154,9 +154,14 @@ describe('localCardNotes', () => {
     local(storage).save(note(5, 'a'));
     local(storage).update(note(5, 'a', { busy: true }));
     expect(local(storage).load()).toEqual([note(5, 'a', { busy: true })]);
-    // A late writer of the same press that does not know of the wait keeps it.
+    // A tab that read the press before the wait judges it by the search table: its sign and outcome are refused.
     local(storage).update(note(5, 'a', { seenWriting: true }));
-    expect(local(storage).load()).toEqual([note(5, 'a', { busy: true, seenWriting: true })]);
+    local(storage).settle(note(5, 'a'), { result: 'forgotten', at: 1500 });
+    expect(local(storage).load()).toEqual([note(5, 'a', { busy: true })]);
+    local(storage).settle(note(5, 'a', { busy: true }), { result: 'ready', at: 1600 });
+    expect(local(storage).load()).toEqual([
+      note(5, 'a', { busy: true, outcome: { result: 'ready', at: 1600 } }),
+    ]);
     local(storage).update(note(5, 'a', { pressedAt: 2000 }));
     expect(local(storage).load()).toEqual([note(5, 'a', { pressedAt: 2000 })]);
   });

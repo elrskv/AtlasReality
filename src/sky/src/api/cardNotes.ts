@@ -87,12 +87,12 @@ function rewrite(storage: LocalStorageLike, note: WritingNote): void {
     // `pressedAt` is the generation of the press: a writer that holds an older one writes nothing.
     if (stored !== null && stored.pressedAt > note.pressedAt) return;
     const same = stored?.pressedAt === note.pressedAt;
-    // A wait for the other operation, once begun, stays begun within the same press.
-    const busy = same && stored.busy === true ? { busy: true as const } : {};
+    // A writer that read the press before it began to wait for the other operation judges it by the search
+    // table, which the wait suspends: its outcome and its sign are not this press's.
+    if (same && stored.busy === true && note.busy !== true) return;
     const merged: WritingNote = same
       ? {
           ...note,
-          ...busy,
           outcome: stored.outcome ?? note.outcome,
           seenWriting: note.seenWriting || stored.seenWriting,
         }

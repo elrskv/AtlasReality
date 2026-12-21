@@ -91,9 +91,11 @@ function cardPart(
           <p class="card__problem card__problem--inline" role="alert">
             {offer.error ?? (offer.kind === 'card' ? s.cardWritingFailed : s.cardMoreFailed)}
           </p>
-          <button type="button" class="card__button" onClick={actions.retry}>
-            {s.cardRetry}
-          </button>
+          {offer.retry !== false && (
+            <button type="button" class="card__button" onClick={actions.retry}>
+              {s.cardRetry}
+            </button>
+          )}
         </>
       );
     case 'unsaved':

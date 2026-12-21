@@ -41,6 +41,10 @@ describe('searchOutcome for links (clarification 24, «Занято»)', () => {
     expect(searchOutcome('links', ok(view({ linksWriting: true })), unseen, 99_000)).toBe('wait');
   });
 
+  it('ways seen while the sign is still true are not the end yet -> wait', () => {
+    expect(searchOutcome('links', ok(view({ linksWriting: true, ways: true })), seen, 0)).toBe('wait');
+  });
+
   it('the sign is false and there are ways -> ready', () => {
     expect(searchOutcome('links', ok(view({ ways: true })), unseen, 0)).toBe('ready');
   });
