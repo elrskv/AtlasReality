@@ -41,9 +41,9 @@
 - [x] T26
 - [x] T27 — `linksOffer` в `cardText.ts`, кнопка «Связи» и ошибка с «Повторить» в `CardWriting.tsx`, `CardDeps` с `actions` и сигналом `flying`, ключ `linksFailed`
 - [x] T28 — `wiring/makeShow.ts`, `game/card/showWiring.ts` (`Late`, `ShowSide`), `api/browserCard.ts`; `main.ts` 324 строки
-- [ ] T29
+- [x] T29 — журналы прогона 7–11 (`docs/qa/F002-test-cases.en.md`), BUG-025 закрыт
 - [x] T30 — `types.gen.ts` из `openapi/v1.json` B004; `linksWire.interim.ts` удалён; `linksWriting` и `confirmed` обязательны, `linksAsk` истинно у всякого знания сервиса; 5091 (`atlas_test`) отдаёт оба поля
-- [ ] T31
+- [x] T31 — журналы 8, 12, 13 (`atlas_qa` на 5190 с тем же посевом, что у `atlas_try`); утечки — журнал 12; `spec-reviewer` — замечания внесены (aa430e5). Только модульными тестами и прогоном на подставном сервисе покрыты: 12a для карточки внутри перелёта (`outcomes.test.ts`; путь сообщения — 12b), 3d (журнал 7), возврат в первую вкладку 12h (`cardWritingTabs.test.ts`), вторая половина 13d (`linksShow`), 13h целиком (`linksShow.test.ts`, `journeyStage.test.ts`), T13 5a/5b, 6, 8b/d/e, 4c–e (приняты в 1.1, код не менялся). Принято ассистентом, автор может потребовать прогон
 - [ ] T32
 
 ## Что всплыло по ходу
