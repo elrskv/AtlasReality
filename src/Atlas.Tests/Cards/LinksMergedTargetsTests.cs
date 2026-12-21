@@ -31,18 +31,19 @@ public sealed class LinksMergedTargetsTests(TestDatabase database, CardChecksFac
         Assert.Equal(
             0,
             await CountAsync("link", $"from_id = {star} AND to_id IN (SELECT id FROM atlas.knowledge WHERE merged_into_id IS NOT NULL)"));
-        Assert.Equal(1, await CountAsync("knowledge", $"title = '{first}'"));
+        Assert.Equal(1, await ScalarAsync<long>("SELECT count(*) FROM atlas.knowledge WHERE title = $1", first));
     }
 
     // A knowledge with a name of its own that went into another.
     private Task<int> MergedAsync(string title, int into)
     {
         return ScalarAsync<int>(
-            $"""
-            WITH k AS (INSERT INTO atlas.knowledge (title, origin, merged_into_id) VALUES ($1, 'ai', {into}) RETURNING id),
+            """
+            WITH k AS (INSERT INTO atlas.knowledge (title, origin, merged_into_id) VALUES ($1, 'ai', $2) RETURNING id),
             n AS (INSERT INTO atlas.name (knowledge_id, name, norm, source) SELECT id, $1, atlas.norm($1), 'ai' FROM k)
             SELECT id FROM k
             """,
-            title);
+            title,
+            into);
     }
 }

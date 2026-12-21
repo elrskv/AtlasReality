@@ -16,7 +16,7 @@ For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file
   6. T36: refresh the copies — `atlas_seed`; `atlas_test` and `atlas_try` with `Seed-Replay.ps1`; `atlas_qa` through `Deploy-Qa.ps1`, telling QA first. Put the new star numbers in the replay README and send them to FRONT.
 
   The rehearsal (T33) passed on the backup of 20 Dec, 13:57. It does not replace the fresh backup.
-- **Not checked by GPT** (the caps were reached on 20 Dec; Fable reviewed instead): 2189f19, bb6d7ec, e6cd3f5, 7a45c64, 347a39f, and the third-round edit of `tasks.ru.md`. After the reset, run a diff check per commit and one check of the tasks document.
+- **GPT re-check done** (21 Dec): the five B004 commits and the tasks document are checked, verdicts recorded, findings fixed. The release now has T35а: the PO starts the release build on 5090. T32 and T36 are this session's own work, not an executor's, because `New-Copy.ps1` reads `atlas_probe`.
 - **FRONT** has the OpenAPI, the replay set and the star numbers of `atlas_test` and `atlas_try` (replay README, section "Proposed links"). Each links POST on a copy uses up the recorded answer and writes links, so reseed to repeat.
 - The 409 code is the bare ProblemDetails `type`. At most one of `cardWriting` and `linksWriting` is ever true.
 - **Waiting, not in work:** B001 1.5 (the route starts with the subject) is approved but deferred until after B004 and F002 1.2 (§185). Do not touch `Features/Questions/**` before then.
