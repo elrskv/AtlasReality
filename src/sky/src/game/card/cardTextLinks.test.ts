@@ -90,10 +90,24 @@ describe('a star the sky no longer shows', () => {
   });
 
   it('the window lists the ways of a star without a card when the sky does not show it', () => {
-    expect(listedLinks(withWays, false)).toEqual(withWays.ways);
+    expect(listedLinks(withWays, false).map(({ link }) => link)).toEqual(withWays.ways);
     expect(listedLinks(withWays, true)).toEqual([]);
     const carded = knowledgeView(1, [way(2)], cardOf());
-    expect(listedLinks(carded, false)).toBe(carded.card?.links);
+    expect(listedLinks(carded, false).map(({ mark }) => mark)).toEqual(carded.card?.links.map(() => null));
+  });
+
+  it('keeps the marks of the AI on the ways it lists (article 10): «создано ИИ», «✓» for a confirmed target', () => {
+    const proposed = knowledgeView(1, [
+      { ...way(2), claim: 'связь', confirmed: true },
+      { ...way(3), claim: 'связь', confirmed: false },
+      way(4),
+    ]);
+    expect(listedLinks(proposed, false).map(({ mark }) => mark)).toEqual([
+      { aiMade: true, confirmed: true },
+      { aiMade: true, confirmed: false },
+      // A way of the rule carries no claim: no mark.
+      { aiMade: false, confirmed: false },
+    ]);
   });
 });
 

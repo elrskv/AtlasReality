@@ -11,6 +11,7 @@ import type {
   Mention,
   Verification,
 } from '../core/model';
+import { wayMark, type WayMark } from './proposed';
 
 /**
  * A piece of a paragraph: plain text; a word that is a star itself (a button that flies there); or a word of a
@@ -204,9 +205,16 @@ export type LinksOffer =
  * turned) cannot show its ways in the sky, so the window lists them: links the AI found stay in reach
  * (clarification 24).
  */
-export function listedLinks(view: KnowledgeView, onSky: boolean): readonly CardLink[] {
-  if (view.card !== null) return view.card.links;
-  return onSky ? [] : view.ways;
+export function listedLinks(view: KnowledgeView, onSky: boolean): readonly ListedLink[] {
+  if (view.card !== null) return view.card.links.map((link) => ({ link, mark: null }));
+  // The ways keep the marks of their plates in the sky (constitution, article 10): «создано ИИ» and «✓».
+  return onSky ? [] : view.ways.map((way) => ({ link: way, mark: wayMark(view, way) }));
+}
+
+/** A link the window lists, with the mark of a way the AI proposed; `null` for a card's link (the card is marked). */
+export interface ListedLink {
+  readonly link: CardLink;
+  readonly mark: WayMark | null;
 }
 
 export function linksOffer(
