@@ -32,7 +32,7 @@ Atlas of Knowledge (repository AtlasReality): the author's personal tool for exp
 - Order: spec draft → clarify-check → blind check → author's approval → plan → tasks → code → review → tester → acceptance. Skills: `/spec-new`, `/spec-clarify`, `/spec-plan`, `/spec-tasks`; `/spec-approve` and `/spec-accept` are the author's words only.
 - An approved spec is never edited silently: a behaviour change is a new version and a new approval. Every spec has a "check against the constitution" section.
 - Product code lives in `src/`; the hook `.claude/hooks/spec_gate.py` blocks edits there without an approved spec — do not bypass it. Code of probes (`prototype/`) is never moved into `src/` (article 27).
-- Blind check is GPT's (Codex, skill `cross-check`), automatic after a commit; caps: 40 a day, 3 per document in 24 h. Caps reached: Fable reviews instead, then Opus, else wait; mark "not checked by GPT" for a re-check (§99–100).
+- Blind check is GPT's (Codex, skill `cross-check`), automatic after a commit; caps: 40 a day, 3 per document in 24 h. Caps reached or GPT down: Fable reviews instead, then Opus, then Sonnet — a review never blocks work (§189); mark "not checked by GPT" for a re-check (§99–100).
 - A probe (`docs/probes/NNN-*.ru.md`): a question, throwaway code in `prototype/`, a recorded result. For looks, the game loop and measurements.
 - The author's decision goes into the journal and is committed at once, with its consequences (constitution, backlog, registers). Approval and acceptance are separate commits.
 - OMC (`oh-my-claudecode`) is a tool inside SDD: its code-writing modes only within an approved spec, multi-agent modes only on the author's word. Never run `omc-setup --global`.
