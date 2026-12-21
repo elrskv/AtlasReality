@@ -180,3 +180,25 @@ Observations, not filed:
 - The debug panel (`?debug`) covers a star at the top of a 390 px screen, so a touch there hits the panel; dev only.
 
 Not run: 14 on the real backend (T29–T31), 13a–e, 13f, 13h, 12c, 12e–h, 14b, 14d, 14e, 14g, the real-tier screenshots of lit neighbours on a phone beyond the two shots, `?meter`, 9b/9d (author).
+
+## Run log 8 — F002 1.2 T29–T31 on c198a9a (stub, then the real service)
+
+Frozen deploy of c198a9a (`Deploy-Qa -ResetDatabase`): stub on 5193 for T29; the real service for T31 on my own copy `atlas_qa` (qa-write 5190, qa-replay 5191 = cannot write, replay AI, the seed of the replay README: R 2132584, R2 2132579, R3 2132580, R4 2132577, R5 2132578, S 2132583). Not `atlas_try`/5093: same code, but frozen and not shared. Headless Chrome, full tier, PC; phone width for the message line. A newer commit 5720f37 (GPT fixes on c198a9a) exists and is not covered.
+
+| Case | Result |
+|---|---|
+| 14a R, «Связи» (real) | PASS: window closes, «ищутся связи…» 22 s, show with «✓ Домашняя обсерватория автора»; server: four ways (Свет ✓, Домашняя обсерватория ✓, two without ✓) |
+| 14b R2 reload during the wait (real) | PASS: «ищутся связи…» again after reload (`linksWriting` true), paths after ~22 s |
+| 14c S (real) | PASS: window opens by itself with «ИИ ответил не по форме: в нём нет объекта JSON.» + «Повторить», nothing stored; retry gives the show |
+| 14d R, «Написать карточку» after 14a | PASS: ways become the card's four links |
+| 14e qa-replay (cannot write), R5 | PASS: «ищутся связи…» 22 s, the dry show («✓ Домашняя обсерватория»), server has no ways; after a reload «Связи» is back. The second-tab part not sampled cleanly (the first tab is hidden while a second one is in front, so it neither shows nor resolves until visible) |
+| 14f two tabs, card first (R3), links first (R4) (real) | PASS: the waiting tab shows «ищутся связи…»/«пишется…», then the other operation; R3 has no `links` generation, R4 one `links` and one `card` |
+| 12e J2 write, reload while `cardWriting` true | PASS: «пишется…» resumes, the window opens by itself at ~22 s with the card |
+| 12f/8e qa-replay, press and reload at once | PASS: «пишется…» gone by ~11 s, no window, no message |
+| Stub: 14b reload, dry (message «Пробный прогон: …», no show), message over an open card | PASS: «Показать» closes the card and starts the show |
+| c198a9a 1: message above the card backdrop | PASS (clicking «Показать» with a card open works) |
+| c198a9a 1: at 390 px the line does not cover the card's own buttons | PASS, but BUG-025 (minor): the line is a five-line wrapped pill covering the bottom controls |
+| c198a9a 1: keyboard reaches the line while a card is open | NO: Tab cycles inside the card only (answered, noted in BUG-025) |
+| c198a9a 2–3: paged-away star's card / «Показать» with no ways | not run (needs paging scenarios) |
+
+Not run: 13a–d, 13f, 13h, 12c, 12g, 12h as a whole, 14g (unit), leaks, spec-reviewer, `?meter`; 9a/9b stay with the author.
