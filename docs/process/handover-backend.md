@@ -8,6 +8,7 @@ For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file
 - **Code:** on main up to 347a39f. The full suite is green on a seeded `atlas_test` (1455 tests).
 - **QA:** B004 went to AtlasReality-QA at 347a39f on 20 Dec. QA deploys with `Deploy-Qa.ps1`, which migrates and seeds `atlas_qa`. Bugs come back to this session; QA tells the PO only "no open blocker/major".
 - **Next:** the release step (T34–T36) ships with F002 1.2 as one release (§188, 645180d: «ок, вместе с F002 1.2»). Hold it until the PO sends the go after F002 1.2 is accepted.
+- **After the release: B004 1.1** (§190, 5589e9c; «такое можно приписать по сути к любой теме» / «да, давай»): links must not lead to too-general topics («История», «Наука», «Человек», «Физика»…) unless the star itself is about them. Draft the spec only after the release: a ban in the links and card prompts plus a database-side cut (e.g. by in-degree). The threshold and scope are this session's choice, recorded as the author's to cancel. It does not hold the release.
   1. The PO stops 5090.
   2. A fresh `backup.ps1 -Scope author`, checked with `verify.ps1`.
   3. `Compare-Content -Database atlas_probe -Phase before`.
