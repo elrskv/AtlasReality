@@ -32,33 +32,33 @@ What the screenshots do not prove:
 
 | What | When it appears | When it leaves | What it costs on screen | Where in the code |
 |---|---|---|---|---|
-| Constellations of past questions: stars and route ribbons | On entry, all at once | **Never** | Every ribbon is warm, with running lights, like the current question's. At a star, ribbons of other routes cut across the screen ([PC 3](sky-clarity/pc-03-new-answer-over-old.png), [PC 7](sky-clarity/pc-07-third-question.png)) | `game/journey/journey.ts` (batch `sky`), `game/sky/linkSet.ts` (`routeLinks` walks every constellation) |
+| Constellations of past questions: stars and route ribbons | On entry, all at once | **Never** | Every ribbon is warm, with running lights, like the current question's. At a star, ribbons of other routes cut across the screen ([PC 3](sky-clarity/pc-03-new-answer-over-old.jpg), [PC 7](sky-clarity/pc-07-third-question.jpg)) | `game/journey/journey.ts` (batch `sky`), `game/sky/linkSet.ts` (`routeLinks` walks every constellation) |
 | Stars: a visited one burns, an unvisited one is dimmed | A visited one — from the first arrival | **Never** | Two states. There is no "star of the current question" state | `game/sky/stars.ts` (`kindle`), `engine/core/look.ts` (`dimBrightness`) |
 | The session's trail: ribbons of flights aside from the route | With the flight | Only with a page reload | A pale ribbon standing still | `game/journey/trailMarks.ts` (batch `trail`) |
 | Ways of the current star | On arrival: three («исследователь») or all («атлас») | On leaving, by themselves | Three stars with ribbons and names | `game/journey/waysView.ts` (batch `ways`) |
 | «Другие пути» | On the button | The next three replace the previous | Nothing beyond three | `game/sky/ways.ts` |
 | The «Связи» show | On the button in the knowledge window | Escape, «Назад», a tap on the empty sky | A fourth way to see the same links | `game/card/linksShow.ts` |
-| Star names | At once: the current star, the route's stars, the ways (up to 16 on PC, up to 6 on the phone) | When the star changes; none at the whole-sky level | The number is bounded. But stars of other constellations in the frame have no names, and on bright gas the names cannot be read ([PC 6](sky-clarity/pc-06-links-on-bright-gas.png)) | `game/labels/starLabels.ts`, `labelLayout.ts` |
+| Star names | At once: the current star, the route's stars, the ways (up to 16 on PC, up to 6 on the phone) | When the star changes; none at the whole-sky level | The number is bounded. But stars of other constellations in the frame have no names, and on bright gas the names cannot be read ([PC 6](sky-clarity/pc-06-links-on-bright-gas.jpg)) | `game/labels/starLabels.ts`, `labelLayout.ts` |
 | The plate of the star under the cursor or after a tap | Hover, first tap | When the cursor leaves | One | `game/labels/labels.ts` |
-| Areas at constellations | At the whole-sky level | While the camera is far | One per constellation. They repeat («Физика» twice), stack in a column, and do not name the question ([PC 8](sky-clarity/pc-08-whole-sky.png), [phone 4](sky-clarity/phone-04-whole-sky.png)) | `game/labels/labels.ts` (`areaLabels`) |
+| Areas at constellations | At the whole-sky level | While the camera is far | One per constellation. They repeat («Физика» twice), stack in a column, and do not name the question ([PC 8](sky-clarity/pc-08-whole-sky.jpg), [phone 4](sky-clarity/phone-04-whole-sky.jpg)) | `game/labels/labels.ts` (`areaLabels`) |
 | The top line: «Назад», area and star name, ⌖ | Always | **Never** | The star's name is written twice: at the top and under the star. At the whole-sky level the line still names one star | `ui/shell/TopBar.tsx` |
 | The buttons at the bottom: «Читать», «Дальше по маршруту», «Другие пути», «Спросить», «Ответ», the modes | Always | **Never** | Up to seven buttons. On the phone — three rows, the bottom quarter of the screen. At the whole-sky level «Читать» is still there | `ui/shell/mount.tsx` (`Dock`), `ui/sky/WaysButtons.tsx` |
 | The «ИИ отвечает…» sign | When the question is sent | After the constellation has shown itself | A plate in the corner | `ui/answer/QuestionWindow.tsx` |
-| The answer's fog and the reveal | While the AI answers | By itself: it spreads along the route in a few seconds | The reveal runs over the earlier constellations ([phone 1](sky-clarity/phone-01-reveal.png)) | `game/reveal/` |
-| The answer window | Only on the «Ответ» button | «Закрыть» | Only the last answer, and only in this tab ([PC 4](sky-clarity/pc-04-answer-window.png)) | `api/lastAnswer.ts`, `ui/answer/AnswerButton.tsx` |
-| The card window | Double click, «Читать» | × | The links are named up to four times: words in the text, the «Связи» button, the «Связи» list, the «Области» buttons ([PC 5](sky-clarity/pc-05-card.png)) | `ui/card/CardWindow.tsx` |
+| The answer's fog and the reveal | While the AI answers | By itself: it spreads along the route in a few seconds | The reveal runs over the earlier constellations ([phone 1](sky-clarity/phone-01-reveal.jpg)) | `game/reveal/` |
+| The answer window | Only on the «Ответ» button | «Закрыть» | Only the last answer, and only in this tab ([PC 4](sky-clarity/pc-04-answer-window.jpg)) | `api/lastAnswer.ts`, `ui/answer/AnswerButton.tsx` |
+| The card window | Double click, «Читать» | × | The links are named up to four times: words in the text, the «Связи» button, the «Связи» list, the «Области» buttons ([PC 5](sky-clarity/pc-05-card.jpg)) | `ui/card/CardWindow.tsx` |
 | The message line | The end of a card's writing, a failed flight | About a card — after 8 seconds; about a flight — on a touch or the next flight | One line | `game/card/notices.ts` |
 | The ring over a star and «пишется…» | While the AI writes a card | With the answer | One ring per star | `engine/card/writingRing.ts` |
 
 What the table says: everything that belongs to the current star leaves by itself and is bounded in number. What does not leave belongs to the past: constellations, burning stars, the trail. And the panel of buttons does not leave, because it does not know how far the camera is.
 
-One question on an empty sky looks clean: [PC 1](sky-clarity/pc-01-first-question.png). The chaos comes with the third or fourth question.
+One question on an empty sky looks clean: [PC 1](sky-clarity/pc-01-first-question.jpg). The chaos comes with the third or fourth question.
 
 ## 4. What of this is clutter, and why
 
-1. **There is no "now".** Past constellations compete with the current one for attention: the same brightness, the same running lights. At a star of the current route there are five or six ribbons in the frame, and only one of them is its route ([PC 7](sky-clarity/pc-07-third-question.png)). Entering the sky shows ribbons without a single word ([PC 2](sky-clarity/pc-02-returning-sky.png)).
+1. **There is no "now".** Past constellations compete with the current one for attention: the same brightness, the same running lights. At a star of the current route there are five or six ribbons in the frame, and only one of them is its route ([PC 7](sky-clarity/pc-07-third-question.jpg)). Entering the sky shows ribbons without a single word ([PC 2](sky-clarity/pc-02-returning-sky.jpg)).
 2. **Nothing leaves.** The past has neither a lifetime nor a "put away" gesture. The sky can only grow.
-3. **The distances do not differ in meaning.** The accepted game design ([section 5](../concept/design-01-game-design.en.md)) promised three levels: the sky — all expeditions, the constellation — one question, the star — one knowledge. In the product it is the same set of things at a different scale. From afar the constellations merge into a tangle while the panel still offers «Читать» ([PC 8](sky-clarity/pc-08-whole-sky.png)).
+3. **The distances do not differ in meaning.** The accepted game design ([section 5](../concept/design-01-game-design.en.md)) promised three levels: the sky — all expeditions, the constellation — one question, the star — one knowledge. In the product it is the same set of things at a different scale. From afar the constellations merge into a tangle while the panel still offers «Читать» ([PC 8](sky-clarity/pc-08-whole-sky.jpg)).
 4. **History cannot be recalled.** The question's text is nowhere on the sky. Which constellation came from which question cannot be told. The answer to the question before last cannot be opened, though the service keeps it (`GET /api/questions/{id}`). The game design promised a line "step and question" and a count "3 of 6" — they are not there.
 5. **Duplicates.** The current star's name — twice. The links — in four ways: three ways, «атлас», the «Связи» show, the list in the card.
 
@@ -66,12 +66,12 @@ One question on an empty sky looks clean: [PC 1](sky-clarity/pc-01-first-questio
 
 | | PC (full tier) | Phone (simple tier) |
 |---|---|---|
-| The main trouble | Ribbons of other routes, and gas on which names cannot be read | The same ribbons on a narrow screen take almost the whole sky ([phone 2](sky-clarity/phone-02-star.png)) |
-| Names | Up to 16 ways, hard to read on bright gas | Up to 6 ways; the name at the top runs into stars ([phone 1](sky-clarity/phone-01-reveal.png)) |
+| The main trouble | Ribbons of other routes, and gas on which names cannot be read | The same ribbons on a narrow screen take almost the whole sky ([phone 2](sky-clarity/phone-02-star.jpg)) |
+| Names | Up to 16 ways, hard to read on bright gas | Up to 6 ways; the name at the top runs into stars ([phone 1](sky-clarity/phone-01-reveal.jpg)) |
 | Buttons | One row at the bottom, out of the way | Three rows, the bottom quarter of the screen |
 | Finding out what a star is | Hover | Tap — a separate action for every star |
-| The whole-sky level | A tangle in the middle, emptiness around | A tangle and four areas in a column ([phone 4](sky-clarity/phone-04-whole-sky.png)) |
-| Windows | The window covers the middle, the sky shows at the sides | The window covers almost the whole sky ([phone 3](sky-clarity/phone-03-card.png)) — fine, it reads well |
+| The whole-sky level | A tangle in the middle, emptiness around | A tangle and four areas in a column ([phone 4](sky-clarity/phone-04-whole-sky.jpg)) |
+| Windows | The window covers the middle, the sky shows at the sides | The window covers almost the whole sky ([phone 3](sky-clarity/phone-03-card.jpg)) — fine, it reads well |
 
 The phone has no hover, so everything that on PC is "visible if you point at it" costs a tap there. Hence a rule for any direction: on the phone the excess must be removed, not hidden behind hover.
 
@@ -165,15 +165,15 @@ Small things that do not depend on the direction and remove the duplicates:
 
 | File | What it shows |
 |---|---|
-| [`pc-01-first-question.png`](sky-clarity/pc-01-first-question.png) | The first question on an empty sky, the cursor on a way: clean |
-| [`pc-02-returning-sky.png`](sky-clarity/pc-02-returning-sky.png) | Entering a sky with three earlier constellations: not a single word |
-| [`pc-03-new-answer-over-old.png`](sky-clarity/pc-03-new-answer-over-old.png) | A new answer of 12 steps laid over the earlier ones |
-| [`pc-04-answer-window.png`](sky-clarity/pc-04-answer-window.png) | The answer window |
-| [`pc-05-card.png`](sky-clarity/pc-05-card.png) | The card: the links named four times |
-| [`pc-06-links-on-bright-gas.png`](sky-clarity/pc-06-links-on-bright-gas.png) | The «атлас» mode on bright gas: the names cannot be read |
-| [`pc-07-third-question.png`](sky-clarity/pc-07-third-question.png) | The third question: ribbons of other routes through the current star |
-| [`pc-08-whole-sky.png`](sky-clarity/pc-08-whole-sky.png) | The whole sky: a tangle, areas in a column, the star's buttons still there |
-| [`phone-01-reveal.png`](sky-clarity/phone-01-reveal.png) | Phone: the answer's reveal over the earlier constellations |
-| [`phone-02-star.png`](sky-clarity/phone-02-star.png) | Phone: at a star, three rows of buttons |
-| [`phone-03-card.png`](sky-clarity/phone-03-card.png) | Phone: the knowledge window |
-| [`phone-04-whole-sky.png`](sky-clarity/phone-04-whole-sky.png) | Phone: the whole sky |
+| [`pc-01-first-question.jpg`](sky-clarity/pc-01-first-question.jpg) | The first question on an empty sky, the cursor on a way: clean |
+| [`pc-02-returning-sky.jpg`](sky-clarity/pc-02-returning-sky.jpg) | Entering a sky with three earlier constellations: not a single word |
+| [`pc-03-new-answer-over-old.jpg`](sky-clarity/pc-03-new-answer-over-old.jpg) | A new answer of 12 steps laid over the earlier ones |
+| [`pc-04-answer-window.jpg`](sky-clarity/pc-04-answer-window.jpg) | The answer window |
+| [`pc-05-card.jpg`](sky-clarity/pc-05-card.jpg) | The card: the links named four times |
+| [`pc-06-links-on-bright-gas.jpg`](sky-clarity/pc-06-links-on-bright-gas.jpg) | The «атлас» mode on bright gas: the names cannot be read |
+| [`pc-07-third-question.jpg`](sky-clarity/pc-07-third-question.jpg) | The third question: ribbons of other routes through the current star |
+| [`pc-08-whole-sky.jpg`](sky-clarity/pc-08-whole-sky.jpg) | The whole sky: a tangle, areas in a column, the star's buttons still there |
+| [`phone-01-reveal.jpg`](sky-clarity/phone-01-reveal.jpg) | Phone: the answer's reveal over the earlier constellations |
+| [`phone-02-star.jpg`](sky-clarity/phone-02-star.jpg) | Phone: at a star, three rows of buttons |
+| [`phone-03-card.jpg`](sky-clarity/phone-03-card.jpg) | Phone: the knowledge window |
+| [`phone-04-whole-sky.jpg`](sky-clarity/phone-04-whole-sky.jpg) | Phone: the whole sky |
