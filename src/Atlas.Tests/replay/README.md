@@ -67,20 +67,21 @@ process: without a restart S answers well at once). `Deploy-Qa.ps1` seeds `atlas
 afterwards: `GET /api/sky` contains the numbers of R-R5, S and J2. Note: `POST /links` on a handed-over instance consumes the
 answers (the counter and the written links), so a branch is tried once per copy and restart.
 
-Numbers as seeded on 20 December 2026 (B004 T32; a new `New-Copy.ps1` of the copy gives new ones, the Seed-Replay output is the truth):
+Numbers as seeded on 27 December 2026 (B004 T36, after release v0.1.5; a new `New-Copy.ps1` of the copy gives new ones, the
+Seed-Replay output is the truth):
 
 | Star | `atlas_test` (5091) | `atlas_try` (5093) |
 |---|---|---|
-| R "Эффект стеклянного маятника" | 2139393 | 2132584 |
-| R2 "Парадокс двух библиотекарей" | 2139388 | 2132579 |
-| R3 "Закон убывающего эха" | 2139389 | 2132580 |
-| R4 "Гипотеза соляного компаса" | 2139386 | 2132577 |
-| R5 "Принцип седьмого моста" | 2139387 | 2132578 |
-| S "Теорема о забытом зонтике" | 2139392 | 2132583 |
+| R "Эффект стеклянного маятника" | 2132587 | 2132587 |
+| R2 "Парадокс двух библиотекарей" | 2132582 | 2132582 |
+| R3 "Закон убывающего эха" | 2132583 | 2132583 |
+| R4 "Гипотеза соляного компаса" | 2132580 | 2132580 |
+| R5 "Принцип седьмого моста" | 2132581 | 2132581 |
+| S "Теорема о забытом зонтике" | 2132586 | 2132586 |
 | J2 "Ветер" | 5905 | 5905 |
 | T1 "Свет" | 5376 | 5376 |
-| T2 "Домашняя обсерватория автора" | 2139390 | 2132581 |
-| T3 "Метод обратной карты Ларионова" | 2139391 | 2132582 |
+| T2 "Домашняя обсерватория автора" | 2132584 | 2132584 |
+| T3 "Метод обратной карты Ларионова" | 2132585 | 2132585 |
 
 ## The second pass (`verify-*`)
 

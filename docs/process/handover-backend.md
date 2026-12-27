@@ -2,12 +2,12 @@
 
 For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file only adds what is not there.
 
-## Current task: B004 (AI-proposed links): accepted by the author (§188); the release on the working database waits for the PO's word on timing
+## Current task: B004 released as v0.1.5 with F002 1.2 (§191, 27 Dec); next B004 1.1 (§190)
 
 - **Documents:** the spec is `docs/specs/backend/B004-proposed-links.ru.md` 1.0.1, the plan is revision 2, and the tasks are in `tasks.ru.md`. T01–T33 and T37–T40 are done; findings are in its «Что всплыло» section.
 - **Code:** on main up to 347a39f. The full suite is green on a seeded `atlas_test` (1455 tests).
 - **QA:** B004 went to AtlasReality-QA at 347a39f on 20 Dec. QA deploys with `Deploy-Qa.ps1`, which migrates and seeds `atlas_qa`. Bugs come back to this session; QA tells the PO only "no open blocker/major".
-- **Next:** the release step (T34–T36) ships with F002 1.2 as one release (§188, 645180d: «ок, вместе с F002 1.2»). Hold it until the PO sends the go after F002 1.2 is accepted.
+- **Released** (27 Dec, §191): atlas_probe migrated to LinksPurpose (backups 20261227-2200 before, -2202 after, both verified; content equal); service v0.1.5 (87787c0) in `data/release/service`, fallback `service-v0.1.3`; tag v0.1.5. Copies atlas_seed, atlas_test, atlas_try refreshed and seeded (numbers in the replay README); atlas_qa is left to QA (Deploy-Qa). T35а — the PO checks 5090.
 - **After the release: B004 1.1** (§190, 5589e9c; «такое можно приписать по сути к любой теме» / «да, давай»): links must not lead to too-general topics («История», «Наука», «Человек», «Физика»…) unless the star itself is about them. Draft the spec only after the release: a ban in the links and card prompts plus a database-side cut (e.g. by in-degree). The threshold and scope are this session's choice, recorded as the author's to cancel. It does not hold the release.
   1. The PO stops 5090.
   2. A fresh `backup.ps1 -Scope author`, checked with `verify.ps1`.
@@ -33,8 +33,8 @@ For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file
 
 ## The running product
 
-- **Release:** `product` on 5090 runs the frozen release v0.1.3 from `data/release/service`. Start it only via `preview_start product`, after an author backup and before/after firewall snapshots (`data\phone\rules-*.txt`).
-- **The rule:** never restart or stop it without the product-owner session. It stays on v0.1.3 until B004 and F002 1.2 are accepted.
+- **Release:** `product` on 5090 runs the frozen release v0.1.5 (B004 + F002 1.2) from `data/release/service`. Start it only via `preview_start product`, after an author backup and before/after firewall snapshots (`data\phone\rules-*.txt`).
+- **The rule:** never restart or stop it without the product-owner session. It moves forward only when a spec is accepted.
 
 ## Non-obvious
 
