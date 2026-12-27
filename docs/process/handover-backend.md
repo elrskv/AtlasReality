@@ -8,7 +8,7 @@ For the next backend session (AtlasReality-NET). Read CLAUDE.md first; this file
 - **Code:** on main up to 347a39f. The full suite is green on a seeded `atlas_test` (1455 tests).
 - **QA:** B004 went to AtlasReality-QA at 347a39f on 20 Dec. QA deploys with `Deploy-Qa.ps1`, which migrates and seeds `atlas_qa`. Bugs come back to this session; QA tells the PO only "no open blocker/major".
 - **Released** (27 Dec, §191): atlas_probe migrated to LinksPurpose (backups 20261227-2200 before, -2202 after, both verified; content equal); service v0.1.5 (87787c0) in `data/release/service`, fallback `service-v0.1.3`; tag v0.1.5. Copies atlas_seed, atlas_test, atlas_try refreshed and seeded (numbers in the replay README); atlas_qa is left to QA (Deploy-Qa). T35а — the PO checks 5090.
-- **After the release: B004 1.1** (§190, 5589e9c; «такое можно приписать по сути к любой теме» / «да, давай»): links must not lead to too-general topics («История», «Наука», «Человек», «Физика»…) unless the star itself is about them. Draft the spec only after the release: a ban in the links and card prompts plus a database-side cut (e.g. by in-degree). The threshold and scope are this session's choice, recorded as the author's to cancel. It does not hold the release.
+- **B004 1.1 drafted** (§190, §192): spec draft b8c02eb, clarify, three GPT checks and a Fable review, all findings fixed; sent to the PO as ready for approval. The GPT re-check of 30e3e84 and b8c02eb is due after the cap resets (spec at 3 checks on 27 Dec).
   1. The PO stops 5090.
   2. A fresh `backup.ps1 -Scope author`, checked with `verify.ps1`.
   3. `Compare-Content -Database atlas_probe -Phase before`.
